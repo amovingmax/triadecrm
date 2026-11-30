@@ -11673,3 +11673,5 @@ Construído na branch `diario-dos-agentes`, sobre a main 3db8e09. É a base da a
 **Conta com os dados reais (no ensaio):** com clientes, 39 mensagens da IA em 11 conversas, e em 31 o cliente respondeu; nenhum pedido de visita, nenhuma visita e nenhuma proposta. A visita e a proposta encontradas são da conversa de treino ou teste. A conta anterior dizia 41, com mensagens que a IA não escreveu.
 
 **Para voltar:** o worker anterior (v24) e o "COMO DESFAZER" da migração.
+
+**NO AR em 30/11/2026 ~14h25** (pedido do dono: "Pode subir"): main `b2983fa`; banco da Imova `20261130160000` (259 migrações, 0 pendentes); `imova-worker-ai` **v25** = imagem `diario-b2983fa` (volta: v24). O site não mudou, e a KOMUNE não foi tocada. Conferido em produção: 450 tarefas no histórico (a última às 13h30), nenhuma entre o banco e o worker novo (`diario_trazer_historico()` trouxe 0), e as duas funções responderam de dentro da máquina do worker em 112 e 49 ms, com chamadas que não gravam nada. **Falta ver a 1ª tarefa real**: ninguém tinha escrito na última hora.
