@@ -11721,7 +11721,7 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 ## 30/11/2026 · O Funil, parte 2: a temperatura e o motivo na conversa (Imova)
 
-**Ainda não está no ar.** Branch `funil-na-conversa`, sobre a main 53106ab. Só site: banco e worker não mudam.
+**No ar desde 30/11/2026 ~15h44** (detalhes no fim). Branch `funil-na-conversa`, sobre a main `53106ab`. Só site: banco e worker não mudam.
 
 **Por quê.** A equipe precisa ver se a temperatura do Funil faz sentido antes de ela valer no CRM. Por isso ela aparece só na conversa, com a etiqueta "em teste".
 
@@ -11734,6 +11734,8 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **Testes:** site 2.520 (17 novos, 1 pulado), pacote `schema` 114 (1 pulado), tipos e lint. **Visto na tela de verdade**, no Chrome, com o site em `next dev` e o banco local de teste: a conversa fictícia veio do banco e as respostas do Funil foram de exemplo, dadas no navegador. No computador (1440 px) e no celular (390 px), sem erro no console e sem rolagem lateral. Com o Funil vazio ou com erro, o bloco não aparece e a conversa abre. As gravações da tela foram bloqueadas (só houve `avisos_registrar_navegador`).
 
-**Não feito:** ver a conversa de quem não tem ficha (`fora-da-base.tsx`) no navegador; a tela com as linhas reais de `funil_clientes`; clicar no motivo para ir até a mensagem que o prova.
+**Não feito:** ver a conversa de quem não tem ficha (`fora-da-base.tsx`) no navegador; abrir em produção a tela com login (é pelo Google); clicar no motivo para ir até a mensagem que o prova.
 
-**Para publicar, só com o pedido do dono:** commit, main e site da Imova (cópia limpa, Vercel). Para voltar: a versão anterior do site.
+**NO AR em 30/11/2026 ~15h44** (pedido do dono: "Pode subir"): main `d25e7d9`; site da Imova `imova-ihmz124ax` em imova-crm.vercel.app, pela cópia limpa `~/triadecrm-publicar-imova` (volta: `imova-143qz59jx`). Nenhuma outra mudança do site foi junto: `apps/web` e `packages` estavam iguais entre a versão anterior (`82797a6`) e a main. Banco, worker (v26) e KOMUNE não mudaram. Antes de publicar, rodaram de novo tipos, lint e testes, e o `next build` passou.
+
+**Conferido depois:** os 6 arquivos de código da parte 2 (sem os testes) que a Vercel recebeu são idênticos aos do commit (SHA-1). `/login` 200 com `data-empresa="imova"`; `/meu-dia` e `/conversas` sem login vão para o login; `/auth/dev` 404; em `/auth/dev/teclado`, que só aceita POST, o POST vazio dá 404 e o GET dá 405. Nenhum erro nos registros da versão nova, ainda com poucos acessos. No banco, as tabelas que a tela lê foram consultadas com as permissões de cada pessoa, numa transação desfeita: os 4 admins e o gestor veem 28 clientes e 46 mudanças; um embaixador vê zero. As 28 linhas reais e as mudanças passaram pelas funções da tela (fora do navegador): nenhum bloco escondido, nenhum código sem texto, e as 18 mudanças depois da primeira têm motivo. **Falta** a equipe abrir uma conversa real e conferir a tela. Às 15h46, o `funil_rodar` tinha 25 rodadas e nenhuma falha; a primeira leitura nova ainda não tinha chegado.
