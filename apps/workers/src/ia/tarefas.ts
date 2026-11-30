@@ -65,6 +65,7 @@ import { ErroDeTranscricao, transcrever as transcreverAudio, type TranscricaoBru
 import { atenderCliente, payloadDoAtendente } from './atendente';
 import { aconselharVendas, payloadDoConselheiro } from './conselheiro';
 import { identificarCanal } from './canal-de-chegada';
+import { comDiario } from './diario';
 import { payloadDaRetomada, retomarConversa } from './retomar';
 import { RecusaDoModeloError } from './cliente';
 import {
@@ -1457,7 +1458,10 @@ export async function tratarTrabalho(
   // `classificarEntrada` não chega aqui com este erro: ela o trata por dentro,
   // escala a conversa e abre tarefa. Quem assume é gente, e gente não é dívida.
   try {
-    return await TRABALHOS[proposito](contexto, payload);
+    // O diário dos agentes (30/11/2026) anota o começo e o fim, e nunca segura a tarefa.
+    return await comDiario(contexto, proposito, payload, () =>
+      TRABALHOS[proposito](contexto, payload),
+    );
   } catch (erro) {
     if (erro instanceof OrcamentoEsgotadoError) {
       await anotarDividaDoOrcamento(contexto, proposito, payload, erro.motivo);

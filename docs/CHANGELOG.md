@@ -11651,3 +11651,25 @@ Pedido do dono: "Corrija os erros que ficaram pendentes". Em 30/11, às 9h56, a 
 - **Ao publicar com a decisão ainda aberta, no expediente**: sai na hora um lembrete a cada admin e, se nada tiver sido dito ao cliente, a mensagem de espera.
 - **NO AR em 30/11/2026 ~13h27** (pedido do dono: "pode publicar", com o texto da mensagem de espera): main `82797a6`; `imova-worker-ai` **v24** = imagem `espera-82797a6` (volta: v23); banco da Imova `20261130140000` (ensaio em produção desfeito antes; 258 migrações, 0 pendentes); site `imova-143qz59jx` (volta: `imova-o7c15auwh`). Conferido em produção: às 13h26m59 o lembrete foi para a fila dos 4 admins (2 `enviado`, 2 `sem_aparelho`; `enviado` = aceito para envio, não prova que apareceu na tela); às 13h27 a mensagem de espera foi ENTREGUE ao cliente da Estrela do Mar, uma vez só em duas rodadas do relógio; a retomada dele dá `esperando_decisao`. A decisão continuava aberta às 13h28.
 - **Pendente**: a equipe responder ao cliente da Estrela do Mar e conferir o do TE0004 (24/11); confirmar numa tela que o lembrete aparece (celular e computador: o cartão não foi visto no navegador). Não feitos: a mensagem de espera depois da passagem (o resto do item 24); o "Resposta atrasada" de 24 h, dividido com a KOMUNE, ainda conta a fala da passagem; o pedido de visita (`visita_pedida`) continua com um aviso só, e quem cobre a demora agora são os alertas de 15 min e 1 h, quando a IA passa a conversa.
+
+## 30/11/2026 · O diário dos agentes (Imova): quando cada tarefa de IA começa e termina
+
+Construído na branch `diario-dos-agentes`, sobre a main 3db8e09. É a base da aba Agentes: a tela ainda não existe.
+
+**Por quê.** A aba vai mostrar o que cada IA faz agora. `ai_runs` só ganha linha quando a chamada ao modelo termina, e uma tarefa pode ter várias chamadas ou nenhuma. O diário tem uma linha por tarefa, aberta no começo e fechada no fim.
+
+**O que muda:**
+- **Banco** (`20261130160000_o_diario_dos_agentes`, só Imova): tabela `agentes_diario`, com ids e códigos curtos, sem nome, telefone nem texto. O worker escreve por `diario_comecar` e `diario_terminar`. A tela vai ler por `agentes_diario_ver` e `agentes_diario_resumo` (admin, gestor e SDR), que juntam as coletas e os estudos do Cientista. A tabela entra no Realtime.
+- **Worker de IA** (`ia/diario.ts`): `tratarTrabalho` anota o começo em paralelo e espera no máximo 2 s no fim. Falha do diário vira aviso no log; o resultado e o erro da tarefa não mudam. Prompt, caderno e respostas não mudam, e nada disso chama o modelo.
+- **Resultado:** calculado na leitura, sem gatilho em `messages`. Conta o que veio depois da mensagem do Corretor, até a próxima mensagem dele, até a equipe escrever, até sair uma mensagem que a IA não escreveu ou por 7 dias. Pequeno: o cliente respondeu ou pediu visita. Grande: visita marcada ou proposta. Passar a conversa, ficar calado ou mandar o texto do admin como ele escreveu não conta. "Esquentou" fica de fora, porque o CRM não guarda o histórico da temperatura.
+- **Com quem:** treino e teste ficam fora das contas, e o Colaborador vem separado.
+- **O que sai na voz da IA sem ela trabalhar** (achado ao publicar): a mensagem de espera (`espera-da-decisao`, da 20261130140000) e a resposta que o admin escolhe num botão (`aviso-de-decisao`) também ficam em `ia_respostas`. `app.diario_automatica` as tira do histórico, e elas fecham a conta da mensagem anterior, assim como um texto fixo (`bot_fixed`). A resposta que o admin escreve passa pelo worker e é a tarefa `responder_decisao`.
+- **Histórico:** a migração traz as respostas de `ia_respostas` e as outras tarefas de `ai_runs` com conversa, uma vez só.
+
+**Testes:** pgTAP 213 (46/46; 4 dos 5 casos novos falhavam antes do conserto), em transação desfeita no banco local da Imova; na KOMUNE a migração não cria nada; aplicada duas vezes, não repete o histórico; workers 924/924, tipos e lint. Leituras em cerca de 0,3 s com 3.000 tarefas em 7 dias. A trava de privacidade de `canal-de-chegada.test.ts` passou a aceitar as duas funções do diário e a conferir que só vão a conversa e a chave. O pgTAP 52 já falhava na main (espera 6 tabelas no Realtime e encontra 8) e vai encontrar 9 na Imova.
+
+**Ensaio em produção, desfeito (30/11, 14h21):** 450 tarefas no histórico (149 respostas e 301 outras), e rodar de novo traz 0; nenhuma das 5 mensagens que a IA não escreveu entrou. O worker grava pelas funções e não consegue gravar direto na tabela; o admin lê e o embaixador não vê nada. `agentes_diario_ver` levou 69 ms e `agentes_diario_resumo`, 35 ms.
+
+**Conta com os dados reais (no ensaio):** com clientes, 39 mensagens da IA em 11 conversas, e em 31 o cliente respondeu; nenhum pedido de visita, nenhuma visita e nenhuma proposta. A visita e a proposta encontradas são da conversa de treino ou teste. A conta anterior dizia 41, com mensagens que a IA não escreveu.
+
+**Para voltar:** o worker anterior (v24) e o "COMO DESFAZER" da migração.

@@ -285,10 +285,24 @@ describe('identificar_canal: o caminho inteiro', () => {
     // As do canal são exatamente duas, nesta ordem.
     expect(rpcs.filter((n) => n.startsWith('canal_'))).toEqual(['canal_entrada_da_ia', 'canal_gravar_da_ia']);
     // O resto é a guarda de sempre de qualquer trabalho de IA: supressão antes (fila) e
-    // na entrega, e o freio do orçamento. Nada mais.
+    // na entrega, o freio do orçamento e o diário dos agentes (30/11/2026). Nada mais.
     for (const nome of rpcs) {
-      expect(['ia_alvo_suprimido', 'canal_entrada_da_ia', 'alvo_suprimido', 'ia_pode_gastar', 'canal_gravar_da_ia']).toContain(nome);
+      expect([
+        'ia_alvo_suprimido',
+        'canal_entrada_da_ia',
+        'alvo_suprimido',
+        'ia_pode_gastar',
+        'canal_gravar_da_ia',
+        'diario_comecar',
+        'diario_terminar',
+      ]).toContain(nome);
     }
+    // E o diário só leva a conversa e a chave da tarefa, nunca o que foi dito.
+    const comeco = banco.chamadasDeRpc.find((c) => c.nome === 'diario_comecar');
+    expect(comeco?.argumentos).toEqual({
+      p_purpose: 'identificar_canal',
+      p_payload: { conversation_id: CONVERSA, chave: PAYLOAD.chave },
+    });
     // Tabela, só a contabilidade. Nem `messages`, nem `conversations`, nem saída.
     expect([...new Set(banco.acessos)]).toEqual(['insert:ai_runs']);
     expect(banco.downloads.every((d) => d.balde === 'mensagens')).toBe(true);
