@@ -11701,7 +11701,7 @@ Branch `corretor-simultaneo`, sobre a main 2478a44. Só o worker de IA: sem banc
 
 ## 30/11/2026 · O Funil, parte 1: guardar os sinais e calcular a temperatura (Imova)
 
-**Ainda não está no ar.** Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não mudam. O dono aprovou a Etapa 1 do Funil em 30/11; as outras partes dela (mostrar nas telas, avisar no celular, retomar o quente em 4 h, passar a leitura e o próximo passo para o Funil e sugerir a etapa) vêm depois, uma de cada vez.
+Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não mudam. O dono aprovou a Etapa 1 do Funil em 30/11; as outras partes dela (mostrar nas telas, avisar no celular, retomar o quente em 4 h, passar a leitura e o próximo passo para o Funil e sugerir a etapa) vêm depois, uma de cada vez.
 
 **Por quê.** A leitura do cliente olha só as mensagens novas, e `app.ia_gravar_ficha` troca `ficha_da_conversa.sinais` inteiro: o que o cliente disse antes some (36 dos 57 sinais que valem para a regra já não estavam na ficha). A saída guardada em `ai_runs.output` é apagada depois de 90 dias. E `app.compute_temperature` só conhece as intenções da KOMUNE: na Imova, a temperatura é só a etapa e o tempo. A `atitude` (29/10) também não separa os clientes: as 22 conversas com texto estão como "interessado" ou "esfriando".
 
@@ -11717,4 +11717,4 @@ Branch `corretor-simultaneo`, sobre a main 2478a44. Só o worker de IA: sem banc
 
 **Achado:** entre as 6 conversas anteriores a 06/11 há um cliente que pediu visita em 05/11 às 18h32 (conversa `aa08…`, concluída em 26/11). Não há pedido de visita, reunião nem tarefa de visita na ficha dele. O pedido de visita aos admins só existe desde 25/11.
 
-**Para publicar, só com o pedido do dono:** commit, main e banco da Imova. Para voltar: o "COMO DESFAZER" da migração.
+**NO AR em 30/11/2026 ~15h21** (pedido do dono: "pode"): main `4f28708`; banco da Imova `20261130180000` (260 migrações, 0 pendentes). Worker (v26), site e KOMUNE não mudaram. Conferido em produção às 15h23: 90 leituras, 109 sinais, 28 conversas (1 quente, 3 mornos, 23 frios e 1 proprietário) e 46 mudanças, todas do histórico, igual ao ensaio. O relógio rodou sozinho às 15h22 e às 15h23, sem falha, em 209 e 221 ms. Nenhum negócio mudou (34 frios e 11 mornos no CRM). **Falta ver** a primeira leitura nova entrar sozinha. Para voltar: o "COMO DESFAZER" da migração.
