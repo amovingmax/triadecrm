@@ -11678,7 +11678,7 @@ Construído na branch `diario-dos-agentes`, sobre a main 3db8e09. É a base da a
 
 ## 30/11/2026 · O Corretor atende vários clientes ao mesmo tempo (Imova)
 
-**Ainda não está no ar.** Branch `corretor-simultaneo`, sobre a main 2478a44. Só o worker de IA: sem banco e sem site.
+Branch `corretor-simultaneo`, sobre a main 2478a44. Só o worker de IA: sem banco e sem site.
 
 **Por quê.** Pedido do dono: "o agente corretor deve conseguir falar com mais de um cliente simultaneamente". O worker lia até três tarefas e fazia uma de cada vez: o segundo cliente esperava a resposta do primeiro e as tarefas internas que estivessem na frente. Nos 14 dias até 30/11, cada chamada de modelo do atendente levou em média 2,8 s (máx. 5,6) e a da leitura do cliente, 6,1 s (máx. 11,3).
 
@@ -11697,4 +11697,4 @@ Construído na branch `diario-dos-agentes`, sobre a main 3db8e09. É a base da a
 
 **Limites:** uma rajada de mais de 12 tarefas internas ainda pode atrasar uma resposta que chegue depois. Não foi feito teste com o modelo real nem medição de memória na máquina.
 
-**Para publicar, só com o pedido do dono:** deploy do `imova-worker-ai` (volta: v25). Depois, conferir no `agentes_diario` as tarefas que se sobrepõem em conversas diferentes, e que não há sobreposição na mesma conversa.
+**NO AR em 30/11/2026 ~14h59** (pedido do dono: "pode subir"): main `515bf7c`; `imova-worker-ai` **v26** = imagem `simultaneo-515bf7c` (volta: v25). Banco e site não mudaram, e a KOMUNE não foi tocada. Conferido em produção: o worker iniciou com `ao_mesmo_tempo: 5`, o pulso está `ok`, a fila está vazia e a memória livre da máquina, sem tarefa rodando, é de 366 MB de 461 (358 MB na v25). **Falta ver** dois clientes atendidos juntos de verdade (no `agentes_diario`: tarefas sobrepostas em conversas diferentes e nenhuma na mesma conversa) e a memória com movimento e fotos: até a publicação, ninguém tinha escrito na última hora.
