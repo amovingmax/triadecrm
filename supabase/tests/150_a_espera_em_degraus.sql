@@ -410,9 +410,10 @@ select results_eq(
   $$select tipo, ordem from app.avisos_catalogo() where tipo in ('espera', 'espera_gestao') order by ordem$$,
   $$values ('espera', 13), ('espera_gestao', 14)$$,
   'o catálogo da Imova ganha "Cliente esperando resposta" (13) e "Cliente esperando há 1 hora" (14)');
--- 24/11/2026: e o "Pedido de visita" (migração 20261124190000).
-select is((select count(*) from app.avisos_catalogo()), 12::bigint,
-          'a Imova tem os 6 comuns, ligando, ligação perdida, lead novo, os dois da espera e o pedido de visita');
+-- 24/11/2026: e o "Pedido de visita" (migração 20261124190000). 25/11: a "Decisão
+-- para a IA" (20261125200000). 30/11: o "Cliente quente" (20261130200000).
+select is((select count(*) from app.avisos_catalogo()), 14::bigint,
+          'a Imova tem os 6 comuns, ligando, ligação perdida, lead novo, os dois da espera, o pedido de visita, a decisão e o cliente quente');
 select lives_ok($$select app.avisos_push_rodar()$$, 'na Imova a rodada chama a varredura da espera sem erro');
 select ok(exists (select 1 from pg_constraint
                    where conname = 'push_fila_tipo_check'

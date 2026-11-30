@@ -11739,3 +11739,29 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 **NO AR em 30/11/2026 ~15h44** (pedido do dono: "Pode subir"): main `d25e7d9`; site da Imova `imova-ihmz124ax` em imova-crm.vercel.app, pela cópia limpa `~/triadecrm-publicar-imova` (volta: `imova-143qz59jx`). Nenhuma outra mudança do site foi junto: `apps/web` e `packages` estavam iguais entre a versão anterior (`82797a6`) e a main. Banco, worker (v26) e KOMUNE não mudaram. Antes de publicar, rodaram de novo tipos, lint e testes, e o `next build` passou.
 
 **Conferido depois:** os 6 arquivos de código da parte 2 (sem os testes) que a Vercel recebeu são idênticos aos do commit (SHA-1). `/login` 200 com `data-empresa="imova"`; `/meu-dia` e `/conversas` sem login vão para o login; `/auth/dev` 404; em `/auth/dev/teclado`, que só aceita POST, o POST vazio dá 404 e o GET dá 405. Nenhum erro nos registros da versão nova, ainda com poucos acessos. No banco, as tabelas que a tela lê foram consultadas com as permissões de cada pessoa, numa transação desfeita: os 4 admins e o gestor veem 28 clientes e 46 mudanças; um embaixador vê zero. As 28 linhas reais e as mudanças passaram pelas funções da tela (fora do navegador): nenhum bloco escondido, nenhum código sem texto, e as 18 mudanças depois da primeira têm motivo. **Falta** a equipe abrir uma conversa real e conferir a tela. Às 15h46, o `funil_rodar` tinha 25 rodadas e nenhuma falha; a primeira leitura nova ainda não tinha chegado.
+
+## 30/11/2026 · O Funil, parte 3: o aviso no celular quando o cliente fica quente (Imova)
+
+**Ainda não está no ar.** Branch `funil-avisa-no-celular`, sobre a main `42225aa`. Só banco (`20261130200000_o_funil_avisa_no_celular`): site e worker não mudam.
+
+**Por quê.** Etapa 1 do Funil, aprovada pelo dono: "Avisa os administradores no celular quando alguém fica quente, no máximo uma vez por dia por cliente. Conversa concluída só gera aviso se o cliente voltar a escrever."
+
+**O que muda:**
+- **`app.funil_avisar`** põe na fila que já existe (`app.push_fila`), para cada admin ativo, o cliente que ficou quente ou que **já estava quente e voltou a escrever depois de a conversa ser concluída**. No segundo caso a temperatura não muda; por isso a volta é a primeira mensagem depois da última conclusão no `audit_log`, como em `app.esperas_de_resposta`. Só vale o que aconteceu nos últimos 30 minutos.
+- **Quem chama é `app.funil_rodar`**, no fim da rodada e num bloco à parte: se o aviso falhar, a temperatura fica salva. `app.avisos_push_rodar` e `app.avisos_push_enviar` não mudam: toca das 8h às 20h e, fora disso, chega sem som.
+- **No máximo um por cliente em 24 horas** para cada admin, pela ficha (duas conversas da mesma ficha são um cliente só). As 24 horas contam do momento do fato: quem esquentou dentro delas não gera aviso atrasado.
+- **Não avisa:** conversa concluída ou bloqueada; quem pediu para sair; temperatura marcada pela equipe; conversa que o admin silenciou; e pedido de visita ou proposta da mesma conversa nos 30 minutos antes, porque já têm aviso próprio. A conta é pelo fato, e não pela fila, porque o Funil pode rodar segundos antes de o outro aviso entrar nela. Quem desligou o outro aviso recebe este. A pergunta à equipe (`ia_decisoes.tipo = 'pergunta'`) não segura o aviso.
+- **O texto** leva só o nome e o motivo, sem mensagem, valor ou telefone: "Cliente quente: Ana · pediu visita" ou "Cliente quente voltou a escrever: Ana · antes: pediu visita". O que deixa quente na hora aparece sozinho; pelos pontos, aparecem os três motivos que mais pesam. As palavras e a ordem são as da tela, e um teste do site compara as duas listas.
+- **Tipo novo `cliente_quente`** em `app.avisos_catalogo` e em `push_fila_tipo_check`: aparece sozinho em "Avisos no celular", e cada pessoa pode desligar.
+
+**Escolhas minhas, para o dono conferir:** não repetir a visita e a proposta que já têm aviso; não avisar quando foi a equipe que marcou; respeitar a conversa silenciada.
+
+**Testes:** pgTAP 215, 42/42. Cada regra foi quebrada de propósito: todas as quebras foram pegas, menos a da condição `u.para = 'quente'`, que é redundante (a última mudança de quem está quente é sempre para quente). Com e sem a migração: 72 arquivos comparados, 0 diferentes, e 2 que não rodam nesse banco local. Com todas as migrações que faltam nele: 212 (42/42), 207, 135, 144 e 214 sem falha. No 150, a contagem dos tipos estava parada desde 24/11 (12) e já falhava com a decisão de 25/11: passou a 14, e ele está verde (56/56). Site 2.521 (1 novo, 1 pulado), `schema` 114 (1 pulado), tipos e lint.
+
+**Ensaio em produção, desfeito (30/11, antes das 15h59):** rodada do Funil em 118 ms, sem erro e sem aviso; só o aviso, 2 ms. Com um cliente posto como quente no ensaio, entraram na fila os 4 admins (2 deles com celular registrado), com texto e caminho certos, e nada na segunda vez. Nenhuma mensagem nova. Conferido depois: não sobrou função, tipo, linha na fila nem mudança. Pelo histórico, 4 clientes teriam gerado aviso desde 05/11 (05, 09, 11 e 19/11), todos com a conversa aberta na hora.
+
+**Prazo:** nos últimos 14 dias, as 74 mensagens de clientes foram lidas, metade em até 6 minutos, 70 em até 15 e nenhuma em mais de 20. O aviso sai até cerca de 1 minuto depois de a leitura entrar no Funil. O pedido de visita e a proposta que a IA registra não esperam a leitura.
+
+**Não visto com dados reais:** a volta depois de concluir. Nenhum cliente do Funil voltou até hoje. No `audit_log` há 9 voltas, todas de conversas fora do Funil. **Não feito:** um aviso de teste em celular de verdade.
+
+**Para publicar, só com o pedido do dono:** commit, main e banco da Imova (`publicar-banco.mjs`). Para voltar: o "COMO DESFAZER" da migração.

@@ -120,6 +120,31 @@ describe('os códigos do banco', () => {
   });
 });
 
+describe('o aviso no celular', () => {
+  it('usa os motivos que esquentam com as palavras e na ordem da tela', () => {
+    const sql = readFileSync(
+      join(process.cwd(), '../../supabase/migrations/20261130200000_o_funil_avisa_no_celular.sql'),
+      'utf8',
+    );
+    const lista = sql.slice(
+      sql.indexOf('function app.funil_aviso_motivos()'),
+      sql.indexOf('function app.funil_aviso_texto('),
+    );
+    // ('pediu_visita', 6, true, 'pediu visita')
+    const doAviso = [...lista.matchAll(/\('([a-z0-9_]+)',\s+(\d+),\s+(true|false),\s+'([^']+)'\)/g)].map((m) => ({
+      codigo: m[1],
+      ordem: Number(m[2]),
+      tipo: m[3] === 'true' ? 'na_hora' : 'esquenta',
+      texto: m[4],
+    }));
+    const daTela = [...CODIGOS_COM_TEXTO]
+      .map((codigo) => ({ codigo, ...motivoDoCodigo(codigo) }))
+      .filter((m) => m.tipo === 'na_hora' || m.tipo === 'esquenta')
+      .map((m, i) => ({ codigo: m.codigo, ordem: i + 1, tipo: m.tipo, texto: m.texto }));
+    expect(doAviso).toEqual(daTela);
+  });
+});
+
 describe('por que a temperatura mudou', () => {
   it('só o que é novo e aponta para o mesmo lado', () => {
     const antes = mudanca({ de: null, para: 'frio', motivos: ['preco'] });
