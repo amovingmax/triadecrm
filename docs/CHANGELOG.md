@@ -11718,3 +11718,22 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 **Achado:** entre as 6 conversas anteriores a 06/11 há um cliente que pediu visita em 05/11 às 18h32 (conversa `aa08…`, concluída em 26/11). Não há pedido de visita, reunião nem tarefa de visita na ficha dele. O pedido de visita aos admins só existe desde 25/11.
 
 **NO AR em 30/11/2026 ~15h21** (pedido do dono: "pode"): main `4f28708`; banco da Imova `20261130180000` (260 migrações, 0 pendentes). Worker (v26), site e KOMUNE não mudaram. Conferido em produção às 15h23: 90 leituras, 109 sinais, 28 conversas (1 quente, 3 mornos, 23 frios e 1 proprietário) e 46 mudanças, todas do histórico, igual ao ensaio. O relógio rodou sozinho às 15h22 e às 15h23, sem falha, em 209 e 221 ms. Nenhum negócio mudou (34 frios e 11 mornos no CRM). **Falta ver** a primeira leitura nova entrar sozinha. Para voltar: o "COMO DESFAZER" da migração.
+
+## 30/11/2026 · O Funil, parte 2: a temperatura e o motivo na conversa (Imova)
+
+**Ainda não está no ar.** Branch `funil-na-conversa`, sobre a main 53106ab. Só site: banco e worker não mudam.
+
+**Por quê.** A equipe precisa ver se a temperatura do Funil faz sentido antes de ela valer no CRM. Por isso ela aparece só na conversa, com a etiqueta "em teste".
+
+**O que muda:**
+- **Na conversa**, um bloco na coluna "Dados do contato" (e na folha do celular), logo abaixo de "Em que pé está". Na conversa de quem ainda não tem ficha, fica abaixo de "Interesse". Fechado, ocupa duas linhas: "Funil: Morno. 3 pontos. Informou o orçamento e o bairro.". O "Por quê" abre o que esquenta, o que esfria e as últimas 5 mudanças, cada uma só com o que mudou naquele momento (`funil.tsx`, `funil-dados.ts` e `funil-regra.ts`).
+- **Sem as cores de temperatura do CRM:** elas são só da temperatura que manda no quadro, no Meu dia e na ordem das ligações. A do Funil é neutra enquanto as duas rodarem lado a lado.
+- **Só leitura:** lê `funil_clientes` e `funil_mudancas` direto, pela RLS (admin, gestor e SDR), e volta a ler a cada minuto. Não chama a IA e não tem gravação. Sem dados ou com erro, o bloco não aparece e a conversa abre normalmente.
+- **Só na Imova:** módulo novo `funilDeInteresse` em `packages/schema/src/empresas.ts`. Na KOMUNE não há consulta.
+- Nenhum peso mora na tela. Um teste compara os 29 códigos de motivo da migração com os textos da tela, nos dois sentidos. Código novo aparece legível.
+
+**Testes:** site 2.520 (17 novos, 1 pulado), pacote `schema` 114 (1 pulado), tipos e lint. **Visto na tela de verdade**, no Chrome, com o site em `next dev` e o banco local de teste: a conversa fictícia veio do banco e as respostas do Funil foram de exemplo, dadas no navegador. No computador (1440 px) e no celular (390 px), sem erro no console e sem rolagem lateral. Com o Funil vazio ou com erro, o bloco não aparece e a conversa abre. As gravações da tela foram bloqueadas (só houve `avisos_registrar_navegador`).
+
+**Não feito:** ver a conversa de quem não tem ficha (`fora-da-base.tsx`) no navegador; a tela com as linhas reais de `funil_clientes`; clicar no motivo para ir até a mensagem que o prova.
+
+**Para publicar, só com o pedido do dono:** commit, main e site da Imova (cópia limpa, Vercel). Para voltar: a versão anterior do site.

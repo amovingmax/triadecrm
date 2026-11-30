@@ -69,6 +69,7 @@ import {
   ROTULO_DA_SECAO,
   useAvisoDeNaoLidas,
 } from './fio-wpp';
+import { FunilDaConversa } from './funil';
 import { AvisoDaJanela, Janela24h } from './janela-24h';
 import { LinhaDoTempo } from './linha-do-tempo';
 import { agruparPorDia, montarLinhaDoTempo } from './montagem';
@@ -275,6 +276,8 @@ export function ConversaForaDaBase({
   const ficha = (naFolha: boolean) => (
     <>
       <AtitudeNaFolha conversaId={fio.id} podeEscrever={Boolean(eu?.podeEscrever)} />
+      {/* A temperatura do Funil e o motivo (30/11/2026, só na Imova, em teste). */}
+      <FunilDaConversa conversaId={fio.id} />
       {origemNoPortal ? (
         <div className="flex flex-wrap">
           <OrigemNoPortal conversaId={fio.id} organizacaoId={null} naFolha={naFolha} />

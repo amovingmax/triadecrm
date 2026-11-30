@@ -64,6 +64,7 @@ import {
   useAvisoDeNaoLidas,
 } from './fio-wpp';
 import { AvisoDaJanela, Janela24h, useJanela } from './janela-24h';
+import { FunilDaConversa } from './funil';
 import { LeituraDaIa } from './leitura-da-ia';
 import { ControleDaIa, SeloDaIa } from '@/components/ia-que-atende/na-conversa';
 import { SeloDaRetomada } from '@/components/ia-que-atende/retomada';
@@ -434,6 +435,10 @@ export function Conversa({
         <h3 className={ROTULO_DA_SECAO}>Em que pé está</h3>
         <div className="flex flex-wrap items-center gap-1.5">{selos(true)}</div>
       </section>
+
+      {/* A temperatura do Funil e o motivo (30/11/2026, só na Imova, em teste): ao
+          lado do que o CRM já usa, para a equipe comparar. */}
+      {fio ? <FunilDaConversa conversaId={fio.id} /> : null}
 
       {/* O canal de chegada (Imova, 06/11/2026) é da CONVERSA: sem fio, não há. */}
       {fio ? <ComoChegou conversaId={fio.id} podeEscrever={Boolean(eu?.podeEscrever)} /> : null}

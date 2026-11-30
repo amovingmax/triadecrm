@@ -66,6 +66,11 @@ export interface Empresa {
      */
     atitudeDoCliente: boolean;
     /**
+     * A temperatura e os motivos do Funil na conversa (30/11/2026). Só da Imova: o
+     * Funil só existe no banco dela (migração 20261130180000).
+     */
+    funilDeInteresse: boolean;
+    /**
      * Ligação pelo WhatsApp (Calling API da Meta), 30/10/2026. Só da Imova: a KOMUNE
      * liga pela Twilio. O banco também trava (`app.wa_ligacao_ligada`).
      */
@@ -367,6 +372,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       plataformaKomune: true,
       ia: true,
       atitudeDoCliente: false,
+      funilDeInteresse: false,
       ligacaoWhatsapp: false,
       fichaDoCliente: false,
       concluirConversa: true,
@@ -436,6 +442,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       plataformaKomune: false,
       ia: false,
       atitudeDoCliente: true,
+      funilDeInteresse: true,
       ligacaoWhatsapp: true,
       fichaDoCliente: true,
       concluirConversa: true,
