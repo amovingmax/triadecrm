@@ -11675,3 +11675,26 @@ Construído na branch `diario-dos-agentes`, sobre a main 3db8e09. É a base da a
 **Para voltar:** o worker anterior (v24) e o "COMO DESFAZER" da migração.
 
 **NO AR em 30/11/2026 ~14h25** (pedido do dono: "Pode subir"): main `b2983fa`; banco da Imova `20261130160000` (259 migrações, 0 pendentes); `imova-worker-ai` **v25** = imagem `diario-b2983fa` (volta: v24). O site não mudou, e a KOMUNE não foi tocada. Conferido em produção: 450 tarefas no histórico (a última às 13h30), nenhuma entre o banco e o worker novo (`diario_trazer_historico()` trouxe 0), e as duas funções responderam de dentro da máquina do worker em 112 e 49 ms, com chamadas que não gravam nada. **Falta ver a 1ª tarefa real**: ninguém tinha escrito na última hora.
+
+## 30/11/2026 · O Corretor atende vários clientes ao mesmo tempo (Imova)
+
+**Ainda não está no ar.** Branch `corretor-simultaneo`, sobre a main 2478a44. Só o worker de IA: sem banco e sem site.
+
+**Por quê.** Pedido do dono: "o agente corretor deve conseguir falar com mais de um cliente simultaneamente". O worker lia até três tarefas e fazia uma de cada vez: o segundo cliente esperava a resposta do primeiro e as tarefas internas que estivessem na frente. Nos 14 dias até 30/11, cada chamada de modelo do atendente levou em média 2,8 s (máx. 5,6) e a da leitura do cliente, 6,1 s (máx. 11,3).
+
+**O que muda (`apps/workers/src/ia/escala.ts`, usado por `workers/ai.ts`):**
+- Na Imova, até 5 tarefas ao mesmo tempo. Na mesma conversa, uma por vez e na ordem da fila.
+- Tarefa interna ocupa no máximo 2 vagas. `draft_reply` e `responder_decisao` (há um cliente esperando) usam as outras. A retomada conta como interna, porque ninguém a espera.
+- O worker só lê mais com até 12 tarefas em mãos. A que esperar a vez por mais de 150 s é largada sem rodar, e a fila a entrega de novo quando a leitura vence (300 s). Isso não gasta tentativa, que só conta em `esteira_fila_falhar`.
+- Na parada, o que já foi lido termina, com as 5 vagas abertas. Se o banco cair, nada novo começa, o que está rodando termina e o erro sobe, como antes.
+- Fotos: uma conversa por vez (`fotos-dos-anuncios.ts`), por causa da memória da máquina (512 MB). Quem não mandou foto nova não entra nessa fila.
+- Na KOMUNE, e quando o banco não diz de quem é, nada muda: lê três, faz as três na ordem e lê de novo.
+- Prompt, caderno e texto das respostas não mudam.
+
+**Conferido no código:** as travas de `app.ia_atendente_dizer` continuam valendo; o mapa já enfileira os pedidos (1 por segundo); os outros dados guardados na memória do worker são caches e avisos que aceitam tarefas juntas. **Freio do orçamento:** com 5 tarefas juntas, algumas chamadas podem passar por ele antes de a primeira ser contada, e o gasto pode passar do teto pelo custo delas.
+
+**Testes:** workers 943/943 (19 novos), tipos, lint e build. Um dos novos atende dois clientes juntos pelo caminho de verdade (com o modelo e o banco de mentira) e confere que cada um recebe só a própria resposta, com o próprio nome. Com uma vaga só, sem a regra da mesma conversa ou sem o limite das internas, os testes falham.
+
+**Limites:** uma rajada de mais de 12 tarefas internas ainda pode atrasar uma resposta que chegue depois. Não foi feito teste com o modelo real nem medição de memória na máquina.
+
+**Para publicar, só com o pedido do dono:** deploy do `imova-worker-ai` (volta: v25). Depois, conferir no `agentes_diario` as tarefas que se sobrepõem em conversas diferentes, e que não há sobreposição na mesma conversa.

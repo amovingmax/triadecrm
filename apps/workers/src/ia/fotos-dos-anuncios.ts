@@ -408,6 +408,25 @@ async function paineis(
  * Reconhece as fotos do cliente que ainda não foram reconhecidas nesta conversa.
  * Nunca lança: o que der errado fica no log, e a foto é tentada na próxima resposta.
  */
+/**
+ * A vez de mexer em fotos: uma conversa por vez (30/11/2026). Abrir as fotos e montar os
+ * painéis é o que mais pesa na memória do worker (512 MB), e desde a escala
+ * (`ia/escala.ts`) várias conversas são atendidas juntas. Quem não mandou foto nova não
+ * entra nesta fila.
+ */
+let vezDasFotos: Promise<void> = Promise.resolve();
+
+async function pegarAVezDasFotos(): Promise<() => void> {
+  let soltar: () => void = () => undefined;
+  const minha = new Promise<void>((resolva) => {
+    soltar = resolva;
+  });
+  const anterior = vezDasFotos;
+  vezDasFotos = anterior.then(() => minha);
+  await anterior;
+  return soltar;
+}
+
 export async function reconhecerFotosDaConversa(
   contexto: ContextoDaIa,
   conversationId: string,
@@ -417,6 +436,7 @@ export async function reconhecerFotosDaConversa(
   imoveis: readonly ImovelDaBaseV2[],
 ): Promise<ResumoDasFotos> {
   const resumo = { vistas: 0, pelaImpressao: 0, pelaVisao: 0, naoReconhecidas: 0, indisponiveis: 0, custoUsd: 0 };
+  let soltarAVez: (() => void) | null = null;
   try {
     const fotos = await rpc<{ message_id: string; media_path: string; legenda: string | null }[]>(
       contexto,
@@ -425,6 +445,7 @@ export async function reconhecerFotosDaConversa(
     );
     if (!fotos || fotos.length === 0) return resumo;
 
+    soltarAVez = await pegarAVezDasFotos();
     const sharp = await carregarSharp();
     if (sharp === null) {
       contexto.logger.warn('sem o sharp no worker: as fotos do cliente não são reconhecidas', {
@@ -544,6 +565,8 @@ export async function reconhecerFotosDaConversa(
       conversation_id: conversationId,
       erro: erro instanceof Error ? erro.message.slice(0, 300) : String(erro),
     });
+  } finally {
+    soltarAVez?.();
   }
   if (resumo.vistas > 0) {
     contexto.logger.info('fotos do cliente reconhecidas', { conversation_id: conversationId, ...resumo });

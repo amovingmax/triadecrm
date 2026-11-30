@@ -1,15 +1,15 @@
 /**
  * worker-ai — a IA do Tríade (ADR-05, ADR-09, ADR-10; anexos R08 e R13).
  *
- * O laço é o mesmo do coletor, e de propósito: lê uma fila, trata a mensagem,
- * bate ponto, repete. Toda a inteligência de guardrail está uma camada abaixo —
+ * O laço lê uma fila, trata as mensagens, bate ponto, repete. Na Imova, até cinco
+ * tarefas ao mesmo tempo, uma por conversa; na KOMUNE, uma de cada vez
+ * (`ia/escala.ts`). Toda a inteligência de guardrail está uma camada abaixo —
  * em `packages/prompts`, que é o único caminho até a API —, e toda a
  * contabilidade está no Postgres, que recalcula o custo a partir dos tokens
  * (ADR-03). Este arquivo não monta prompt, não decide preço e não envia nada.
  *
- * Uma fila só (`ai_jobs`), ao contrário das três do coletor: os quatro trabalhos
- * têm a mesma ordem de grandeza de tempo (uma chamada ao modelo) e nenhum deles
- * segura o outro. O que os separa é o `purpose` dentro da mensagem, e é o
+ * Uma fila só (`ai_jobs`), ao contrário das três do coletor: os trabalhos têm a
+ * mesma ordem de grandeza de tempo (uma chamada ao modelo). O que os separa é o `purpose` dentro da mensagem, e é o
  * `purpose` que também separa o custo em `ai_runs`.
  *
  * ## O que ele NUNCA faz
@@ -20,15 +20,17 @@
  * `app.message_drafts_guard`, que exige `auth.uid()` — e um worker com chave de
  * serviço não tem `auth.uid()`. A automação não aprova a si mesma nem em teoria.
  *
- * Encerramento: SIGINT e SIGTERM param depois da mensagem atual, nunca no meio.
+ * Encerramento: SIGINT e SIGTERM param depois das mensagens já lidas, nunca no meio.
  * Mensagem interrompida volta sozinha quando o `visibility timeout` expira, mas
  * terminar o que já começou é mais barato que reprocessar — e reprocessar uma
  * chamada ao modelo é gastar de novo.
  */
 import { clienteAnthropic } from '../ia/cliente';
+import { escalaDaEmpresa, rodarEscala } from '../ia/escala';
 import { eDeterministico, tratarTrabalho } from '../ia/tarefas';
 import {
   FILAS_DA_IA,
+  type MensagemDaFila,
   chaveDaMensagem,
   concluirDaIa,
   criarClienteDaIa,
@@ -91,12 +93,6 @@ const DESCANSO_MS = 5_000;
  * lote grande e demorar nele é devolver o fim do lote para a fila.
  */
 const POR_LEITURA = 3;
-
-function dormir(ms: number): Promise<void> {
-  return new Promise((resolva) => {
-    setTimeout(resolva, ms);
-  });
-}
 
 export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
   const { env, logger, opcoes } = ctx;
@@ -316,83 +312,92 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
 
   const pulso = criarPulso({ cliente, logger, worker: 'ai' });
   const contagens = { tratados: 0, vazios: 0, bloqueados: 0, falhas: 0, custoUsd: 0 };
+  const escala = escalaDaEmpresa(contexto.empresa);
 
   await pulso.bater('ok', FILAS_DA_IA.trabalhos, {
     modo: umaVez ? 'uma-vez' : 'contínuo',
     base_do_modelo: env.ANTHROPIC_BASE_URL ?? 'api oficial',
     empresa: contexto.empresa ?? 'desconhecida',
+    ao_mesmo_tempo: escala.vagas,
   });
   pulso.iniciar();
+  logger.info('worker-ai pronto', {
+    ao_mesmo_tempo: escala.vagas,
+    internas_ao_mesmo_tempo: escala.internas,
+  });
 
-  let parando = false;
+  const parada = new AbortController();
   const pedirParada = (sinal: string): void => {
-    if (parando) return;
-    parando = true;
-    logger.info('parada pedida: o worker encerra depois da mensagem atual', { sinal });
+    if (parada.signal.aborted) return;
+    logger.info('parada pedida: o worker encerra depois das mensagens já lidas', { sinal });
+    parada.abort();
   };
   process.on('SIGINT', () => pedirParada('SIGINT'));
   process.on('SIGTERM', () => pedirParada('SIGTERM'));
 
-  try {
-    for (;;) {
-      if (parando) break;
-
-      const mensagens = await lerFilaDaIa(cliente, POR_LEITURA);
-
-      for (const mensagem of mensagens) {
-        const chave = chaveDaMensagem(mensagem);
-        try {
-          const resultado = await tratarTrabalho(contexto, mensagem.mensagem);
-          await concluirDaIa(cliente, mensagem.msg_id, chave);
-          if (resultado.feito) {
-            contagens.tratados += 1;
-            contagens.custoUsd += resultado.custoUsd ?? 0;
-          } else {
-            contagens.vazios += 1;
-            logger.info('trabalho sem o que fazer', {
-              proposito: resultado.proposito,
-              motivo: resultado.motivo,
-              msg_id: mensagem.msg_id,
-            });
-          }
-        } catch (erro) {
-          const texto = erro instanceof Error ? erro.message : String(erro);
-          // Determinístico não gira: repetir gastaria a mesma recusa cinco
-          // vezes, e no caso da IA gastar de novo é gastar dinheiro de novo.
-          // O registro já está em `ai_runs` (e, no bloqueio, numa tarefa).
-          if (eDeterministico(erro)) {
-            contagens.bloqueados += 1;
-            await concluirDaIa(cliente, mensagem.msg_id, chave);
-            logger.warn('trabalho concluído sem resultado: erro determinístico', {
-              msg_id: mensagem.msg_id,
-              chave,
-              erro: texto,
-            });
-            continue;
-          }
-          contagens.falhas += 1;
-          const resultado = await falharDaIa(cliente, mensagem.msg_id, chave, texto);
-          logger.error('trabalho falhou', {
-            msg_id: mensagem.msg_id,
-            chave,
-            tentativa: resultado.tentativa,
-            acao: resultado.acao,
-            erro: texto,
-          });
-        }
+  const tratar = async (mensagem: MensagemDaFila): Promise<void> => {
+    const chave = chaveDaMensagem(mensagem);
+    try {
+      const resultado = await tratarTrabalho(contexto, mensagem.mensagem);
+      await concluirDaIa(cliente, mensagem.msg_id, chave);
+      if (resultado.feito) {
+        contagens.tratados += 1;
+        contagens.custoUsd += resultado.custoUsd ?? 0;
+      } else {
+        contagens.vazios += 1;
+        logger.info('trabalho sem o que fazer', {
+          proposito: resultado.proposito,
+          motivo: resultado.motivo,
+          msg_id: mensagem.msg_id,
+        });
       }
-
-      pulso.somar(mensagens.length, 0);
-      await pulso.bater(contagens.falhas > 0 ? 'degradado' : 'ok', FILAS_DA_IA.trabalhos, {
-        ...contagens,
-        custo_usd: Math.round(contagens.custoUsd * 1e5) / 1e5,
-        modo: umaVez ? 'uma-vez' : 'contínuo',
+    } catch (erro) {
+      const texto = erro instanceof Error ? erro.message : String(erro);
+      // Determinístico não gira: repetir gastaria a mesma recusa cinco
+      // vezes, e no caso da IA gastar de novo é gastar dinheiro de novo.
+      // O registro já está em `ai_runs` (e, no bloqueio, numa tarefa).
+      if (eDeterministico(erro)) {
+        contagens.bloqueados += 1;
+        await concluirDaIa(cliente, mensagem.msg_id, chave);
+        logger.warn('trabalho concluído sem resultado: erro determinístico', {
+          msg_id: mensagem.msg_id,
+          chave,
+          erro: texto,
+        });
+        return;
+      }
+      contagens.falhas += 1;
+      const resultado = await falharDaIa(cliente, mensagem.msg_id, chave, texto);
+      logger.error('trabalho falhou', {
+        msg_id: mensagem.msg_id,
+        chave,
+        tentativa: resultado.tentativa,
+        acao: resultado.acao,
+        erro: texto,
       });
-
-      if (mensagens.length > 0) continue;
-      if (umaVez) break;
-      await dormir(DESCANSO_MS);
     }
+  };
+
+  try {
+    await rodarEscala({
+      escala,
+      porLeitura: POR_LEITURA,
+      descansoMs: DESCANSO_MS,
+      umaVez,
+      parada: parada.signal,
+      ler: (quantidade) => lerFilaDaIa(cliente, quantidade),
+      tratar,
+      depoisDeLer: async (lidas) => {
+        pulso.somar(lidas, 0);
+        await pulso.bater(contagens.falhas > 0 ? 'degradado' : 'ok', FILAS_DA_IA.trabalhos, {
+          ...contagens,
+          custo_usd: Math.round(contagens.custoUsd * 1e5) / 1e5,
+          modo: umaVez ? 'uma-vez' : 'contínuo',
+          ao_mesmo_tempo: escala.vagas,
+        });
+      },
+      logger,
+    });
 
     logger.info('worker-ai encerrado', {
       ...contagens,
