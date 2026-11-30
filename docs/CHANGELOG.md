@@ -11805,3 +11805,39 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 **Conferido depois:** o worker parou normalmente (código 0) e voltou com "worker-ai pronto" (5 e 2). Às 17h15, a última batida tinha 3 s, havia 367 MB disponíveis e a v3 estava no arquivo no ar. A rodada das 17h20 levou 111 ms, sem erro. **O caminho inteiro em produção, numa transação desfeita**, com uma conversa real posta como quente: a antecipada ficou para as 8h de 01/12, criou uma tarefa, e `ia_retomada_entrada` devolveu `antecipada` e `pode`. O "agora não" não encerrou, o pedido de visita pendente deu `esperando_visita`, e nenhuma mensagem saiu. Nessa conversa, fria de verdade, a das 20 h não tem horário, antes e depois desta parte: o cliente escreveu às 9h56, a IA respondeu às 17h (resposta da decisão), e 20 h depois passa do limite das 23 h. No site, `/login` 200 (`data-empresa="imova"`), `/ia` e `/conversas` pedem login e `/auth/dev` 404. Os 3 arquivos conferidos na Vercel são iguais aos do commit, e não havia erro nos registros. **Falta ver** a primeira antecipada real e a tela de configuração no navegador.
 
 **Para desligar só a antecipada,** na hora: tirar `quente_desde` (cabeçalho da migração). Para voltar o worker para a v26, desligar a antecipada antes: a v26 não conhece a v3.
+
+## 30/11/2026 · O Funil, parte 5: a leitura e o próximo passo são dele, e ele sugere a etapa (Imova)
+
+**Por quê.** Última parte da Etapa 1 do Funil, aprovada pelo dono: "Assume do Corretor a leitura das conversas e a sugestão de próximo passo. Também sugere a mudança de etapa, e a equipe confirma." As respostas da IA não mudam, e nada é mandado ao cliente.
+
+**O que já existia:**
+- **A leitura já devolvia `etapaSugerida`**, e ninguém guardava (a `ficha_da_conversa` não tem a coluna). Nas 91 leituras de clientes veio sempre vazia; nas da equipe, "Visita marcada" 3 vezes. Virou só mais uma fonte, sem chamada nova à IA: 14 dias, confiança de 0,5 ou mais.
+- **Nem toda visita muda a etapa.** Calendly e `reuniao_gravar` mudam; a visita aceita pelo aviso do celular (`tasks.kind = 'visit'`) e a visita realizada, não.
+- **Concluir a conversa fecha as tarefas como feitas** (`concluida_com_conversa`): isso não prova que a visita aconteceu. E há Calendly "agendado" com a reunião cancelada: ele não conta sozinho.
+
+**Como ficou (banco):**
+- **Diário:** `ler_conversa` e `sugerir_passo` são do Funil, também no que já estava anotado. O conselho de **imóvel** usa a mesma fila (`aconselhar_vendas`), mas não é o próximo passo de um cliente: continua do Corretor, como `aconselhar_imovel` (`app.diario_tarefa` agora recebe o `alvo`). O resumo inclui o Funil, e `app.diario_tudo`, a tarefa `sugerir_etapa`.
+- **`public.funil_sugestoes`:** uma sugestão aberta por negócio, só no funil Clientes, com o que a equipe decidiu (para a Avaliadora). Só códigos e datas. `app.funil_etapa_calcular` é a regra; `app.funil_sugerir_etapas` roda no fim de `app.funil_rodar`, em bloco à parte. A ordem: Perdido, Proposta, Visita realizada, Visita marcada, Nutrição (cabeçalho da migração). "Negócio fechado" nunca é sugerido.
+- **Perdido espera 1 hora**, exige tudo lido e nada de interesse depois. O motivo é um caso real de 11/11: 5 minutos depois do "sem interesse", o cliente quis comprar.
+- **A equipe decide.** O que uma pessoa fez vence: só conta o fato depois de ela pôr o negócio na etapa de agora. "Agora não" só volta com fato mais novo. Se o fato deixa de valer, a sugestão sai sozinha.
+- **`public.funil_sugestao_confirmar`** confere tudo de novo e muda a etapa em nome de quem clicou, com o motivo no histórico. Não usa `move_deal` porque, em "Visita marcada", ele criaria um segundo compromisso. O que pede um dado (o motivo da perda, a data da visita só combinada na conversa) sai pela folha de mover de sempre.
+- **Próxima ação:** `app.proxima_acao_calcular` só conta resposta de gente; numa conversa que a IA já respondeu, confirmar a etapa levaria a "Responder a mensagem". Por isso a confirmação escreve o passo da etapa nova, a não ser que o cliente esteja mesmo sem resposta. E, no funil Clientes, ela passou a ver a visita que é tarefa; sem isso, em "Visita marcada" diria "Marcar a visita na agenda" com a visita já marcada.
+
+**Site:** "Etapa sugerida" dentro do bloco do Funil, com "Mudar etapa" e "Agora não" (`funil-etapa.tsx`). A consulta é separada: se falhar, a temperatura continua. Some assim que a etapa muda. A folha de mover aceita um motivo já escrito. O cartão do quadro **não** mudou (decisão de 29/09: limpo).
+
+**Testes:** pgTAP 217, 91/91. De 55 quebras de propósito, 48 fizeram um teste falhar. Das outras 7: 1 mostrou uma falha no teste de "outro funil" (corrigido); 1 parou num teste mal escrito (corrigido); 1 é barrada pelo gatilho da etapa e 1 é a própria falha provocada; 2 não mudam o resultado (a tarefa aberta não tem `completed_at`; o GUC leva o motivo ao histórico); 1 é a troca do diário, conferida no ensaio em produção. Depois das correções, as duas primeiras são pegas. 120, 212, 213, 214, 215 e 216 passam (276). Site 2.527 (6 novos, 1 pulado), workers 947, prompts 608, `schema` 114 (1 pulado), tipos, lint e montagem do site.
+
+**Tela vista no Chrome** (CRM local, cliente fictício, respostas do Funil de exemplo, gravações barradas): confirmar, recusar, fato que deixou de valer, folha para Perdido (não move sem o motivo), etapa já mudada, consulta com erro e celular sem rolagem lateral. Nenhum erro no console.
+
+**Ensaio em produção, desfeito (30/11, ~17h47):** ao publicar nascem **2 sugestões**, as duas para Nutrição (sem escrever desde 28/10 e 02/11; a segunda conversa está concluída). Se ninguém escrever e a temperatura ficar a de hoje, seriam 5 em 7 dias, 14 em 14 e 19 em 28. Nenhum negócio mudou, 46 de 46 próximas ações iguais, e nada novo em mensagens, tarefas, avisos, chamadas e fila. No diário, 195 leituras e 57 passos foram para o Funil, com o total igual. As sugestões levaram 89 ms; a rodada inteira, 201 ms. O caminho inteiro com um cliente real: visita criada, sugestão, confirmação por um admin, "Fazer a visita" na hora certa, sem segundo compromisso, e 2 rodadas da regra sem trocar o passo. Logo depois, o painel da Supabase deu 502 antes de chegar ao banco; às 17h49, a conferência mostrou que nada ficou e que nenhuma rodada falhou.
+
+**Prévia:** https://claude.ai/artifact/2D6RygaL1L9f3vjPU1SNVX (imagens da tela, regras, botões, limites e o diário).
+
+**Visto em produção (partes anteriores):** a primeira leitura nova entrou no Funil às 17h04 (91 no total), e um cliente que chegou às 17h34 foi lido e calculado sozinho (frio, 0,5).
+
+**Limites:**
+- A sugestão só aparece ao abrir a conversa. As de Nutrição são de conversas paradas, então pouca gente as verá.
+- A "Visita realizada" depende de a equipe registrar a visita ou de a leitura dizer que ela aconteceu; o horário passar, sozinho, não basta.
+- **Achado, não corrigido:** às 15h57, a leitura de uma conversa foi bloqueada porque a proteção confundiu "1.700.000, 450" (preço e área no resumo anterior) com telefone. A blindagem interna de 30/11 deixa a leitura de fora de propósito (ela regrava o perfil, e a marca "[número tirado]" poderia ficar nele). Foram 5 bloqueios em 3 conversas; hoje nenhuma tem mensagem sem ler. Enquanto o resumo tiver esse trecho, a leitura dessa conversa continua bloqueada.
+
+**Falta:** publicar (precisa do "pode subir"), nesta ordem: main, banco `20261130233000` e site. O worker não muda. Depois, conferir com a chave pública que a consulta do site às sugestões é aceita (`42501`, e não `PGRST200`).

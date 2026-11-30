@@ -6,12 +6,15 @@ import { createClient } from '@/lib/supabase/client';
 import {
   clienteDaLinha,
   mudancasDasLinhas,
+  sugestaoDaLinha,
   type ClienteNoFunil,
   type MudancaNoFunil,
+  type SugestaoDeEtapa,
 } from './funil-regra';
 
 /**
- * O Funil na conversa (Imova, 30/11/2026), só leitura.
+ * O Funil na conversa (Imova, 30/11/2026). A temperatura é só leitura; a etapa
+ * sugerida, a equipe confirma ou recusa por duas funções do banco.
  *
  * SÓ DA IMOVA: onde o módulo não existe (`EMPRESA.modulos.funilDeInteresse`), a
  * tela não faz consulta nenhuma. Quem calcula é o banco (`app.funil_rodar`, a cada
@@ -68,3 +71,51 @@ export function useFunil(conversaId: string): FunilDaConversa | null {
   });
   return consulta.data ?? null;
 }
+
+// ------------------------------------------------------------- a etapa sugerida
+
+export function chaveDaSugestao(conversaId: string) {
+  return ['conversas', 'funil-etapa', conversaId] as const;
+}
+
+export async function carregarSugestao(conversaId: string): Promise<SugestaoDeEtapa | null> {
+  const { data, error } = await createClient()
+    .from('funil_sugestoes')
+    .select(
+      `id, deal_id, de_etapa, para_etapa, texto,
+       de:stages!funil_sugestoes_de_etapa_fkey(name),
+       para:stages!funil_sugestoes_para_etapa_fkey(name),
+       negocio:deals(stage_id)`,
+    )
+    .eq('conversation_id', conversaId)
+    .eq('situacao', 'aberta')
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return sugestaoDaLinha(data);
+}
+
+/** Consulta à parte: se ela falhar, a temperatura continua na tela. */
+export function useSugestaoDeEtapa(conversaId: string): SugestaoDeEtapa | null {
+  const consulta = useQuery({
+    queryKey: chaveDaSugestao(conversaId),
+    queryFn: () => carregarSugestao(conversaId),
+    enabled: FUNIL_NA_EMPRESA,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: false,
+  });
+  return consulta.data ?? null;
+}
+
+/** A resposta das duas funções. Recusa esperada não é exceção; falha de rede é. */
+export type RespostaDaDecisao = { ok: true } | { ok: false; motivo: string };
+
+async function decidir(funcao: string, id: number): Promise<RespostaDaDecisao> {
+  const { data, error } = await createClient().rpc(funcao, { p_id: id });
+  if (error) throw new Error(error.message);
+  const r = (data ?? {}) as { ok?: unknown; motivo?: unknown };
+  return r.ok === true ? { ok: true } : { ok: false, motivo: String(r.motivo ?? '') };
+}
+
+export const confirmarSugestao = (id: number) => decidir('funil_sugestao_confirmar', id);
+export const recusarSugestao = (id: number) => decidir('funil_sugestao_recusar', id);

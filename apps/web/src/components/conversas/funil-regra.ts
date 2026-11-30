@@ -189,6 +189,43 @@ export function porQueMudou(mudanca: MudancaNoFunil, anterior: MudancaNoFunil | 
   return subiu && estavaParado && !continuaParado ? 'Voltou a escrever' : '';
 }
 
+/**
+ * A etapa que o Funil sugere para o negócio (migração 20261130233000). Quem muda é
+ * a equipe. A frase do motivo vem pronta do banco, que é quem tem as datas.
+ */
+export type SugestaoDeEtapa = {
+  readonly id: number;
+  readonly negocioId: string;
+  readonly deId: number;
+  readonly de: string;
+  readonly paraId: number;
+  readonly para: string;
+  readonly texto: string;
+};
+
+/** O que vai para o histórico do negócio: o mesmo começo que o banco escreve. */
+export function motivoDaMudanca(sugestao: SugestaoDeEtapa): string {
+  return `Sugestão do Funil: ${sugestao.texto}`;
+}
+
+/** O que dizer quando o banco recusa; `null` quando basta abrir a folha de mover. */
+export function avisoDaRecusa(motivo: unknown): string | null {
+  switch (motivo) {
+    case 'precisa_da_folha':
+      return null;
+    case 'sem_permissao':
+      return 'Só a equipe da Imova pode decidir.';
+    case 'ja_decidida':
+      return 'Alguém da equipe já decidiu esta sugestão.';
+    case 'etapa_mudou':
+      return 'A etapa deste cliente já mudou.';
+    case 'nao_vale_mais':
+      return 'Algo mudou, e esta sugestão não vale mais.';
+    default:
+      return 'Não deu para salvar. Tente de novo.';
+  }
+}
+
 // ------------------------------------------------------------- o que vem do banco
 
 function temperaturaDe(valor: unknown): TemperaturaDoFunil | null {
@@ -209,6 +246,32 @@ export function clienteDaLinha(linha: unknown): ClienteNoFunil | null {
   if (temperatura === null || !Number.isFinite(pontos) || typeof l.desde !== 'string') return null;
   if (motivos.includes('nao_e_cliente')) return null;
   return { temperatura, pontos, motivos, desde: l.desde };
+}
+
+/**
+ * Uma linha de `funil_sugestoes`, com os nomes das etapas e a etapa de agora do
+ * negócio. `null` se vier incompleta ou se a etapa já mudou: o banco só encerra a
+ * sugestão no minuto seguinte, e até lá ela não pode continuar na tela.
+ */
+export function sugestaoDaLinha(linha: unknown): SugestaoDeEtapa | null {
+  if (typeof linha !== 'object' || linha === null) return null;
+  const l = linha as Record<string, unknown>;
+  const nome = (valor: unknown): string | null => {
+    const n = typeof valor === 'object' && valor !== null ? (valor as { name?: unknown }).name : null;
+    return typeof n === 'string' && n !== '' ? n : null;
+  };
+  const id = Number(l.id);
+  const deId = Number(l.de_etapa);
+  const paraId = Number(l.para_etapa);
+  const de = nome(l.de);
+  const para = nome(l.para);
+  const negocio = l.negocio as { stage_id?: unknown } | null | undefined;
+  if (![id, deId, paraId].every((n) => Number.isInteger(n) && n > 0)) return null;
+  if (de === null || para === null || typeof l.texto !== 'string' || typeof l.deal_id !== 'string') {
+    return null;
+  }
+  if (Number(negocio?.stage_id) !== deId) return null;
+  return { id, negocioId: l.deal_id, deId, de, paraId, para, texto: l.texto };
 }
 
 /** As linhas de `funil_mudancas`, da mais nova para a mais antiga. */

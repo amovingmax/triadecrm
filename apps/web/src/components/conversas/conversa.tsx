@@ -438,7 +438,17 @@ export function Conversa({
 
       {/* A temperatura do Funil e o motivo (30/11/2026, só na Imova, em teste): ao
           lado do que o CRM já usa, para a equipe comparar. */}
-      {fio ? <FunilDaConversa conversaId={fio.id} /> : null}
+      {fio ? (
+        <FunilDaConversa
+          conversaId={fio.id}
+          ficha={{
+            organizacaoId: item.id,
+            nome: item.nome,
+            podeEscrever: Boolean(eu?.podeEscrever),
+            aoMudar: aoMudarEtapa,
+          }}
+        />
+      ) : null}
 
       {/* O canal de chegada (Imova, 06/11/2026) é da CONVERSA: sem fio, não há. */}
       {fio ? <ComoChegou conversaId={fio.id} podeEscrever={Boolean(eu?.podeEscrever)} /> : null}

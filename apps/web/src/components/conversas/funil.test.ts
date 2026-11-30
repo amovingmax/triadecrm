@@ -3,16 +3,22 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { valoresIniciais } from '@/components/funis/acoes/formulario-mover';
+import type { CartaoQuadro } from '@/components/funis/tipos';
+
 import {
   CODIGOS_COM_TEXTO,
+  avisoDaRecusa,
   clienteDaLinha,
   fraseDoCliente,
   fraseDosMotivos,
+  motivoDaMudanca,
   motivoDoCodigo,
   motivosDoTipo,
   mudancasDasLinhas,
   pontosPorExtenso,
   porQueMudou,
+  sugestaoDaLinha,
   textoDosPontos,
   type ClienteNoFunil,
   type MudancaNoFunil,
@@ -214,5 +220,79 @@ describe('o que vem do banco', () => {
       { ...boa, motivos: [] },
     ]);
     expect(mudancasDasLinhas(undefined)).toEqual([]);
+  });
+});
+
+describe('a etapa sugerida', () => {
+  const migracao = readFileSync(
+    join(process.cwd(), '../../supabase/migrations/20261130233000_o_funil_sugere_a_etapa.sql'),
+    'utf8',
+  );
+  const linha = {
+    id: 7,
+    deal_id: 'd1',
+    de_etapa: 13,
+    para_etapa: 14,
+    texto: 'A visita está na agenda para 02/12, às 10h.',
+    de: { name: 'Respondeu' },
+    para: { name: 'Visita marcada' },
+    negocio: { stage_id: 13 },
+  };
+  const sugestao = {
+    id: 7,
+    negocioId: 'd1',
+    deId: 13,
+    de: 'Respondeu',
+    paraId: 14,
+    para: 'Visita marcada',
+    texto: 'A visita está na agenda para 02/12, às 10h.',
+  };
+
+  it('lê a linha, com os nomes das etapas', () => {
+    expect(sugestaoDaLinha(linha)).toEqual(sugestao);
+  });
+
+  it('some assim que a etapa muda, sem esperar o banco encerrar', () => {
+    expect(sugestaoDaLinha({ ...linha, negocio: { stage_id: 14 } })).toBeNull();
+    expect(sugestaoDaLinha({ ...linha, negocio: null })).toBeNull();
+  });
+
+  it('sem linha ou incompleta, não mostra nada', () => {
+    expect(sugestaoDaLinha(null)).toBeNull();
+    expect(sugestaoDaLinha({ ...linha, para: null })).toBeNull();
+    expect(sugestaoDaLinha({ ...linha, texto: null })).toBeNull();
+    expect(sugestaoDaLinha({ ...linha, id: 'x' })).toBeNull();
+  });
+
+  it('a folha abre com a etapa e o mesmo motivo que o banco escreve no histórico', () => {
+    const motivo = motivoDaMudanca(sugestao);
+    expect(motivo).toBe('Sugestão do Funil: A visita está na agenda para 02/12, às 10h.');
+    expect(migracao).toContain("'Sugestão do Funil: ' || app.funil_sugestao_texto(");
+    const cartao = { next_action: 'Retomar a conversa' } as CartaoQuadro;
+    expect(valoresIniciais(cartao, 14, '2026-12-01T09:00', motivo)).toMatchObject({ etapaDestinoId: '14', motivo });
+    expect(valoresIniciais(cartao, null, '2026-12-01T09:00').motivo).toBe('');
+  });
+
+  it('cada recusa do banco tem o seu aviso, e só a que pede um dado abre a folha', () => {
+    const doBanco = new Set(
+      [...migracao.matchAll(/'ok', false, 'motivo', '([a-z_]+)'/g)].flatMap((m) => (m[1] ? [m[1]] : [])),
+    );
+    expect([...doBanco].sort()).toEqual([
+      'etapa_mudou',
+      'ja_decidida',
+      'nao_existe',
+      'nao_vale_mais',
+      'precisa_da_folha',
+      'sem_permissao',
+    ]);
+    expect([...doBanco].filter((motivo) => avisoDaRecusa(motivo) === null)).toEqual(['precisa_da_folha']);
+    expect(avisoDaRecusa('outra_coisa')).toBe('Não deu para salvar. Tente de novo.');
+  });
+
+  it('todo motivo da tabela tem frase no banco', () => {
+    const lista = /check \(motivo in \(([^)]*)\)\)/.exec(migracao)?.[1] ?? '';
+    const motivos = [...lista.matchAll(/'([a-z_]+)'/g)].flatMap((m) => (m[1] ? [m[1]] : []));
+    expect(motivos).toHaveLength(9);
+    for (const motivo of motivos) expect(migracao).toMatch(new RegExp(`when '${motivo}'\\s+then '`));
   });
 });

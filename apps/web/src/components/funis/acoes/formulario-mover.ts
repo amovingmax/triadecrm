@@ -242,10 +242,11 @@ export function valoresIniciais(
   cartao: CartaoQuadro,
   etapaDestinoId: number | null,
   sugestaoDeData: string,
+  motivo = '',
 ): FormularioMover {
   return {
     etapaDestinoId: etapaDestinoId ? String(etapaDestinoId) : '',
-    motivo: '',
+    motivo,
     atualizarProximaAcao: false,
     proximaAcao: {
       kind: 'follow_up',

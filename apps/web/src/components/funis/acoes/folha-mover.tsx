@@ -103,6 +103,8 @@ export type AlvoDeMovimento = {
   etapaAtualId: number;
   /** Etapa em que o cartão foi solto; `null` quando a pessoa ainda vai escolher. */
   etapaDestinoId: number | null;
+  /** O "Por que está mudando?" já escrito (a sugestão do Funil); a pessoa pode trocar. */
+  motivo?: string;
 };
 
 /** O `move_deal` deu certo: o cartão já vem recalculado. */
@@ -238,8 +240,14 @@ function Formulario({
 
   const schema = useMemo(() => criarSchemaMover(etapas, cartao), [etapas, cartao]);
   const iniciais = useMemo(
-    () => valoresIniciais(cartao, alvo.etapaDestinoId, paraEntradaDataHora(proximoDiaUtilAsNove())),
-    [cartao, alvo.etapaDestinoId],
+    () =>
+      valoresIniciais(
+        cartao,
+        alvo.etapaDestinoId,
+        paraEntradaDataHora(proximoDiaUtilAsNove()),
+        alvo.motivo,
+      ),
+    [cartao, alvo.etapaDestinoId, alvo.motivo],
   );
 
   const form = useForm<FormularioMover, unknown, FormularioMover>({

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 
 import { dataCurta, dataHoraCompleta, quandoNaLista } from './formatos';
 import { FUNIL_NA_EMPRESA, MUDANCAS_NA_TELA, useFunil, type FunilDaConversa } from './funil-dados';
+import { EtapaSugerida, type FichaDaSugestao } from './funil-etapa';
 import {
   fraseDoCliente,
   motivoDoCodigo,
@@ -28,34 +29,53 @@ import {
  * com "em teste" escrito: duas cores diferentes na mesma tela diriam duas verdades.
  *
  * Como a leitura da IA, na mesma coluna: fechado, duas linhas; o resto abre no "Por quê".
+ * A etapa sugerida fica sempre à vista, embaixo: é a única coisa aqui que pede decisão.
  */
 export function FunilDaConversa({
   conversaId,
+  ficha,
   className,
 }: {
   conversaId: string;
+  /** A ficha e quem pode escrever. Sem ficha não há negócio, e nada a sugerir. */
+  ficha?: FichaDaSugestao;
   className?: string;
 }) {
   if (!FUNIL_NA_EMPRESA) return null;
-  return <Carregado conversaId={conversaId} className={className} />;
+  return <Carregado conversaId={conversaId} ficha={ficha} className={className} />;
 }
 
-function Carregado({ conversaId, className }: { conversaId: string; className?: string }) {
+function Carregado({
+  conversaId,
+  ficha,
+  className,
+}: {
+  conversaId: string;
+  ficha?: FichaDaSugestao;
+  className?: string;
+}) {
   const funil = useFunil(conversaId);
   // Conversa da equipe, de parceiro ou sem mensagem do cliente não está no Funil.
   if (funil === null) return null;
   // Uma conversa nova começa fechada.
-  return <PainelDoFunil key={conversaId} funil={funil} className={className} />;
+  return (
+    <PainelDoFunil key={conversaId} funil={funil} className={className}>
+      {ficha ? <EtapaSugerida conversaId={conversaId} ficha={ficha} /> : null}
+    </PainelDoFunil>
+  );
 }
 
 export function PainelDoFunil({
   funil,
   className,
   comecaAberto = false,
+  children,
 }: {
   funil: FunilDaConversa;
   className?: string;
   comecaAberto?: boolean;
+  /** A etapa sugerida. */
+  children?: React.ReactNode;
 }) {
   const [aberto, setAberto] = useState(comecaAberto);
   const detalhe = useId();
@@ -106,6 +126,8 @@ export function PainelDoFunil({
           {fraseDoCliente(cliente)}.
         </p>
       </div>
+
+      {children}
 
       <div id={detalhe} hidden={!aberto}>
         {aberto ? <Detalhe funil={funil} /> : null}
