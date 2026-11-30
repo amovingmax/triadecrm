@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   avisoDoResultado,
+  chaveDoAviso,
   decisoesNaoVistas,
   diferencaDoAnunciado,
   lerDecisao,
@@ -179,5 +180,19 @@ describe('o toque e a notificação', () => {
     expect(linhaDaDecisao({ ...d, tipo: 'pergunta' })).toBe(
       'Paula Freitas perguntou: “Achei caro. O proprietário aceita 4 milhões?”',
     );
+  });
+
+  it('cada lembrete toca de novo, uma vez; sem o campo (banco antigo), nada muda', () => {
+    const d = lerDecisao(DO_BANCO);
+    const lembrada = lerDecisao({ ...DO_BANCO, lembrete: 2 });
+    if (d === null || lembrada === null) throw new Error('decisão do teste não leu');
+    expect(d.lembrete).toBe(0);
+    expect(chaveDoAviso(d)).toBe('d1');
+    expect(chaveDoAviso(lembrada)).toBe('d1:2');
+    // Já viu o aviso e o primeiro lembrete: o segundo toca.
+    expect(decisoesNaoVistas([lembrada], new Set(['d1', 'd1:1']))).toEqual([lembrada]);
+    expect(decisoesNaoVistas([lembrada], new Set(['d1', 'd1:1', 'd1:2']))).toEqual([]);
+    // A equipe respondeu na conversa: o lembrete volta a zero, e não toca de novo.
+    expect(decisoesNaoVistas([d], new Set(['d1', 'd1:1', 'd1:2']))).toEqual([]);
   });
 });

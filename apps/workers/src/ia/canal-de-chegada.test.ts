@@ -309,6 +309,24 @@ describe('identificar_canal: o caminho inteiro', () => {
   });
 });
 
+describe('identificar_canal: número que parece telefone não para a leitura (30/11/2026)', () => {
+  it('o caso de 12/11 ("R$3000-3600", colado no cifrão): o trecho sai da leitura, e o canal é gravado', async () => {
+    const entrada = entradaNoBanco();
+    const mensagens = (entrada.mensagens as Record<string, unknown>[]).map((m) =>
+      m.id === M1 ? { ...m, texto: 'Procuro algo de R$3000-3600' } : m,
+    );
+    const { banco, contexto, gravacoes, pedidos } = montar({ entrada: { ...entrada, mensagens } });
+
+    expect(await tratarTrabalho(contexto, PAYLOAD)).toMatchObject({ feito: true });
+
+    expect(gravacoes).toHaveLength(1);
+    expect(JSON.stringify(pedidos[0])).not.toContain('3000-3600');
+    expect(JSON.stringify(pedidos[0])).toContain('Procuro algo de R$[número tirado]');
+    expect((banco.tabelas.ai_runs?.[0] as { status?: string }).status).not.toBe('bloqueado');
+    expect(banco.tabelas.tasks).toHaveLength(0);
+  });
+});
+
 describe('identificar_canal: quando não há o que ler', () => {
   it('o banco manda pular: conclui sem baixar, sem chamar o modelo e sem gravar', async () => {
     const { banco, contexto, duble, gravacoes } = montar({

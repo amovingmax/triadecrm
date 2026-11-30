@@ -55,6 +55,7 @@ import {
 
 import { ErroDaEsteira } from '../fila/esteira';
 import { buscarContatoDaFicha, buscarConversa } from './banco';
+import { CONTATO_TIRADO, NUMERO_TIRADO, blindarEntrada } from './blindagem';
 import { ErroDoModelo } from './cliente';
 import { ErroDeterministico } from './erros';
 import { type ContextoDaIa, executar, leadIdCurto } from './execucao';
@@ -462,9 +463,11 @@ export function semDadoPessoal(
     }
     return NO_LUGAR_DO_DADO[tipo] ?? 'o cliente';
   });
+  // A blindagem (30/11/2026) pode ter tirado um número da leitura, e o modelo repete a marca.
+  const semMarca = trocado.replaceAll(NUMERO_TIRADO, 'o número').replaceAll(CONTATO_TIRADO, 'o contato');
   // O schema encurta o texto ainda com os marcadores, e o corte pode cair no meio de um
   // ("… ligar para [[NOME_…"): o pedaço sai, e fica só o "…".
-  const semPedaco = trocado.replace(/\s*\[\[[A-Z_\d]*\]?…?$/u, '…');
+  const semPedaco = semMarca.replace(/\s*\[\[[A-Z_\d]*\]?…?$/u, '…');
   // "[[NOME_1]] pediu visita" vira "O cliente pediu visita", com a maiúscula do começo.
   return /^\[\[[A-Z]+_\d+\]\]/.test(texto)
     ? semPedaco.charAt(0).toUpperCase() + semPedaco.slice(1)
@@ -586,22 +589,31 @@ async function aconselharSobreOCliente(
   // ficha e os compromissos o citam.
   const ficha = await buscarContatoDaFicha(contexto.cliente, organizationId, contactId, telefone);
 
+  const contato = {
+    leadId,
+    nome: ficha.nome,
+    empresa: ficha.empresa,
+    telefones: ficha.telefones,
+    emails: ficha.emails,
+    instagram: ficha.instagram,
+  };
+  const blindada = blindarEntrada(conselheiroDoLeadV1, entrada, contato);
+  if (blindada.tipos.length > 0) {
+    // Só o tipo: o trecho pode ser dado pessoal.
+    contexto.logger.warn('conselheiro: a entrada parecia ter dado pessoal', {
+      conversation_id: conversationId,
+      tipos: blindada.tipos,
+      tirado: blindada.entrada !== entrada,
+    });
+  }
+
   let executada;
   try {
-    executada = await executar(
-      contexto,
-      conselheiroDoLeadV1,
-      entrada,
-      {
-        leadId,
-        nome: ficha.nome,
-        empresa: ficha.empresa,
-        telefones: ficha.telefones,
-        emails: ficha.emails,
-        instagram: ficha.instagram,
-      },
-      { organizationId, contactId, conversationId },
-    );
+    executada = await executar(contexto, conselheiroDoLeadV1, blindada.entrada, contato, {
+      organizationId,
+      contactId,
+      conversationId,
+    });
   } catch (erro) {
     throw recusaDoModelo(erro);
   }
@@ -689,17 +701,21 @@ async function aconselharSobreOImovel(
   // O trabalho é de imóvel com cliente interessado: sem nenhum, não há o que sustentar.
   if (entrada.leads.length === 0) return { feito: false, motivo: 'sem_leads' };
 
+  // O conselho do imóvel não é de uma pessoa: não há nome nem telefone conhecidos. A
+  // pseudonimização ainda troca o telefone que a descrição do anúncio trouxer.
+  const contato = { leadId: 'imovel', nome: null, empresa: null };
+  const blindada = blindarEntrada(conselheiroDoImovelV1, entrada, contato);
+  if (blindada.tipos.length > 0) {
+    contexto.logger.warn('conselheiro: a entrada parecia ter dado pessoal', {
+      codigo,
+      tipos: blindada.tipos,
+      tirado: blindada.entrada !== entrada,
+    });
+  }
+
   let executada;
   try {
-    executada = await executar(
-      contexto,
-      conselheiroDoImovelV1,
-      entrada,
-      // O conselho do imóvel não é de uma pessoa: não há nome nem telefone conhecidos. A
-      // pseudonimização ainda troca o telefone que a descrição do anúncio trouxer.
-      { leadId: 'imovel', nome: null, empresa: null },
-      {},
-    );
+    executada = await executar(contexto, conselheiroDoImovelV1, blindada.entrada, contato, {});
   } catch (erro) {
     throw recusaDoModelo(erro);
   }

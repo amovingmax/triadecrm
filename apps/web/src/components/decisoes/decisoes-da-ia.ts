@@ -53,6 +53,8 @@ export interface DecisaoDaIa {
   readonly consultandoPor: string | null;
   readonly consultandoEm: string | null;
   readonly criadoEm: string;
+  /** Quantos lembretes já valem (30/11/2026); 0 = só o primeiro aviso. */
+  readonly lembrete: number;
 }
 
 export const CHAVE_DAS_DECISOES = ['ia-decisoes'] as const;
@@ -113,6 +115,7 @@ export function lerDecisao(valor: unknown): DecisaoDaIa | null {
     consultandoPor: texto(v.consultando_por),
     consultandoEm: texto(v.consultando_em),
     criadoEm,
+    lembrete: inteiro(v.lembrete) ?? 0,
   };
 }
 
@@ -296,12 +299,20 @@ export function avisoDoResultado(escolha: Escolha, r: ResultadoDaDecisao): Aviso
   return { titulo: quem, descricao: 'A conversa continua com a IA.', tom: 'sucesso' };
 }
 
-/** As decisões que esta pessoa ainda não viu (para tocar só no que é novo). */
+/**
+ * O que esta pessoa já viu: a decisão e, depois, cada lembrete dela (30/11/2026). O
+ * primeiro aviso continua sendo o id puro, para não tocar de novo o que já foi visto.
+ */
+export function chaveDoAviso(d: Pick<DecisaoDaIa, 'id' | 'lembrete'>): string {
+  return d.lembrete > 0 ? `${d.id}:${d.lembrete}` : d.id;
+}
+
+/** As decisões (e os lembretes) que esta pessoa ainda não viu, para tocar só no que é novo. */
 export function decisoesNaoVistas(
   decisoes: readonly DecisaoDaIa[],
   vistas: ReadonlySet<string>,
 ): DecisaoDaIa[] {
-  return decisoes.filter((d) => !vistas.has(d.id));
+  return decisoes.filter((d) => !vistas.has(chaveDoAviso(d)));
 }
 
 /** A linha da notificação do sistema. */

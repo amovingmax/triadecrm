@@ -593,6 +593,44 @@ describe('o conselheiro: o que não vira chamada paga', () => {
   });
 });
 
+describe('o conselheiro: número que parece telefone não para a leitura (30/11/2026)', () => {
+  const FICHA = {
+    resumo: 'Gostou da casa de R$ 1.700.000, 450 m², na Av. Estrela do Mar.',
+    intencao: 'PEDIU_VISITA',
+    score: 74,
+    motivo: 'Perguntou do preço.',
+    objecoes: [],
+    perfil: {},
+    proxima_acao: null,
+  };
+
+  it('o caso de 28/11 ("1.700.000, 450" na ficha): o trecho sai da leitura, e o conselho é gravado', async () => {
+    const { banco, contexto, gravacoes, pedidos } = montar({
+      entradaLead: entradaDoLead({ ficha: FICHA }),
+    });
+    const r = await tratarTrabalho(contexto, DO_LEAD);
+    expect(r).toMatchObject({ feito: true });
+    expect(gravacoes).toHaveLength(1);
+    const enviado = JSON.stringify(pedidos[0]);
+    expect(enviado).not.toContain('1.700.000, 450');
+    expect(enviado).toContain('[número tirado]');
+    // O resto da leitura continua igual: a carteira e o telefone já trocado.
+    expect(enviado).toContain('TE0002_IMOVA');
+    expect(enviado).not.toContain('98877-6655');
+    expect(banco.tabelas.ai_runs).toHaveLength(1);
+    expect((banco.tabelas.ai_runs?.[0] as { status?: string }).status).not.toBe('bloqueado');
+    expect(banco.tabelas.tasks).toHaveLength(0);
+  });
+
+  it('o log diz só o tipo, nunca o trecho', async () => {
+    const { contexto, linhas } = montar({ entradaLead: entradaDoLead({ ficha: FICHA }) });
+    await tratarTrabalho(contexto, DO_LEAD);
+    const aviso = linhas.find((l) => l.msg.includes('parecia ter dado pessoal'));
+    expect(aviso?.campos).toMatchObject({ tipos: ['TELEFONE'], tirado: true });
+    expect(JSON.stringify(linhas)).not.toContain('1.700.000, 450');
+  });
+});
+
 describe('o conselheiro: os erros do modelo e da gravação', () => {
   it('saída fora do schema não é gravada, e o ai_run guarda o erro', async () => {
     const { banco, contexto, gravacoes } = montar({
@@ -793,6 +831,12 @@ describe('semDadoPessoal', () => {
     expect(semDadoPessoal('Ligar para [[NOME_7]].', mapa, true)).toBe('Ligar para o cliente.');
     expect(semDadoPessoal('[[NOME_1]], mande as fotos.', mapa, true)).toBe(
       'Janio, mande as fotos.',
+    );
+  });
+
+  it('a marca da blindagem, se o modelo a repetir, vira palavra', () => {
+    expect(semDadoPessoal('Paga até [número tirado]; mandar para [contato tirado].', mapa, true)).toBe(
+      'Paga até o número; mandar para o contato.',
     );
   });
 

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { varrerMontagem } from '@komune/prompts';
+import { conselheiroDoImovelV1, varrerMontagem } from '@komune/prompts';
 
 import {
   CONTATO_TIRADO,
   NUMERO_TIRADO,
   blindarBase,
+  blindarEntrada,
   blindarTexto,
+  problemasDaChamada,
   mapearTextos,
   notasCortadas,
   semNumerosLongos,
@@ -71,6 +73,51 @@ describe('mapearTextos e blindarBase', () => {
     expect(mapearTextos({ uuid: '12345678-1234-4123-8123-123456789012' }, () => 'x')).toEqual({
       uuid: '12345678-1234-4123-8123-123456789012',
     });
+  });
+});
+
+describe('blindarEntrada: a leitura interna (30/11/2026)', () => {
+  const CONTATO = { leadId: 'imovel', nome: null, empresa: null };
+  const entrada = (situacao: string, outra: string | null = null) =>
+    ({
+      agora: '2026-11-30 06:40',
+      imovel: {
+        codigo: 'CA0001', titulo: 'Casa', tipo: 'casa', negocio: 'venda', bairro: 'Ponta Negra',
+        quartos: 3, area: 450, precoVenda: 1_700_000, precoAluguel: null, condominio: null,
+        iptu: null, diasNoAr: 10, descricao: null,
+      },
+      numeros: {
+        visualizacoes: null, contatos: null, interessados: 1, muito: 0, visitas: 0, propostas: 0,
+      },
+      leads: [
+        {
+          nivel: 'interessado', situacao, perguntas: outra === null ? [] : [outra],
+          objecoes: [], valorMax: 1_700_000, pagamento: null,
+        },
+      ],
+      perguntasTop: [],
+      objecoesTop: [],
+    }) as Parameters<typeof blindarEntrada<Parameters<typeof conselheiroDoImovelV1.montarMensagem>[0], unknown>>[1];
+
+  it('sem nada a tirar, devolve a mesma entrada', () => {
+    const e = entrada('quer visitar no sábado');
+    expect(blindarEntrada(conselheiroDoImovelV1, e, CONTATO)).toEqual({ entrada: e, tipos: [] });
+  });
+
+  it('tira só o trecho acusado: depois a chamada passa, e os valores e a data ficam', () => {
+    const e = entrada('gostou da casa de 1.700.000, 450 m²');
+    expect(problemasDaChamada(conselheiroDoImovelV1, e, CONTATO).length).toBeGreaterThan(0);
+    const r = blindarEntrada(conselheiroDoImovelV1, e, CONTATO);
+    expect(r.tipos).toEqual(['TELEFONE']);
+    expect(r.entrada.leads[0]?.situacao).toBe(`gostou da casa de ${NUMERO_TIRADO} m²`);
+    expect(r.entrada.agora).toBe('2026-11-30 06:40');
+    expect(r.entrada.imovel).toEqual(e.imovel);
+    expect(problemasDaChamada(conselheiroDoImovelV1, r.entrada, CONTATO)).toEqual([]);
+  });
+
+  it('entrada fora do contrato volta como veio: quem recusa é a execução', () => {
+    const torta = { agora: 'ontem' } as unknown as ReturnType<typeof entrada>;
+    expect(blindarEntrada(conselheiroDoImovelV1, torta, CONTATO).entrada).toBe(torta);
   });
 });
 

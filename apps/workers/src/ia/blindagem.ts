@@ -243,6 +243,43 @@ export function blindarChamada<B, E extends EntradaComMensagens, Saida>(opcoes: 
   return { base, entrada, tentativas: 3, aindaAcusa: true, tipos: [...tipos] };
 }
 
+/**
+ * A mesma proteção para uma leitura INTERNA (30/11/2026): em 28/11 o conselheiro foi
+ * bloqueado porque a ficha do cliente dizia "1.700.000, 450" (preço e área). Duas
+ * tentativas: o trecho acusado e, se ainda acusar, todo trecho sem letra com 10 algarismos
+ * ou mais. Se não bastar (ou se o texto trocado deixar de caber na entrada), devolve a
+ * entrada original, e `executar` bloqueia como sempre.
+ *
+ * NÃO use onde a saída vai ao cliente ou substitui um dado guardado: o modelo pode repetir
+ * "[número tirado]". É o caso da resposta escrita pelo admin (`resposta-da-decisao`), da
+ * retomada, da nota sugerida e da leitura do cliente, que troca o perfil inteiro.
+ */
+export function blindarEntrada<Entrada, Saida>(
+  prompt: PromptVersionado<Entrada, Saida>,
+  entrada: Entrada,
+  contato: ContextoDoContato,
+): { entrada: Entrada; tipos: readonly string[] } {
+  let atual = entrada;
+  const tipos = new Set<string>();
+  for (let tentativa = 0; tentativa <= 2; tentativa += 1) {
+    let problemas: readonly ProblemaDePii[];
+    try {
+      problemas = problemasDaChamada(prompt, atual, contato);
+    } catch {
+      // Não é dado pessoal (a entrada saiu do contrato): quem trata é `executar`.
+      return { entrada, tipos: [...tipos] };
+    }
+    if (problemas.length === 0) return { entrada: atual, tipos: [...tipos] };
+    for (const p of problemas) tipos.add(p.tipo);
+    if (tentativa === 0) {
+      for (const p of problemas) atual = mapearTextos(atual, (t) => trocar(t, p.trecho, marcaDo(p.tipo)));
+    } else if (tentativa === 1) {
+      atual = mapearTextos(atual, (t) => semNumerosLongos(t, 10));
+    }
+  }
+  return { entrada, tipos: [...tipos] };
+}
+
 /** Uma tarefa por nota por dia, por processo do worker. */
 const avisadas = new Map<number, string>();
 

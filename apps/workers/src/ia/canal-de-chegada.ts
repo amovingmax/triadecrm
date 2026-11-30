@@ -38,6 +38,7 @@ import {
   type MensagemDoCanalNoBanco,
   type ResultadoDoCanalParaOBanco,
 } from './banco';
+import { blindarEntrada } from './blindagem';
 import { RecusaDoModeloError } from './cliente';
 import { executar, leadIdCurto, type ContextoDaIa } from './execucao';
 
@@ -327,21 +328,25 @@ export async function identificarCanal(
     conversationId,
   };
 
+  // O nome do perfil do WhatsApp é o que a pessoa costuma escrever: sai trocado
+  // por [[NOME_1]] na ida. O telefone dela, quando o banco o manda, sai pela
+  // passada do telefone conhecido; o desconhecido é pego pelas passadas genéricas e,
+  // se sobrar, pela auditoria. Desde 30/11/2026 o trecho acusado sai da leitura
+  // ("R$3000-3600" parou duas em 12/11); se não bastar, a chamada não sai, como sempre.
+  const contato = {
+    leadId: entradaDoPrompt.leadId,
+    nome: entrada.peerNome,
+    telefones: entrada.peerTelefone === null ? [] : [entrada.peerTelefone],
+  };
+  const entradaSegura = blindarEntrada(canalDeChegadaV1, entradaDoPrompt, contato).entrada;
+
   let executada;
   try {
     executada = await executar(
       contexto,
       canalDeChegadaV1,
-      entradaDoPrompt,
-      // O nome do perfil do WhatsApp é o que a pessoa costuma escrever: sai trocado
-      // por [[NOME_1]] na ida. O telefone dela, quando o banco o manda, sai pela
-      // passada do telefone conhecido; o desconhecido é pego pelas passadas genéricas e,
-      // se sobrar, pela auditoria — e aí a chamada não sai.
-      {
-        leadId: entradaDoPrompt.leadId,
-        nome: entrada.peerNome,
-        telefones: entrada.peerTelefone === null ? [] : [entrada.peerTelefone],
-      },
+      entradaSegura,
+      contato,
       vinculos,
       { imagens: fotos.map((f) => ({ mime: f.mime, base64: f.base64, rotulo: f.rotulo })) },
     );

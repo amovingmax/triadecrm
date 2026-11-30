@@ -27,6 +27,7 @@ import {
   type DecisaoDaIa,
   type Escolha,
   avisoDoResultado,
+  chaveDoAviso,
   decidir,
   decisoesNaoVistas,
   diferencaDoAnunciado,
@@ -44,8 +45,8 @@ import {
  *
  * Em qualquer tela, a cada 30 segundos (e ao voltar para a aba), lê as decisões que a IA
  * pediu. Enquanto houver uma, o cartão fica no canto de baixo, acima do aviso de visita (dá
- * para recolher; uma decisão nova abre de novo). Decisão nova: o toque e, com o CRM fora de
- * vista, a notificação do sistema. Cada botão abre, dentro do cartão, a mensagem exata que
+ * para recolher; uma decisão nova, ou um lembrete da que ninguém respondeu, abre de novo).
+ * Decisão nova ou lembrete: o toque e, com o CRM fora de vista, a notificação do sistema. Cada botão abre, dentro do cartão, a mensagem exata que
  * o cliente vai receber, e só sai com a confirmação.
  */
 
@@ -128,11 +129,12 @@ export function VigiaDeDecisoes({ usuarioId, ligado }: { usuarioId: string; liga
   });
   const lista = ligado ? (decisoes.data ?? []) : [];
 
-  // O toque e a notificação do sistema, só para decisão que esta pessoa ainda não viu.
+  // O toque e a notificação do sistema, para a decisão que esta pessoa ainda não viu e, desde
+  // 30/11/2026, para cada lembrete da que ninguém respondeu (o cartão recolhido abre de novo).
   useEffect(() => {
     if (!ligado || decisoes.data === undefined) return;
     const vistas = lerVistas(usuarioId) ?? vistasNaMemoria.current;
-    const ids = decisoes.data.map((d) => d.id);
+    const ids = decisoes.data.map(chaveDoAviso);
     if (vistas === null) {
       // Primeira vez neste navegador: o que já estava lá o cartão mostra, sem tocar.
       vistasNaMemoria.current = new Set(ids);
@@ -147,7 +149,7 @@ export function VigiaDeDecisoes({ usuarioId, ligado }: { usuarioId: string; liga
     setRecolhido(false);
     if (estaSilenciado(usuarioId)) return;
 
-    const marca = `decisao:${novas.map((d) => d.id).join(',')}`;
+    const marca = `decisao:${novas.map(chaveDoAviso).join(',')}`;
     const comSom = somEstaLigado(usuarioId);
     const somResolvido =
       comSom && somDestravado() && (outraAbaJaTocou(usuarioId, marca) || tocarSom());
@@ -155,7 +157,9 @@ export function VigiaDeDecisoes({ usuarioId, ligado }: { usuarioId: string; liga
       const primeira = novas[0];
       if (primeira === undefined) return;
       void mostrarAviso({
-        titulo: `${EMPRESA.nomeNoAviso}: a IA precisa da sua decisão`,
+        titulo: novas.some((d) => d.lembrete > 0)
+          ? `${EMPRESA.nomeNoAviso}: um cliente ainda espera a sua decisão`
+          : `${EMPRESA.nomeNoAviso}: a IA precisa da sua decisão`,
         corpo:
           novas.length === 1
             ? linhaDaDecisao(primeira)
