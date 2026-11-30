@@ -35,6 +35,12 @@ describe('a retomada na tela (Imova, 11/11/2026)', () => {
     expect(rotuloDoMotivo('sem_leitura_da_ia: a_ia_nao_leu_a_tempo')).toBe(
       'a IA não leu a conversa antes do modelo',
     );
+    expect(rotuloDoMotivo('esperando_visita')).toBe(
+      'o cliente espera a resposta do pedido de visita',
+    );
+    expect(rotuloDoMotivo('deixou_de_ser_quente')).toBe(
+      'esfriou no Funil antes de a mensagem sair',
+    );
     expect(rotuloDoMotivo(null)).toBe('sem motivo registrado');
   });
 

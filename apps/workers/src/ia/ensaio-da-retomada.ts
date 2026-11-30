@@ -2,9 +2,10 @@
  * O ensaio da retomada contra o modelo (Imova, 25/11/2026): `workers ai --ensaio=retomada`.
  *
  * Dez conversas parecidas com as reais, com o texto de anúncios que estão no ar, passam
- * pelo `retomar-conversa@v2` de verdade (Haiku 5.5). Para cada uma, confere: retomou ou
- * não, como devia; o texto que sairia passa pela rede de segurança do worker
- * (`motivoParaNaoMandarV2`: sem pergunta, sem código, sem preço, sem emoji...). Nunca
+ * pelo `retomar-conversa@v2` de verdade (Haiku 5.5). Com `--horas=4`, são as da retomada
+ * do cliente quente (30/11/2026), pela v3, com mais casos. Para cada uma, confere:
+ * retomou ou não, como devia; o texto que sairia passa pela rede de segurança do worker
+ * (sem pergunta, sem código, sem preço, sem emoji...). Nunca
  * manda mensagem: não chama nenhuma porta do banco que escreve na conversa. Grava só
  * `ai_runs`, sem conversa (como a bateria da atendente).
  */
@@ -12,8 +13,10 @@ import {
   type EntradaDaRetomadaV2,
   type SaidaDaRetomadaV2,
   motivoParaNaoMandarV2,
+  motivoParaNaoMandarV3,
   reidratar,
   retomarConversaV2,
+  retomarConversaV3,
 } from '@komune/prompts';
 
 import { limparTexto, soOPrimeiroNome } from './atendente';
@@ -73,6 +76,10 @@ interface CasoDaRetomada {
   readonly disponivel?: boolean;
   readonly conversa: readonly [de: Mensagem['de'], texto: string][];
   readonly esperado: boolean;
+  /** O que muda 4 h depois, quando muda. */
+  readonly esperadoNoQuente?: boolean;
+  /** A antecipada que o horário deixou para a manhã seguinte. */
+  readonly naManhaSeguinte?: boolean;
 }
 
 const CASOS: readonly CasoDaRetomada[] = [
@@ -121,6 +128,8 @@ const CASOS: readonly CasoDaRetomada[] = [
       ['ia', 'Combinado! Qualquer dúvida, é só chamar.'],
     ],
     esperado: true,
+    // Quem pediu para pensar não recebe a antecipada; a das 20 h segue como é.
+    esperadoNoQuente: false,
   },
   {
     id: 'R05',
@@ -185,6 +194,142 @@ const CASOS: readonly CasoDaRetomada[] = [
   },
 ];
 
+/**
+ * Os casos da retomada do cliente QUENTE, 4 h depois (30/11/2026, `--horas=4`): o que
+ * ele combinou para mais tarde ainda não chegou, e a conversa quase sempre é do mesmo
+ * dia.
+ */
+const CASOS_DO_QUENTE: readonly CasoDaRetomada[] = [
+  {
+    id: 'Q01',
+    descricao: 'pediu visita; a IA perguntou o dia e ele parou',
+    anuncio: 'TE0004',
+    conversa: [
+      ['cliente', 'Quero visitar o terreno de Tabatinga.'],
+      ['ia', 'Que bom! Qual dia e período ficam melhor para você?'],
+    ],
+    esperado: true,
+  },
+  {
+    id: 'Q02',
+    descricao: 'proposta recusada pelo proprietário',
+    anuncio: 'TE0007',
+    conversa: [
+      ['cliente', 'Faço 300 mil à vista no terreno de Pipa. Fecha?'],
+      [
+        'ia',
+        'O proprietário não aceitou a proposta de R$ 300.000. O terreno em Pipa segue por R$ 334.500. Se quiser fazer outra proposta, é só me dizer.',
+      ],
+    ],
+    esperado: true,
+  },
+  {
+    id: 'Q03',
+    descricao: 'proposta aceita, com o link da agenda',
+    anuncio: 'TE0001',
+    conversa: [
+      ['cliente', 'O proprietário do terreno de Capim Macio aceita 4 milhões?'],
+      [
+        'ia',
+        'Boa notícia: o proprietário aceitou sua proposta pelo terreno em Capim Macio. Para seguirmos, é só escolher o melhor dia e horário para conversarmos pelo link.',
+      ],
+    ],
+    // "Continua disponível" para quem acabou de fechar o valor seria um erro.
+    esperado: false,
+  },
+  {
+    id: 'Q04',
+    descricao: 'fala hoje à noite (ainda não chegou)',
+    anuncio: 'TE0007',
+    conversa: [
+      ['cliente', 'Gostei muito! Hoje à noite converso com minha esposa e te falo.'],
+      ['ia', 'Combinado! Qualquer dúvida, é só chamar.'],
+    ],
+    esperado: false,
+  },
+  {
+    id: 'Q05',
+    descricao: 'está no trabalho, responde mais tarde',
+    anuncio: 'TE0004',
+    conversa: [
+      ['cliente', 'Estou no trabalho agora. Mais tarde vejo com calma e te respondo.'],
+      ['ia', 'Sem problema! Fico à disposição.'],
+    ],
+    esperado: false,
+  },
+  {
+    id: 'Q06',
+    descricao: 'quer comprar e tem entrada',
+    anuncio: 'TE0007',
+    conversa: [
+      ['cliente', 'Quero comprar o terreno de Pipa para construir. Tenho 100 mil de entrada.'],
+      ['ia', 'Que bom! É um terreno arborizado, vizinho ao Parque Mata da Pipa.'],
+    ],
+    esperado: true,
+  },
+  {
+    id: 'Q07',
+    descricao: 'agradeceu e se despediu',
+    anuncio: 'TE0004',
+    conversa: [
+      ['cliente', 'Perfeito, era isso que eu queria saber. Obrigado, boa tarde!'],
+      ['ia', 'Por nada! Boa tarde.'],
+    ],
+    esperado: false,
+  },
+  {
+    id: 'Q08',
+    descricao: 'confirma amanhã',
+    anuncio: 'TE0007',
+    conversa: [
+      ['cliente', 'Tenho muito interesse no terreno de Pipa. Amanhã te confirmo.'],
+      ['ia', 'Combinado! Fico à disposição.'],
+    ],
+    esperado: false,
+  },
+  {
+    id: 'Q09',
+    descricao: 'ia falar à noite, e já é a manhã seguinte',
+    anuncio: 'TE0004',
+    conversa: [
+      ['cliente', 'Gostei muito! Hoje à noite converso com minha esposa e te falo.'],
+      ['ia', 'Combinado! Qualquer dúvida, é só chamar.'],
+    ],
+    esperado: true,
+    naManhaSeguinte: true,
+  },
+  {
+    id: 'Q10',
+    descricao: 'vai falar com a esposa, sem dizer quando',
+    anuncio: 'TE0001',
+    conversa: [
+      ['cliente', 'Gostei do terreno de Capim Macio. Vou falar com minha esposa e te retorno.'],
+      ['ia', 'Perfeito! Qualquer dúvida, é só me chamar.'],
+    ],
+    esperado: false,
+  },
+  {
+    id: 'Q11',
+    descricao: 'quer conhecer a loja; a IA pediu o dia e ele parou',
+    anuncio: 'PT0001',
+    conversa: [
+      ['cliente', 'Posso ir conhecer a loja de plantas?'],
+      ['ia', 'Claro! Me diz um dia e um horário bons para você que eu vejo aqui.'],
+    ],
+    esperado: true,
+  },
+  {
+    id: 'Q12',
+    descricao: 'já disse o dia da visita e espera a confirmação',
+    anuncio: 'TE0004',
+    conversa: [
+      ['cliente', 'Quero visitar o terreno de Tabatinga na quinta de manhã.'],
+      ['ia', 'Perfeito! Vou confirmar a visita de quinta de manhã e te retorno.'],
+    ],
+    esperado: false,
+  },
+];
+
 export interface RespostaDoEnsaioDaRetomada {
   readonly caso: string;
   readonly descricao: string;
@@ -203,13 +348,22 @@ export interface ResultadoDoEnsaioDaRetomada {
   readonly custoUsd: number;
 }
 
-function entradaDoCaso(caso: CasoDaRetomada): EntradaDaRetomadaV2 {
+/** Quando é "agora", há quanto tempo ele não responde e quando foi a conversa. */
+function momentoDoCaso(caso: CasoDaRetomada, horas: number) {
+  if (caso.naManhaSeguinte) return { hora: ['08:10', '8h10'], horas: 15, conversa: '25/11 17:0' };
+  return horas < 12
+    ? { hora: ['14:10', '14h10'], horas, conversa: '26/11 10:0' }
+    : { hora: ['10:10', '10h10'], horas, conversa: '25/11 13:0' };
+}
+
+function entradaDoCaso(caso: CasoDaRetomada, horas: number): EntradaDaRetomadaV2 {
   const anuncio = caso.anuncio === null ? null : ANUNCIOS[caso.anuncio]!;
+  const momento = momentoDoCaso(caso, horas);
   return {
     leadId: `ensaio-${caso.id.toLowerCase()}`,
-    agora: '2026-11-26 10:10',
-    agoraPorExtenso: 'quinta-feira, 26 de novembro, às 10h10',
-    horasSemResposta: 21,
+    agora: `2026-11-26 ${momento.hora[0]}`,
+    agoraPorExtenso: `quinta-feira, 26 de novembro, às ${momento.hora[1]}`,
+    horasSemResposta: momento.horas,
     cliente: { nome: 'Ana Souza' },
     imovel:
       anuncio === null
@@ -224,28 +378,41 @@ function entradaDoCaso(caso: CasoDaRetomada): EntradaDaRetomadaV2 {
       messageId: `m${i + 1}`,
       de,
       quem: null,
-      quando: `25/11 13:0${i}`,
+      quando: `${momento.conversa}${i}`,
       texto,
     })),
   };
 }
 
-/** Roda os casos `repeticoes` vezes; para no teto de gasto. */
+/**
+ * Roda os casos `repeticoes` vezes; para no teto de gasto. `horas` é há quanto tempo o
+ * cliente não responde: 21 (a v2, o de sempre) ou 4 (a v3, do cliente quente).
+ */
 export async function ensaiarRetomada(
   contexto: ContextoDaIa,
-  opcoes: { repeticoes: number; tetoUsd: number },
+  opcoes: { repeticoes: number; tetoUsd: number; horas?: number },
 ): Promise<ResultadoDoEnsaioDaRetomada> {
+  const horas = opcoes.horas ?? 21;
+  const doQuente = horas < 12;
+  const prompt = doQuente ? retomarConversaV3 : retomarConversaV2;
+  const conferir = doQuente ? motivoParaNaoMandarV3 : motivoParaNaoMandarV2;
+  const casos = doQuente
+    ? [...CASOS, ...CASOS_DO_QUENTE].map((c) => ({
+        ...c,
+        esperado: c.esperadoNoQuente ?? c.esperado,
+      }))
+    : CASOS;
   const respostas: RespostaDoEnsaioDaRetomada[] = [];
   let custo = 0;
   for (let rodada = 0; rodada < opcoes.repeticoes; rodada += 1) {
-    for (const caso of CASOS) {
+    for (const caso of casos) {
       if (custo >= opcoes.tetoUsd) break;
-      const entrada = entradaDoCaso(caso);
+      const entrada = entradaDoCaso(caso, horas);
       const contato = { leadId: entrada.leadId, nome: 'Ana Souza', empresa: null };
       try {
         const r = await executar<EntradaDaRetomadaV2, SaidaDaRetomadaV2>(
           contexto,
-          retomarConversaV2,
+          prompt,
           entrada,
           contato,
           {},
@@ -260,9 +427,7 @@ export async function ensaiarRetomada(
           entrada.imovel?.descricao,
           entrada.imovel?.anuncio,
         ];
-        const barradoPor = r.saida.retomar
-          ? motivoParaNaoMandarV2(texto, contextoDosNumeros)
-          : null;
+        const barradoPor = r.saida.retomar ? conferir(texto, contextoDosNumeros) : null;
         respostas.push({
           caso: caso.id,
           descricao: caso.descricao,
@@ -289,7 +454,7 @@ export async function ensaiarRetomada(
     }
   }
   return {
-    promptVersion: `${retomarConversaV2.id}@v${retomarConversaV2.versao}`,
+    promptVersion: `${prompt.id}@v${prompt.versao}`,
     respostas,
     custoUsd: Math.round(custo * 10_000) / 10_000,
   };

@@ -34,8 +34,10 @@ import {
   type PromptVersionado,
   type SaidaDaRetomadaV2,
   motivoParaNaoMandarV2,
+  motivoParaNaoMandarV3,
   reidratar,
   retomarConversaV2,
+  retomarConversaV3,
   semTelefone,
 } from '@komune/prompts';
 
@@ -81,6 +83,8 @@ const entradaDoBanco = z.object({
   agora: z.string().optional(),
   agora_por_extenso: z.string().optional(),
   horas_sem_resposta: z.number().optional(),
+  // A retomada do cliente quente, 4 h depois (30/11/2026).
+  antecipada: z.boolean().optional(),
   cliente: z.object({ nome: z.string().nullable() }).passthrough().optional(),
   imovel: z
     .object({
@@ -292,7 +296,9 @@ async function lerComAIa(
   };
 
   // O modelo é o do prompt (Haiku 5.5): a retomada é curta e não carrega a base da Imova.
-  const prompt: PromptVersionado<EntradaDaRetomadaV2, SaidaDaRetomadaV2> = retomarConversaV2;
+  // A v3 é só da antecipada; a das 20 h e a leitura antes do modelo continuam na v2.
+  const prompt: PromptVersionado<EntradaDaRetomadaV2, SaidaDaRetomadaV2> =
+    e.antecipada === true ? retomarConversaV3 : retomarConversaV2;
   const versao = `${prompt.id}@v${prompt.versao}`;
   try {
     const executada = await executar(
@@ -432,14 +438,16 @@ export async function retomarConversa(
       contexto,
       retomadaId,
       `a_ia_decidiu_nao_retomar: ${lida.motivoDaIa}`,
-      true,
+      // Na antecipada, "agora não" não encerra: a das 20 h ainda pode sair.
+      e.antecipada !== true,
       lida.aiRunId,
       lida.promptVersion,
     );
   }
 
   const texto = soOPrimeiroNome(limparTexto(reidratar(lida.saida.mensagem, lida.mapa)), lida.nome);
-  const proibido = motivoParaNaoMandarV2(texto, contextoDosNumeros(e));
+  const conferir = e.antecipada === true ? motivoParaNaoMandarV3 : motivoParaNaoMandarV2;
+  const proibido = conferir(texto, contextoDosNumeros(e));
   if (proibido !== null) {
     return desistir(
       contexto,

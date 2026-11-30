@@ -251,7 +251,9 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
   if (pedidoDeEnsaio === 'retomada') {
     const repeticoes = Math.min(5, Math.max(1, Math.trunc(Number(opcoes.repeticoes) || 1)));
     const tetoUsd = Math.min(2, Math.max(0.05, Number(opcoes.teto) || 0.5));
-    const r = await ensaiarRetomada(contexto, { repeticoes, tetoUsd });
+    // `--horas=4`: a retomada do cliente quente (30/11/2026), com os casos dela.
+    const horas = Math.min(23, Math.max(1, Math.trunc(Number(opcoes.horas) || 21)));
+    const r = await ensaiarRetomada(contexto, { repeticoes, tetoUsd, horas });
     logger.info('ensaio da retomada concluído', {
       prompt: r.promptVersion,
       respostas: r.respostas.length,

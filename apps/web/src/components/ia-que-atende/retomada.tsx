@@ -158,13 +158,20 @@ function FormularioDaRetomada({
           WhatsApp (entre {config.textoDeHoras} e {config.textoAteHoras} h depois da última mensagem
           do cliente). Depois disso o WhatsApp só aceita modelo aprovado pela Meta.
         </p>
+        {config.quenteDeHoras !== null ? (
+          <p className="text-sm text-muted-foreground">
+            Para quem está quente no Funil, o texto do dia 1 sai {config.quenteDeHoras} h depois da
+            resposta da IA, ou de ele ficar quente, o que for mais tarde. Se a IA achar cedo, vale o
+            horário normal.
+          </p>
+        ) : null}
         <p className="text-xs text-muted-foreground">
           Só onde a IA atende, só no horário de envio do CRM, nunca em domingo ou feriado, e com
           pelo menos {config.intervaloMinHoras} h entre uma retomada e outra. Para quando o cliente
-          responde, pede para sair, a equipe assume ou conclui a conversa, o negócio fecha ou há
-          visita marcada. Nenhum modelo sai sem a IA ter lido a conversa antes: se o texto do dia 1
-          não saiu, ela lê antes do primeiro modelo, e se o cliente encerrou o assunto, nada sai. Só
-          conta o silêncio que começou depois de ligar.
+          responde, pede para sair, a equipe assume ou conclui a conversa, o negócio fecha, ou há
+          visita marcada ou pedido de visita sem resposta. Nenhum modelo sai sem a IA ter lido a
+          conversa antes: se o texto do dia 1 não saiu, ela lê antes do primeiro modelo, e se o
+          cliente encerrou o assunto, nada sai. Só conta o silêncio que começou depois de ligar.
         </p>
       </div>
 

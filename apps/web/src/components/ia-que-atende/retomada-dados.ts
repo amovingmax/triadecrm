@@ -60,6 +60,8 @@ const ROTULOS_DOS_MOTIVOS: Readonly<Record<string, string>> = {
   a_ia_nao_atende: 'a IA não atende mais a conversa',
   visita_marcada: 'visita marcada',
   esperando_decisao: 'o cliente espera uma decisão dos admins',
+  esperando_visita: 'o cliente espera a resposta do pedido de visita',
+  deixou_de_ser_quente: 'esfriou no Funil antes de a mensagem sair',
   sem_leitura_da_ia: 'a IA não leu a conversa antes do modelo',
   a_ia_nao_leu_a_tempo: 'a IA não leu a conversa a tempo',
   intervalo_minimo_entre_etapas: 'perto demais da retomada anterior',
@@ -179,6 +181,8 @@ export interface PainelDaRetomada {
     readonly textoDeHoras: number;
     readonly textoAteHoras: number;
     readonly intervaloMinHoras: number;
+    /** Para o cliente quente no Funil, o texto sai depois de tantas horas; `null`: não sai antes. */
+    readonly quenteDeHoras: number | null;
   };
   readonly podeConfigurar: boolean;
   readonly modelos: readonly ModeloDaRetomada[];
@@ -226,6 +230,7 @@ export async function carregarPainelDaRetomada(dias = 7): Promise<PainelDaRetoma
       textoDeHoras: numero(c.texto_de_horas ?? 20),
       textoAteHoras: numero(c.texto_ate_horas ?? 23),
       intervaloMinHoras: numero(c.intervalo_min_horas ?? 48),
+      quenteDeHoras: texto(c.quente_desde) === null ? null : numero(c.quente_de_horas ?? 4),
     },
     podeConfigurar: p.pode_configurar === true,
     modelos: ((Array.isArray(p.modelos) ? p.modelos : []) as Record<string, unknown>[]).map(

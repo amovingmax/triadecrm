@@ -20,6 +20,23 @@ a migração não cria nada.
   barra o texto que fugir disso, e a etapa fica pulada com o motivo.
 - **Não retoma** quando não sabe de qual imóvel falavam, quando o imóvel saiu do ar, ou quando a
   conversa parou numa pergunta do cliente (é da equipe responder).
+- **Cliente quente no Funil: 4 h** (30/11): o mesmo tipo de mensagem, mais cedo, com o texto
+  `retomar-conversa@v3`. A regra está em "A antecipada, do cliente quente", abaixo.
+
+## A antecipada, do cliente quente (30/11/2026, migração `20261130220000`)
+
+- Sai **4 h** depois da resposta da IA ou de o cliente ficar quente no Funil, o que for mais
+  tarde. Fora do horário, espera a próxima abertura, até 23 h depois da última mensagem dele. Se
+  não adiantar em relação à das 20 h, vale a das 20 h. Para mornos e frios, nada muda.
+- É uma tentativa separada (`ia_retomadas.antecipada`). **Se sair**, a das 20 h não sai, e nenhuma
+  outra sai por 48 h, mesmo que ele responda. **Se não sair** (a IA achou cedo, ele esfriou, erro),
+  a das 20 h continua valendo. A antecipada também não sai nas 48 h depois de outra retomada.
+- Só vale para a resposta da IA que veio depois de `quente_desde` (a hora da publicação).
+- **Para todos, também na das 20 h:** quem espera a resposta de um pedido de visita não é retomado
+  (`esperando_visita`).
+- **Desligar só a antecipada**, na hora e sem publicar nada:
+  `update public.app_settings set value = value - 'quente_desde' where key = 'ia.retomada';`
+- **Ensaio:** `workers ai --ensaio=retomada --horas=4` (a v3, 22 conversas fictícias).
 
 ## Como funciona
 

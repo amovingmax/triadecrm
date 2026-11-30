@@ -22,6 +22,7 @@ export const OPCOES_POR_COMANDO: Record<WorkerCommand, readonly string[]> = {
     'teto',
     'juiza',
     'casos',
+    'horas',
   ],
   rotas: ['uma-vez', 'geocodificar'],
   mercado: ['uma-vez', 'fonte', 'ensaio', 'vantagens'],
@@ -60,9 +61,10 @@ Opções de "ai":
                          base de PRODUÇÃO, pelo caminho da IA que atende; cada resposta passa
                          pela régua e pela IA avaliadora. Para no teto (US$, até 20). Imprime
                          o relatório e o resultado em JSON. Nenhuma mensagem sai.
-  --ensaio=retomada [--repeticoes=1] [--teto=0.5]
+  --ensaio=retomada [--repeticoes=1] [--teto=0.5] [--horas=21]
                          Dez conversas (com anúncios reais) pelo retomar-conversa@v2 de
-                         verdade, cada texto pela rede de segurança do worker. Imprime o
+                         verdade, cada texto pela rede de segurança do worker. Com
+                         --horas=4, as dez e mais doze do cliente quente, pela v3. Imprime o
                          relatório e o JSON. Nenhuma mensagem sai; grava só ai_runs.
   --ensaio=resumo [--repeticoes=1] [--teto=0.5]
                          Cinco passagens (visita, preço, "quero uma pessoa", procura que não

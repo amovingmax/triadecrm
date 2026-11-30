@@ -286,6 +286,75 @@ describe('a retomada: quando não sai', () => {
   });
 });
 
+describe('a antecipada, do cliente quente (30/11/2026)', () => {
+  const ANTECIPADA = { antecipada: true, horas_sem_resposta: 4 };
+
+  it('usa a v3; a das 20 h e o banco de antes, sem o campo, continuam na v2', async () => {
+    for (const [extras, versao] of [
+      [ANTECIPADA, 'retomar-conversa@v3'],
+      [{ antecipada: false }, 'retomar-conversa@v2'],
+      [{}, 'retomar-conversa@v2'],
+    ] as const) {
+      const { banco, contexto, ditos } = montar(entradaNoBanco(extras));
+      const resultado = await tratarTrabalho(contexto, PAYLOAD);
+      expect(resultado.feito).toBe(true);
+      expect((banco.tabelas.ai_runs?.[0] as Record<string, unknown>).prompt_version).toBe(versao);
+      expect(ditos[0]?.p_prompt_version).toBe(versao);
+    }
+  });
+
+  it('"agora não" desiste sem encerrar: a das 20 h ainda pode sair', async () => {
+    const forcar = {
+      retomada: {
+        retomar: false,
+        mensagem: '',
+        motivo: 'Ele vai responder hoje à noite.',
+        confianca: 0.9,
+      },
+    };
+    const cedo = montar(entradaNoBanco(ANTECIPADA), 'imova', { forcar });
+    expect((await tratarTrabalho(cedo.contexto, PAYLOAD)).feito).toBe(false);
+    expect(cedo.ditos).toHaveLength(0);
+    expect(cedo.desistencias[0]).toMatchObject({
+      p_motivo: 'a_ia_decidiu_nao_retomar: Ele vai responder hoje à noite.',
+      p_encerra: false,
+    });
+
+    const normal = montar(entradaNoBanco(), 'imova', { forcar });
+    await tratarTrabalho(normal.contexto, PAYLOAD);
+    expect(normal.desistencias[0]).toMatchObject({ p_encerra: true });
+  });
+
+  it('"ontem" não sai na antecipada', async () => {
+    const { ditos, desistencias, contexto } = montar(entradaNoBanco(ANTECIPADA), 'imova', {
+      forcar: {
+        retomada: {
+          retomar: true,
+          mensagem:
+            'Oi! O apartamento em Ponta Negra que você viu ontem continua disponível. Fico à disposição.',
+          motivo: 'Gancho.',
+          confianca: 0.8,
+        },
+      },
+    });
+    expect((await tratarTrabalho(contexto, PAYLOAD)).feito).toBe(false);
+    expect(ditos).toHaveLength(0);
+    expect(desistencias[0]).toMatchObject({
+      p_motivo: 'texto_fora_das_regras: fala_do_tempo',
+      p_encerra: false,
+    });
+  });
+
+  it('quem esfriou sai da fila sem chamar o modelo', async () => {
+    const { duble, desistencias, contexto } = montar(
+      entradaNoBanco({ ...ANTECIPADA, pode: false, motivo: 'deixou_de_ser_quente' }),
+    );
+    expect((await tratarTrabalho(contexto, PAYLOAD)).feito).toBe(false);
+    expect(duble.chamadas).toHaveLength(0);
+    expect(desistencias[0]).toMatchObject({ p_motivo: 'deixou_de_ser_quente', p_encerra: false });
+  });
+});
+
 describe('a entrada do prompt', () => {
   it('troca uuid por rótulo, guarda as 30 últimas e descreve o imóvel', () => {
     const muitas = Array.from({ length: 35 }, (_, i) => ({

@@ -11768,4 +11768,36 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **NO AR em 30/11/2026, às 16h15** (o dono respondeu "Sim" a "pode subir?"): main `4dbc37a`; banco da Imova `20261130200000` (261 migrações, 0 pendentes). Site (`imova-ihmz124ax`), worker (v26) e KOMUNE não mudaram. Antes de publicar, as funções que conferi no ensaio continuavam iguais em produção, e os testes rodaram de novo.
 
-**Conferido depois:** o tipo novo está na fila e no catálogo (14 tipos), e as telas não podem chamar as funções. O `funil_rodar` rodou às 16h16 e 16h17, em 200 e 207 ms (56 rodadas no total, 0 falhas), e o `avisos_push`, 18 vezes sem falha. Como `funil_rodar` segura o erro do aviso, o "succeeded" do cron não prova que ele funciona. Por isso `app.funil_avisar` também foi chamada direto, numa transação desfeita, sem erro. Com um cliente posto como quente ali dentro, entraram na fila os 4 admins, e nada na segunda vez. Nada sobrou. Até 16h18, nenhum aviso real tinha saído. 2 dos 4 admins têm celular registrado. **Falta ver** o primeiro aviso real num celular e a primeira volta depois de concluir. Para voltar: o "COMO DESFAZER" da migração.
+**Conferido depois:** o tipo novo está na fila e no catálogo (14 tipos), e as telas não podem chamar as funções. O `funil_rodar` rodou às 16h16 e 16h17, em 200 e 207 ms (56 rodadas no total, 0 falhas), e o `avisos_push`, 18 vezes sem falha. Como `funil_rodar` segura o erro do aviso, o "succeeded" do cron não prova que ele funciona. Por isso `app.funil_avisar` também foi chamada direto, numa transação desfeita, sem erro. Com um cliente posto como quente ali dentro, entraram na fila os 4 admins, e nada na segunda vez. Nada sobrou. Até 16h18, nenhum aviso real tinha saído. Das 4 contas admin, 2 têm celular registrado; as 4 contas têm só 2 nomes, e cada nome tem um celular. **Teste em celular de verdade** (pedido do dono), às 16h21 e às 16h23: um aviso por vez para cada um dos 2 celulares, pela mesma fila, com "Cliente de teste" e sem conversa ligada (não conta no limite de 24 horas). Os recibos da Apple vieram `ok`, e o dono confirmou: "Apareceu sim", sem dizer em qual celular. **Falta ver** o primeiro aviso gerado por um cliente real e a primeira volta depois de concluir. Para voltar: o "COMO DESFAZER" da migração.
+
+## 30/11/2026 · O Funil, parte 4: a retomada do cliente quente em 4 horas (Imova)
+
+**Ainda não está no ar.** Branch `funil-retomada-4h`, sobre a main `faa9ce7`. Banco (`20261130220000_a_retomada_do_quente`), worker de IA (`retomar-conversa@v3`) e site (o texto da configuração).
+
+**Por quê.** Etapa 1 do Funil, aprovada pelo dono: se um cliente **quente** para de responder, a retomada única sai em 4 h, e não em 20 h, no horário permitido, dentro das 24 h e sem pergunta. Para mornos e frios, nada muda. Diferente das outras partes, esta muda **quando o cliente recebe uma mensagem**.
+
+**Por que não bastava trocar 20 por 4:**
+- **Um "agora não" às 4 h cancelaria a das 20 h.** Quando a IA decide não retomar, `encerra` fecha o silêncio. A antecipada virou outra tentativa (`ia_retomadas.antecipada`, na chave única): pulada, não conta; enviada, a das 20 h não sai. Ela nunca encerra.
+- **A v2 diz que o cliente parou "há cerca de um dia".** No ensaio dela com 4 h (17 conversas, 3 vezes), retomou 3 de 3 depois de "hoje à noite converso com minha esposa e te falo". Também deixou de retomar 1 de 3 pedidos de visita parados na pergunta da Imova. A v3 vale só para a antecipada, e a v2 continua vigente. Um teste confere que a v3 só perdeu a linha do "cerca de um dia".
+- **Pedido de visita pendente não segurava a retomada** (só a visita marcada): quem espera a nossa resposta receberia "é só me chamar". Agora `ia_retomada_impedimento` devolve `esperando_visita`, **também na das 20 h**.
+- **Duas mensagens perto demais:** as 48 h (`intervalo_min_horas`) só valiam dentro do mesmo silêncio. Agora nenhuma retomada sai nas 48 h depois de uma antecipada, nem a antecipada nas 48 h depois de outra.
+- **Quem já estava calado:** a antecipada só vale para a resposta da IA depois de `quente_desde` (a publicação).
+
+**Como funciona:**
+- As 4 h contam da resposta da IA ou de quando ele ficou quente (`funil_clientes.desde`), o que for mais tarde. Assim, o aviso da parte 3 vem antes, e a equipe tem tempo. Fora do horário, vale a próxima abertura, até 23 h. Se não adiantar, vale a das 20 h (`ia_retomada_quente_em` e `ia_retomada_plano`).
+- `ia_retomadas_rodar` põe na fila com `ia_retomada_antecipar`, que refaz o plano com a conversa travada. Antes das 20 h, quem só entrou na rodada por ser quente não tem nenhum pulo da regra de todos gravado. Se ele esfriar antes de a IA escrever, `ia_retomada_entrada` devolve `deixou_de_ser_quente`, e vale a das 20 h. `ia_retomada_agir` e `ia_retomada_dizer` não mudam.
+- **A rede de segurança da v3** é a da v2 e mais `fala_do_tempo` ("ontem", "mais cedo", "há algumas horas"...).
+
+**Conserto junto:** desde 27/11 (`20261127200000`, a trava do caderno), "Corrigir" uma retomada gravava a correção no caderno da IA. A função foi reescrita sem a exceção `r.acao <> 'retomou'`, que é de 25/11. Os testes 99 e 100 do pgTAP 147 acusavam. A exceção voltou, e a trava ficou. Nenhuma retomada tinha saído, então nada foi gravado por esse caminho. As outras 9 funções daquela lista estão certas.
+
+**Ensaio contra o modelo** (conversas fictícias, máquina temporária do Fly já apagada, sem ler fila; a que atende continuou na v26): v2 com 4 h, 43/51 (no caso da proposta aceita, o erro era do gabarito: a IA acerta em não retomar); v3, 1ª versão, 96/100 (4 de 5 erros no pedido de visita sem o dia, por causa de uma regra minha ampla demais); **v3 final, 109/110** (22 conversas, 5 vezes; a única falha foi não retomar depois de uma proposta recusada). Nos 44 textos que sairiam: nenhuma pergunta, "R$", "corretor" ou "ontem", e até 272 caracteres. Custo dos três: US$ 0,06. O comando ganhou `--horas=4`.
+
+**Testes:** pgTAP 216, 44/44, com 22 quebras de propósito, todas pegas. Os 19 arquivos relacionados deram o mesmo resultado com e sem esta parte, antes do conserto. Com o conserto, o 147 vai a 101 de 102. A falha que resta (36) vem das conversas fictícias a mais no banco local; com elas pausadas, dá 102/102. O 211 (18/18) e o 210 (50/50) passam com o conserto. Prompts 608 (8 novos), workers 947 (4 novos), site 2.521 (1 pulado), `schema` 114 (1 pulado), tipos e lint.
+
+**Ensaio em produção, desfeito (30/11, ~17h):** 252 planos de 42 conversas em 6 horários, **0 mudaram**, nem simulando `quente_desde` antigo. A rodada levou 14 ms, sem linha, tarefa nem mensagem nova. Permissões e trava do caderno certas. Nada sobrou. **Pelo histórico, nenhuma antecipada teria saído:** quando a IA foi a última a falar, houve 6 silêncios de 4 h ou mais (5 frios e 1 morno, com o de 27/11). Dos 4 clientes que ficaram quentes, 3 foram antes de a IA atender clientes (17/11), e no quarto a equipe assumiu.
+
+**Prévia:** https://claude.ai/artifact/477b3TgFWSLiytm7PW4mAW (horários pela regra, mensagens do ensaio e o texto exato das regras novas).
+
+**Não visto:** uma antecipada real; a tela de configuração no navegador. O painel soma a antecipada pulada em "não saíram", mesmo quando a das 20 h sai depois.
+
+**Para publicar, só com o pedido do dono, nesta ordem:** commit e main; **worker** (a v3 precisa estar no ar antes do banco); banco; site. Para desligar só isto: tirar `quente_desde` (cabeçalho da migração).

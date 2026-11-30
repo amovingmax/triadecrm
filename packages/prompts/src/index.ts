@@ -238,6 +238,8 @@ export {
   retomarConversaV2,
 } from './prompts/retomar-conversa/v2';
 
+export { motivoParaNaoMandarV3, retomarConversaV3 } from './prompts/retomar-conversa/v3';
+
 export {
   CERTEZAS_DA_FOTO,
   type EntradaDaFoto,

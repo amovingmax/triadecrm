@@ -29,6 +29,7 @@ import { triagemDoRadarV2 } from './prompts/triagem-do-radar/v2';
 import { resumoLigacaoV1 } from './prompts/resumo-ligacao/v1';
 import { retomarConversaV1 } from './prompts/retomar-conversa/v1';
 import { retomarConversaV2 } from './prompts/retomar-conversa/v2';
+import { retomarConversaV3 } from './prompts/retomar-conversa/v3';
 import { transcricaoAudioV1 } from './prompts/transcricao-audio/v1';
 import {
   type CatalogoDePrompts,
@@ -90,7 +91,7 @@ export const CATALOGO = {
   'canal-de-chegada': { 1: canalDeChegadaV1 },
   // Só da Imova (11/11/2026): a IA que atende retoma o contato com quem parou de responder
   // (o texto do dia 1, ainda dentro da janela de 24 h).
-  'retomar-conversa': { 1: retomarConversaV1, 2: retomarConversaV2 },
+  'retomar-conversa': { 1: retomarConversaV1, 2: retomarConversaV2, 3: retomarConversaV3 },
   // Só da Imova (11/11/2026): o cliente resumido para o corretor quando a IA que atende
   // passa a conversa para a equipe.
   'resumo-da-passagem': { 1: resumoDaPassagemV1 },
@@ -170,6 +171,7 @@ export const VIGENTES = {
   // v2 desde 25/11/2026: as decisões do dono (uma retomada só, gancho do imóvel tirado do
   // anúncio, sem pergunta, sem emoji, sem código, sem "corretor"). Voltar à v1 é trocar
   // este número e o import do worker (`apps/workers/src/ia/retomar.ts`).
+  // A v3 (30/11/2026) não a substitui: é só a da retomada do cliente quente, 4 h depois.
   'retomar-conversa': 2,
   'resumo-da-passagem': 1,
   'resposta-da-decisao': 1,
