@@ -11772,7 +11772,7 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 ## 30/11/2026 · O Funil, parte 4: a retomada do cliente quente em 4 horas (Imova)
 
-**Ainda não está no ar.** Branch `funil-retomada-4h`, sobre a main `faa9ce7`. Banco (`20261130220000_a_retomada_do_quente`), worker de IA (`retomar-conversa@v3`) e site (o texto da configuração).
+**No ar desde 30/11/2026, ~17h18** (detalhes no fim). Branch `funil-retomada-4h`, sobre a main `faa9ce7`. Banco (`20261130220000_a_retomada_do_quente`), worker de IA (`retomar-conversa@v3`) e site (o texto da configuração).
 
 **Por quê.** Etapa 1 do Funil, aprovada pelo dono: se um cliente **quente** para de responder, a retomada única sai em 4 h, e não em 20 h, no horário permitido, dentro das 24 h e sem pergunta. Para mornos e frios, nada muda. Diferente das outras partes, esta muda **quando o cliente recebe uma mensagem**.
 
@@ -11800,4 +11800,8 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **Não visto:** uma antecipada real; a tela de configuração no navegador. O painel soma a antecipada pulada em "não saíram", mesmo quando a das 20 h sai depois.
 
-**Para publicar, só com o pedido do dono, nesta ordem:** commit e main; **worker** (a v3 precisa estar no ar antes do banco); banco; site. Para desligar só isto: tirar `quente_desde` (cabeçalho da migração).
+**NO AR em 30/11/2026** (o dono respondeu "Pode subir" depois da prévia com o texto exato, o pedido de visita pendente e o conserto), nesta ordem: main `3f528dd`; `imova-worker-ai` **v27** = imagem `retomada-3f528dd`, ~17h15 (volta: v26); banco `20261130220000`, 17h16 (262 migrações, 0 pendentes; `quente_desde` = 17:16:32); site `imova-7g9urct0b`, ~17h18 (volta: `imova-ihmz124ax`). KOMUNE não mudou. Antes de publicar, as funções que esta parte troca continuavam iguais às da comparação, a fila da IA estava vazia, todos os testes rodaram de novo e o site e o worker montaram.
+
+**Conferido depois:** o worker parou normalmente (código 0) e voltou com "worker-ai pronto" (5 e 2). Às 17h15, a última batida tinha 3 s, havia 367 MB disponíveis e a v3 estava no arquivo no ar. A rodada das 17h20 levou 111 ms, sem erro. **O caminho inteiro em produção, numa transação desfeita**, com uma conversa real posta como quente: a antecipada ficou para as 8h de 01/12, criou uma tarefa, e `ia_retomada_entrada` devolveu `antecipada` e `pode`. O "agora não" não encerrou, o pedido de visita pendente deu `esperando_visita`, e nenhuma mensagem saiu. Nessa conversa, fria de verdade, a das 20 h não tem horário, antes e depois desta parte: o cliente escreveu às 9h56, a IA respondeu às 17h (resposta da decisão), e 20 h depois passa do limite das 23 h. No site, `/login` 200 (`data-empresa="imova"`), `/ia` e `/conversas` pedem login e `/auth/dev` 404. Os 3 arquivos conferidos na Vercel são iguais aos do commit, e não havia erro nos registros. **Falta ver** a primeira antecipada real e a tela de configuração no navegador.
+
+**Para desligar só a antecipada,** na hora: tirar `quente_desde` (cabeçalho da migração). Para voltar o worker para a v26, desligar a antecipada antes: a v26 não conhece a v3.
