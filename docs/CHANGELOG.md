@@ -11698,3 +11698,23 @@ Branch `corretor-simultaneo`, sobre a main 2478a44. Só o worker de IA: sem banc
 **Limites:** uma rajada de mais de 12 tarefas internas ainda pode atrasar uma resposta que chegue depois. Não foi feito teste com o modelo real nem medição de memória na máquina.
 
 **NO AR em 30/11/2026 ~14h59** (pedido do dono: "pode subir"): main `515bf7c`; `imova-worker-ai` **v26** = imagem `simultaneo-515bf7c` (volta: v25). Banco e site não mudaram, e a KOMUNE não foi tocada. Conferido em produção: o worker iniciou com `ao_mesmo_tempo: 5`, o pulso está `ok`, a fila está vazia e a memória livre da máquina, sem tarefa rodando, é de 366 MB de 461 (358 MB na v25). **Falta ver** dois clientes atendidos juntos de verdade (no `agentes_diario`: tarefas sobrepostas em conversas diferentes e nenhuma na mesma conversa) e a memória com movimento e fotos: até a publicação, ninguém tinha escrito na última hora.
+
+## 30/11/2026 · O Funil, parte 1: guardar os sinais e calcular a temperatura (Imova)
+
+**Ainda não está no ar.** Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não mudam. O dono aprovou a Etapa 1 do Funil em 30/11; as outras partes dela (mostrar nas telas, avisar no celular, retomar o quente em 4 h, passar a leitura e o próximo passo para o Funil e sugerir a etapa) vêm depois, uma de cada vez.
+
+**Por quê.** A leitura do cliente olha só as mensagens novas, e `app.ia_gravar_ficha` troca `ficha_da_conversa.sinais` inteiro: o que o cliente disse antes some (36 dos 57 sinais que valem para a regra já não estavam na ficha). A saída guardada em `ai_runs.output` é apagada depois de 90 dias. E `app.compute_temperature` só conhece as intenções da KOMUNE: na Imova, a temperatura é só a etapa e o tempo. A `atitude` (29/10) também não separa os clientes: as 22 conversas com texto estão como "interessado" ou "esfriando".
+
+**O que muda (`20261130180000_o_funil_guarda_os_sinais`, só Imova):**
+- `funil_leituras` e `funil_sinais` guardam cada leitura de cliente e os seus sinais (só códigos; com a mensagem que prova, quando ainda dá para saber). `funil_clientes` tem a temperatura de agora, com pontos e motivos; `funil_mudancas`, cada mudança, com o motivo e a hora em que aconteceu. Gestão lê (`app.is_manager()`); só a rotina escreve.
+- `app.funil_rodar()` (pg_cron `funil_rodar`, a cada minuto) guarda as leituras novas e refaz as contas. Na primeira vez que vê uma conversa, refaz o histórico. Não há gatilho em tabela nenhuma: se a rotina falhar, leitura e atendimento seguem iguais. Não chama a IA nem manda mensagem.
+- **Nada muda nas telas:** `deals.temperature`, que 33 funções usam (quadro, Meu dia, ordem das ligações, relatórios, tarefa de reengajar), continua com a regra de sempre. As duas correm lado a lado para comparar antes da troca.
+- A regra aprovada está no cabeçalho da migração, com o que ela não dizia: pedido de visita ou proposta só insinuado vale 3 pontos; "fechei com outro" conta como sem interesse; quem volta depois de mais de 28 dias começa do zero; fora do assunto não esfria quem já é quente na hora; quem falou em vender e depois quis comprar vale pela última intenção.
+
+**Testes:** pgTAP 214 (58/58), em transação desfeita; com cinco regras quebradas de propósito, os testes falham. Na KOMUNE a migração não cria nada, e aplicada duas vezes ela não repete nada. 62 testes gerais do banco dão o mesmo resultado com e sem ela (1 não dá resultado neste banco local, com ou sem ela). Com 300 conversas ativas (40 mensagens e 10 leituras cada), a rodada normal leva 0,23 s; a primeira, que refaz o histórico, 10,8 s.
+
+**Ensaio em produção, desfeito (30/11):** 90 leituras, 109 sinais (28 com a mensagem), 28 conversas e 46 mudanças; a rodada seguinte levou 75 ms, sem erro e sem mudar nada; nenhum negócio mudou; a gestão lê e o embaixador, não. A temperatura de agora bateu com a simulação da proposta nas 22 conversas com texto desde 06/11: 1 quente (conversa já concluída), 2 mornos, 18 frios e 1 proprietário. **O momento mais quente muda:** a simulação somava tudo até o fim, e o Funil olha cada momento. Entre os 21 de compra ou aluguel são 3 quentes, 3 mornos e 15 frios (a proposta dizia 2, 3 e 16).
+
+**Achado:** entre as 6 conversas anteriores a 06/11 há um cliente que pediu visita em 05/11 às 18h32 (conversa `aa08…`, concluída em 26/11). Não há pedido de visita, reunião nem tarefa de visita na ficha dele. O pedido de visita aos admins só existe desde 25/11.
+
+**Para publicar, só com o pedido do dono:** commit, main e banco da Imova. Para voltar: o "COMO DESFAZER" da migração.
