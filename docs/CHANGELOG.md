@@ -11742,7 +11742,7 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 ## 30/11/2026 · O Funil, parte 3: o aviso no celular quando o cliente fica quente (Imova)
 
-**Ainda não está no ar.** Branch `funil-avisa-no-celular`, sobre a main `42225aa`. Só banco (`20261130200000_o_funil_avisa_no_celular`): site e worker não mudam.
+**No ar desde 30/11/2026, 16h15** (detalhes no fim). Branch `funil-avisa-no-celular`, sobre a main `42225aa`. Só banco (`20261130200000_o_funil_avisa_no_celular`): site e worker não mudam.
 
 **Por quê.** Etapa 1 do Funil, aprovada pelo dono: "Avisa os administradores no celular quando alguém fica quente, no máximo uma vez por dia por cliente. Conversa concluída só gera aviso se o cliente voltar a escrever."
 
@@ -11754,7 +11754,7 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 - **O texto** leva só o nome e o motivo, sem mensagem, valor ou telefone: "Cliente quente: Ana · pediu visita" ou "Cliente quente voltou a escrever: Ana · antes: pediu visita". O que deixa quente na hora aparece sozinho; pelos pontos, aparecem os três motivos que mais pesam. As palavras e a ordem são as da tela, e um teste do site compara as duas listas.
 - **Tipo novo `cliente_quente`** em `app.avisos_catalogo` e em `push_fila_tipo_check`: aparece sozinho em "Avisos no celular", e cada pessoa pode desligar.
 
-**Escolhas minhas, para o dono conferir:** não repetir a visita e a proposta que já têm aviso; não avisar quando foi a equipe que marcou; respeitar a conversa silenciada.
+**Escolhas minhas, apresentadas ao dono antes do "Sim" para publicar:** não repetir a visita e a proposta que já têm aviso; não avisar quando foi a equipe que marcou; respeitar a conversa silenciada.
 
 **Testes:** pgTAP 215, 42/42. Cada regra foi quebrada de propósito: todas as quebras foram pegas, menos a da condição `u.para = 'quente'`, que é redundante (a última mudança de quem está quente é sempre para quente). Com e sem a migração: 72 arquivos comparados, 0 diferentes, e 2 que não rodam nesse banco local. Com todas as migrações que faltam nele: 212 (42/42), 207, 135, 144 e 214 sem falha. No 150, a contagem dos tipos estava parada desde 24/11 (12) e já falhava com a decisão de 25/11: passou a 14, e ele está verde (56/56). Site 2.521 (1 novo, 1 pulado), `schema` 114 (1 pulado), tipos e lint.
 
@@ -11764,4 +11764,8 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **Não visto com dados reais:** a volta depois de concluir. Nenhum cliente do Funil voltou até hoje. No `audit_log` há 9 voltas, todas de conversas fora do Funil. **Não feito:** um aviso de teste em celular de verdade.
 
-**Para publicar, só com o pedido do dono:** commit, main e banco da Imova (`publicar-banco.mjs`). Para voltar: o "COMO DESFAZER" da migração.
+**Simulação no computador**, a pedido do dono ("Me mostra como ficaria no localhost"): um celular simulado abriu as telas reais do CRM. Os três textos saíram da regra real, numa transação desfeita no banco de teste. Um intermediário acrescentou os exemplos e bloqueou as gravações. No Chrome: os três avisos abriram a conversa certa, o Funil mostrou o mesmo motivo, e desligar e ligar em "Avisos no celular" funcionou, sem erro no console. Só o login ficou registrado no banco de teste. A simulação foi desligada depois da publicação.
+
+**NO AR em 30/11/2026, às 16h15** (o dono respondeu "Sim" a "pode subir?"): main `4dbc37a`; banco da Imova `20261130200000` (261 migrações, 0 pendentes). Site (`imova-ihmz124ax`), worker (v26) e KOMUNE não mudaram. Antes de publicar, as funções que conferi no ensaio continuavam iguais em produção, e os testes rodaram de novo.
+
+**Conferido depois:** o tipo novo está na fila e no catálogo (14 tipos), e as telas não podem chamar as funções. O `funil_rodar` rodou às 16h16 e 16h17, em 200 e 207 ms (56 rodadas no total, 0 falhas), e o `avisos_push`, 18 vezes sem falha. Como `funil_rodar` segura o erro do aviso, o "succeeded" do cron não prova que ele funciona. Por isso `app.funil_avisar` também foi chamada direto, numa transação desfeita, sem erro. Com um cliente posto como quente ali dentro, entraram na fila os 4 admins, e nada na segunda vez. Nada sobrou. Até 16h18, nenhum aviso real tinha saído. 2 dos 4 admins têm celular registrado. **Falta ver** o primeiro aviso real num celular e a primeira volta depois de concluir. Para voltar: o "COMO DESFAZER" da migração.
