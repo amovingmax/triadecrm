@@ -108,6 +108,7 @@ import {
 import { payloadDaRespostaDaDecisao, responderDecisao } from './resposta-da-decisao';
 import { payloadDaNotaDaResposta, sugerirNota } from './nota-da-resposta';
 import { aprenderComOAcerto, payloadDoAcerto } from './licao-do-acerto';
+import { avaliarOportunidade, payloadDaOportunidade } from './oportunidade';
 
 import { ErroDaEsteira, type ClienteDoBanco } from '../fila/esteira';
 
@@ -247,6 +248,9 @@ const PAYLOADS = {
   // cliente que o Funil esquentou depois de uma mensagem nossa, só sugerida.
   // `ia/licao-do-acerto.ts`.
   aprender_acerto: payloadDoAcerto,
+  // O agente Oportunidades (Imova, 01/12/2026): um terreno do mercado bem abaixo dos
+  // parecidos vale a equipe procurar o dono? `ia/oportunidade.ts`.
+  avaliar_oportunidade: payloadDaOportunidade,
 } as const;
 
 export type PropositoConhecido = keyof typeof PAYLOADS;
@@ -1358,6 +1362,10 @@ const TRABALHOS: Readonly<
     proposito: 'aprender_acerto',
     ...(await aprenderComOAcerto(contexto, bruto)),
   }),
+  avaliar_oportunidade: async (contexto, bruto) => ({
+    proposito: 'avaliar_oportunidade',
+    ...(await avaliarOportunidade(contexto, bruto)),
+  }),
 };
 
 /**
@@ -1385,6 +1393,8 @@ const TRABALHOS_DA_IMOVA: ReadonlySet<PropositoConhecido> = new Set<PropositoCon
   'sugerir_nota',
   // A lição de um acerto, da Avaliadora (01/12/2026).
   'aprender_acerto',
+  // O terreno do mercado que pode ser oportunidade de captação (01/12/2026).
+  'avaliar_oportunidade',
 ]);
 
 /** Os que só existem na Imova. Fora dela, saem da fila sem chamar o modelo. */
@@ -1395,6 +1405,7 @@ const SO_DA_IMOVA: ReadonlySet<PropositoConhecido> = new Set<PropositoConhecido>
   'responder_decisao',
   'sugerir_nota',
   'aprender_acerto',
+  'avaliar_oportunidade',
 ]);
 
 export async function tratarTrabalho(

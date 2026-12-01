@@ -210,6 +210,17 @@ export {
 } from './prompts/licao-do-acerto/v1';
 
 export {
+  DESCARTES_DA_OPORTUNIDADE,
+  type EntradaDaOportunidade,
+  type SaidaDaOportunidade,
+  motivoParaNaoMostrar,
+  numeroBR,
+  numerosDaOportunidade,
+  oportunidadeDeCaptacaoV1,
+  quantoMenos,
+} from './prompts/oportunidade-de-captacao/v1';
+
+export {
   BASE_DO_ENSAIO_V5,
   CENARIOS_DE_VISITA_V5,
   CENARIOS_DO_ATENDENTE_V5,

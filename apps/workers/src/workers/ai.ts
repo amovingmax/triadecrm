@@ -55,6 +55,7 @@ import { ensaiarRetomada, relatorioDaRetomada } from '../ia/ensaio-da-retomada';
 import { ensaiarResumo, relatorioDoResumo } from '../ia/ensaio-do-resumo';
 import { ensaiarNota, relatorioDaNota } from '../ia/ensaio-da-nota';
 import { ensaiarAcerto, relatorioDoAcerto } from '../ia/ensaio-do-acerto';
+import { ensaiarOportunidade, relatorioDaOportunidade } from '../ia/ensaio-da-oportunidade';
 import type { ContextoDaIa } from '../ia/execucao';
 import { criarBuscaNoMapa, nominatimDaIa } from '../ia/mapa';
 
@@ -268,6 +269,29 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
     });
     process.stdout.write(relatorioDoAcerto(r));
     process.stdout.write(`\n=====ACERTO-JSON=====\n${JSON.stringify(r)}\n=====FIM-ACERTO-JSON=====\n`);
+    return 0;
+  }
+
+  // `--ensaio=oportunidade` (01/12/2026): terrenos com os parecidos pelo
+  // oportunidade-de-captacao@v1 de verdade e pela rede do worker. Os casos reais do dia entram
+  // por OPORTUNIDADE_CASOS_B64; sem ela, os inventados. Não grava oportunidade; só ai_runs.
+  if (pedidoDeEnsaio === 'oportunidade') {
+    const repeticoes = Math.min(5, Math.max(1, Math.trunc(Number(opcoes.repeticoes) || 1)));
+    const tetoUsd = Math.min(3, Math.max(0.05, Number(opcoes.teto) || 1));
+    const casos =
+      typeof opcoes.casos === 'string' && opcoes.casos.trim() !== ''
+        ? opcoes.casos.split(',').map((c) => c.trim().toUpperCase())
+        : [];
+    const r = await ensaiarOportunidade(contexto, { repeticoes, tetoUsd, casos });
+    logger.info('ensaio das oportunidades concluído', {
+      prompt: r.promptVersion,
+      origem: r.origem,
+      respostas: r.respostas.length,
+      certas: r.respostas.filter((x) => x.certo).length,
+      custo_usd: r.custoUsd,
+    });
+    process.stdout.write(relatorioDaOportunidade(r));
+    process.stdout.write(`\n=====OPORTUNIDADE-JSON=====\n${JSON.stringify(r)}\n=====FIM-OPORTUNIDADE-JSON=====\n`);
     return 0;
   }
 

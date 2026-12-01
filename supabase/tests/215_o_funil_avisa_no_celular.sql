@@ -95,7 +95,8 @@ create function pg_temp.admins() returns int language sql stable as
 -- ---------------------------------------------------------------------
 select is((select c.nome from app.avisos_catalogo() c where c.tipo = 'cliente_quente'), 'Cliente quente',
           'o tipo novo aparece em "Avisos no celular"');
-select is((select count(*)::int from app.avisos_catalogo()), 14, 'e os outros 13 da Imova continuam lá');
+-- Pelo menos: depois vieram outros tipos (a oportunidade de captação, 01/12/2026).
+select ok((select count(*)::int from app.avisos_catalogo()) >= 14, 'e os outros 13 da Imova continuam lá');
 select is((select count(*)::int from pg_proc p join pg_namespace s on s.oid = p.pronamespace
             where s.nspname = 'app' and p.proname in ('funil_avisar', 'funil_aviso_texto', 'funil_aviso_motivos', 'funil_rodar')
               and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),

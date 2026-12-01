@@ -1,0 +1,335 @@
+'use client';
+
+import { useId, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { BadgeCheck, Check, ExternalLink, Search, X } from 'lucide-react';
+import { toast } from 'sonner';
+
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+
+import { SecoesDosAnuncios } from '../secoes';
+import {
+  type AcaoDaOportunidade,
+  CHAVE_DAS_OPORTUNIDADES,
+  MOTIVOS_DE_NAO_DEU,
+  MOTIVOS_DE_NAO_SERVE,
+  type Oportunidade,
+  carregarOportunidades,
+  decidirOportunidade,
+  fraseDaRecusa,
+  larguraDaBarra,
+  ondeFica,
+  quantoMenos,
+  quemFoiAtras,
+  reais,
+  tituloDoCartao,
+} from './oportunidades-dados';
+
+/**
+ * Anúncios → Oportunidades (Imova, 01/12/2026): os terrenos de outros anúncios que pedem por
+ * m² bem menos que os parecidos, que a IA olhou e não viu erro. A equipe decide: "Vamos atrás"
+ * vira tarefa no Meu dia de quem clicou; "Não serve" pede o motivo. Depois, "Captado" ou "Não
+ * deu". Ninguém fala com o dono por aqui: o link abre o anúncio, e quem procura é a equipe.
+ */
+export function TelaOportunidades() {
+  const consulta = useQuery({
+    queryKey: CHAVE_DAS_OPORTUNIDADES,
+    queryFn: carregarOportunidades,
+    staleTime: 30_000,
+  });
+  const abertas = consulta.data?.abertas ?? [];
+  const emAndamento = consulta.data?.emAndamento ?? [];
+
+  return (
+    <div className="flex w-full max-w-6xl flex-col gap-5">
+      <header className="flex flex-col gap-4">
+        <SecoesDosAnuncios ativa="oportunidades" />
+        <div className="min-w-0">
+          <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
+            Oportunidades de captação
+          </h1>
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            Terrenos anunciados por outros que pedem por m² bem menos que os parecidos da mesma
+            região. A IA já tirou os que parecem erro do anúncio. Vale procurar o dono, ou a
+            imobiliária para uma parceria?
+          </p>
+        </div>
+      </header>
+
+      {consulta.isPending ? (
+        <div className="grid gap-3 lg:grid-cols-2">
+          <Skeleton className="h-64 rounded-xl" />
+          <Skeleton className="h-64 rounded-xl" />
+        </div>
+      ) : consulta.isError ? (
+        <p role="alert" className="text-sm text-destructive-texto">
+          Não deu para carregar as oportunidades. Recarregue a página.
+        </p>
+      ) : (
+        <>
+          <section aria-labelledby="para-olhar" className="flex flex-col gap-3">
+            <h2 id="para-olhar" className="text-sm font-semibold">
+              Para olhar <span className="numerico text-muted-foreground">· {abertas.length}</span>
+            </h2>
+            {abertas.length === 0 ? (
+              <p className="sombra-base rounded-xl bg-card p-5 text-sm text-muted-foreground">
+                Nenhuma oportunidade para olhar agora. A coleta do mercado roda segunda e quinta de
+                manhã, e as novas aparecem aqui por volta das 10h.
+              </p>
+            ) : (
+              <ul className="grid gap-3 lg:grid-cols-2">
+                {abertas.map((o) => (
+                  <CartaoDaOportunidade key={o.id} o={o} />
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {emAndamento.length > 0 ? (
+            <section aria-labelledby="em-andamento" className="flex flex-col gap-3">
+              <h2 id="em-andamento" className="text-sm font-semibold">
+                Em andamento{' '}
+                <span className="numerico text-muted-foreground">· {emAndamento.length}</span>
+              </h2>
+              <ul className="grid gap-3 lg:grid-cols-2">
+                {emAndamento.map((o) => (
+                  <CartaoDaOportunidade key={o.id} o={o} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+function CartaoDaOportunidade({ o }: { o: Oportunidade }) {
+  const id = useId();
+  const clientes = useQueryClient();
+  const [escolhendo, setEscolhendo] = useState<'nao_serve' | 'nao_deu' | null>(null);
+  const [motivo, setMotivo] = useState<string | null>(null);
+  const [nota, setNota] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const andamento = o.situacao === 'vamos_atras';
+  const motivos = escolhendo === 'nao_deu' ? MOTIVOS_DE_NAO_DEU : MOTIVOS_DE_NAO_SERVE;
+
+  async function decidir(acao: AcaoDaOportunidade, comMotivo: string | null = null) {
+    setEnviando(true);
+    setErro(null);
+    const r = await decidirOportunidade(o.id, acao, comMotivo, nota);
+    setEnviando(false);
+    if (!r.ok) {
+      setErro(fraseDaRecusa(r.motivo, r.por));
+      if (
+        r.motivo === 'ja_decidida' ||
+        r.motivo === 'nao_existe' ||
+        r.motivo === 'nao_esta_em_andamento'
+      ) {
+        void clientes.invalidateQueries({ queryKey: CHAVE_DAS_OPORTUNIDADES });
+      }
+      return;
+    }
+    const frases: Record<AcaoDaOportunidade, [string, string]> = {
+      vamos_atras: ['Está no seu Meu dia', 'A tarefa de procurar o dono ficou com você.'],
+      nao_serve: ['Tirada da lista', 'Ela não volta, mesmo que o anúncio continue no ar.'],
+      captado: ['Captado!', 'A tarefa foi concluída.'],
+      nao_deu: ['Anotado', 'A tarefa foi concluída.'],
+    };
+    const [titulo, descricao] = frases[acao];
+    toast.success(titulo, { description: descricao });
+    setEscolhendo(null);
+    void clientes.invalidateQueries({ queryKey: CHAVE_DAS_OPORTUNIDADES });
+  }
+
+  return (
+    <li className="sombra-base flex flex-col gap-3 rounded-xl bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold">{tituloDoCartao(o)}</p>
+          <p className="text-sm text-muted-foreground">{ondeFica(o)}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="numerico text-lg leading-tight font-semibold">{reais(o.preco)}</p>
+          <p className="numerico text-xs text-muted-foreground">{reais(o.m2)}/m²</p>
+        </div>
+      </div>
+
+      {/* A conta: o m² deste anúncio contra a mediana dos parecidos. */}
+      <div className="flex flex-col gap-1.5" aria-label="Comparação com os parecidos">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span>
+            Os <span className="numerico">{o.parecidos}</span> parecidos pedem{' '}
+            <span className="numerico font-medium">{reais(o.mediana)}/m²</span>
+          </span>
+          <span className="numerico rounded-full bg-menta px-2 py-0.5 font-semibold text-menta-tinta">
+            {quantoMenos(o)}% menos
+          </span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <div
+            className="h-full rounded-full bg-primary"
+            style={{ width: `${larguraDaBarra(o)}%` }}
+          />
+        </div>
+      </div>
+
+      {o.porque ? (
+        <p className="text-sm">
+          <span className="font-semibold">Por que olhar:</span> {o.porque}
+        </p>
+      ) : null}
+      {o.conferir ? (
+        <p className="text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">Antes de procurar:</span> {o.conferir}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        {o.conferido ? (
+          <span className="inline-flex items-center gap-1 text-foreground">
+            <BadgeCheck className="size-3.5 text-primary" aria-hidden />
+            Conferido pelo Cientista
+          </span>
+        ) : null}
+        {o.fonte ? <span>{o.fonte}</span> : null}
+        {o.titulo ? <span className="min-w-0 truncate">&ldquo;{o.titulo}&rdquo;</span> : null}
+      </div>
+
+      {andamento && quemFoiAtras(o) ? (
+        <p className="text-xs font-medium">{quemFoiAtras(o)}</p>
+      ) : null}
+
+      {escolhendo ? (
+        <fieldset className="flex flex-col gap-1.5 rounded-lg border border-border p-3">
+          <legend className="px-1 text-xs font-semibold">
+            {escolhendo === 'nao_deu' ? 'Por que não deu?' : 'Por que não serve?'}
+          </legend>
+          {motivos.map((m) => (
+            <label key={m.id} className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm">
+              <input
+                type="radio"
+                name={`${id}-motivo`}
+                className="size-4 accent-[var(--primary)]"
+                checked={motivo === m.id}
+                onChange={() => setMotivo(m.id)}
+              />
+              {m.rotulo}
+            </label>
+          ))}
+          <label htmlFor={`${id}-nota`} className="mt-1 text-xs text-muted-foreground">
+            Quer anotar algo? (opcional)
+          </label>
+          <input
+            id={`${id}-nota`}
+            value={nota}
+            maxLength={300}
+            onChange={(e) => setNota(e.target.value)}
+            className="h-10 rounded-lg border border-input bg-background px-3 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:text-sm"
+          />
+          <div className="mt-2 flex gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              className="toque h-11 md:h-9"
+              disabled={enviando || (escolhendo === 'nao_serve' && motivo === null)}
+              onClick={() => void decidir(escolhendo, motivo)}
+            >
+              {enviando ? 'Salvando...' : 'Confirmar'}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="toque h-11 md:h-9"
+              disabled={enviando}
+              onClick={() => {
+                setEscolhendo(null);
+                setMotivo(null);
+                setErro(null);
+              }}
+            >
+              Voltar
+            </Button>
+          </div>
+        </fieldset>
+      ) : null}
+
+      {erro ? (
+        <p role="alert" className="text-xs font-medium text-destructive-texto">
+          {erro}
+        </p>
+      ) : null}
+
+      {!escolhendo ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {andamento ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                className="toque h-11 md:h-9"
+                disabled={enviando}
+                onClick={() => void decidir('captado')}
+              >
+                <Check aria-hidden />
+                Captado
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="toque h-11 md:h-9"
+                disabled={enviando}
+                onClick={() => setEscolhendo('nao_deu')}
+              >
+                Não deu
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                className="toque h-11 md:h-9"
+                disabled={enviando}
+                onClick={() => void decidir('vamos_atras')}
+              >
+                <Search aria-hidden />
+                {enviando ? 'Salvando...' : 'Vamos atrás'}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="toque h-11 md:h-9"
+                disabled={enviando}
+                onClick={() => setEscolhendo('nao_serve')}
+              >
+                <X aria-hidden />
+                Não serve
+              </Button>
+            </>
+          )}
+          {o.url ? (
+            <a
+              href={o.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                'ml-auto inline-flex min-h-11 items-center gap-1 text-xs font-medium text-primary hover:underline md:min-h-9',
+              )}
+            >
+              <ExternalLink className="size-3.5" aria-hidden />
+              Ver o anúncio
+              <span className="sr-only"> (abre em outra aba)</span>
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}

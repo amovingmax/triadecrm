@@ -46,7 +46,8 @@ export type FluxoDoDuble =
   | 'resumo_passagem'
   | 'resposta_decisao'
   | 'nota_resposta'
-  | 'licao_acerto';
+  | 'licao_acerto'
+  | 'oportunidade';
 
 export class EsquemaDesconhecidoError extends Error {
   constructor(campos: readonly string[]) {
@@ -79,6 +80,8 @@ export function fluxoDoEsquema(esquema: Record<string, unknown>): FluxoDoDuble {
   if (campos.has('viraNota')) return 'nota_resposta';
   // A lição de um acerto, da Avaliadora (Imova, 01/12/2026): a única que aponta a mensagem.
   if (campos.has('mensagemQueAjudou')) return 'licao_acerto';
+  // O agente Oportunidades (Imova, 01/12/2026): o único que diz se vale e o descarte.
+  if (campos.has('vale') && campos.has('descarte')) return 'oportunidade';
   if (campos.has('textoLimpo')) return 'transcricao';
   // A IA que atende o cliente da Imova (06/11/2026): é a única que devolve uma ação
   // e as anotações do treino.
@@ -1076,6 +1079,28 @@ function licaoDoAcertoNoDuble(mensagem: string): Record<string, unknown> {
   };
 }
 
+/**
+ * O agente Oportunidades no dublê: o título que diz outra cidade (Macaíba, São Gonçalo) é
+ * descartado; o resto vale, com um porquê sem número.
+ */
+function oportunidadeNoDuble(mensagem: string): Record<string, unknown> {
+  const titulo = /^título: (.*)$/m.exec(mensagem)?.[1] ?? '';
+  if (/maca[ií]ba|s[ãa]o gon[çc]alo/i.test(titulo)) {
+    return {
+      vale: false,
+      descarte: 'outro_municipio',
+      porque: 'Simulação: o título diz outra cidade.',
+      conferir: null,
+    };
+  }
+  return {
+    vale: true,
+    descarte: null,
+    porque: 'Simulação: pede bem menos que os parecidos da região.',
+    conferir: 'Simulação: conferir a escritura e a área real.',
+  };
+}
+
 const RESPOSTAS: Readonly<
   Record<FluxoDoDuble, (mensagem: string, pedido: PedidoAoModelo) => Record<string, unknown>>
 > = {
@@ -1096,6 +1121,7 @@ const RESPOSTAS: Readonly<
   resposta_decisao: responderDecisaoNoDuble,
   nota_resposta: notaDaRespostaNoDuble,
   licao_acerto: licaoDoAcertoNoDuble,
+  oportunidade: oportunidadeNoDuble,
 };
 
 // ---------------------------------------------------------------------------

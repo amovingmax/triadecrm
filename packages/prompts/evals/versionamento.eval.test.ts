@@ -153,6 +153,9 @@ describe('catálogo do Tríade', () => {
       // A lição de um acerto com um cliente, só da Imova (01/12/2026): a Avaliadora sugere,
       // a gestão guarda no caderno.
       'licao-do-acerto',
+      // O agente Oportunidades, só da Imova (01/12/2026): terreno do mercado bem abaixo dos
+      // parecidos, olhado antes de a equipe procurar o dono.
+      'oportunidade-de-captacao',
     ]);
   });
 

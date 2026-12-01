@@ -6,6 +6,10 @@ import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 
 import { CHAVE_DOS_LEADS_NOVOS, contarLeadsNovos } from './leads/leads-dados';
+import {
+  CHAVE_DAS_OPORTUNIDADES,
+  carregarOportunidades,
+} from './oportunidades/oportunidades-dados';
 
 /**
  * As duas seções da aba Anúncios (05/11/2026): os anúncios que sobem para os
@@ -13,20 +17,36 @@ import { CHAVE_DOS_LEADS_NOVOS, contarLeadsNovos } from './leads/leads-dados';
  * `/anuncios/leads`), então o seletor é de LINKS — o voltar do navegador e o
  * link copiado levam à seção certa —, no desenho do `SeletorDeAba`: pílula
  * sobre o cartão, a ativa em menta. "Leads" leva quantos estão sem resposta.
+ *
+ * Desde 01/12/2026, a terceira: as Oportunidades de captação (`/anuncios/oportunidades`), com
+ * quantas esperam a equipe olhar.
  */
-export function SecoesDosAnuncios({ ativa }: { ativa: 'anuncios' | 'leads' }) {
+export function SecoesDosAnuncios({ ativa }: { ativa: 'anuncios' | 'leads' | 'oportunidades' }) {
   const novos = useQuery({
     queryKey: CHAVE_DOS_LEADS_NOVOS,
     queryFn: contarLeadsNovos,
     staleTime: 30_000,
   });
+  const oportunidades = useQuery({
+    queryKey: CHAVE_DAS_OPORTUNIDADES,
+    queryFn: carregarOportunidades,
+    staleTime: 30_000,
+  });
   const itens = [
-    { id: 'anuncios' as const, rotulo: 'Anúncios', href: '/anuncios', contagem: null },
+    { id: 'anuncios' as const, rotulo: 'Anúncios', href: '/anuncios', contagem: null, sobre: '' },
     {
       id: 'leads' as const,
       rotulo: 'Leads',
       href: '/anuncios/leads',
       contagem: novos.data ?? null,
+      sobre: ' sem resposta',
+    },
+    {
+      id: 'oportunidades' as const,
+      rotulo: 'Oportunidades',
+      href: '/anuncios/oportunidades',
+      contagem: oportunidades.data?.abertas.length ?? null,
+      sobre: ' para olhar',
     },
   ];
   return (
@@ -58,7 +78,7 @@ export function SecoesDosAnuncios({ ativa }: { ativa: 'anuncios' | 'leads' }) {
                 )}
               >
                 {item.contagem}
-                <span className="sr-only"> sem resposta</span>
+                <span className="sr-only">{item.sobre}</span>
               </span>
             ) : null}
           </Link>

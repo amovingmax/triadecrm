@@ -385,6 +385,18 @@ describe('preços e conta por chamada', () => {
         semCache: 0.02114,
         comCache: 0.00362,
       },
+      {
+        // O agente Oportunidades (Imova, 01/12/2026): uma chamada por terreno do mercado que
+        // pede bem menos que os parecidos, no Sonnet 5.5. A mensagem real leva o anúncio e os
+        // parecidos, perto de US$ 0,01; a primeira passada é a maior, depois só os novos.
+        id: 'oportunidade-de-captacao',
+        modelo: 'claude-sonnet-5-5',
+        tokensDeSistema: 803,
+        tokensDaMensagem: 208,
+        tokensDeSaida: 60,
+        semCache: 0.00262,
+        comCache: 0.00118,
+      },
     ]);
   });
 });
