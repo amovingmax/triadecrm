@@ -63,6 +63,7 @@ import {
 
 import { ErroDeTranscricao, transcrever as transcreverAudio, type TranscricaoBruta } from './asr';
 import { atenderCliente, payloadDoAtendente } from './atendente';
+import { perfilSemNumeros } from './blindagem';
 import { aconselharVendas, payloadDoConselheiro } from './conselheiro';
 import { identificarCanal } from './canal-de-chegada';
 import { comDiario } from './diario';
@@ -924,37 +925,45 @@ async function lerCliente(
     .filter((p) => (CAMPOS_DO_PERFIL as readonly string[]).includes(p.campo) && p.valor !== '')
     .map((p) => ({ campo: p.campo as CampoDoPerfil, valor: p.valor.slice(0, 200) }));
 
-  const executada = await executar(
-    contexto,
-    leituraDoClienteV2,
-    {
-      leadId,
-      agora: entrada.agora,
-      funil: entrada.funil,
-      etapa: entrada.etapa,
-      etapasValidas: entrada.etapasValidas.slice(0, 20),
-      historicoDeEtapas: entrada.historicoDeEtapas.slice(-12),
-      responsavel: entrada.responsavel,
-      temperaturaAtual: temperaturaConhecida(entrada.temperatura),
-      ultimaIntencao: intencaoDoCliente(entrada.ultimaIntencao),
-      fichaAnterior: entrada.fichaAnterior === null ? null : entrada.fichaAnterior.slice(0, 2000),
-      perfilAnterior: perfil.slice(0, 12),
-      atitude: { etiqueta: etiquetaConhecida(entrada.atitude.etiqueta), objecoesAbertas: objecoes },
-      visitas: entrada.visitas.slice(-6),
-      ritmo: entrada.ritmo,
-      compromissosAbertos: entrada.compromissosAbertos
-        .slice(0, 20)
-        .map((c) => ({ id: c.id, oQue: c.oQue, prazo: c.prazo })),
-      mensagens,
-      camposVazios: entrada.camposVazios.slice(0, 20),
-    },
-    { ...contatoDoPrompt({ ...ficha, organizationId: entrada.organizationId }), leadId },
-    {
-      organizationId: entrada.organizationId,
-      contactId: entrada.contactId,
-      conversationId: entrada.conversationId,
-    },
-  );
+  const entradaDaLeitura = {
+    leadId,
+    agora: entrada.agora,
+    funil: entrada.funil,
+    etapa: entrada.etapa,
+    etapasValidas: entrada.etapasValidas.slice(0, 20),
+    historicoDeEtapas: entrada.historicoDeEtapas.slice(-12),
+    responsavel: entrada.responsavel,
+    temperaturaAtual: temperaturaConhecida(entrada.temperatura),
+    ultimaIntencao: intencaoDoCliente(entrada.ultimaIntencao),
+    fichaAnterior: entrada.fichaAnterior === null ? null : entrada.fichaAnterior.slice(0, 2000),
+    perfilAnterior: perfil.slice(0, 12),
+    atitude: { etiqueta: etiquetaConhecida(entrada.atitude.etiqueta), objecoesAbertas: objecoes },
+    visitas: entrada.visitas.slice(-6),
+    ritmo: entrada.ritmo,
+    compromissosAbertos: entrada.compromissosAbertos
+      .slice(0, 20)
+      .map((c) => ({ id: c.id, oQue: c.oQue, prazo: c.prazo })),
+    mensagens,
+    camposVazios: entrada.camposVazios.slice(0, 20),
+  };
+  const contato = { ...contatoDoPrompt({ ...ficha, organizationId: entrada.organizationId }), leadId };
+  // Um item do perfil com número pode parecer telefone (preço e área colados): a leitura desta
+  // vez vai sem esses itens, que continuam na ficha (`perfilSemNumeros`, 01/12/2026).
+  const protegida = perfilSemNumeros(leituraDoClienteV2, entradaDaLeitura, contato);
+  if (protegida.tirados > 0) {
+    // Só a conta e o tipo: o trecho pode ser dado pessoal.
+    contexto.logger.warn('leitura do cliente: o perfil com número ficou de fora desta leitura', {
+      conversation_id: entrada.conversationId,
+      tirados: protegida.tirados,
+      tipos: protegida.tipos,
+    });
+  }
+
+  const executada = await executar(contexto, leituraDoClienteV2, protegida.entrada, contato, {
+    organizationId: entrada.organizationId,
+    contactId: entrada.contactId,
+    conversationId: entrada.conversationId,
+  });
 
   // O que a ficha mostra é lido por gente: os nomes trocados na ida voltam aqui,
   // como no resumo da ligação. Sem isto o cartão dizia "[[EMPRESA_1]] pediu visita"

@@ -280,6 +280,49 @@ export function blindarEntrada<Entrada, Saida>(
   return { entrada, tipos: [...tipos] };
 }
 
+/**
+ * A leitura do cliente (01/12/2026): desde a 20261201140000 o banco soma o perfil, e o que o
+ * cliente disse fica nele até mudar. Um valor com números que a conferência lê como telefone
+ * (preço e área colados, "R$ 1.700.000, 450 m²") bloquearia toda leitura daquele cliente
+ * dali em diante. No ensaio em produção de 01/12, uma leitura já estava parada assim.
+ *
+ * Aqui não há marca, porque a leitura grava o perfil e o modelo poderia repetir
+ * "[número tirado]". Quando a chamada acusar, a leitura desta vez vai sem os itens do perfil
+ * que têm algarismo. Eles continuam na ficha: o que a leitura não devolve, o banco mantém.
+ * Se ainda acusar (o problema está na conversa ou no resumo), devolve a entrada como veio, e
+ * `executar` bloqueia como sempre.
+ */
+export function perfilSemNumeros<
+  Entrada,
+  Saida,
+  E extends { readonly perfilAnterior: readonly { readonly valor: string }[] },
+>(
+  prompt: PromptVersionado<Entrada, Saida>,
+  entrada: E,
+  contato: ContextoDoContato,
+): { entrada: E; tirados: number; tipos: readonly string[] } {
+  const comoVeio = { entrada, tirados: 0, tipos: [] as readonly string[] };
+  let problemas: readonly ProblemaDePii[];
+  try {
+    problemas = problemasDaChamada(prompt, entrada, contato);
+  } catch {
+    // Não é dado pessoal (a entrada saiu do contrato): quem trata é `executar`.
+    return comoVeio;
+  }
+  if (problemas.length === 0) return comoVeio;
+  const tipos = [...new Set(problemas.map((p) => p.tipo))];
+  const semNumero = entrada.perfilAnterior.filter((p) => !/[0-9]/.test(p.valor));
+  const tirados = entrada.perfilAnterior.length - semNumero.length;
+  if (tirados === 0) return { ...comoVeio, tipos };
+  const candidata = { ...entrada, perfilAnterior: semNumero };
+  try {
+    if (problemasDaChamada(prompt, candidata, contato).length > 0) return { ...comoVeio, tipos };
+  } catch {
+    return { ...comoVeio, tipos };
+  }
+  return { entrada: candidata, tirados, tipos };
+}
+
 /** Uma tarefa por nota por dia, por processo do worker. */
 const avisadas = new Map<number, string>();
 

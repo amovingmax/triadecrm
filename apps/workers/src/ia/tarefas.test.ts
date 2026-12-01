@@ -856,10 +856,10 @@ function montarLeitura(entrada = entradaDoClienteNoBanco(), empresa: string | nu
       },
     },
   });
-  const { logger } = loggerDeTeste();
+  const { logger, linhas } = loggerDeTeste();
   const duble = clienteDuble({});
   const contexto: ContextoDaIa = { cliente: banco.cliente, modelo: duble, logger, empresa };
-  return { banco, contexto, duble, gravacoes, chamadas };
+  return { banco, contexto, duble, gravacoes, chamadas, linhas };
 }
 
 describe('7b. a leitura do cliente da Imova', () => {
@@ -914,6 +914,44 @@ describe('7b. a leitura do cliente da Imova', () => {
     expect(pedidos[0]).not.toContain('cpf');
     // O cliente aparece como cliente, não como "parceiro".
     expect(pedidos[0]).toContain('[m2] em 03/11 às 09:36 — cliente:');
+  });
+
+  it('o perfil que pareceria telefone fica fora desta leitura, e a leitura acontece (01/12/2026)', async () => {
+    // Preço e área colados ("1.700.000, 450") bloqueavam toda leitura do cliente. O item
+    // continua na ficha: o banco soma o perfil e mantém o que a leitura não devolve.
+    const pedidos: string[] = [];
+    const { contexto, gravacoes, linhas } = montarLeitura(
+      entradaDoClienteNoBanco({
+        perfil_anterior: [
+          { campo: 'imovel_de_interesse', valor: 'Casa de R$ 1.700.000, 450 m²' },
+          { campo: 'tipo_imovel', valor: 'apartamento' },
+        ],
+      }),
+    );
+    const original = contexto.modelo;
+    const espiao: ContextoDaIa = {
+      ...contexto,
+      modelo: {
+        conversar: (pedido) => {
+          pedidos.push(pedido.mensagem);
+          return original.conversar(pedido);
+        },
+      },
+    };
+
+    const resultado = await tratarTrabalho(espiao, {
+      purpose: 'analisar_conversa',
+      conversation_id: CONVERSA,
+    });
+
+    expect(resultado.feito).toBe(true);
+    expect(gravacoes).toHaveLength(1);
+    expect(pedidos[0]).toContain('- tipo_imovel: apartamento');
+    expect(pedidos[0]).not.toContain('1.700.000');
+    expect(pedidos[0]).not.toContain('[número tirado]');
+    const aviso = linhas.find((l) => l.msg.includes('perfil com número'));
+    expect(aviso?.campos).toMatchObject({ tirados: 1, tipos: ['TELEFONE'] });
+    expect(JSON.stringify(linhas)).not.toContain('1.700.000');
   });
 
   it('o que a ficha mostra volta com os nomes de verdade, não com os marcadores', async () => {

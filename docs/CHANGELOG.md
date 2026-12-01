@@ -11897,3 +11897,22 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 **Testes:** pgTAP 219, 10/10; 218 (43) e 209 (32) passam. Site 2.529 (+2), tipos e lint.
 
 **Ensaio em produção, desfeito (01/12, ~11h58):** o botão sai de 5 leads sem conversa (14/11 chat SA0012, 18/11 TE0001, 20/11 PT0001, 27/11 clique em WhatsApp da SA0012 e 28/11 chat TE0004); os 10 com conversa já não tinham o botão. Depois: nada ficou (a função nova não existe e `app.chamado_impedimento` continua a de 27/11).
+
+## 01/12/2026 · O Funil, etapa 2, parte 1: o Funil não esquece o que o cliente contou (Imova)
+
+**Por quê.** A etapa 2 do Funil (proposta aprovada pelo dono em 01/12: "Aprovo. comece pela parte 1") começa pelo perfil do cliente. A leitura do cliente vê só as mensagens novas e, pela regra 8 do prompt, devolve só o que mudou; mas `app.ia_gravar_ficha` montava `ficha_da_conversa.dados_extraidos` do zero a cada leitura. Em 01/12, 40 das 69 informações que os clientes deram tinham sumido, em 19 das 27 conversas (o imóvel de interesse, 15 vezes). O Corretor recebe esse perfil como "o que já se sabe dele"; a tela do cliente, os relatórios e o conselho também o leem.
+
+**O que muda:**
+- Banco (`20261201140000_o_funil_nao_esquece_o_cliente`): na leitura do cliente (`leitura-do-cliente@%`), o campo que a leitura não devolve continua; o que ela devolve troca, com a prova nova; o vazio não apaga o que já se sabia. Quem volta depois de mais de 28 dias sem escrever recomeça do zero, como a temperatura do Funil (a mensagem da equipe não conta). A ficha de outro prompt grava como antes.
+- Banco: `app.ficha_recuperar_perfil()` devolve o que sumiu, tirado das leituras guardadas em `ai_runs` (a mais recente de cada campo, só leitura boa do cliente, nunca por cima do que a ficha tem, nunca de antes da volta de 28 dias). O item recuperado fica com `message_id` nulo (a leitura guardada só tem a etiqueta m1, m2...) e `recuperado_de` = o id da leitura. Não mexe em `updated_at`, que `app.proxima_acao_da_ia` usa como a data do fato. Só o banco a roda; a migração a chama uma vez.
+- Worker (`perfilSemNumeros`, em `apps/workers/src/ia/blindagem.ts`): com o perfil guardado, um valor que a conferência de dado pessoal lê como telefone ("R$ 1.700.000, 450 m²") bloquearia toda leitura daquele cliente dali em diante. Quando a chamada acusar, a leitura desta vez vai sem os itens do perfil que têm algarismo, sem marca nenhuma (o modelo poderia copiar "[número tirado]" para o perfil). Eles continuam na ficha. Se ainda acusar (o problema está no resumo ou na conversa), a chamada segue como antes e é bloqueada.
+
+**O que não muda:** o prompt, o modelo, o resto da ficha (resumo, sinais, temperatura, compromissos, sugestões de campo), as telas e a KOMUNE.
+
+**Testes:** pgTAP 220 (29/29). Doze quebras de propósito na migração, e cada uma derruba pelo menos um teste (a da data só depois de o teste dar à ficha uma data de antes, porque dentro do teste `now()` é um instante só). Os pgTAP que leem a ficha (49, 121, 133, 134, 143, 185, 203, 208) passam; no 170, o teste 36 já falhava sem esta migração. No worker, 953 testes (5 novos), tipos e lint; quatro quebras da proteção, e cada uma derruba um teste.
+
+**Ensaio em produção, desfeito (01/12, ~11h35):** 25 fichas recebem informações de volta: 19 de clientes (40 informações), 4 de colaboradores (9), 1 de parceiro e 1 de teste. Nenhuma perdeu nada, e nenhuma data ou resumo mudou. O Corretor passa a receber 69 informações dos clientes, em vez de 29. Numa conversa real, uma leitura sem nada novo manteve as 7 informações (antes, ficariam 0). Nenhum cliente voltou depois de mais de 28 dias, então nada recomeça agora.
+
+**A conferência de dado pessoal, medida com os perfis do ensaio** (a mesma `problemasDaChamada` do worker, no computador, sem mandar nada para fora): 2 leituras acusariam antes e as mesmas 2 depois da recuperação. Com a proteção do worker, 1 delas passa a sair (o preço e a área estão no perfil). A outra é a da conversa b072, cujo resumo tem "1.700.000, 450", e continua bloqueada. Uma primeira medição, com o texto cru, tinha apontado 2 bloqueios novos: ela não fazia a troca por etiqueta que a chamada faz antes de conferir.
+
+**Ainda não publicado:** esperando o "pode subir". Ordem: banco, depois worker.

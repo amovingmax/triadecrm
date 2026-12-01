@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { conselheiroDoImovelV1, varrerMontagem } from '@komune/prompts';
+import { conselheiroDoImovelV1, leituraDoClienteV2, varrerMontagem } from '@komune/prompts';
 
 import {
   CONTATO_TIRADO,
@@ -11,6 +11,7 @@ import {
   problemasDaChamada,
   mapearTextos,
   notasCortadas,
+  perfilSemNumeros,
   semNumerosLongos,
 } from './blindagem';
 
@@ -118,6 +119,61 @@ describe('blindarEntrada: a leitura interna (30/11/2026)', () => {
   it('entrada fora do contrato volta como veio: quem recusa é a execução', () => {
     const torta = { agora: 'ontem' } as unknown as ReturnType<typeof entrada>;
     expect(blindarEntrada(conselheiroDoImovelV1, torta, CONTATO).entrada).toBe(torta);
+  });
+});
+
+describe('perfilSemNumeros: a leitura do cliente (01/12/2026)', () => {
+  const CONTATO = { leadId: 'lead-1', nome: null, empresa: null };
+  const exemplo = leituraDoClienteV2.exemplos[0]!.entrada;
+  type Perfil = typeof exemplo.perfilAnterior;
+  const entrada = (perfilAnterior: Perfil, fichaAnterior: string | null = null) => ({
+    ...exemplo,
+    fichaAnterior,
+    perfilAnterior,
+  });
+  // O caso do ensaio em produção de 01/12: preço e área colados no imóvel de interesse
+  // parecem telefone, e a leitura daquele cliente estava parada.
+  const COM_NUMERO: Perfil = [
+    { campo: 'bairros', valor: 'Ponta Negra' },
+    { campo: 'imovel_de_interesse', valor: 'Casa de R$ 1.700.000, 450 m²' },
+    { campo: 'quartos', valor: '3' },
+  ];
+
+  it('sem nada acusado, devolve a mesma entrada', () => {
+    const e = entrada([
+      { campo: 'bairros', valor: 'Ponta Negra' },
+      { campo: 'quartos', valor: '3' },
+    ]);
+    expect(perfilSemNumeros(leituraDoClienteV2, e, CONTATO)).toEqual({
+      entrada: e,
+      tirados: 0,
+      tipos: [],
+    });
+  });
+
+  it('o perfil parece ter telefone: a leitura vai sem os itens com número, sem marca nenhuma', () => {
+    const e = entrada(COM_NUMERO);
+    expect(problemasDaChamada(leituraDoClienteV2, e, CONTATO).length).toBeGreaterThan(0);
+    const r = perfilSemNumeros(leituraDoClienteV2, e, CONTATO);
+    expect(r.tirados).toBe(2);
+    expect(r.tipos).toEqual(['TELEFONE']);
+    expect(r.entrada.perfilAnterior).toEqual([{ campo: 'bairros', valor: 'Ponta Negra' }]);
+    expect(r.entrada.mensagens).toEqual(e.mensagens);
+    expect(JSON.stringify(r.entrada)).not.toContain(NUMERO_TIRADO);
+    expect(problemasDaChamada(leituraDoClienteV2, r.entrada, CONTATO)).toEqual([]);
+  });
+
+  it('se o problema está no resumo, a entrada volta como veio e a execução bloqueia como sempre', () => {
+    const e = entrada(COM_NUMERO, 'Gostou da casa de 1.700.000, 450 m².');
+    const r = perfilSemNumeros(leituraDoClienteV2, e, CONTATO);
+    expect(r.entrada).toBe(e);
+    expect(r.tirados).toBe(0);
+    expect(r.tipos).toContain('TELEFONE');
+  });
+
+  it('entrada fora do contrato volta como veio: quem recusa é a execução', () => {
+    const torta = { agora: 'ontem', perfilAnterior: [] } as unknown as ReturnType<typeof entrada>;
+    expect(perfilSemNumeros(leituraDoClienteV2, torta, CONTATO).entrada).toBe(torta);
   });
 });
 
