@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  abaDaUrl,
+  asMelhores,
   fraseDaRecusa,
+  fraseDoMesmoTamanho,
+  fraseDosIguais,
   larguraDaBarra,
   lerLista,
   lerOportunidade,
@@ -33,6 +37,8 @@ const BRUTA = {
   mediana: 692,
   parecidos: 27,
   razao: 0.44,
+  perto: { n: 13, mediana: 660, razao: 0.46, iguais: 0 },
+  melhor: true,
   porque: 'Pede menos da metade dos parecidos.',
   conferir: 'Conferir a escritura.',
   conferido: true,
@@ -106,5 +112,51 @@ describe('quem decidiu', () => {
     );
     expect(fraseDaRecusa('motivo_invalido')).toBe('Escolha o motivo.');
     expect(fraseDaRecusa('qualquer')).toBe('Não deu certo. Tente de novo.');
+  });
+});
+
+describe('as melhores', () => {
+  it('lê a conta do mesmo tamanho e a marca do banco', () => {
+    const o = lerOportunidade(BRUTA)!;
+    expect(o.melhor).toBe(true);
+    expect(o.perto).toEqual({ n: 13, mediana: 660, razao: 0.46, iguais: 0 });
+    expect(fraseDoMesmoTamanho(o)).toBe(
+      'Os 13 de tamanho quase igual pedem R$ 660/m²: este pede 54% menos.',
+    );
+    expect(fraseDosIguais(o)).toBe('Nenhum outro desse tamanho pede tão pouco.');
+  });
+
+  it('sem ninguém do mesmo tamanho, não há conta; sem a marca, não é das melhores', () => {
+    const sem = lerOportunidade({
+      ...BRUTA,
+      perto: { n: 0, mediana: null, razao: null, iguais: 0 },
+    })!;
+    expect(sem.perto).toBeNull();
+    expect(fraseDoMesmoTamanho(sem)).toBeNull();
+    expect(lerOportunidade({ ...BRUTA, melhor: 'sim' })!.melhor).toBe(false);
+    const um = lerOportunidade({
+      ...BRUTA,
+      perto: { n: 1, mediana: 700, razao: 0.44, iguais: 1 },
+    })!;
+    expect(fraseDoMesmoTamanho(um)).toBe(
+      'O único de tamanho quase igual pede R$ 700/m²: este pede 56% menos.',
+    );
+    expect(fraseDosIguais(um)).toBe('Só um outro desse tamanho pede tão pouco.');
+  });
+
+  it('a aba das melhores: só as marcadas, as mais abaixo dos do mesmo tamanho primeiro', () => {
+    const lista = [
+      lerOportunidade({ ...BRUTA, id: 'a', perto: { ...BRUTA.perto, razao: 0.6 } })!,
+      lerOportunidade({ ...BRUTA, id: 'b', melhor: false })!,
+      lerOportunidade({ ...BRUTA, id: 'c', perto: { ...BRUTA.perto, razao: 0.4 } })!,
+    ];
+    expect(asMelhores(lista).map((o) => o.id)).toEqual(['c', 'a']);
+  });
+
+  it('?aba=melhores abre a aba das melhores; o resto, todas', () => {
+    expect(abaDaUrl('melhores')).toBe('melhores');
+    expect(abaDaUrl(['melhores'])).toBe('melhores');
+    expect(abaDaUrl(undefined)).toBe('todas');
+    expect(abaDaUrl('qualquer')).toBe('todas');
   });
 });

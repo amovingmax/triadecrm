@@ -7,10 +7,24 @@
  * (`public.oportunidade_decidir`: "Vamos atrás" vira tarefa no Meu dia de quem clicou; "Não
  * serve" pede o motivo; "Captado" e "Não deu" fecham a tarefa). Aqui ficam a leitura, as
  * chamadas e as frases.
+ *
+ * "As melhores" (01/12/2026, migração 20261201233000): a aba com as que são boas de fato. O banco
+ * manda em cada cartão a conta contra os de TAMANHO QUASE IGUAL (`perto`) e se ela entra
+ * (`melhor`): pelo menos 4 desse tamanho para comparar, pede pelo menos 35% menos que eles, e no
+ * máximo um outro desse tamanho pede tão pouco (vários pedindo o mesmo é o preço do lugar).
  */
 import { createClient } from '@/lib/supabase/client';
 
 export type SituacaoDaOportunidade = 'aberta' | 'vamos_atras';
+
+/** A conta contra os de tamanho quase igual (área de 0,8x a 1,25x). */
+export interface ContaDoMesmoTamanho {
+  readonly n: number;
+  readonly mediana: number;
+  readonly razao: number;
+  /** Quantos outros desse tamanho pedem tão pouco (até 20% acima do m² deste). */
+  readonly iguais: number;
+}
 
 export interface Oportunidade {
   readonly id: string;
@@ -29,6 +43,10 @@ export interface Oportunidade {
   readonly mediana: number;
   readonly parecidos: number;
   readonly razao: number;
+  /** A conta do mesmo tamanho; null quando não há nenhum desse tamanho para comparar. */
+  readonly perto: ContaDoMesmoTamanho | null;
+  /** Entre as melhores (a regra é do banco). */
+  readonly melhor: boolean;
   readonly porque: string | null;
   readonly conferir: string | null;
   readonly conferido: boolean;
@@ -62,6 +80,16 @@ export function urlSegura(valor: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+function lerPerto(bruto: unknown): ContaDoMesmoTamanho | null {
+  const v = (bruto ?? {}) as Record<string, unknown>;
+  const n = numero(v.n);
+  const mediana = numero(v.mediana);
+  const razao = numero(v.razao);
+  const iguais = numero(v.iguais);
+  if (n === null || n < 1 || mediana === null || razao === null || iguais === null) return null;
+  return { n: Math.round(n), mediana, razao, iguais: Math.round(iguais) };
 }
 
 export function lerOportunidade(bruto: unknown): Oportunidade | null {
@@ -101,6 +129,8 @@ export function lerOportunidade(bruto: unknown): Oportunidade | null {
     mediana,
     parecidos: Math.round(parecidos),
     razao,
+    perto: lerPerto(v.perto),
+    melhor: v.melhor === true,
     porque: texto(v.porque),
     conferir: texto(v.conferir),
     conferido: v.conferido === true,
@@ -118,6 +148,21 @@ export function lerLista(bruto: unknown): ListaDeOportunidades {
       .map(lerOportunidade)
       .filter((o): o is Oportunidade => o !== null);
   return { abertas: ler(v.abertas), emAndamento: ler(v.em_andamento) };
+}
+
+/** As da aba "As melhores": só as marcadas pelo banco, as mais abaixo dos do mesmo tamanho primeiro. */
+export function asMelhores(lista: readonly Oportunidade[]): Oportunidade[] {
+  return lista
+    .filter((o) => o.melhor)
+    .sort((a, b) => (a.perto?.razao ?? 1) - (b.perto?.razao ?? 1));
+}
+
+export type AbaDasOportunidades = 'todas' | 'melhores';
+
+/** `?aba=melhores` abre a aba das melhores (é o caminho do aviso no celular). */
+export function abaDaUrl(valor: unknown): AbaDasOportunidades {
+  const v = Array.isArray(valor) ? valor[0] : valor;
+  return v === 'melhores' ? 'melhores' : 'todas';
 }
 
 export async function carregarOportunidades(): Promise<ListaDeOportunidades> {
@@ -150,6 +195,26 @@ export function ondeFica(o: Oportunidade): string {
 /** Quanto menos o anúncio pede que a mediana dos parecidos, em porcentagem inteira. */
 export function quantoMenos(o: Oportunidade): number {
   return Math.max(0, Math.round((1 - o.razao) * 100));
+}
+
+/**
+ * "Os 13 de tamanho quase igual pedem R$ 660/m²: este pede 58% menos." O porquê de estar entre
+ * as melhores, dito com a conta do mesmo tamanho.
+ */
+export function fraseDoMesmoTamanho(o: Oportunidade): string | null {
+  if (!o.perto) return null;
+  const menos = Math.max(0, Math.round((1 - o.perto.razao) * 100));
+  const quem = o.perto.n === 1 ? 'O único' : `Os ${o.perto.n}`;
+  const pede = o.perto.n === 1 ? 'pede' : 'pedem';
+  return `${quem} de tamanho quase igual ${pede} ${reais(o.perto.mediana)}/m²: este pede ${menos}% menos.`;
+}
+
+/** "Nenhum outro desse tamanho pede tão pouco." */
+export function fraseDosIguais(o: Oportunidade): string | null {
+  if (!o.perto) return null;
+  if (o.perto.iguais === 0) return 'Nenhum outro desse tamanho pede tão pouco.';
+  if (o.perto.iguais === 1) return 'Só um outro desse tamanho pede tão pouco.';
+  return `Outros ${o.perto.iguais} desse tamanho pedem tão pouco.`;
 }
 
 /** A largura da barra do m² deste anúncio, relativa à mediana dos parecidos (0 a 100). */

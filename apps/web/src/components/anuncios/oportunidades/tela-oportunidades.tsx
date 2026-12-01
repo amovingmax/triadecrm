@@ -2,23 +2,28 @@
 
 import { useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, Check, ExternalLink, Search, X } from 'lucide-react';
+import { BadgeCheck, Check, ExternalLink, Search, Star, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SeletorDeAba } from '@/components/ui/abas';
 
 import { SecoesDosAnuncios } from '../secoes';
 import {
+  type AbaDasOportunidades,
   type AcaoDaOportunidade,
   CHAVE_DAS_OPORTUNIDADES,
   MOTIVOS_DE_NAO_DEU,
   MOTIVOS_DE_NAO_SERVE,
   type Oportunidade,
+  asMelhores,
   carregarOportunidades,
   decidirOportunidade,
   fraseDaRecusa,
+  fraseDoMesmoTamanho,
+  fraseDosIguais,
   larguraDaBarra,
   ondeFica,
   quantoMenos,
@@ -32,15 +37,38 @@ import {
  * m² bem menos que os parecidos, que a IA olhou e não viu erro. A equipe decide: "Vamos atrás"
  * vira tarefa no Meu dia de quem clicou; "Não serve" pede o motivo. Depois, "Captado" ou "Não
  * deu". Ninguém fala com o dono por aqui: o link abre o anúncio, e quem procura é a equipe.
+ *
+ * Duas abas (01/12/2026, pedido do dono): "Todas" e "As melhores", só as boas de fato pela conta
+ * do mesmo tamanho (a regra é do banco). `?aba=melhores` abre a segunda: é o toque no aviso do
+ * celular quando há alguma entre as melhores.
  */
-export function TelaOportunidades() {
+export function TelaOportunidades({ abaInicial = 'todas' }: { abaInicial?: AbaDasOportunidades }) {
   const consulta = useQuery({
     queryKey: CHAVE_DAS_OPORTUNIDADES,
     queryFn: carregarOportunidades,
     staleTime: 30_000,
   });
-  const abertas = consulta.data?.abertas ?? [];
-  const emAndamento = consulta.data?.emAndamento ?? [];
+  const [aba, setAba] = useState<AbaDasOportunidades>(abaInicial);
+  // Já na tela, o toque num aviso troca só a URL: a aba segue.
+  const [abaDaUrl, setAbaDaUrl] = useState(abaInicial);
+  if (abaInicial !== abaDaUrl) {
+    setAbaDaUrl(abaInicial);
+    setAba(abaInicial);
+  }
+  function trocarAba(nova: AbaDasOportunidades) {
+    setAba(nova);
+    // O link copiado e o voltar do navegador levam à mesma aba, sem ir ao servidor.
+    window.history.replaceState(
+      null,
+      '',
+      nova === 'melhores' ? '/anuncios/oportunidades?aba=melhores' : '/anuncios/oportunidades',
+    );
+  }
+  const todas = consulta.data?.abertas ?? [];
+  const melhores = asMelhores(todas);
+  const naDasMelhores = aba === 'melhores';
+  const abertas = naDasMelhores ? melhores : todas;
+  const emAndamento = (consulta.data?.emAndamento ?? []).filter((o) => !naDasMelhores || o.melhor);
 
   return (
     <div className="flex w-full max-w-6xl flex-col gap-5">
@@ -51,11 +79,22 @@ export function TelaOportunidades() {
             Oportunidades de captação
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Terrenos anunciados por outros que pedem por m² bem menos que os parecidos da mesma
-            região. A IA já tirou os que parecem erro do anúncio. Vale procurar o dono, ou a
-            imobiliária para uma parceria?
+            {naDasMelhores
+              ? 'Só as que continuam baratas comparadas com terrenos de tamanho quase igual: pedem pelo menos 35% menos que eles, e no máximo um outro desse tamanho pede tão pouco. Quando vários pedem o mesmo, é o preço do lugar.'
+              : 'Terrenos anunciados por outros que pedem por m² bem menos que os parecidos da mesma região. A IA já tirou os que parecem erro do anúncio. Vale procurar o dono, ou a imobiliária para uma parceria?'}
           </p>
         </div>
+        {consulta.isSuccess ? (
+          <SeletorDeAba<AbaDasOportunidades>
+            rotulo="Que oportunidades mostrar"
+            ativo={aba}
+            aoTrocar={trocarAba}
+            itens={[
+              { id: 'todas', rotulo: 'Todas', contagem: todas.length },
+              { id: 'melhores', rotulo: 'As melhores', contagem: melhores.length },
+            ]}
+          />
+        ) : null}
       </header>
 
       {consulta.isPending ? (
@@ -71,17 +110,19 @@ export function TelaOportunidades() {
         <>
           <section aria-labelledby="para-olhar" className="flex flex-col gap-3">
             <h2 id="para-olhar" className="text-sm font-semibold">
-              Para olhar <span className="numerico text-muted-foreground">· {abertas.length}</span>
+              {naDasMelhores ? 'As melhores para olhar' : 'Para olhar'}{' '}
+              <span className="numerico text-muted-foreground">· {abertas.length}</span>
             </h2>
             {abertas.length === 0 ? (
               <p className="sombra-base rounded-xl bg-card p-5 text-sm text-muted-foreground">
-                Nenhuma oportunidade para olhar agora. A coleta do mercado roda segunda e quinta de
-                manhã, e as novas aparecem aqui por volta das 10h.
+                {naDasMelhores
+                  ? 'Nenhuma entre as melhores agora. As outras continuam em Todas.'
+                  : 'Nenhuma oportunidade para olhar agora. A coleta do mercado roda segunda e quinta de manhã, e as novas aparecem aqui por volta das 10h.'}
               </p>
             ) : (
               <ul className="grid gap-3 lg:grid-cols-2">
                 {abertas.map((o) => (
-                  <CartaoDaOportunidade key={o.id} o={o} />
+                  <CartaoDaOportunidade key={o.id} o={o} naDasMelhores={naDasMelhores} />
                 ))}
               </ul>
             )}
@@ -95,7 +136,7 @@ export function TelaOportunidades() {
               </h2>
               <ul className="grid gap-3 lg:grid-cols-2">
                 {emAndamento.map((o) => (
-                  <CartaoDaOportunidade key={o.id} o={o} />
+                  <CartaoDaOportunidade key={o.id} o={o} naDasMelhores={naDasMelhores} />
                 ))}
               </ul>
             </section>
@@ -106,7 +147,7 @@ export function TelaOportunidades() {
   );
 }
 
-function CartaoDaOportunidade({ o }: { o: Oportunidade }) {
+function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelhores: boolean }) {
   const id = useId();
   const clientes = useQueryClient();
   const [escolhendo, setEscolhendo] = useState<'nao_serve' | 'nao_deu' | null>(null);
@@ -151,6 +192,12 @@ function CartaoDaOportunidade({ o }: { o: Oportunidade }) {
         <div className="min-w-0">
           <p className="font-semibold">{tituloDoCartao(o)}</p>
           <p className="text-sm text-muted-foreground">{ondeFica(o)}</p>
+          {o.melhor && !naDasMelhores ? (
+            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-menta px-2 py-0.5 text-xs font-semibold text-menta-tinta">
+              <Star className="size-3" aria-hidden />
+              Entre as melhores
+            </p>
+          ) : null}
         </div>
         <div className="shrink-0 text-right">
           <p className="numerico text-lg leading-tight font-semibold">{reais(o.preco)}</p>
@@ -175,6 +222,12 @@ function CartaoDaOportunidade({ o }: { o: Oportunidade }) {
             style={{ width: `${larguraDaBarra(o)}%` }}
           />
         </div>
+        {naDasMelhores && o.perto ? (
+          <p className="text-xs">
+            <span className="font-semibold">Do mesmo tamanho:</span> {fraseDoMesmoTamanho(o)}{' '}
+            <span className="text-muted-foreground">{fraseDosIguais(o)}</span>
+          </p>
+        ) : null}
       </div>
 
       {o.porque ? (
