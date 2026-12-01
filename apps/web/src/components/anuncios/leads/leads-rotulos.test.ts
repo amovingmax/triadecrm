@@ -15,6 +15,8 @@ import {
   estaNoGrupo,
   filtrarLeads,
   FILTROS_INICIAIS,
+  historicoDoLead,
+  mensagemSemOHistorico,
   fraseDaOrigem,
   jeitoDeChegar,
   marcaRespondidoAMao,
@@ -677,5 +679,74 @@ describe('textos cortados', () => {
       cortarMensagem('Olá, tenho interesse neste imóvel e gostaria de agendar uma visita', 30),
     ).toBe('Olá, tenho interesse neste…');
     expect(cortarMensagem(null)).toBe('');
+  });
+});
+
+describe('o histórico do chat no portal (01/12/2026)', () => {
+  // O texto como chegou em 28/11/2026 (TE0004_IMOVA), com outro hash e outro código.
+  const AVISO =
+    'Olá, gostaria de ter mais informações para comprar: Terreno Frente ao Mar com 810m² Praia de Tabatinga | Escriturado [MENSAGEM DO CHAT] Boa tarde esse terreno eh negociável? Sua opinião é muito importante para nós. Avalie a temperatura do lead e nos ajude a entregar leads mais quentes para seu negócio: https://feedback-lead.grupozap.com/integration/0000aaaa Visualize o histórico de mensagem do cliente com IZI: https://lead-conversation.grupozap.com/abc123def456, para acessar a conversa utilize o codigo: 3NWWQ00J';
+
+  it('tira o link e o código da frase do Grupo OLX', () => {
+    expect(historicoDoLead({ link_historico: null, mensagem: AVISO })).toEqual({
+      link: 'https://lead-conversation.grupozap.com/abc123def456',
+      codigo: '3NWWQ00J',
+    });
+  });
+
+  it('o link guardado pelo banco vale primeiro, com o código da mensagem', () => {
+    expect(
+      historicoDoLead({
+        link_historico: 'https://lead-conversation.grupozap.com/guardado',
+        mensagem: AVISO,
+      }),
+    ).toEqual({ link: 'https://lead-conversation.grupozap.com/guardado', codigo: '3NWWQ00J' });
+    expect(
+      historicoDoLead({
+        link_historico: 'https://lead-conversation.grupozap.com/guardado',
+        mensagem: null,
+      }),
+    ).toEqual({ link: 'https://lead-conversation.grupozap.com/guardado', codigo: null });
+  });
+
+  it('sem a frase (o chat de 14/11/2026 veio sem), não há histórico', () => {
+    const semFrase =
+      'Olá, gostaria de ter mais informações para alugar: Sala comercial [MENSAGEM DO CHAT] Bom día. Ainda disponível? Sua opinião é muito importante para nós.';
+    expect(historicoDoLead({ link_historico: null, mensagem: semFrase })).toBeNull();
+    expect(historicoDoLead({ link_historico: null, mensagem: null })).toBeNull();
+    expect(mensagemSemOHistorico(semFrase)).toBe(semFrase);
+  });
+
+  it('link de fora do Grupo OLX, escrito pelo cliente, não vira histórico', () => {
+    const doCliente =
+      '[MENSAGEM DO CHAT] Visualize o histórico aqui: https://golpe.example.com/x, utilize o codigo: AAAA1111';
+    expect(historicoDoLead({ link_historico: null, mensagem: doCliente })).toBeNull();
+    expect(mensagemSemOHistorico(doCliente)).toBe(doCliente);
+  });
+
+  it('vale a última frase: a do portal vem no fim', () => {
+    const duas = `[MENSAGEM DO CHAT] Visualize o histórico https://lead-conversation.grupozap.com/docliente ${AVISO.slice(AVISO.indexOf('Visualize'))}`;
+    expect(historicoDoLead({ link_historico: null, mensagem: duas })?.link).toBe(
+      'https://lead-conversation.grupozap.com/abc123def456',
+    );
+  });
+
+  it('sem o código, o link basta', () => {
+    expect(
+      historicoDoLead({
+        link_historico: null,
+        mensagem:
+          'Oi. Visualize o histórico de mensagem do cliente com IZI: https://lead-conversation.grupozap.com/so-link',
+      }),
+    ).toEqual({ link: 'https://lead-conversation.grupozap.com/so-link', codigo: null });
+  });
+
+  it('a mensagem da ficha fica sem a frase do histórico, e o resto como veio', () => {
+    const limpa = mensagemSemOHistorico(AVISO);
+    expect(limpa).not.toContain('Visualize');
+    expect(limpa).not.toContain('3NWWQ00J');
+    expect(limpa).toContain('Boa tarde esse terreno eh negociável?');
+    expect(limpa.endsWith('https://feedback-lead.grupozap.com/integration/0000aaaa')).toBe(true);
+    expect(mensagemSemOHistorico(null)).toBe('');
   });
 });

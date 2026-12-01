@@ -354,6 +354,68 @@ export function primeiraMensagemDoLead(
 }
 
 // ---------------------------------------------------------------------------
+// O histórico do chat no portal (01/12/2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * O histórico da conversa do chat no portal: o link e o código que a página
+ * pede para abrir.
+ */
+export type HistoricoDoLead = { link: string; codigo: string | null };
+
+/**
+ * A frase que o Grupo OLX põe no fim do aviso do chat (vista em 23/11 e 28/11/2026):
+ * "Visualize o histórico de mensagem do cliente com IZI: https://lead-conversation.grupozap.com/<hash>,
+ * para acessar a conversa utilize o codigo: MMZ8ZP9H". O link só vale no
+ * endereço do Grupo OLX: o começo do texto é do cliente, e ele poderia escrever
+ * uma frase igual com outro link. Entre o link e o código não pode haver outro
+ * link nem outra frase do histórico: assim uma frase escrita pelo cliente não
+ * engole a do portal.
+ */
+const FRASE_DO_HISTORICO =
+  /Visualize o hist[oó]rico\b[^\n]*?(https:\/\/lead-conversation\.grupozap\.com\/[^\s,;)"'<>]+)(?:(?:(?!Visualize o hist|https?:\/\/)[^\n])*?utilize o c[oó]digo:?\s*([A-Za-z0-9]{4,16})\b)?\.?/gi;
+
+/** A última frase do histórico na mensagem (a do portal vem no fim), com onde ela está. */
+function fraseDoHistorico(
+  texto: string | null | undefined,
+): { historico: HistoricoDoLead; inicio: number; fim: number } | null {
+  let ultima: RegExpExecArray | null = null;
+  for (const achada of (texto ?? '').matchAll(FRASE_DO_HISTORICO)) ultima = achada;
+  if (!ultima?.[1]) return null;
+  return {
+    historico: { link: ultima[1], codigo: ultima[2] ?? null },
+    inicio: ultima.index,
+    fim: ultima.index + ultima[0].length,
+  };
+}
+
+/**
+ * O histórico do chat: o link que o banco guardou (`link_historico`), ou o que
+ * veio dentro da mensagem. Até 01/12/2026 o banco só guardava o link quando o
+ * portal mandava o endereço sozinho, e o Grupo OLX manda a frase inteira: nos
+ * chats de 23/11 e 28/11 o link e o código ficaram só no texto.
+ */
+export function historicoDoLead(
+  lead: Pick<LeadDoPortal, 'link_historico' | 'mensagem'>,
+): HistoricoDoLead | null {
+  const naMensagem = fraseDoHistorico(lead.mensagem)?.historico ?? null;
+  const guardado = lead.link_historico?.trim();
+  if (guardado) return { link: guardado, codigo: naMensagem?.codigo ?? null };
+  return naMensagem;
+}
+
+/**
+ * A mensagem sem a frase do histórico, que a ficha mostra à parte (o link e o
+ * código). Sem a frase, a mensagem fica como veio.
+ */
+export function mensagemSemOHistorico(texto: string | null | undefined): string {
+  const t = texto ?? '';
+  const frase = fraseDoHistorico(t);
+  if (!frase) return t.trim();
+  return `${t.slice(0, frase.inicio).trimEnd()} ${t.slice(frase.fim).trimStart()}`.trim();
+}
+
+// ---------------------------------------------------------------------------
 // Situação, temperatura e negócio
 // ---------------------------------------------------------------------------
 

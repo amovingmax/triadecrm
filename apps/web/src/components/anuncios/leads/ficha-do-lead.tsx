@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArchiveRestore,
   CircleCheck,
+  Copy,
   ExternalLink,
   Hand,
   MessageCircle,
@@ -32,6 +33,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { useEhCelular } from '@/components/parceiros/usar-eh-celular';
+import { copiar } from '@/components/conversas/partes-do-balao';
 
 import { CHAVE_DOS_ANUNCIOS } from '../dados';
 import { fraseDaRecusa } from '../tipos';
@@ -47,7 +49,9 @@ import {
   doPortal,
   ehLeadDoWhatsapp,
   escreveuNoPortal,
+  historicoDoLead,
   marcaRespondidoAMao,
+  mensagemSemOHistorico,
   nomeDoLead,
   nomeNoPortalDiferente,
   origemDoLead,
@@ -60,6 +64,7 @@ import {
   rotuloDoTipo,
   SITUACOES_DO_LEAD,
   tiposDoLead,
+  type HistoricoDoLead,
   type LeadDoPortal,
   type SituacaoDoLead,
 } from './leads-rotulos';
@@ -163,7 +168,11 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
   const antigo = !lead.conversation_id && !descartado && ehLeadAntigo(lead, desde);
   // A mensagem do portal, inteira (a da lista vem cortada em 280 letras), só
   // quando a pessoa escreveu nele: no clique, o portal manda um texto pronto.
-  const mensagemNoPortal = (escreveuNoPortal(lead.tipos) && lead.mensagem?.trim()) || null;
+  // 01/12/2026: sem a frase do histórico do chat, que vai logo abaixo, à parte.
+  const mensagemNoPortal =
+    (escreveuNoPortal(lead.tipos) && mensagemSemOHistorico(lead.mensagem)) || null;
+  // 01/12/2026: o histórico do chat no portal, com o código que a página pede.
+  const historico = historicoDoLead(lead);
 
   function atualizar() {
     void cliente.invalidateQueries({ queryKey: CHAVE_DOS_ANUNCIOS });
@@ -253,9 +262,7 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
 
       <div className="flex flex-col gap-5 px-4 pb-4">
         <Acoes>
-          {chamavel ? (
-            <BotaoChamarComIA lead={lead} disabled={ocupado !== null} />
-          ) : null}
+          {chamavel ? <BotaoChamarComIA lead={lead} disabled={ocupado !== null} /> : null}
           {conversa ? (
             <Button asChild className="toque h-11 md:h-9">
               <Link href={conversa}>
@@ -459,7 +466,10 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
         {mandou && !pelaConversa ? (
           <Bloco titulo="Primeira mensagem">
             {mensagemNoPortal ? (
-              <p className="text-sm leading-relaxed whitespace-pre-wrap">{mensagemNoPortal}</p>
+              <>
+                <p className="text-sm leading-relaxed whitespace-pre-wrap">{mensagemNoPortal}</p>
+                {historico ? <HistoricoNoPortal historico={historico} /> : null}
+              </>
             ) : doWhatsapp ? (
               <p className="text-sm text-muted-foreground">
                 Escreveu no WhatsApp; a conversa não fica ligada a quem pediu para não ser
@@ -472,6 +482,7 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
         ) : mensagemNoPortal ? (
           <Bloco titulo="Mensagem no portal">
             <p className="text-sm leading-relaxed whitespace-pre-wrap">{mensagemNoPortal}</p>
+            {historico ? <HistoricoNoPortal historico={historico} /> : null}
           </Bloco>
         ) : null}
 
@@ -495,17 +506,10 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
             {lead.recebido_no_portal_em ? (
               <Linha rotulo="Chegou ao CRM">{dataHoraDoLead(lead.recebido_em)}</Linha>
             ) : null}
-            {lead.link_historico ? (
+            {/* Com a mensagem na folha, o histórico vai embaixo dela. */}
+            {historico && !mensagemNoPortal ? (
               <Linha rotulo="Histórico">
-                <a
-                  href={lead.link_historico}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 underline underline-offset-4"
-                >
-                  Ver no portal
-                  <ExternalLink className="size-3.5" aria-hidden="true" />
-                </a>
+                <HistoricoNoPortal historico={historico} />
               </Linha>
             ) : null}
           </dl>
@@ -597,6 +601,44 @@ function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode
       </h3>
       {children}
     </section>
+  );
+}
+
+/**
+ * O histórico do chat no portal (01/12/2026): o link e, ao lado, o código que a
+ * página do Grupo OLX pede para abrir, com o botão de copiar. As mensagens do
+ * chat depois da primeira não chegam ao CRM (o plano Triplo não tem integração
+ * de chat, resposta da OLX em 01/12/2026): é por aqui que a equipe lê o resto.
+ */
+function HistoricoNoPortal({ historico }: { historico: HistoricoDoLead }) {
+  const { link, codigo } = historico;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <a
+        href={link}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 font-medium underline underline-offset-4"
+      >
+        Ver o histórico no portal
+        <ExternalLink className="size-3.5" aria-hidden="true" />
+      </a>
+      {codigo ? (
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
+          Código <span className="font-mono text-foreground">{codigo}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Copiar o código do histórico"
+            title="Copiar o código"
+            onClick={() => void copiar(codigo, 'Código copiado.')}
+          >
+            <Copy className="size-3.5" aria-hidden="true" />
+          </Button>
+        </span>
+      ) : null}
+    </div>
   );
 }
 
