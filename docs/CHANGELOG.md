@@ -12039,4 +12039,8 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **Ensaio em produção, desfeito (01/12, ~17h55):** antes, `app.oportunidade_cartao` e `app.oportunidades_avisar` em produção com o mesmo md5 da base. Das 85 abertas, **13** entre as melhores (Caminho do Sol 200 m² a R$ 94 mil, 57% abaixo dos 4 do mesmo tamanho; outro de 200 m² no Parque das Nações; Nova Parnamirim 300 m²; San Vale 760 m²; Lagoa Nova 319 m²; as duplas do Yby Natureza de 1.040 e 390 m²; o comercial de 10.000 m² em Ponta Negra; dois em Cotovelo; o de 3.000 m² na Pipa). Os 85 cartões em 0,16 s. O aviso de quinta seria "85 oportunidades de captação novas, 13 entre as melhores. A melhor: terreno de 200 m² em Parque das Nações, R$ 470/m² (os do mesmo tamanho pedem R$ 1.100/m²).", com o caminho da aba.
 
-**Ainda não publicado:** esperando o "pode subir". Ordem: main, banco, site (o worker não muda).
+**NO AR na Imova em 01/12/2026** (o dono respondeu "pode"): main `b368f5e`; banco `20261201233000`, ~17h58 (272 migrações, 0 pendentes; antes, nenhuma migração nova em produção e as duas funções com o mesmo md5 do ensaio); site `imova-44ajfv8il` (volta: `imova-qpgg46hk3`), pela cópia limpa `~/triadecrm-publicar-imova`. Worker não mudou.
+
+**Conferido depois:** em produção, 13 das 85 abertas entre as melhores; nenhuma avisada ainda (o primeiro aviso é o de quinta, 03/12, às 11h, já com a regra nova); os 3 arquivos da tela com o mesmo SHA-1 do commit; `/login` 200 e `/anuncios/oportunidades?aba=melhores` passa pelo login e volta para a aba.
+
+**Pendente:** ver a tela com o login de um admin; o aviso de quinta.
