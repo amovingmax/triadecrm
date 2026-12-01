@@ -11937,4 +11937,6 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **No lugar da conferência no CRM local:** as telas não mudam e leem as duas colunas que o ensaio mostrou mudando. O banco local não pode receber as migrações do Funil de forma permanente (é usado por outras sessões), e uma tela com dados de mentira só mostraria o que eu pusesse nela.
 
-**Ainda não publicado:** esperando o "pode subir". Só o banco.
+**NO AR em 01/12/2026** (o dono respondeu "Pode subir"): main `5d714c8`; banco `20261201180000`, 14h12 (268 migrações, 0 pendentes). Site, worker e KOMUNE não mudaram. Antes de publicar, `deals_apply_temperature`, `recompute_temperatures`, `funil_rodar`, `compute_temperature` e os dois gatilhos de espelho em produção eram os mesmos do ensaio, e as três funções novas não existiam.
+
+**Conferido depois:** os mesmos 11 clientes mudaram, e a temperatura da ficha (`organizations`) é igual à do negócio em todos. Nenhum negócio fora do funil Clientes foi mexido. O 12º mexido foi o Diogo Liberato, cliente novo das 14h02 (depois do ensaio): nasceu morno pela regra antiga, e a primeira rodada do Funil depois da publicação (14h13) o levou a frio, como o Funil diz. A rodada das 14h14 não mexeu em nenhum negócio. Clientes abertos: 32 frios, 7 mornos e 1 quente; nenhum diferente do Funil. As rodadas do Funil seguem sem erro. Falta ver o recálculo das 3h de 02/12 abrir os "Reengajar".
