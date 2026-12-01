@@ -11949,4 +11949,8 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **Testes:** site 2.536 (+7 em `leads-rotulos.test.ts`, com o texto real), tipos e lint. Com os 3 avisos de chat de produção (só leitura): 23/11 e 28/11 dão o link e o código, e a mensagem fica sem a frase; 14/11 veio sem a frase e fica como estava.
 
-**Pendente:** publicar o site da Imova, com o "pode subir" do dono. Ninguém abriu a página do histórico ainda: não se sabe se ela mostra a conversa inteira ou só a parte com a IZI.
+**NO AR em 01/12/2026** (o dono respondeu "Pode subir"): main `1562474`; site Imova `imova-34xlbnsvf`, 14h52 (volta: `imova-k096iv6zj`), pela cópia limpa `~/triadecrm-publicar-imova`. Banco, worker e KOMUNE não mudaram. Só os 3 arquivos desta mudança separavam o site no ar do novo.
+
+**Conferido depois:** `ficha-do-lead.tsx`, `leads-rotulos.ts` e o teste na Vercel iguais aos do commit; `/login` 200.
+
+**Pendente:** alguém da equipe abrir a ficha do chat de 23/11 (SA0012) ou de 28/11 (TE0004) e usar o link com o código. Ninguém abriu a página do histórico ainda: não se sabe se ela mostra a conversa inteira ou só a parte com a IZI.
