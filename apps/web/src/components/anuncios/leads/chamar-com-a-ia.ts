@@ -92,6 +92,8 @@ const MOTIVOS: Record<string, string> = {
   teto_iniciadas_dia: 'O limite de conversas iniciadas hoje acabou. Tente amanhã.',
   teto_iniciadas_hora: 'O limite de conversas iniciadas nesta hora acabou. Tente daqui a pouco.',
   teto_do_numero: 'O limite de mensagens do número acabou por hoje. Tente amanhã.',
+  lead_antigo:
+    'Este contato chegou antes de a IA começar a chamar sozinha (01/12/2026). Por decisão da Imova, os contatos antigos não são chamados.',
 };
 
 /** A frase da recusa (do banco ou da prévia), com o "quando" da janela de envio. */
@@ -110,19 +112,53 @@ export function fraseDoMotivoDoChamado(
   return MOTIVOS[motivo] ?? 'Não deu certo. Tente de novo.';
 }
 
+type LeadDoBotao = Pick<
+  LeadDoPortal,
+  | 'conversation_id'
+  | 'situacao'
+  | 'contato_apagado_em'
+  | 'suprimido'
+  | 'recebido_no_portal_em'
+  | 'recebido_em'
+>;
+
 /**
- * O botão aparece no lead que ainda não tem conversa e não foi descartado; o
- * resto (telefone, supressão, aprovação da Meta) a prévia conta dentro do diálogo.
+ * Lead antigo (decisão do dono, 01/12/2026): o clique no portal veio antes de a
+ * IA passar a chamar sozinha (`public.chamar_com_ia_desde`). Esses não são
+ * chamados, nem pelo botão; o banco recusa com `lead_antigo`.
  */
-export function mostraChamarComIA(
-  lead: Pick<LeadDoPortal, 'conversation_id' | 'situacao' | 'contato_apagado_em' | 'suprimido'>,
+export function ehLeadAntigo(
+  lead: Pick<LeadDoPortal, 'recebido_no_portal_em' | 'recebido_em'>,
+  desde: string | null | undefined,
 ): boolean {
+  if (!desde) return false;
+  const corte = Date.parse(desde);
+  const clicou = Date.parse(lead.recebido_no_portal_em ?? lead.recebido_em);
+  return Number.isFinite(corte) && Number.isFinite(clicou) && clicou < corte;
+}
+
+/**
+ * O botão aparece no lead que ainda não tem conversa, não foi descartado e não
+ * é antigo; o resto (telefone, supressão, aprovação da Meta) a prévia conta
+ * dentro do diálogo. `desde` indefinido = a hora de corte ainda não chegou do
+ * banco: o botão espera (nulo = sem corte).
+ */
+export function mostraChamarComIA(lead: LeadDoBotao, desde: string | null | undefined): boolean {
   return (
+    desde !== undefined &&
     !lead.conversation_id &&
     lead.situacao !== 'descartado' &&
     !lead.contato_apagado_em &&
-    !lead.suprimido
+    !lead.suprimido &&
+    !ehLeadAntigo(lead, desde)
   );
+}
+
+/** A hora em que a IA passou a chamar sozinha (nulo = sem corte ou sem permissão). */
+export async function lerDesdeDoChamado(): Promise<string | null> {
+  const { data, error } = await createClient().rpc('chamar_com_ia_desde');
+  if (error) throw new Error(error.message);
+  return typeof data === 'string' ? data : null;
 }
 
 /** A conversa aberta pelo chamado: com ficha, `?org=`; sem, `?cliente=` (como `enderecoDaConversa`). */

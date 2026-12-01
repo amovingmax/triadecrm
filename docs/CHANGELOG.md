@@ -11883,3 +11883,17 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 **Conferido depois:** as rodadas das 11h43 e 11h44 deram certo (33 e 17 ms). Chamada direta numa transação desfeita: ligada, 0 erros, nada a fazer (nenhum aviso novo desde 11h42). O botão agora é a permissão + `app.portal_lead_chamar_como`; `app.chamado_impedimento` não mudou.
 
 **Pendente:** ver o 1º chamado real e a 1ª resposta atendida pela IA. Os 3 antigos não são chamados sozinhos (o botão continua).
+
+## 01/12/2026 · Os leads antigos não são chamados, nem pelo botão (Imova)
+
+**Decisão do dono (01/12/2026, depois de a IA chamar sozinha):** "Não devemos chamar os antigos, somente os que entrarem a partir de hoje. Os que entrarem a partir de hoje deverão ser chamados pela IA." e "Tira o botão dos leads antigos".
+
+**Antigo** = clique no portal antes de `ia.chamar_sozinha.desde` (01/12, 11h42min12s, a hora em que a IA passou a chamar sozinha).
+
+**Banco (só Imova):** migração `20261201130000_os_antigos_nao_sao_chamados`. `app.chamado_impedimento` ganha `lead_antigo` (depois de "já tem conversa" e "contato apagado"; o resto igual ao de 27/11), então a prévia e o botão recusam o antigo. `public.chamar_com_ia_desde()` dá a hora de corte à tela (admin, gestor e SDR; o resto, nulo).
+
+**Site:** na ficha do lead (`ficha-do-lead.tsx`), o botão "Chamar com a IA" só aparece para o lead novo (`mostraChamarComIA(lead, desde)`, `ehLeadAntigo`). No antigo sem conversa aparece: "Chegou antes de a IA começar a chamar sozinha (01/12/2026). Os contatos antigos não são chamados." Enquanto a hora de corte não chega do banco, o botão espera; se a consulta falhar, o botão volta e o banco recusa com a frase do `lead_antigo`.
+
+**Testes:** pgTAP 219, 10/10; 218 (43) e 209 (32) passam. Site 2.529 (+2), tipos e lint.
+
+**Ensaio em produção, desfeito (01/12, ~11h58):** o botão sai de 5 leads sem conversa (14/11 chat SA0012, 18/11 TE0001, 20/11 PT0001, 27/11 clique em WhatsApp da SA0012 e 28/11 chat TE0004); os 10 com conversa já não tinham o botão. Depois: nada ficou (a função nova não existe e `app.chamado_impedimento` continua a de 27/11).

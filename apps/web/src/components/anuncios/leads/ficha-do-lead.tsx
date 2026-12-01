@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react';
 import Link from 'next/link';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArchiveRestore,
   CircleCheck,
@@ -36,8 +36,8 @@ import { useEhCelular } from '@/components/parceiros/usar-eh-celular';
 import { CHAVE_DOS_ANUNCIOS } from '../dados';
 import { fraseDaRecusa } from '../tipos';
 import { BotaoChamarComIA } from './botao-chamar-com-ia';
-import { mostraChamarComIA } from './chamar-com-a-ia';
-import { assumirLead, mudarLead } from './leads-dados';
+import { ehLeadAntigo, lerDesdeDoChamado, mostraChamarComIA } from './chamar-com-a-ia';
+import { assumirLead, CHAVE_DOS_LEADS, mudarLead } from './leads-dados';
 import {
   chegouEm,
   comoChegouOLead,
@@ -152,6 +152,15 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
   // Pela conversa só quando há conversa ligada: o lead do WhatsApp de quem pediu
   // para não ser contatado chega sem ela.
   const pelaConversa = mandou && lead.chegou_por === 'whatsapp' && Boolean(lead.conversation_id);
+  // 01/12/2026: o lead de antes de a IA chamar sozinha não tem o botão (decisão do dono).
+  const corte = useQuery({
+    queryKey: [...CHAVE_DOS_LEADS, 'chamar-desde'],
+    queryFn: lerDesdeDoChamado,
+    staleTime: 5 * 60_000,
+  });
+  const desde = corte.isError ? null : corte.data;
+  const chamavel = mostraChamarComIA(lead, desde);
+  const antigo = !lead.conversation_id && !descartado && ehLeadAntigo(lead, desde);
   // A mensagem do portal, inteira (a da lista vem cortada em 280 letras), só
   // quando a pessoa escreveu nele: no clique, o portal manda um texto pronto.
   const mensagemNoPortal = (escreveuNoPortal(lead.tipos) && lead.mensagem?.trim()) || null;
@@ -244,7 +253,7 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
 
       <div className="flex flex-col gap-5 px-4 pb-4">
         <Acoes>
-          {mostraChamarComIA(lead) ? (
+          {chamavel ? (
             <BotaoChamarComIA lead={lead} disabled={ocupado !== null} />
           ) : null}
           {conversa ? (
@@ -311,10 +320,15 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
           <p className="-mt-3 text-xs text-muted-foreground">
             Quando alguém do time responder na conversa, o lead fica como respondido sozinho.
           </p>
-        ) : mostraChamarComIA(lead) ? (
+        ) : chamavel ? (
           <p className="-mt-3 text-xs text-muted-foreground">
             Ainda não há conversa de WhatsApp com essa pessoa. “Chamar com a IA” manda a primeira
             mensagem; se ela responder, a IA continua.
+          </p>
+        ) : antigo ? (
+          <p className="-mt-3 text-xs text-muted-foreground">
+            Chegou antes de a IA começar a chamar sozinha (01/12/2026). Os contatos antigos não são
+            chamados.
           </p>
         ) : mandou && lead.organization_id && !lead.conversation_id ? (
           <p className="-mt-3 text-xs text-muted-foreground">

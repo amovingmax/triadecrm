@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   custoDoChamado,
+  ehLeadAntigo,
   enderecoDoChamado,
   fraseDoMotivoDoChamado,
   limparParametro,
@@ -64,12 +65,40 @@ describe('o custo, as recusas e o botão', () => {
       situacao: 'novo',
       contato_apagado_em: null,
       suprimido: false,
+      recebido_no_portal_em: '2026-12-01T15:00:00Z',
+      recebido_em: '2026-12-01T15:00:05Z',
     } as const;
-    expect(mostraChamarComIA(base)).toBe(true);
-    expect(mostraChamarComIA({ ...base, conversation_id: 'c1' })).toBe(false);
-    expect(mostraChamarComIA({ ...base, situacao: 'descartado' })).toBe(false);
-    expect(mostraChamarComIA({ ...base, suprimido: true })).toBe(false);
-    expect(mostraChamarComIA({ ...base, contato_apagado_em: '2026-11-27' })).toBe(false);
+    expect(mostraChamarComIA(base, null)).toBe(true);
+    expect(mostraChamarComIA({ ...base, conversation_id: 'c1' }, null)).toBe(false);
+    expect(mostraChamarComIA({ ...base, situacao: 'descartado' }, null)).toBe(false);
+    expect(mostraChamarComIA({ ...base, suprimido: true }, null)).toBe(false);
+    expect(mostraChamarComIA({ ...base, contato_apagado_em: '2026-11-27' }, null)).toBe(false);
+  });
+
+  it('o lead antigo (antes de a IA chamar sozinha) fica sem o botão', () => {
+    const corte = '2026-12-01T11:42:12.647123-03:00';
+    const antigo = {
+      conversation_id: null,
+      situacao: 'novo',
+      contato_apagado_em: null,
+      suprimido: false,
+      recebido_no_portal_em: '2026-11-18T10:59:31-03:00',
+      recebido_em: '2026-11-18T10:59:31.592308-03:00',
+    } as const;
+    const novo = { ...antigo, recebido_no_portal_em: '2026-12-01T11:50:00-03:00', recebido_em: '2026-12-01T11:50:01-03:00' };
+    expect(ehLeadAntigo(antigo, corte)).toBe(true);
+    expect(mostraChamarComIA(antigo, corte)).toBe(false);
+    expect(ehLeadAntigo(novo, corte)).toBe(false);
+    expect(mostraChamarComIA(novo, corte)).toBe(true);
+    // Sem a hora do portal, vale a de chegada no CRM.
+    expect(ehLeadAntigo({ recebido_no_portal_em: null, recebido_em: '2026-12-01T11:40:00-03:00' }, corte)).toBe(true);
+    // Sem corte (nulo), ninguém é antigo; enquanto o corte não chega (indefinido), o botão espera.
+    expect(ehLeadAntigo(antigo, null)).toBe(false);
+    expect(mostraChamarComIA(novo, undefined)).toBe(false);
+  });
+
+  it('a recusa do antigo diz por quê', () => {
+    expect(fraseDoMotivoDoChamado('lead_antigo')).toContain('os contatos antigos não são chamados');
   });
 
   it('a conversa abre pela ficha quando há ficha', () => {
