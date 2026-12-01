@@ -3,7 +3,7 @@
 -- telefone E.164, CNPJ, @instagram, domínio do site, nome de busca, máscara e triggers.
 -- =====================================================================
 begin;
-select plan(84);
+select plan(93);
 
 -- ---------- telefone -> E.164 (app.normalize_phone_br) ----------
 select is(app.normalize_phone_br('(84) 99999-1234'),    '+5584999991234', 'telefone: celular com DDD entre parênteses');
@@ -26,6 +26,16 @@ select is(app.normalize_phone_br('123'),                null,             'telef
 select is(app.normalize_phone_br(''),                   null,             'telefone: vazio -> NULL');
 select is(app.normalize_phone_br(null),                 null,             'telefone: NULL -> NULL');
 select is(app.normalize_phone_br('abc'),                null,             'telefone: sem dígitos -> NULL');
+-- Outro país (migração 20261201220000): com "+" e código diferente de 55, vale como veio.
+select is(app.normalize_phone_br('+33 6 95 38 68 29'),  '+33695386829',   'telefone: França com +');
+select is(app.normalize_phone_br('+351 912 345 678'),   '+351912345678',  'telefone: Portugal com +');
+select is(app.normalize_phone_br('+1 (415) 555-0100'),  '+14155550100',   'telefone: EUA com +');
+select is(app.normalize_phone_br('(+44) 7911 123456'),  '+447911123456',  'telefone: + entre parênteses');
+select is(app.normalize_phone_br('33 6 95 38 68 29'),   null,             'telefone: sem o +, é do Brasil (DDD 33) e não fecha');
+select is(app.normalize_phone_br('+33 6 95'),           null,             'telefone: outro país com menos de 8 dígitos');
+select is(app.normalize_phone_br('+33 6 95 38 68 29 12 34 5'), null,     'telefone: outro país com mais de 15 dígitos');
+select is(app.normalize_phone_br('+0 33 6 95 38 68 29'), null,            'telefone: código de país começando em 0');
+select is(app.normalize_phone_br('84 +99999-1234'),     '+5584999991234', 'telefone: + depois do 1º dígito não conta');
 
 -- ---------- CNPJ ----------
 select is(app.normalize_cnpj('12.345.678/0001-95'), '12345678000195', 'cnpj: máscara removida');

@@ -66,6 +66,13 @@ export const cnpjOpcionalSchema = z
   .transform((v) => ((v ?? '').trim() === '' ? null : normalizeCnpj(v)));
 
 /**
+ * O recado de número recusado, o mesmo em todo campo de telefone: o do Brasil com
+ * DDD, o de fora com "+" e o código do país (desde 01/12/2026).
+ */
+export const RECADO_TELEFONE_INVALIDO =
+  'Use DDD + número, ex.: (84) 99999-1234. De outro país, comece com + e o código do país, ex.: +33 6 12 34 56 78.';
+
+/**
  * Telefone opcional normalizado para E.164 (RF-BAS-05). Espelha o trigger: vazio vira
  * `null`, preenchido e fora da regra é erro.
  */
@@ -73,7 +80,7 @@ export const telefoneOpcionalSchema = z
   .string()
   .nullish()
   .refine((v) => (v ?? '').trim() === '' || normalizePhoneBr(v) !== null, {
-    error: 'Telefone inválido: use DDD + número (ex.: (84) 99999-1234).',
+    error: `Telefone inválido. ${RECADO_TELEFONE_INVALIDO}`,
   })
   .transform((v) => ((v ?? '').trim() === '' ? null : normalizePhoneBr(v)));
 
@@ -81,7 +88,7 @@ export const telefoneOpcionalSchema = z
 export const telefoneObrigatorioSchema = z
   .string({ error: 'Informe o WhatsApp do parceiro.' })
   .refine((v) => normalizePhoneBr(v) !== null, {
-    error: 'WhatsApp inválido: use DDD + número (ex.: (84) 99999-1234).',
+    error: `WhatsApp inválido. ${RECADO_TELEFONE_INVALIDO}`,
   })
   .transform((v) => normalizePhoneBr(v) as string);
 

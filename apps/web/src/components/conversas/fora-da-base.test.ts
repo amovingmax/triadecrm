@@ -80,8 +80,8 @@ describe('nomeDoCliente', () => {
     expect(nomeDoCliente(fio({ peer_nome: '   ' }))).toBe('+55 84 99999-4698');
   });
 
-  it('número de fora do Brasil aparece como chegou', () => {
-    expect(nomeDoCliente(fio({ peer_phone_e164: '+351912345678' }))).toBe('+351912345678');
+  it('número de fora do Brasil aparece com o código do país separado', () => {
+    expect(nomeDoCliente(fio({ peer_phone_e164: '+351912345678' }))).toBe('+351 912 345 678');
   });
 });
 

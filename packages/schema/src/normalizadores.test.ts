@@ -13,6 +13,7 @@ import {
 import { SCHEMA_PACKAGE, TIMEZONE } from './index';
 import {
   cnpjIsValid,
+  codigoDoPais,
   formatPhoneBr,
   isPhoneBrValido,
   isSharedWebHost,
@@ -20,6 +21,7 @@ import {
   normalizeCnpj,
   normalizeInstagram,
   normalizePhoneBr,
+  paisDoTelefone,
   searchName,
   websiteDomain,
 } from './normalizadores';
@@ -106,7 +108,32 @@ describe('formatPhoneBr (apresentação, sem equivalente no banco)', () => {
   it('formata celular e fixo e devolve o valor original quando não reconhece', () => {
     expect(formatPhoneBr('+5584999991234')).toBe('+55 84 99999-1234');
     expect(formatPhoneBr('+558432064212')).toBe('+55 84 3206-4212');
-    expect(formatPhoneBr('+351912345678')).toBe('+351912345678');
     expect(formatPhoneBr(null)).toBeNull();
+    expect(formatPhoneBr('texto')).toBe('texto');
+  });
+
+  it('de outro país, separa o código e o resto em blocos', () => {
+    expect(formatPhoneBr('+351912345678')).toBe('+351 912 345 678');
+    expect(formatPhoneBr('+33695386829')).toBe('+33 695 386 829');
+    expect(formatPhoneBr('+14155550100')).toBe('+1 415 555 0100');
+    // Código que a tabela não conhece: fica como veio.
+    expect(formatPhoneBr('+80012345678')).toBe('+80012345678');
+  });
+});
+
+describe('paisDoTelefone e codigoDoPais (apresentação)', () => {
+  it('diz o país em português', () => {
+    expect(paisDoTelefone('+33695386829')).toBe('França');
+    expect(paisDoTelefone('+351912345678')).toBe('Portugal');
+    expect(paisDoTelefone('+14155550100')).toBe('Estados Unidos ou Canadá');
+    expect(paisDoTelefone('+5584999991234')).toBe('Brasil');
+    expect(codigoDoPais('+351912345678')).toBe('351');
+    expect(codigoDoPais('+84912345678')).toBe('84');
+  });
+
+  it('não inventa país', () => {
+    expect(paisDoTelefone('+80012345678')).toBeNull();
+    expect(paisDoTelefone(null)).toBeNull();
+    expect(paisDoTelefone('33695386829')).toBeNull();
   });
 });

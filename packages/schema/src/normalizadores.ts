@@ -33,9 +33,12 @@ function somenteDigitos(valor: string): string {
 export const DDD_PADRAO = '84' as const;
 
 /**
- * Telefone brasileiro em qualquer formato → E.164 (`+55DDDNÚMERO`); `null` se não
- * couber na regra (RF-BAS-05). Espelha `app.normalize_phone_br`:
+ * Telefone em qualquer formato → E.164; `null` se não couber na regra (RF-BAS-05).
+ * Espelha `app.normalize_phone_br`:
  *
+ * 0. **outro país** (desde 01/12/2026): com `+` antes do primeiro dígito e código
+ *    diferente de 55, vale como veio, de 8 a 15 dígitos começando em 1–9
+ *    (`+33 6 95 38 68 29` → `+33695386829`);
  * 1. só dígitos; 2. remove o DDI 55 e o 0 de operadora; 3. sem DDD (8 ou 9 dígitos)
  * assume 84; 4. celular antigo de 8 dígitos (começa em 6–9) ganha o nono dígito;
  * 5. valida DDD sem zero, celular com 11 dígitos começando em 9 e fixo com 10
@@ -44,6 +47,12 @@ export const DDD_PADRAO = '84' as const;
 export function normalizePhoneBr(entrada: string | null | undefined): string | null {
   let d = somenteDigitos(entrada ?? '');
   if (d === '') return null;
+
+  // Outro país: o "+" é o sinal de "aqui começa o código do país". Sem ele, o
+  // número é do Brasil (é assim que o time digita), e "33 6 95…" seria Minas.
+  if (comSinalDePais(entrada ?? '') && d.slice(0, 2) !== '55') {
+    return /^[1-9]\d{7,14}$/.test(d) ? '+' + d : null;
+  }
 
   // DDI 55 (+55 84 ..., 0055 84 ...). Só quando sobra um número completo com DDD,
   // para não confundir com o DDD 55 (RS) de um número já sem DDI.
@@ -81,6 +90,252 @@ export function normalizePhoneBr(entrada: string | null | undefined): string | n
 /** `true` se o texto vira um telefone E.164 válido (atalho de `normalizePhoneBr`). */
 export function isPhoneBrValido(entrada: string | null | undefined): boolean {
   return normalizePhoneBr(entrada) !== null;
+}
+
+/** O `+` vem antes do primeiro dígito, como `p ~ '^[^0-9]*\+'` no SQL. */
+function comSinalDePais(entrada: string): boolean {
+  return /^[^0-9]*\+/.test(entrada);
+}
+
+// ---------------------------------------------------------------------------
+// Código do país — só apresentação (não tem equivalente no banco)
+// ---------------------------------------------------------------------------
+
+/**
+ * Códigos de país (E.164) e a região ISO de cada um, para mostrar "França" ao lado
+ * do número e separar o código na leitura. Os códigos não são prefixo uns dos
+ * outros, então ler o mais curto que casa é sempre a resposta certa.
+ */
+const PAISES: Readonly<Record<string, string>> = {
+  '1': 'US',
+  '7': 'RU',
+  '20': 'EG',
+  '27': 'ZA',
+  '30': 'GR',
+  '31': 'NL',
+  '32': 'BE',
+  '33': 'FR',
+  '34': 'ES',
+  '36': 'HU',
+  '39': 'IT',
+  '40': 'RO',
+  '41': 'CH',
+  '43': 'AT',
+  '44': 'GB',
+  '45': 'DK',
+  '46': 'SE',
+  '47': 'NO',
+  '48': 'PL',
+  '49': 'DE',
+  '51': 'PE',
+  '52': 'MX',
+  '53': 'CU',
+  '54': 'AR',
+  '55': 'BR',
+  '56': 'CL',
+  '57': 'CO',
+  '58': 'VE',
+  '60': 'MY',
+  '61': 'AU',
+  '62': 'ID',
+  '63': 'PH',
+  '64': 'NZ',
+  '65': 'SG',
+  '66': 'TH',
+  '81': 'JP',
+  '82': 'KR',
+  '84': 'VN',
+  '86': 'CN',
+  '90': 'TR',
+  '91': 'IN',
+  '92': 'PK',
+  '93': 'AF',
+  '94': 'LK',
+  '95': 'MM',
+  '98': 'IR',
+  '211': 'SS',
+  '212': 'MA',
+  '213': 'DZ',
+  '216': 'TN',
+  '218': 'LY',
+  '220': 'GM',
+  '221': 'SN',
+  '222': 'MR',
+  '223': 'ML',
+  '224': 'GN',
+  '225': 'CI',
+  '226': 'BF',
+  '227': 'NE',
+  '228': 'TG',
+  '229': 'BJ',
+  '230': 'MU',
+  '231': 'LR',
+  '232': 'SL',
+  '233': 'GH',
+  '234': 'NG',
+  '235': 'TD',
+  '236': 'CF',
+  '237': 'CM',
+  '238': 'CV',
+  '239': 'ST',
+  '240': 'GQ',
+  '241': 'GA',
+  '242': 'CG',
+  '243': 'CD',
+  '244': 'AO',
+  '245': 'GW',
+  '248': 'SC',
+  '249': 'SD',
+  '250': 'RW',
+  '251': 'ET',
+  '252': 'SO',
+  '253': 'DJ',
+  '254': 'KE',
+  '255': 'TZ',
+  '256': 'UG',
+  '257': 'BI',
+  '258': 'MZ',
+  '260': 'ZM',
+  '261': 'MG',
+  '262': 'RE',
+  '263': 'ZW',
+  '264': 'NA',
+  '265': 'MW',
+  '266': 'LS',
+  '267': 'BW',
+  '268': 'SZ',
+  '269': 'KM',
+  '290': 'SH',
+  '291': 'ER',
+  '297': 'AW',
+  '298': 'FO',
+  '299': 'GL',
+  '350': 'GI',
+  '351': 'PT',
+  '352': 'LU',
+  '353': 'IE',
+  '354': 'IS',
+  '355': 'AL',
+  '356': 'MT',
+  '357': 'CY',
+  '358': 'FI',
+  '359': 'BG',
+  '370': 'LT',
+  '371': 'LV',
+  '372': 'EE',
+  '373': 'MD',
+  '374': 'AM',
+  '375': 'BY',
+  '376': 'AD',
+  '377': 'MC',
+  '378': 'SM',
+  '380': 'UA',
+  '381': 'RS',
+  '382': 'ME',
+  '383': 'XK',
+  '385': 'HR',
+  '386': 'SI',
+  '387': 'BA',
+  '389': 'MK',
+  '420': 'CZ',
+  '421': 'SK',
+  '423': 'LI',
+  '500': 'FK',
+  '501': 'BZ',
+  '502': 'GT',
+  '503': 'SV',
+  '504': 'HN',
+  '505': 'NI',
+  '506': 'CR',
+  '507': 'PA',
+  '508': 'PM',
+  '509': 'HT',
+  '590': 'GP',
+  '591': 'BO',
+  '592': 'GY',
+  '593': 'EC',
+  '594': 'GF',
+  '595': 'PY',
+  '596': 'MQ',
+  '597': 'SR',
+  '598': 'UY',
+  '599': 'CW',
+  '670': 'TL',
+  '673': 'BN',
+  '674': 'NR',
+  '675': 'PG',
+  '676': 'TO',
+  '677': 'SB',
+  '678': 'VU',
+  '679': 'FJ',
+  '680': 'PW',
+  '685': 'WS',
+  '686': 'KI',
+  '687': 'NC',
+  '689': 'PF',
+  '691': 'FM',
+  '692': 'MH',
+  '850': 'KP',
+  '852': 'HK',
+  '853': 'MO',
+  '855': 'KH',
+  '856': 'LA',
+  '880': 'BD',
+  '886': 'TW',
+  '960': 'MV',
+  '961': 'LB',
+  '962': 'JO',
+  '963': 'SY',
+  '964': 'IQ',
+  '965': 'KW',
+  '966': 'SA',
+  '967': 'YE',
+  '968': 'OM',
+  '970': 'PS',
+  '971': 'AE',
+  '972': 'IL',
+  '973': 'BH',
+  '974': 'QA',
+  '975': 'BT',
+  '976': 'MN',
+  '977': 'NP',
+  '992': 'TJ',
+  '993': 'TM',
+  '994': 'AZ',
+  '995': 'GE',
+  '996': 'KG',
+  '998': 'UZ',
+};
+
+/** Nomes que o `Intl` não dá do jeito que o time fala (o +1 e o +7 são de vários). */
+const NOME_PROPRIO: Readonly<Record<string, string>> = {
+  '1': 'Estados Unidos ou Canadá',
+  '7': 'Rússia ou Cazaquistão',
+};
+
+/** O código do país de um E.164 (`+33695386829` → `33`); `null` se não reconhece. */
+export function codigoDoPais(e164: string | null | undefined): string | null {
+  const d = /^\+\d+$/.test(e164 ?? '') ? (e164 as string).slice(1) : '';
+  for (const tamanho of [1, 2, 3]) {
+    const codigo = d.slice(0, tamanho);
+    if (codigo.length === tamanho && PAISES[codigo]) return codigo;
+  }
+  return null;
+}
+
+/**
+ * O país de um E.164, em português: `+33695386829` → `França`. `null` para número
+ * sem código conhecido. Serve para a tela confirmar o país enquanto a pessoa digita.
+ */
+export function paisDoTelefone(e164: string | null | undefined): string | null {
+  const codigo = codigoDoPais(e164);
+  if (!codigo) return null;
+  if (NOME_PROPRIO[codigo]) return NOME_PROPRIO[codigo]!;
+  try {
+    return new Intl.DisplayNames(['pt-BR'], { type: 'region' }).of(PAISES[codigo]!) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -297,8 +552,9 @@ export function maskPhone(telefone: string | null | undefined): string | null {
 
 /**
  * Telefone E.164 formatado para leitura humana: `+5584999991234` → `+55 84 99999-1234`.
- * Não tem equivalente no banco (é só apresentação); devolve a entrada quando não
- * reconhece o formato.
+ * De outro país, o código separado e o resto em blocos de 3 (`+33695386829` →
+ * `+33 695 386 829`; `+14155550100` → `+1 415 555 0100`). Não tem equivalente no
+ * banco (é só apresentação); devolve a entrada quando não reconhece o formato.
  */
 export function formatPhoneBr(telefone: string | null | undefined): string | null {
   if (telefone === null || telefone === undefined) return null;
@@ -307,6 +563,16 @@ export function formatPhoneBr(telefone: string | null | undefined): string | nul
   }
   if (/^\+55\d{10}$/.test(telefone)) {
     return `+55 ${telefone.slice(3, 5)} ${telefone.slice(5, 9)}-${telefone.slice(9)}`;
+  }
+  const codigo = /^\+[1-9]\d{7,14}$/.test(telefone) ? codigoDoPais(telefone) : null;
+  if (codigo && codigo !== '55') {
+    const resto = telefone.slice(1 + codigo.length);
+    const blocos = resto.match(/\d{1,3}/g) ?? [];
+    // Bloco final de 1 dígito fica feio ("555 010 0"): junta com o anterior.
+    if (blocos.length > 1 && blocos[blocos.length - 1]!.length === 1) {
+      blocos[blocos.length - 2] += blocos.pop()!;
+    }
+    return `+${codigo} ${blocos.join(' ')}`;
   }
   return telefone;
 }

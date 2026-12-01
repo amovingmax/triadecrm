@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatarProximaAcao } from './formatos';
+import { dicaDoTelefone, formatarProximaAcao, formatarTelefone } from './formatos';
 
 /**
  * O contrato que importa aqui é a SEPARAÇÃO da frase: só o dígito pode receber a
@@ -49,5 +49,30 @@ describe('formatarProximaAcao', () => {
     expect(emDias(-1)?.atrasada).toBe(true);
     expect(emDias(0)?.atrasada).toBe(false);
     expect(emDias(1)?.atrasada).toBe(false);
+  });
+});
+
+describe('o WhatsApp de outro país na tela', () => {
+  const PADRAO = 'Com DDD.';
+
+  it('a dica diz o país e como o número vai ser salvo', () => {
+    expect(dicaDoTelefone('+33 6 95 38 68 29', PADRAO)).toBe(
+      'Fora do Brasil (França): +33 695 386 829.',
+    );
+    expect(dicaDoTelefone('+84 99999-1234', PADRAO)).toBe(
+      'Fora do Brasil (Vietnã): +84 999 991 234.',
+    );
+  });
+
+  it('número do Brasil, vazio ou incompleto ficam com a dica de sempre', () => {
+    expect(dicaDoTelefone('(84) 99999-1234', PADRAO)).toBe(PADRAO);
+    expect(dicaDoTelefone('+55 84 99999-1234', PADRAO)).toBe(PADRAO);
+    expect(dicaDoTelefone('', PADRAO)).toBe(PADRAO);
+    expect(dicaDoTelefone('+33 6', PADRAO)).toBe(PADRAO);
+  });
+
+  it('a ficha mostra o número de fora com o código separado', () => {
+    expect(formatarTelefone('+33695386829')).toBe('+33 695 386 829');
+    expect(formatarTelefone('+5584999991234')).toBe('+55 84 99999-1234');
   });
 });

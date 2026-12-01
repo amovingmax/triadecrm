@@ -76,6 +76,28 @@ export const CASOS_TELEFONE: readonly CasoTexto[] = [
   { entrada: '', esperado: null, descricao: 'vazio -> NULL' },
   { entrada: null, esperado: null, descricao: 'NULL -> NULL' },
   { entrada: 'abc', esperado: null, descricao: 'sem dígitos -> NULL' },
+  // Outro país (01/12/2026): com "+" e código diferente de 55, vale como veio.
+  { entrada: '+33 6 95 38 68 29', esperado: '+33695386829', descricao: 'França com +' },
+  { entrada: '+351 912 345 678', esperado: '+351912345678', descricao: 'Portugal com +' },
+  { entrada: '+1 (415) 555-0100', esperado: '+14155550100', descricao: 'EUA com +' },
+  { entrada: '(+44) 7911 123456', esperado: '+447911123456', descricao: '+ entre parênteses' },
+  {
+    entrada: '33 6 95 38 68 29',
+    esperado: null,
+    descricao: 'sem o +, é do Brasil (DDD 33) e não fecha',
+  },
+  { entrada: '+33 6 95', esperado: null, descricao: 'outro país com menos de 8 dígitos' },
+  {
+    entrada: '+33 6 95 38 68 29 12 34 5',
+    esperado: null,
+    descricao: 'outro país com mais de 15 dígitos',
+  },
+  { entrada: '+0 33 6 95 38 68 29', esperado: null, descricao: 'código de país começando em 0' },
+  {
+    entrada: '84 +99999-1234',
+    esperado: '+5584999991234',
+    descricao: '+ depois do 1º dígito não conta',
+  },
 ];
 
 /** app.normalize_cnpj — 3 casos. */

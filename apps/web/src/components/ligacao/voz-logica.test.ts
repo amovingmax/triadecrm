@@ -160,7 +160,7 @@ describe('o que dizer quando deu errado', () => {
 
   it('a recusa do banco vira título e frase, e diz com quem está o parceiro', () => {
     expect(avisoDaRecusa('fora_da_janela').titulo).toBe('Fora do horário');
-    expect(avisoDaRecusa('numero_invalido').titulo).toBe('Telefone inválido');
+    expect(avisoDaRecusa('numero_invalido').titulo).toBe('Só número do Brasil');
     expect(avisoDaRecusa('reservado_em_outro_lote', { dono: 'Heloísa' }).frase).toMatch(/Heloísa/);
     expect(avisoDaRecusa('ja_no_seu_lote', { loteNome: 'Buffets' }).frase).toMatch(/Buffets/);
     expect(avisoDaRecusa('em_ligacao_agora', { dono: 'Bia' }).frase).toMatch(/^Bia está com/);

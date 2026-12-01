@@ -205,7 +205,13 @@ export const AVISO_DA_RECUSA: Record<string, AvisoDeVoz> = {
     titulo: 'Sem telefone',
     frase: 'Este parceiro não tem telefone cadastrado.',
   },
-  numero_invalido: avisoDaFalha('numero_invalido'),
+  // O banco só recusa por número o que não é `+55`: desde 01/12/2026 a ficha aceita
+  // número de outro país, e a ligação pelo navegador continua só para o Brasil.
+  numero_invalido: {
+    titulo: 'Só número do Brasil',
+    frase:
+      'A ligação pelo CRM é só para telefone do Brasil. Para número de outro país, fale pelo WhatsApp.',
+  },
   fora_da_janela: {
     titulo: 'Fora do horário',
     frase: 'Ligações só de segunda a sexta, das 9h às 20h, e sábado, das 10h às 13h.',

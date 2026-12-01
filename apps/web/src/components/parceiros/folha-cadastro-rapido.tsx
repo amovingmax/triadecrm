@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   quickCreateOrganizationInput,
+  RECADO_TELEFONE_INVALIDO,
   toQuickCreateOrganizationArgs,
   type OrgKind,
   type QuickCreateOrganization,
@@ -34,7 +35,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 
-import { ROTULO_TIPO } from './formatos';
+import { dicaDoTelefone, ROTULO_TIPO } from './formatos';
 import { useEhCelular } from './usar-eh-celular';
 import type { Catalogos, OpcaoCategoria } from './tipos';
 
@@ -116,6 +117,7 @@ function Formulario({
   const categoriaId = useWatch({ control: form.control, name: 'category_id' });
   const categoria = catalogos.categorias.find((c) => c.id === Number(categoriaId));
   const tipo = categoria ? tipoDaCategoria(categoria) : 'fornecedor';
+  const telefone = useWatch({ control: form.control, name: 'phone' });
 
   async function enviar(valores: QuickCreateOrganization) {
     setJaExiste(null);
@@ -164,7 +166,7 @@ function Formulario({
         });
         return;
       case 'telefone_invalido':
-        form.setError('phone', { message: 'WhatsApp inválido: use DDD + número.' });
+        form.setError('phone', { message: `WhatsApp inválido. ${RECADO_TELEFONE_INVALIDO}` });
         return;
       case 'nome_obrigatorio':
         form.setError('name', { message: 'Informe o nome do parceiro.' });
@@ -245,7 +247,7 @@ function Formulario({
       <Campo
         rotulo="WhatsApp"
         erro={form.formState.errors.phone?.message}
-        dica="Com DDD. Pode colar do jeito que estiver."
+        dica={dicaDoTelefone(telefone, 'Com DDD. De outro país, comece com + e o código do país.')}
       >
         {(id, invalido) => (
           <Input

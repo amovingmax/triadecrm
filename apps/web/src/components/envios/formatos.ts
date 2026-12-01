@@ -343,14 +343,20 @@ export function primeiroNome(nome: string | null | undefined): string {
 }
 
 /**
- * O WhatsApp do Brasil em E.164, pela mesma regra de `app.normalize_phone_br`
- * menos a lista de DDDs da Anatel: DDI 55 e zero de operadora saem, número sem
- * DDD ganha o 84, celular antigo ganha o 9. É a conferência da TELA (dizer na
- * hora quantas linhas coladas valem); quem decide de verdade é o banco.
+ * O WhatsApp em E.164, pela mesma regra de `app.normalize_phone_br` menos a lista
+ * de DDDs da Anatel: DDI 55 e zero de operadora saem, número sem DDD ganha o 84,
+ * celular antigo ganha o 9; com "+" e outro código de país, vale como veio. É a
+ * conferência da TELA (dizer na hora quantas linhas coladas valem); quem decide de
+ * verdade é o banco.
  */
 export function telefoneDoBrasil(texto: string): string | null {
   let d = texto.replace(/\D/g, '');
   if (d === '') return null;
+  // Outro país (01/12/2026): com "+" e código diferente de 55, vale como veio, de 8 a
+  // 15 dígitos. A mesma regra do banco; sem o "+", é do Brasil.
+  if (/^[^0-9]*\+/.test(texto) && !d.startsWith('55')) {
+    return /^[1-9]\d{7,14}$/.test(d) ? `+${d}` : null;
+  }
   if (d.startsWith('0055') && d.length >= 14) d = d.slice(4);
   else if (d.startsWith('55') && d.length >= 12) d = d.slice(2);
   if (d.startsWith('0') && (d.length === 11 || d.length === 12)) d = d.slice(1);

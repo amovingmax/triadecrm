@@ -250,13 +250,22 @@ describe('o WhatsApp do Brasil, na conferência da tela', () => {
     expect(telefoneDoBrasil('(84) 3201-0101')).toBe('+558432010101');
   });
 
+  it('de outro país, com + e o código do país, vale como veio', () => {
+    expect(telefoneDoBrasil('+33 6 95 38 68 29')).toBe('+33695386829');
+    expect(telefoneDoBrasil('+1 (415) 555-0100')).toBe('+14155550100');
+    // Sem o "+", é do Brasil: "33 6 95 38 68 29" seria Minas, e não fecha.
+    expect(telefoneDoBrasil('33 6 95 38 68 29')).toBeNull();
+    expect(telefoneDoBrasil('+33 6')).toBeNull();
+  });
+
   it('recusa o que não é telefone', () => {
     expect(telefoneDoBrasil('')).toBeNull();
     expect(telefoneDoBrasil('Mariana')).toBeNull();
     expect(telefoneDoBrasil('123')).toBeNull();
     expect(telefoneDoBrasil('(84) 1999-0101')).toBeNull();
-    // Número de fora do Brasil (EUA): não tem cara de celular daqui.
-    expect(telefoneDoBrasil('+1 415 555 0101')).toBeNull();
+    // Número dos EUA SEM o "+": é lido como do Brasil e não fecha. (Com o "+",
+    // vale desde 01/12/2026: ver "de outro país" acima.)
+    expect(telefoneDoBrasil('1 415 555 0101')).toBeNull();
   });
 });
 

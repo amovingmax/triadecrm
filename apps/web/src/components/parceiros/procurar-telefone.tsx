@@ -3,7 +3,7 @@
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { normalizePhoneBr } from '@komune/schema';
+import { normalizePhoneBr, RECADO_TELEFONE_INVALIDO } from '@komune/schema';
 import { MessageCircle, Phone, Search } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-import { formatarTelefone } from './formatos';
+import { dicaDoTelefone, formatarTelefone } from './formatos';
 
 /**
  * A ficha que não tem telefone: procurar um no Google, e gravar o que o fornecedor
@@ -214,10 +214,11 @@ function SalvarTelefone({ organizationId }: { organizationId: string }) {
 
     // O mesmo normalizador que o Postgres roda (`app.normalize_phone_br`, espelhado em
     // packages/schema com teste de paridade): recusar aqui poupa uma ida ao servidor e
-    // manda o número no formato exato que o índice único vai comparar.
+    // manda o número no formato exato que o índice único vai comparar. Número de outro
+    // país entra com "+" e o código do país (desde 01/12/2026).
     const e164 = normalizePhoneBr(digitado);
     if (!e164) {
-      setErro('WhatsApp inválido: use DDD + número (ex.: (84) 99999-1234).');
+      setErro(`WhatsApp inválido. ${RECADO_TELEFONE_INVALIDO}`);
       return;
     }
 
@@ -267,7 +268,7 @@ function SalvarTelefone({ organizationId }: { organizationId: string }) {
       }
       // `app.organizations_normalize` recusando o número (errcode 23514).
       case '23514':
-        setErro('WhatsApp inválido: use DDD + número (ex.: (84) 99999-1234).');
+        setErro(`WhatsApp inválido. ${RECADO_TELEFONE_INVALIDO}`);
         return;
       // A trigger da view recusando por papel ou por carteira.
       case '42501':
@@ -357,7 +358,10 @@ function SalvarTelefone({ organizationId }: { organizationId: string }) {
         </p>
       ) : (
         <p id={dica} className="text-xs text-muted-foreground">
-          Com DDD, do jeito que o parceiro passou.
+          {dicaDoTelefone(
+            digitado,
+            'Com DDD, do jeito que o parceiro passou. De outro país, com + e o código do país.',
+          )}
         </p>
       )}
     </form>

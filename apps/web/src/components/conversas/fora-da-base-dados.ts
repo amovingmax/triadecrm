@@ -100,7 +100,7 @@ export const MOTIVOS_DA_FICHA: Record<string, string> = {
   ja_vinculada: 'Esta conversa já foi ligada a uma ficha.',
   ficha_inexistente: 'Essa ficha não existe mais ou não está visível para você.',
   nome_obrigatorio: 'Dê um nome à ficha.',
-  telefone_invalido: 'O número desta conversa não é um telefone brasileiro válido.',
+  telefone_invalido: 'O número desta conversa não é um telefone válido.',
   telefone_suprimido: 'Este número pediu para não ser contatado. A ficha não é criada.',
   telefone_ja_cadastrado: 'Este número já é de uma ficha.',
   telefone_de_contato_existente: 'Este número já é de uma pessoa de outra ficha.',

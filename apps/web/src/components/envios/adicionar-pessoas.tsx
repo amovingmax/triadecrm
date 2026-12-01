@@ -123,7 +123,9 @@ export function AdicionarContato({
       return;
     }
     if (!telefoneDoBrasil(telefone)) {
-      setErro('Confira o WhatsApp: DDD e número, como (84) 99999-0101.');
+      setErro(
+        'Confira o WhatsApp: DDD e número, como (84) 99999-0101. De outro país, com + e o código do país.',
+      );
       return;
     }
     cadastrar.mutate({ nome: nome.trim(), telefone, empresa });

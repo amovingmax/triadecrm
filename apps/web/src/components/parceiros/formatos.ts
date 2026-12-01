@@ -1,4 +1,4 @@
-import { formatPhoneBr, TIMEZONE } from '@komune/schema';
+import { formatPhoneBr, normalizePhoneBr, paisDoTelefone, TIMEZONE } from '@komune/schema';
 
 import { EMPRESA } from '@/lib/empresa';
 
@@ -47,6 +47,20 @@ export function formatarNumero(n: number): string {
 export function formatarTelefone(valor: string | null | undefined): string {
   if (!valor) return '';
   return formatPhoneBr(valor) ?? valor;
+}
+
+/**
+ * A dica embaixo do campo de WhatsApp. Enquanto a pessoa digita um número de fora
+ * do Brasil (com "+"), a dica diz o país e como o número vai ser salvo, para quem
+ * digitou "+84" pensando no DDD de Natal ver "Vietnã" antes de salvar.
+ */
+export function dicaDoTelefone(digitado: string | null | undefined, padrao: string): string {
+  const e164 = normalizePhoneBr(digitado);
+  if (!e164 || e164.startsWith('+55')) return padrao;
+  const pais = paisDoTelefone(e164);
+  // "Fora do Brasil (França)", e não "Número de França": o artigo muda de país para
+  // país (da França, de Portugal, dos Estados Unidos).
+  return `Fora do Brasil${pais ? ` (${pais})` : ''}: ${formatarTelefone(e164)}.`;
 }
 
 export function formatarData(iso: string | null | undefined): string {
