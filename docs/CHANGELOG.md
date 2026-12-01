@@ -11898,6 +11898,10 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **Ensaio em produção, desfeito (01/12, ~11h58):** o botão sai de 5 leads sem conversa (14/11 chat SA0012, 18/11 TE0001, 20/11 PT0001, 27/11 clique em WhatsApp da SA0012 e 28/11 chat TE0004); os 10 com conversa já não tinham o botão. Depois: nada ficou (a função nova não existe e `app.chamado_impedimento` continua a de 27/11).
 
+**NO AR em 01/12/2026** (o dono respondeu "Pode subir"): main `a806e5c`; banco `20261201130000`, 11h58 (266 migrações); site `imova-k096iv6zj`, ~11h59 (volta: `imova-dkczvmsv1`). Worker e KOMUNE não mudaram. Só os 3 arquivos desta mudança separavam o site no ar do novo.
+
+**Conferido depois:** `chamar-com-a-ia.ts` e `ficha-do-lead.tsx` na Vercel iguais aos do commit; `/login` 200; com a chave pública, `chamar_com_ia_desde` e a prévia dão `42501` (existem e pedem login); como SDR, numa transação desfeita, a hora de corte é 11h42min12s e a prévia do TE0001 de 18/11 diz `lead_antigo`. O relógio da IA sozinha seguiu rodando sem falha (11h57 a 11h59). Falta alguém da equipe abrir um lead antigo e ver a frase no lugar do botão (o login é pelo Google).
+
 ## 01/12/2026 · O Funil, etapa 2, parte 1: o Funil não esquece o que o cliente contou (Imova)
 
 **Por quê.** A etapa 2 do Funil (proposta aprovada pelo dono em 01/12: "Aprovo. comece pela parte 1") começa pelo perfil do cliente. A leitura do cliente vê só as mensagens novas e, pela regra 8 do prompt, devolve só o que mudou; mas `app.ia_gravar_ficha` montava `ficha_da_conversa.dados_extraidos` do zero a cada leitura. Em 01/12, 40 das 69 informações que os clientes deram tinham sumido, em 19 das 27 conversas (o imóvel de interesse, 15 vezes). O Corretor recebe esse perfil como "o que já se sabe dele"; a tela do cliente, os relatórios e o conselho também o leem.
