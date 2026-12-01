@@ -107,6 +107,7 @@ import {
 } from './resumo-da-passagem';
 import { payloadDaRespostaDaDecisao, responderDecisao } from './resposta-da-decisao';
 import { payloadDaNotaDaResposta, sugerirNota } from './nota-da-resposta';
+import { aprenderComOAcerto, payloadDoAcerto } from './licao-do-acerto';
 
 import { ErroDaEsteira, type ClienteDoBanco } from '../fila/esteira';
 
@@ -242,6 +243,10 @@ const PAYLOADS = {
   // A IA aprende com as respostas (Imova, 27/11/2026): a nota que guardaria no caderno a
   // resposta de um admin a uma pergunta, só sugerida. `ia/nota-da-resposta.ts`.
   sugerir_nota: payloadDaNotaDaResposta,
+  // A Avaliadora devolve ao Corretor o que deu certo (Imova, 01/12/2026): a lição de um
+  // cliente que o Funil esquentou depois de uma mensagem nossa, só sugerida.
+  // `ia/licao-do-acerto.ts`.
+  aprender_acerto: payloadDoAcerto,
 } as const;
 
 export type PropositoConhecido = keyof typeof PAYLOADS;
@@ -1349,6 +1354,10 @@ const TRABALHOS: Readonly<
     proposito: 'sugerir_nota',
     ...(await sugerirNota(contexto, bruto)),
   }),
+  aprender_acerto: async (contexto, bruto) => ({
+    proposito: 'aprender_acerto',
+    ...(await aprenderComOAcerto(contexto, bruto)),
+  }),
 };
 
 /**
@@ -1374,6 +1383,8 @@ const TRABALHOS_DA_IMOVA: ReadonlySet<PropositoConhecido> = new Set<PropositoCon
   'responder_decisao',
   // A nota sugerida a partir da resposta de um admin (27/11/2026).
   'sugerir_nota',
+  // A lição de um acerto, da Avaliadora (01/12/2026).
+  'aprender_acerto',
 ]);
 
 /** Os que só existem na Imova. Fora dela, saem da fila sem chamar o modelo. */
@@ -1383,6 +1394,7 @@ const SO_DA_IMOVA: ReadonlySet<PropositoConhecido> = new Set<PropositoConhecido>
   'resumir_passagem',
   'responder_decisao',
   'sugerir_nota',
+  'aprender_acerto',
 ]);
 
 export async function tratarTrabalho(

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
-import { BookOpen, Check, MessageSquare, Quote, X } from 'lucide-react';
+import { BookOpen, Check, MessageSquare, Quote, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
@@ -14,6 +14,7 @@ import {
   type NotaSugerida,
   TETO_DA_NOTA,
   alcancesDaNota,
+  deOndeVeioALicao,
   descartarNota,
   fraseDoMotivoDaNota,
   guardarNota,
@@ -30,6 +31,10 @@ import {
  * e Agora não. O mesmo cartão vive no canto (logo depois da resposta, para quem respondeu)
  * e na aba Caderno (para toda a gestão). Nada entra no caderno sem o clique; quem decide
  * onde a nota entra é o banco (`public.ia_nota_guardar`).
+ *
+ * A lição de um acerto (Avaliadora, 01/12/2026) usa o mesmo cartão, só na aba Caderno: o que
+ * foi dito ao cliente, como ele reagiu, quem disse, quando e de quantos clientes veio. Vale
+ * só para todos, e entra na nota das lições.
  */
 export function CartaoDaNota({
   nota,
@@ -45,6 +50,7 @@ export function CartaoDaNota({
 }) {
   const id = useId();
   const router = useRouter();
+  const doAcerto = nota.origem === 'acerto';
   const alcances = alcancesDaNota(nota);
   const [alcance, setAlcance] = useState<Alcance>(
     alcances.includes(nota.alcanceSugerido) ? nota.alcanceSugerido : (alcances[0] ?? 'geral'),
@@ -73,7 +79,9 @@ export function CartaoDaNota({
       return;
     }
     toast.success('Guardado no caderno', {
-      description: 'Da próxima vez, a IA responde isso direto, sem perguntar a vocês.',
+      description: doAcerto
+        ? 'A partir de agora, a IA conversa assim com os próximos clientes.'
+        : 'Da próxima vez, a IA responde isso direto, sem perguntar a vocês.',
       action: { label: 'Ver no caderno', onClick: () => router.push('/ia?aba=caderno') },
     });
     aoMudar();
@@ -89,7 +97,9 @@ export function CartaoDaNota({
       return;
     }
     toast('Não guardado', {
-      description: 'Se outro cliente perguntar isso, a IA pergunta a vocês de novo.',
+      description: doAcerto
+        ? 'A IA continua conversando como antes.'
+        : 'Se outro cliente perguntar isso, a IA pergunta a vocês de novo.',
     });
     aoMudar();
   }
@@ -102,14 +112,30 @@ export function CartaoDaNota({
       )}
     >
       <div className="flex items-start gap-2">
-        <BookOpen className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+        {doAcerto ? (
+          <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+        ) : (
+          <BookOpen className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+        )}
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">Guardar para os próximos clientes?</p>
-          <p className="text-xs text-muted-foreground">
-            {nota.respondidaPorMim ? 'Você respondeu' : `${nota.respondidaPor ?? 'Alguém'} respondeu`}
-            {nota.imovel ? ` sobre ${nota.imovel}` : ''}. A IA escreveu a nota; guardada, ela responde
-            isso direto.
-          </p>
+          {doAcerto ? (
+            <>
+              <p className="text-sm font-semibold">Aprendido com um acerto</p>
+              <p className="text-xs text-muted-foreground">
+                {deOndeVeioALicao(nota)}. O cliente esquentou depois desta mensagem. Guardada, a
+                lição passa a valer para os próximos clientes.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-semibold">Guardar para os próximos clientes?</p>
+              <p className="text-xs text-muted-foreground">
+                {nota.respondidaPorMim ? 'Você respondeu' : `${nota.respondidaPor ?? 'Alguém'} respondeu`}
+                {nota.imovel ? ` sobre ${nota.imovel}` : ''}. A IA escreveu a nota; guardada, ela responde
+                isso direto.
+              </p>
+            </>
+          )}
         </div>
         {aoFechar ? (
           <Button
@@ -125,15 +151,30 @@ export function CartaoDaNota({
         ) : null}
       </div>
 
-      <figure className="space-y-1 rounded-xl bg-muted/60 px-3 py-2">
-        <figcaption className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-          <Quote className="size-3" aria-hidden />A pergunta e a resposta
-        </figcaption>
-        <blockquote className="text-sm">&ldquo;{nota.pergunta}&rdquo;</blockquote>
-        <p className="text-xs text-muted-foreground">
-          <span className="font-semibold text-foreground">Respondido:</span> {nota.resposta}
-        </p>
-      </figure>
+      {doAcerto ? (
+        <figure className="space-y-1.5 rounded-xl bg-muted/60 px-3 py-2">
+          <figcaption className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <Quote className="size-3" aria-hidden />O que foi dito e como o cliente reagiu
+          </figcaption>
+          <p className="text-sm">
+            <span className="font-semibold">O que foi dito:</span> &ldquo;{nota.pergunta}&rdquo;
+          </p>
+          <p className="text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">Como o cliente reagiu:</span> &ldquo;
+            {nota.resposta}&rdquo;
+          </p>
+        </figure>
+      ) : (
+        <figure className="space-y-1 rounded-xl bg-muted/60 px-3 py-2">
+          <figcaption className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <Quote className="size-3" aria-hidden />A pergunta e a resposta
+          </figcaption>
+          <blockquote className="text-sm">&ldquo;{nota.pergunta}&rdquo;</blockquote>
+          <p className="text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">Respondido:</span> {nota.resposta}
+          </p>
+        </figure>
+      )}
 
       {alcances.length > 1 ? (
         <fieldset className="flex flex-col gap-1.5">
@@ -170,7 +211,7 @@ export function CartaoDaNota({
       {editando ? (
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${id}-texto`} className="text-sm font-medium">
-            A nota, do jeito que a IA vai ler
+            {doAcerto ? 'A lição, do jeito que a IA vai ler' : 'A nota, do jeito que a IA vai ler'}
           </label>
           <textarea
             id={`${id}-texto`}
@@ -186,11 +227,15 @@ export function CartaoDaNota({
             id={`${id}-dica`}
             className={cn('text-xs', problema ? 'font-medium text-destructive-texto' : 'text-muted-foreground')}
           >
-            {problema ?? `Só o fato, sem nome nem telefone de cliente. ${limparNota(texto).length} de ${TETO_DA_NOTA} letras.`}
+            {problema ??
+              `${doAcerto ? 'Só o jeito de conversar, sem nome de cliente.' : 'Só o fato, sem nome nem telefone de cliente.'} ${limparNota(texto).length} de ${TETO_DA_NOTA} letras.`}
           </p>
         </div>
       ) : (
-        <p className="rounded-lg bg-muted px-3 py-2 text-sm leading-relaxed">{texto}</p>
+        <p className="rounded-lg bg-muted px-3 py-2 text-sm leading-relaxed">
+          {doAcerto ? <span className="font-semibold">Lição sugerida: </span> : null}
+          {texto}
+        </p>
       )}
 
       <p className="text-xs text-muted-foreground">{ondeEntra(nota, alcance)}</p>

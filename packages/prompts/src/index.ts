@@ -204,6 +204,12 @@ export {
 } from './prompts/nota-da-resposta/v1';
 
 export {
+  type EntradaDaLicaoDoAcerto,
+  type SaidaDaLicaoDoAcerto,
+  licaoDoAcertoV1,
+} from './prompts/licao-do-acerto/v1';
+
+export {
   BASE_DO_ENSAIO_V5,
   CENARIOS_DE_VISITA_V5,
   CENARIOS_DO_ATENDENTE_V5,

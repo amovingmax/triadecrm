@@ -150,6 +150,9 @@ describe('catálogo do Tríade', () => {
       'resposta-da-decisao',
       // A nota que guardaria no caderno a resposta de um admin, só da Imova (27/11/2026).
       'nota-da-resposta',
+      // A lição de um acerto com um cliente, só da Imova (01/12/2026): a Avaliadora sugere,
+      // a gestão guarda no caderno.
+      'licao-do-acerto',
     ]);
   });
 

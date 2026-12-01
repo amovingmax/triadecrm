@@ -372,6 +372,19 @@ describe('preços e conta por chamada', () => {
         semCache: 0.00014,
         comCache: 0.00006,
       },
+      {
+        // A lição de um acerto (Avaliadora, Imova, 01/12/2026): uma chamada por cliente que
+        // o Funil esquentou depois de uma mensagem nossa, no Sonnet 5.5, com as regras da IA
+        // que atende no bloco de sistema. A mensagem real leva a conversa e o caderno, perto
+        // de US$ 0,03 por chamada; poucas por semana.
+        id: 'licao-do-acerto',
+        modelo: 'claude-sonnet-5-5',
+        tokensDeSistema: 9731,
+        tokensDaMensagem: 242,
+        tokensDeSaida: 119,
+        semCache: 0.02114,
+        comCache: 0.00362,
+      },
     ]);
   });
 });

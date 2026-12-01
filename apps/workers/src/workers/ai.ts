@@ -54,6 +54,7 @@ import { ENSAIOS, eEnsaio, ensaiarAtendente, relatorioDoEnsaio } from '../ia/ens
 import { ensaiarRetomada, relatorioDaRetomada } from '../ia/ensaio-da-retomada';
 import { ensaiarResumo, relatorioDoResumo } from '../ia/ensaio-do-resumo';
 import { ensaiarNota, relatorioDaNota } from '../ia/ensaio-da-nota';
+import { ensaiarAcerto, relatorioDoAcerto } from '../ia/ensaio-do-acerto';
 import type { ContextoDaIa } from '../ia/execucao';
 import { criarBuscaNoMapa, nominatimDaIa } from '../ia/mapa';
 
@@ -245,6 +246,28 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
     });
     process.stdout.write(relatorioDaNota(r));
     process.stdout.write(`\n=====NOTA-JSON=====\n${JSON.stringify(r)}\n=====FIM-NOTA-JSON=====\n`);
+    return 0;
+  }
+
+  // `--ensaio=acerto` (01/12/2026): os doze momentos em que um cliente esquentou, reescritos
+  // como conversas inventadas, e um que soma a uma lição que já espera, pelo
+  // licao-do-acerto@v1 de verdade e pela rede do worker. Lê o caderno de produção; não grava
+  // acerto, sugestão nem caderno; grava só ai_runs.
+  if (pedidoDeEnsaio === 'acerto') {
+    const repeticoes = Math.min(5, Math.max(1, Math.trunc(Number(opcoes.repeticoes) || 1)));
+    const tetoUsd = Math.min(3, Math.max(0.05, Number(opcoes.teto) || 1.5));
+    const casos = typeof opcoes.casos === 'string' && opcoes.casos.trim() !== ''
+      ? opcoes.casos.split(',').map((c) => c.trim().toUpperCase())
+      : [];
+    const r = await ensaiarAcerto(contexto, { repeticoes, tetoUsd, casos });
+    logger.info('ensaio da Avaliadora concluído', {
+      prompt: r.promptVersion,
+      respostas: r.respostas.length,
+      certas: r.respostas.filter((x) => x.certo).length,
+      custo_usd: r.custoUsd,
+    });
+    process.stdout.write(relatorioDoAcerto(r));
+    process.stdout.write(`\n=====ACERTO-JSON=====\n${JSON.stringify(r)}\n=====FIM-ACERTO-JSON=====\n`);
     return 0;
   }
 

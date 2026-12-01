@@ -549,11 +549,13 @@ const ROTULO_DA_ORIGEM: Readonly<Record<LinhaDoCaderno['origem'], string>> = {
   correcao: 'correção',
   tela: 'escrito pela equipe',
   resposta: 'aprendida de uma resposta',
+  acerto: 'aprendida de um acerto',
 };
 
 /**
  * As respostas que a IA sugeriu guardar e que ninguém decidiu no aviso (27/11/2026): o
- * mesmo cartão do canto, para toda a gestão.
+ * mesmo cartão do canto, para toda a gestão. Desde 01/12/2026, também as lições dos acertos
+ * que a Avaliadora viu com os clientes.
  */
 function SugeridasPelaIa() {
   const clientes = useQueryClient();
@@ -574,8 +576,8 @@ function SugeridasPelaIa() {
           </span>
         </h2>
         <p className="mt-0.5 text-[13px] text-muted-foreground">
-          Respostas de vocês no aviso de decisão que a IA quer guardar e que ninguém escolheu.
-          Só entram no caderno com o clique de alguém da gestão.
+          Respostas de vocês no aviso de decisão e acertos com clientes que a IA quer guardar e
+          que ninguém escolheu. Só entram no caderno com o clique de alguém da gestão.
         </p>
       </header>
       <ul className="flex flex-col gap-3">

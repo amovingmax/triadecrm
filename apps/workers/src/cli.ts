@@ -74,6 +74,11 @@ Opções de "ai":
                          Doze respostas de admins no aviso de decisão pelo nota-da-resposta@v1
                          de verdade e pela rede do worker: vira nota quando deve, o alcance e
                          o fato. Imprime o relatório e o JSON. Não grava sugestão nem caderno.
+  --ensaio=acerto [--repeticoes=1] [--teto=1.5] [--casos=A11,A13]
+                         Os doze momentos em que um cliente esquentou (conversas inventadas)
+                         e um que soma a uma lição que espera, pelo licao-do-acerto@v1 de
+                         verdade, com o caderno de produção. Espera-se uma lição só (A11) e a
+                         soma (A13). Imprime o relatório e o JSON. Não grava acerto nem caderno.
 
 Opções de "rotas":
   --geocodificar         Faz UMA passada de geocodificação no Nominatim (1 req/s) e sai.

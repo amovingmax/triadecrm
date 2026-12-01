@@ -332,8 +332,11 @@ export async function carregarRespostasRecentes(limite = 40): Promise<RespostaDa
 export interface LinhaDoCaderno {
   readonly id: number;
   readonly texto: string;
-  /** `resposta`: nasceu de uma resposta guardada no aviso de decisão (27/11/2026). */
-  readonly origem: 'treino' | 'correcao' | 'tela' | 'resposta';
+  /**
+   * `resposta`: nasceu de uma resposta guardada no aviso de decisão (27/11/2026).
+   * `acerto`: a nota das lições, com o que a Avaliadora viu dar certo (01/12/2026).
+   */
+  readonly origem: 'treino' | 'correcao' | 'tela' | 'resposta' | 'acerto';
   readonly criadoEm: string;
 }
 
@@ -348,7 +351,7 @@ export async function carregarCaderno(): Promise<LinhaDoCaderno[]> {
     id: numero(l.id),
     texto: String(l.texto ?? ''),
     origem:
-      l.origem === 'treino' || l.origem === 'correcao' || l.origem === 'resposta'
+      l.origem === 'treino' || l.origem === 'correcao' || l.origem === 'resposta' || l.origem === 'acerto'
         ? l.origem
         : 'tela',
     criadoEm: String(l.criado_em),

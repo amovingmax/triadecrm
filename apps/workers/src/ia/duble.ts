@@ -45,7 +45,8 @@ export type FluxoDoDuble =
   | 'retomada'
   | 'resumo_passagem'
   | 'resposta_decisao'
-  | 'nota_resposta';
+  | 'nota_resposta'
+  | 'licao_acerto';
 
 export class EsquemaDesconhecidoError extends Error {
   constructor(campos: readonly string[]) {
@@ -76,6 +77,8 @@ export function fluxoDoEsquema(esquema: Record<string, unknown>): FluxoDoDuble {
   if (campos.has('mensagem') && campos.size === 1) return 'resposta_decisao';
   // A nota que guardaria a resposta do admin no caderno (Imova, 27/11/2026).
   if (campos.has('viraNota')) return 'nota_resposta';
+  // A lição de um acerto, da Avaliadora (Imova, 01/12/2026): a única que aponta a mensagem.
+  if (campos.has('mensagemQueAjudou')) return 'licao_acerto';
   if (campos.has('textoLimpo')) return 'transcricao';
   // A IA que atende o cliente da Imova (06/11/2026): é a única que devolve uma ação
   // e as anotações do treino.
@@ -1033,6 +1036,46 @@ function notaDaRespostaNoDuble(mensagem: string): Record<string, unknown> {
   };
 }
 
+/**
+ * A Avaliadora no dublê: a primeira mensagem nossa (IA ou EQUIPE) antes da linha e a
+ * primeira do cliente depois dela fazem o "sim"; sem mensagem nossa, "nao". A lição não tem
+ * número; com uma lição esperando, ela é a mesma ([L1]).
+ */
+function licaoDoAcertoNoDuble(mensagem: string): Record<string, unknown> {
+  const linhas = mensagem.split('\n');
+  const linha = linhas.findIndex((l) => l.startsWith('--- aqui o Funil viu'));
+  const antes = linha < 0 ? linhas : linhas.slice(0, linha);
+  const numero = (l: string): number | null => Number(/^\[m(\d+)\]/.exec(l)?.[1] ?? NaN) || null;
+  const nossa = antes.find((l) => /^\[m\d+\] .* · (IA|EQUIPE)/.test(l));
+  const n = nossa === undefined ? null : numero(nossa);
+  const reacao =
+    n === null
+      ? null
+      : linhas.find((l) => /^\[m\d+\] .* · CLIENTE:/.test(l) && (numero(l) ?? 0) > n);
+  if (n === null || reacao === undefined || reacao === null) {
+    return {
+      ajudou: 'nao',
+      porque: 'Simulação: o cliente esquentou sem uma mensagem nossa que importasse.',
+      mensagemQueAjudou: null,
+      reacaoDoCliente: null,
+      jaFaz: false,
+      contraria: false,
+      licao: null,
+      igualA: null,
+    };
+  }
+  return {
+    ajudou: 'sim',
+    porque: 'Simulação: a mensagem nossa e, logo depois, o cliente com mais interesse.',
+    mensagemQueAjudou: n,
+    reacaoDoCliente: numero(reacao),
+    jaFaz: false,
+    contraria: false,
+    licao: 'Simulação: quando o imóvel não servir, pergunte o que o cliente procura.',
+    igualA: mensagem.includes('\n[L1] ') ? 1 : null,
+  };
+}
+
 const RESPOSTAS: Readonly<
   Record<FluxoDoDuble, (mensagem: string, pedido: PedidoAoModelo) => Record<string, unknown>>
 > = {
@@ -1052,6 +1095,7 @@ const RESPOSTAS: Readonly<
   resumo_passagem: resumirPassagemNoDuble,
   resposta_decisao: responderDecisaoNoDuble,
   nota_resposta: notaDaRespostaNoDuble,
+  licao_acerto: licaoDoAcertoNoDuble,
 };
 
 // ---------------------------------------------------------------------------

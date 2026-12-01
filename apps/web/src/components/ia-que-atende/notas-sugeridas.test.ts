@@ -4,6 +4,7 @@ import {
   alcancesDaNota,
   apareceNoCanto,
   caminhoDaConversa,
+  deOndeVeioALicao,
   fraseDoMotivoDaNota,
   lerNotaSugerida,
   ondeEntra,
@@ -94,5 +95,66 @@ describe('o cartão', () => {
     expect(fraseDoMotivoDaNota('texto_telefone')).toMatch(/telefone/);
     expect(fraseDoMotivoDaNota('qualquer_coisa')).toBe('Não deu certo. Tente de novo.');
     expect(caminhoDaConversa('c1', null)).toBe('/conversas?cliente=c1');
+  });
+});
+
+/**
+ * A lição de um acerto (Avaliadora, 01/12/2026): vem sem decisão, vale só para todos, entra
+ * na nota das lições e nunca aparece no canto.
+ */
+const ACERTO = {
+  id: 'n2',
+  origem: 'acerto',
+  decisao_id: null,
+  conversation_id: 'c2',
+  organization_id: 'o2',
+  pergunta: 'Esse terreno só é vendido inteiro. O interesse seria só nessa região?',
+  resposta: 'Sim, só aqui. Queria ficar como opção',
+  texto_imovel: null,
+  texto_geral: 'Quando o imóvel não puder ser vendido do jeito que o cliente quer, diga com clareza e pergunte o que ele procura.',
+  escopo_sugerido: 'geral',
+  imovel: null,
+  codigo: null,
+  onde_imovel: null,
+  ficha_nova: false,
+  onde_geral: null,
+  respondida_por: null,
+  respondida_por_mim: false,
+  respondida_em: null,
+  quem_disse: 'Janio',
+  dito_em: '2026-11-19T19:34:00Z',
+  clientes: 2,
+  criado_em: '2026-12-02T09:31:00Z',
+};
+
+describe('o cartão da lição de um acerto', () => {
+  const licao = lerNotaSugerida(ACERTO)!;
+
+  it('lê a lição sem decisão; a resposta de aviso sem decisão continua recusada', () => {
+    expect(licao).toMatchObject({ id: 'n2', origem: 'acerto', decisaoId: null, alcanceSugerido: 'geral', clientes: 2 });
+    expect(lerNotaSugerida({ ...ACERTO, origem: 'resposta' })).toBeNull();
+    expect(lerNotaSugerida({ ...ACERTO, origem: undefined })).toBeNull();
+  });
+
+  it('vale só para todos, mesmo que venha texto de imóvel', () => {
+    expect(alcancesDaNota(licao)).toEqual(['geral']);
+    expect(alcancesDaNota(lerNotaSugerida({ ...ACERTO, texto_imovel: 'Algo deste terreno.' })!)).toEqual(['geral']);
+  });
+
+  it('diz de onde veio: quem disse, o dia em Natal e quantos clientes', () => {
+    expect(deOndeVeioALicao(licao)).toBe('Janio, 19/11 · 2 clientes');
+    expect(deOndeVeioALicao({ ...licao, quemDisse: 'IA', clientes: 1 })).toBe('IA, 19/11 · 1 cliente');
+    expect(deOndeVeioALicao({ ...licao, quemDisse: null, ditoEm: null })).toBe('Alguém da Imova · 2 clientes');
+  });
+
+  it('diz que entra na nota das lições (ou numa nova)', () => {
+    expect(ondeEntra(licao, 'geral')).toBe('Entra numa nota nova do caderno: O QUE JÁ DEU CERTO COM OS CLIENTES');
+    expect(ondeEntra({ ...licao, ondeNoGeral: 'O QUE JÁ DEU CERTO COM OS CLIENTES (jeito de conversar)' }, 'geral')).toBe(
+      'Entra na nota O QUE JÁ DEU CERTO COM OS CLIENTES (jeito de conversar)',
+    );
+  });
+
+  it('nunca aparece no canto', () => {
+    expect(apareceNoCanto({ ...licao, respondidaPorMim: true, respondidaEm: ACERTO.criado_em }, Date.parse(ACERTO.criado_em))).toBe(false);
   });
 });

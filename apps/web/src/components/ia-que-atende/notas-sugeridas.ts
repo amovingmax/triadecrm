@@ -6,6 +6,11 @@
  * clientes?" aparece para quem respondeu (no canto, logo depois da resposta), e qualquer
  * pessoa da gestão vê as sugeridas na aba Caderno. Guardar, Editar ou Agora não.
  *
+ * Desde 01/12/2026, as sugeridas trazem também a lição de um ACERTO: a Avaliadora viu um
+ * cliente esquentar depois de uma mensagem nossa e escreveu o jeito de conversar que
+ * funcionou (migração 20261201200000). O cartão diz quem disse, quando e de quantos clientes;
+ * guardada, a lição entra na nota das lições do caderno, e só vale para todos.
+ *
  * O banco decide tudo (migração 20261127190000): quem vê e quem guarda
  * (`app.is_manager()`), onde a nota entra (a ficha do imóvel ou a nota geral; sem elas, nasce
  * uma) e a trava (`app.ia_nota_problema`). Aqui ficam as chamadas e a mesma trava, para
@@ -15,14 +20,19 @@ import { createClient } from '@/lib/supabase/client';
 
 export type Alcance = 'imovel' | 'geral';
 
+/** resposta: de um aviso de decisão (27/11/2026). acerto: da Avaliadora (01/12/2026). */
+export type OrigemDaNota = 'resposta' | 'acerto';
+
 export interface NotaSugerida {
   readonly id: string;
-  readonly decisaoId: string;
+  readonly origem: OrigemDaNota;
+  /** Só nas respostas dos avisos. */
+  readonly decisaoId: string | null;
   /** Para onde vai "Ver conversa". */
   readonly caminho: string;
-  /** As palavras do cliente. */
+  /** As palavras do cliente (no acerto: o que foi dito ao cliente). */
   readonly pergunta: string;
-  /** O que o admin respondeu. */
+  /** O que o admin respondeu (no acerto: como o cliente reagiu). */
   readonly resposta: string;
   readonly textoDoImovel: string | null;
   readonly textoGeral: string | null;
@@ -38,6 +48,12 @@ export interface NotaSugerida {
   readonly respondidaPor: string | null;
   readonly respondidaPorMim: boolean;
   readonly respondidaEm: string | null;
+  /** No acerto: "IA" ou o primeiro nome de quem disse. */
+  readonly quemDisse: string | null;
+  /** No acerto: quando a mensagem que ajudou foi dita. */
+  readonly ditoEm: string | null;
+  /** No acerto: de quantos clientes diferentes a mesma lição veio. */
+  readonly clientes: number;
   readonly criadaEm: string;
 }
 
@@ -99,8 +115,9 @@ export function textoDoAlcance(nota: NotaSugerida, alcance: Alcance): string {
   return (alcance === 'imovel' ? nota.textoDoImovel : nota.textoGeral) ?? '';
 }
 
-/** Os alcances que a nota tem (sem imóvel, só "todos"). */
+/** Os alcances que a nota tem (sem imóvel, só "todos"; a lição de um acerto, só "todos"). */
 export function alcancesDaNota(nota: NotaSugerida): readonly Alcance[] {
+  if (nota.origem === 'acerto') return nota.textoGeral !== null ? ['geral'] : [];
   return [
     ...(nota.textoDoImovel !== null && nota.ondeNoImovel !== null ? (['imovel'] as const) : []),
     ...(nota.textoGeral !== null ? (['geral'] as const) : []),
@@ -109,6 +126,11 @@ export function alcancesDaNota(nota: NotaSugerida): readonly Alcance[] {
 
 /** "Entra na FICHA 5 · …", "Entra numa ficha nova: …", "Entra na nota 8 · …". */
 export function ondeEntra(nota: NotaSugerida, alcance: Alcance): string {
+  if (nota.origem === 'acerto') {
+    return nota.ondeNoGeral
+      ? `Entra na nota ${nota.ondeNoGeral}`
+      : 'Entra numa nota nova do caderno: O QUE JÁ DEU CERTO COM OS CLIENTES';
+  }
   if (alcance === 'imovel') {
     const onde = nota.ondeNoImovel ?? 'a ficha do imóvel';
     return nota.fichaNova ? `Entra numa ficha nova: ${onde}` : `Entra na ${onde}`;
@@ -131,9 +153,24 @@ export function caminhoDaConversa(conversaId: string | null, organizacaoId: stri
   return '/conversas';
 }
 
+const DIA_E_MES = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  timeZone: 'America/Fortaleza',
+});
+
+/** "Janio, 19/11 · 1 cliente", "IA, 28/11 · 2 clientes": de onde veio a lição. */
+export function deOndeVeioALicao(nota: NotaSugerida): string {
+  const quando = nota.ditoEm ? Date.parse(nota.ditoEm) : Number.NaN;
+  const partes = [nota.quemDisse ?? 'Alguém da Imova'];
+  if (Number.isFinite(quando)) partes[0] = `${partes[0]}, ${DIA_E_MES.format(new Date(quando))}`;
+  const n = Math.max(1, nota.clientes);
+  return `${partes[0]} · ${n} ${n === 1 ? 'cliente' : 'clientes'}`;
+}
+
 /** O cartão no canto aparece só para quem respondeu, nas 2 horas seguintes à resposta. */
 export function apareceNoCanto(nota: NotaSugerida, agora: number): boolean {
-  if (!nota.respondidaPorMim) return false;
+  if (nota.origem !== 'resposta' || !nota.respondidaPorMim) return false;
   const quando = Date.parse(nota.respondidaEm ?? nota.criadaEm);
   return Number.isFinite(quando) && agora - quando < 2 * 60 * 60 * 1000;
 }
@@ -141,13 +178,16 @@ export function apareceNoCanto(nota: NotaSugerida, agora: number): boolean {
 export function lerNotaSugerida(bruto: unknown): NotaSugerida | null {
   const v = (bruto ?? {}) as Record<string, unknown>;
   const id = texto(v.id);
+  const origem: OrigemDaNota = v.origem === 'acerto' ? 'acerto' : 'resposta';
   const decisaoId = texto(v.decisao_id);
   const pergunta = texto(v.pergunta);
   const resposta = texto(v.resposta);
-  const textoDoImovel = texto(v.texto_imovel);
+  const textoDoImovel = origem === 'acerto' ? null : texto(v.texto_imovel);
   const textoGeral = texto(v.texto_geral);
-  if (id === null || decisaoId === null || pergunta === null || resposta === null) return null;
+  if (id === null || pergunta === null || resposta === null) return null;
+  if (origem === 'resposta' && decisaoId === null) return null;
   if (textoDoImovel === null && textoGeral === null) return null;
+  const clientes = typeof v.clientes === 'number' && Number.isFinite(v.clientes) ? Math.max(1, Math.trunc(v.clientes)) : 1;
   const alcanceSugerido: Alcance =
     v.escopo_sugerido === 'geral' && textoGeral !== null
       ? 'geral'
@@ -156,6 +196,7 @@ export function lerNotaSugerida(bruto: unknown): NotaSugerida | null {
         : 'geral';
   return {
     id,
+    origem,
     decisaoId,
     caminho: caminhoDaConversa(texto(v.conversation_id), texto(v.organization_id)),
     pergunta,
@@ -171,6 +212,9 @@ export function lerNotaSugerida(bruto: unknown): NotaSugerida | null {
     respondidaPor: texto(v.respondida_por),
     respondidaPorMim: v.respondida_por_mim === true,
     respondidaEm: texto(v.respondida_em),
+    quemDisse: texto(v.quem_disse),
+    ditoEm: texto(v.dito_em),
+    clientes,
     criadaEm: texto(v.criado_em) ?? new Date(0).toISOString(),
   };
 }
