@@ -11991,4 +11991,11 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **Testes:** pgTAP 02 (93/93, 9 casos novos) e 224 novo (17/17: cadastro rápido com a França, mesma ficha com outra grafia, sem "+" recusado, Portugal na ficha, EUA na pessoa ligada, busca, modelo pela ficha abre a conversa com `+33695386829` e entra na fila, Brasil igual). Outros 14 pgTAP de telefone dão o mesmo resultado de antes (os 4 que falham localmente falham igual com a função antiga). Schema 126 (paridade com o Postgres local), prompts 618, workers 969, site 2.545; tipos e lint limpos. No site local (localhost:3110, celular 390 px): sem "+" aparece o recado novo; com "+" a dica diz França; salvar cria a ficha com `+33695386829`, e a ficha mostra `+33 695 386 829`. A ficha de teste foi apagada do banco local.
 
-**Pendente:** publicar (só com o "pode subir"). Lembrar que a Meta cobra o modelo pelo país de quem recebe: o de marketing para a França sai mais caro que os R$ 0,32 do Brasil.
+**NO AR na Imova em 01/12/2026** (o dono respondeu "Pode"): main `196deb5`; banco `20261201220000`, 17h12 (270 migrações, 0 pendentes); site `imova-dmq17ikr5` (volta: `imova-7tjzuy8ha`), pela cópia limpa `~/triadecrm-publicar-imova`. Worker não mudou. Antes de publicar, a função em produção era a mesma da base da migração (mesmo md5) e recusava "+33 6 95 38 68 29".
+
+**Conferido depois:** em produção, "+33 6 95 38 68 29" vira `+33695386829`, "(84) 99999-1234" continua `+5584999991234` e "33 6 95 38 68 29" continua recusado; nenhuma ficha nem pessoa gravada muda de número com a regra nova; `imova-crm.vercel.app` aponta para `imova-dmq17ikr5` e `/login` dá 200.
+
+**Pendente:**
+- **KOMUNE:** não publicada. O banco dela tem 44 migrações pendentes (todas da Imova, desde 18/11), e `publicar-banco.mjs komune migrar` aplica todas de uma vez; o site dela também está atrás da main desde 18/11. Publicar só esta mudança lá pede decisão do dono.
+- Ver o primeiro cadastro real com número de fora (a Neusa, LOJA 1, +33).
+- A Meta cobra o modelo pelo país de quem recebe: o de marketing para a França sai mais caro que os R$ 0,32 do Brasil.
