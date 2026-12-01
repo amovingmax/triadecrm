@@ -11878,4 +11878,8 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **Ensaio em produção, desfeito (01/12, 11h16):** a migração inteira e uma rodada num bloco só que termina em erro de propósito. Com a chave fingindo estar ligada desde 12/11: **3 seriam chamados** (14/11 chat da sala SA0012; 18/11 "ver telefone" do TE0001; 20/11 "ver telefone" do PT0001, já com a frase do repasse), 1 ficaria de fora por ser o par do WhatsApp (27/11) e 1 por não ter telefone (28/11, chat do TE0004, só e-mail). A porteira aceitou os 3 (fila, mensagem automática); 402 ms, 0 erros. Depois: tabela, chave, relógio e mensagens não existem em produção, e o botão continua o de 27/11.
 
-**Pendente:** o "pode subir"; depois, ver o 1º chamado real e a 1ª resposta atendida pela IA. Os 3 antigos não são chamados sozinhos (o botão continua).
+**NO AR em 01/12/2026** (o dono respondeu "Pode subir"): main `6b174ff`; banco `20261201120000`, 11h42 (265 migrações, 0 pendentes). Site, worker e KOMUNE não mudaram. Antes de publicar, as funções trocadas continuavam iguais às do ensaio, e os pgTAP 218 (43), 209 (32) e 217 (92) rodaram de novo sobre a main com a correção do diário (`20261201110000`). A chave está ligada desde 11h42min12s: só avisos depois disso são chamados.
+
+**Conferido depois:** as rodadas das 11h43 e 11h44 deram certo (33 e 17 ms). Chamada direta numa transação desfeita: ligada, 0 erros, nada a fazer (nenhum aviso novo desde 11h42). O botão agora é a permissão + `app.portal_lead_chamar_como`; `app.chamado_impedimento` não mudou.
+
+**Pendente:** ver o 1º chamado real e a 1ª resposta atendida pela IA. Os 3 antigos não são chamados sozinhos (o botão continua).
