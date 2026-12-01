@@ -11858,4 +11858,6 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **Ensaio em produção, desfeito (01/12, ~11h10):** os 7 passaram para `corretor/aconselhar_imovel` (o Funil ficou com 60 próximos passos), o total do diário não mudou, e as duas chamadas como o worker faz foram para o lugar certo. Depois, a produção continuava como antes.
 
-**Falta:** publicar (precisa do "pode subir"): main e banco `20261201110000`. O site e o worker não mudam.
+**NO AR em 01/12/2026** (o dono respondeu "pode subir"): main `b77ba2d`; banco `20261201110000`, 11h08 (264 migrações, 0 pendentes). Site, worker e KOMUNE não mudaram. Antes de publicar, a função no banco era a mesma do ensaio.
+
+**Conferido depois:** os 7 conselhos das 6h40 estão como `corretor/aconselhar_imovel`, e os 3 próximos passos das 6h continuam do Funil. Numa transação desfeita, as duas chamadas como o worker faz foram para o lugar certo; a leitura segue do Funil, e a resposta, do Corretor. O worker pode chamar a função, e a tela não. As rodadas do Funil depois da publicação deram certo. Falta ver a próxima rodada real dos conselhos de imóvel (6h40 de 02/12).
