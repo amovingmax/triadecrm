@@ -11847,3 +11847,15 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 **Na manhã de 01/12 (11h):** 1.022 rodadas desde as 18h, 0 falhas (até 912 ms). Uma 3ª sugestão de Nutrição nasceu às 10h22. As 3 leituras novas e os 3 próximos passos entraram como do Funil, e nenhuma etapa mudou sem ser pela ficha automática (2 clientes novos). Nenhuma leitura bloqueada, nenhum aviso de cliente quente e nenhuma retomada de 4 h.
 
 **Erro desta parte, achado às 11h de 01/12:** os 7 conselhos de imóvel das 6h40 entraram no diário como do Funil (`funil/sugerir_passo`), e não como `corretor/aconselhar_imovel`. O worker manda ao diário só a conversa, a decisão, o código e a chave (`apps/workers/src/ia/diario.ts`), e o `alvo` que separava os dois nunca chega. O teste e o ensaio chamavam a função com o `alvo` escrito. Só o nome no diário estava errado: nenhum conselho deixou de sair. A correção está na entrada seguinte.
+
+## 01/12/2026 · O conselho de imóvel volta para o Corretor no diário (Imova)
+
+**Por quê.** A parte 5 do Funil manteve o conselho de **imóvel** com o Corretor (`aconselhar_imovel`), separado do próximo passo do cliente pelo `alvo` da tarefa. O worker não manda o `alvo` ao diário, e às 6h40 de 01/12 os 7 conselhos de imóvel entraram como do Funil. Só o nome no diário estava errado.
+
+**O que muda (só banco):** `public.diario_comecar` deduz o que falta: `aconselhar_vendas` com código de imóvel e sem conversa é o conselho de imóvel (o do cliente sempre traz a conversa, e nunca o código). As linhas que entraram erradas são corrigidas. O worker, os textos da IA e as telas não mudam.
+
+**Testes:** o pgTAP 217 passou a usar os dados como o worker manda e foi a 92/92. Sem a correção, o teste 9 falha. 213, 214, 215 e 216 passam. Um teste novo no worker (948) fixa o que ele manda nos dois casos. Tipos e lint do worker.
+
+**Ensaio em produção, desfeito (01/12, ~11h10):** os 7 passaram para `corretor/aconselhar_imovel` (o Funil ficou com 60 próximos passos), o total do diário não mudou, e as duas chamadas como o worker faz foram para o lugar certo. Depois, a produção continuava como antes.
+
+**Falta:** publicar (precisa do "pode subir"): main e banco `20261201110000`. O site e o worker não mudam.

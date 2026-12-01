@@ -22,7 +22,7 @@ begin
   end if;
 end $$;
 
-select plan(91);
+select plan(92);
 
 insert into public.allowed_users (email, role, note) values ('g217@teste.local', 'gestor', 'pgTAP 217');
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -172,15 +172,20 @@ select results_eq(
            ('avaliar_atendimento', 'avaliadora/avaliar_atendimento')$$,
   'ler a conversa e sugerir o próximo passo são do Funil; o resto não muda de agente');
 select is((select count(*)::int from app.diario_tarefa('transcribe_audio', 'imovel')), 0, 'tarefa fora da lista não entra');
+-- Como o worker manda (`apps/workers/src/ia/diario.ts`): só conversa, decisão, código e
+-- chave. O `alvo` não chega (o erro das 6h40 de 01/12, migração 20261201110000).
 create temp table t_diario as
-select public.diario_comecar('aconselhar_vendas', jsonb_build_object('alvo', 'lead', 'conversation_id', pg_temp.c(1))) as lead,
-       public.diario_comecar('aconselhar_vendas', '{"alvo": "imovel", "codigo": "TE0007"}') as imovel;
+select public.diario_comecar('aconselhar_vendas', jsonb_build_object('conversation_id', pg_temp.c(1), 'chave', 'k217:lead')) as lead,
+       public.diario_comecar('aconselhar_vendas', '{"codigo": "TE0007", "chave": "k217:imovel"}') as imovel,
+       public.diario_comecar('aconselhar_vendas', jsonb_build_object('alvo', 'imovel', 'codigo', 'TE0008')) as com_alvo;
 select results_eq(
   $$select d.agente, d.tarefa, d.imovel_codigo, d.conversation_id
       from public.agentes_diario d, t_diario t where d.id in (t.lead, t.imovel) order by d.id = t.imovel$$,
   $$select 'funil'::text, 'sugerir_passo'::text, null::text, pg_temp.c(1)
     union all select 'corretor', 'aconselhar_imovel', 'TE0007', null$$,
   'o próximo passo do cliente é do Funil; o conselho de imóvel continua do Corretor, com nome próprio');
+select is((select d.agente || '/' || d.tarefa from public.agentes_diario d, t_diario t where d.id = t.com_alvo),
+          'corretor/aconselhar_imovel', 'com o alvo escrito, também');
 select is((select count(*)::int from public.agentes_diario
             where agente = 'corretor' and tarefa in ('ler_conversa', 'sugerir_passo')), 0,
           'o que já estava anotado também passou para o Funil');

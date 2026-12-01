@@ -68,6 +68,28 @@ describe('o diário dos agentes', () => {
     expect(JSON.stringify(chamadas)).not.toContain('98820');
   });
 
+  it('o conselho de imóvel vai com o código e sem conversa: é assim que o banco o separa do próximo passo', async () => {
+    // O `alvo` não vai ao diário. O banco deduz pelo que chega
+    // (migração 20261201110000_o_conselho_de_imovel_no_diario, pgTAP 217).
+    const { contexto, chamadas } = montar(bancoBom);
+    await comDiario(
+      contexto,
+      'aconselhar_vendas',
+      { purpose: 'aconselhar_vendas', alvo: 'imovel', codigo: 'TE0007', chave: 'conselho:imovel:TE0007' },
+      async () => feita,
+    );
+    await comDiario(
+      contexto,
+      'aconselhar_vendas',
+      { purpose: 'aconselhar_vendas', alvo: 'lead', conversation_id: CONVERSA, chave: 'conselho:lead:1' },
+      async () => feita,
+    );
+    expect(chamadas.filter((c) => c.nome === 'diario_comecar').map((c) => c.argumentos.p_payload)).toEqual([
+      { codigo: 'TE0007', chave: 'conselho:imovel:TE0007' },
+      { conversation_id: CONVERSA, chave: 'conselho:lead:1' },
+    ]);
+  });
+
   it('não espera o banco para começar a tarefa', async () => {
     let soltar: (r: Resposta) => void = () => undefined;
     const presa = new Promise<Resposta>((r) => {
