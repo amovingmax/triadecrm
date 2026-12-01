@@ -11861,3 +11861,21 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 **NO AR em 01/12/2026** (o dono respondeu "pode subir"): main `b77ba2d`; banco `20261201110000`, 11h08 (264 migrações, 0 pendentes). Site, worker e KOMUNE não mudaram. Antes de publicar, a função no banco era a mesma do ensaio.
 
 **Conferido depois:** os 7 conselhos das 6h40 estão como `corretor/aconselhar_imovel`, e os 3 próximos passos das 6h continuam do Funil. Numa transação desfeita, as duas chamadas como o worker faz foram para o lugar certo; a leitura segue do Funil, e a resposta, do Corretor. O worker pode chamar a função, e a tela não. As rodadas do Funil depois da publicação deram certo. Falta ver a próxima rodada real dos conselhos de imóvel (6h40 de 02/12).
+
+## 01/12/2026 · A IA chama sozinha quem pediu contato no portal e não escreveu (Imova)
+
+**Pedido do dono (01/12/2026):** "Assim que a pessoa clicar no anúncio a gente deve ter alguma ação que será falar com ela" e, depois de saber que quem só abre o anúncio não deixa o número, "Pode fazer a IA chamar sozinha". **Muda a decisão de 24/11 (item 28 da entrevista), em que o "Chamar com a IA" só saía com o clique de alguém da equipe.**
+
+**O que faz:** o aviso do Grupo OLX de quem tocou em "Ligar"/"Ver telefone", "WhatsApp", chat ou formulário e não escreveu recebe, 10 minutos depois, o mesmo modelo do botão (`IMV-LEAD-PORTAL`, marketing, ~R$ 0,32): "Olá, {{nome}}! Aqui é da Imova. Vimos seu interesse {{imovel_visto}}. Posso te passar mais informações?". O lead fica ligado à conversa, em atendimento, e a IA atende a resposta. Fora do horário de envio do WhatsApp (seg. a sex., 8h às 19h, sem feriado), espera o horário abrir, sem criar a ficha antes; até 4 dias. No máximo 20 por dia. Só os avisos que chegarem depois de ligar: os antigos ficam com o botão.
+
+**Quando não chama (fica com a equipe, que ainda tem o botão):** o que o botão já recusa; a equipe já mexeu no lead; sem nome que sirva; quem pediu para não ser contatado; o número já conversa com a Imova (mensagem desde 24 h antes do clique); "Ligar" ou "WhatsApp" com lead do WhatsApp do mesmo anúncio em até 30 min (outro número, a mesma pessoa); Parceiro (Proprietário, Inquilino ou Colaborador, onde está a equipe). Horário, teto e nota do número: tenta de novo; modelo fora do ar na Meta: até 3 vezes.
+
+**Frase certa por anúncio:** `ia.chamar_sozinha.frases`, pelo código, para o anúncio cujo tipo no CRM não diz o que se vende. Nasce com o PT0001 ("no repasse da loja de plantas em Ponta Negra", em vez de "na casa de 2 quartos") e a Casa extremox ("na casa de 2 quartos em Extremoz", em vez de "em Centro"). Vale também para a sugestão do botão.
+
+**Banco (só Imova; na KOMUNE não cria nada):** migração `20261201120000_a_ia_chama_sozinha`. Tabela `portal_lead_chamadas_sozinhas` (admin, gestor e SDR leem); chave `ia.chamar_sozinha` (`ligada`, `desde`, `espera_min` 10, `dias_maximos` 4, `maximo_por_dia` 20, `frases`); o corpo do botão passa para `app.portal_lead_chamar_como` (quem chama vira parâmetro; `public.portal_lead_chamar` = permissão + ela, sem mudar o que faz); `app.chamar_sozinha_impedimento`, `app.chamar_sozinha_rodar` e o pg_cron `chamar_sozinha` (a cada minuto). Site e worker não mudam. Desligar: `update public.app_settings set value = value || '{"ligada": false}' where key = 'ia.chamar_sozinha'`.
+
+**Testes:** pgTAP 218, 43/43. 209 (o botão, 32), 127, 172, 173, 198, 217, 40, 112, 114, 125, 144, 152, 153 e 180 passam. 10 (erro do "Perdido") e 52 (9 tabelas no Realtime) já falhavam sem esta migração.
+
+**Ensaio em produção, desfeito (01/12, 11h16):** a migração inteira e uma rodada num bloco só que termina em erro de propósito. Com a chave fingindo estar ligada desde 12/11: **3 seriam chamados** (14/11 chat da sala SA0012; 18/11 "ver telefone" do TE0001; 20/11 "ver telefone" do PT0001, já com a frase do repasse), 1 ficaria de fora por ser o par do WhatsApp (27/11) e 1 por não ter telefone (28/11, chat do TE0004, só e-mail). A porteira aceitou os 3 (fila, mensagem automática); 402 ms, 0 erros. Depois: tabela, chave, relógio e mensagens não existem em produção, e o botão continua o de 27/11.
+
+**Pendente:** o "pode subir"; depois, ver o 1º chamado real e a 1ª resposta atendida pela IA. Os 3 antigos não são chamados sozinhos (o botão continua).
