@@ -19,6 +19,7 @@ import { resumoDaPassagemV1 } from './prompts/resumo-da-passagem/v1';
 import { respostaDaDecisaoV1 } from './prompts/resposta-da-decisao/v1';
 import { notaDaRespostaV1 } from './prompts/nota-da-resposta/v1';
 import { licaoDoAcertoV1 } from './prompts/licao-do-acerto/v1';
+import { oportunidadeDeCaptacaoV1 } from './prompts/oportunidade-de-captacao/v1';
 import { classificarIntencaoV1 } from './prompts/classificar-intencao/v1';
 import { fichaDaConversaV1 } from './prompts/ficha-da-conversa/v1';
 import { leituraDoClienteV1 } from './prompts/leitura-do-cliente/v1';
@@ -105,6 +106,9 @@ export const CATALOGO = {
   // Só da Imova (01/12/2026): a Avaliadora olha cada cliente que o Funil esquentou depois de
   // uma mensagem nossa e escreve a lição do que deu certo. Só sugere; quem guarda é a gestão.
   'licao-do-acerto': { 1: licaoDoAcertoV1 },
+  // Só da Imova (01/12/2026): o agente Oportunidades diz se um terreno do mercado, bem abaixo
+  // dos parecidos, vale a equipe procurar o dono. Só sugere; quem decide é a equipe.
+  'oportunidade-de-captacao': { 1: oportunidadeDeCaptacaoV1 },
 } as const;
 
 export type IdDePrompt = keyof typeof CATALOGO;
@@ -181,6 +185,7 @@ export const VIGENTES = {
   'resposta-da-decisao': 1,
   'nota-da-resposta': 1,
   'licao-do-acerto': 1,
+  'oportunidade-de-captacao': 1,
 } as const satisfies Record<IdDePrompt, number>;
 
 /** Uma versão específica, com o tipo daquela versão. */
