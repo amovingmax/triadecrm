@@ -12066,4 +12066,10 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **Ensaio em produção, desfeito (02/12):** antes, `app.diario_tarefa` com o mesmo md5 da base. 13 anúncios (8 no ar, 5 em rascunho) à fila em 0,14 s, cada um com 29 a 35 da base; a gravação no TE0007 trouxe quem perguntou do terreno de Pipa, e a tela de um admin mostrou o nome, "Funil: frio" e "Perguntou do TE0005".
 
-**Ainda não publicado:** esperando o "pode subir". Ordem: main, worker de IA (antes do banco), banco, site; depois, `select app.publico_rodar()` uma vez, para o público aparecer hoje (cerca de US$ 0,17).
+**NO AR na Imova em 02/12/2026** (o dono respondeu "pode subir"): main `b95240e`; worker de IA v31 `prospeccao-b95240e`, ~13h57 (volta: v30; fila vazia antes); banco `20261202100000`, ~13h58 (273 migrações, 0 pendentes; `app.diario_tarefa` em produção com o mesmo md5 da base); site `imova-9kb3je7s4` (volta: `imova-44ajfv8il`), pela cópia limpa `~/triadecrm-publicar-imova`.
+
+**Primeira passada, ~14h** (`select app.publico_rodar()` à mão): os 13 anúncios (8 no ar, 5 em rascunho) prontos; 13 chamadas, nenhuma barrada, nenhuma tarefa aberta, US$ 0,18; dezembro em US$ 15,64; o diário dos agentes com as 13 tarefas da Prospecção. Quem combina: Brisa Mall Loja 02 3, Edifício Simone 1, IM0001 1, SA0012 1, TE0004 1, TE0006 3, TE0007 5, TE0008 5; os três terrenos grandes, a Casa Extremoz e a Santa Catarina, nenhum.
+
+**Conferido depois:** os 3 arquivos da tela com o mesmo SHA-1 do commit; `/login` 200; o relógio `publico_rodar` marcado.
+
+**Pendente:** ver o bloco com o login de um admin; o primeiro contato da equipe com alguém da lista (o primeiro acerto); a Etapa 2 (construtoras e incorporadoras para os terrenos grandes) só com decisão do dono.
