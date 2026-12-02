@@ -21,6 +21,7 @@ import { notaDaRespostaV1 } from './prompts/nota-da-resposta/v1';
 import { licaoDoAcertoV1 } from './prompts/licao-do-acerto/v1';
 import { oportunidadeDeCaptacaoV1 } from './prompts/oportunidade-de-captacao/v1';
 import { publicoDoAnuncioV1 } from './prompts/publico-do-anuncio/v1';
+import { roteiroDoTerrenoV1 } from './prompts/roteiro-do-terreno/v1';
 import { classificarIntencaoV1 } from './prompts/classificar-intencao/v1';
 import { fichaDaConversaV1 } from './prompts/ficha-da-conversa/v1';
 import { leituraDoClienteV1 } from './prompts/leitura-do-cliente/v1';
@@ -113,6 +114,9 @@ export const CATALOGO = {
   // Só da Imova (02/12/2026): a Prospecção escreve o público de cada anúncio e diz quem da
   // base combina. Só sugere; quem chama é a equipe.
   'publico-do-anuncio': { 1: publicoDoAnuncioV1 },
+  // Só da Imova (02/12/2026): a Prospecção, Etapa 2, escreve o roteiro da ligação da equipe
+  // para construtoras e incorporadoras, um por terreno grande.
+  'roteiro-do-terreno': { 1: roteiroDoTerrenoV1 },
 } as const;
 
 export type IdDePrompt = keyof typeof CATALOGO;
@@ -191,6 +195,7 @@ export const VIGENTES = {
   'licao-do-acerto': 1,
   'oportunidade-de-captacao': 1,
   'publico-do-anuncio': 1,
+  'roteiro-do-terreno': 1,
 } as const satisfies Record<IdDePrompt, number>;
 
 /** Uma versão específica, com o tipo daquela versão. */

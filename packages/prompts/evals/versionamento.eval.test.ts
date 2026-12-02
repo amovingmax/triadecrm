@@ -159,6 +159,8 @@ describe('catálogo do Tríade', () => {
       // A Prospecção, só da Imova (02/12/2026): o público de cada anúncio e quem da base
       // combina com ele.
       'publico-do-anuncio',
+      // O roteiro da ligação para construtoras e incorporadoras, só da Imova (02/12/2026).
+      'roteiro-do-terreno',
     ]);
   });
 

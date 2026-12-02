@@ -409,6 +409,18 @@ describe('preços e conta por chamada', () => {
         semCache: 0.00447,
         comCache: 0.00246,
       },
+      {
+        // O roteiro da ligação (Prospecção, Etapa 2, Imova, 02/12/2026): uma chamada por terreno
+        // de R$ 1 milhão ou mais, só quando o terreno ou o público muda, no Sonnet 5.5. Três
+        // terrenos hoje: centavos por mês.
+        id: 'roteiro-do-terreno',
+        modelo: 'claude-sonnet-5-5',
+        tokensDeSistema: 550,
+        tokensDaMensagem: 148,
+        tokensDeSaida: 210,
+        semCache: 0.0035,
+        comCache: 0.00251,
+      },
     ]);
   });
 });

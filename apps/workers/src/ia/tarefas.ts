@@ -110,6 +110,8 @@ import { payloadDaNotaDaResposta, sugerirNota } from './nota-da-resposta';
 import { aprenderComOAcerto, payloadDoAcerto } from './licao-do-acerto';
 import { avaliarOportunidade, payloadDaOportunidade } from './oportunidade';
 import { montarPublico, payloadDoPublico } from './publico';
+import { carregarCompradoras, payloadDaCarga } from './compradoras';
+import { montarRoteiro, payloadDoRoteiro } from './roteiro';
 
 import { ErroDaEsteira, type ClienteDoBanco } from '../fila/esteira';
 
@@ -255,6 +257,10 @@ const PAYLOADS = {
   // A Prospecção (Imova, 02/12/2026): o público de cada anúncio e quem da base combina.
   // `ia/publico.ts`.
   montar_publico: payloadDoPublico,
+  // A Prospecção, Etapa 2 (02/12/2026): a carga mensal das construtoras e incorporadoras
+  // (`ia/compradoras.ts`, sem modelo) e o roteiro da ligação (`ia/roteiro.ts`).
+  carregar_compradoras: payloadDaCarga,
+  montar_roteiro: payloadDoRoteiro,
 } as const;
 
 export type PropositoConhecido = keyof typeof PAYLOADS;
@@ -1377,6 +1383,14 @@ const TRABALHOS: Readonly<
     proposito: 'montar_publico',
     ...(await montarPublico(contexto, bruto)),
   }),
+  carregar_compradoras: async (contexto, bruto) => ({
+    proposito: 'carregar_compradoras',
+    ...(await carregarCompradoras(contexto, bruto)),
+  }),
+  montar_roteiro: async (contexto, bruto) => ({
+    proposito: 'montar_roteiro',
+    ...(await montarRoteiro(contexto, bruto)),
+  }),
 };
 
 /**
@@ -1408,6 +1422,9 @@ const TRABALHOS_DA_IMOVA: ReadonlySet<PropositoConhecido> = new Set<PropositoCon
   'avaliar_oportunidade',
   // O público de cada anúncio, da Prospecção (02/12/2026).
   'montar_publico',
+  // A Prospecção, Etapa 2 (02/12/2026): a carga das construtoras (sem modelo) e o roteiro.
+  'carregar_compradoras',
+  'montar_roteiro',
 ]);
 
 /** Os que só existem na Imova. Fora dela, saem da fila sem chamar o modelo. */
@@ -1420,6 +1437,8 @@ const SO_DA_IMOVA: ReadonlySet<PropositoConhecido> = new Set<PropositoConhecido>
   'aprender_acerto',
   'avaliar_oportunidade',
   'montar_publico',
+  'carregar_compradoras',
+  'montar_roteiro',
 ]);
 
 export async function tratarTrabalho(

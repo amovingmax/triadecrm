@@ -57,6 +57,7 @@ import { ensaiarNota, relatorioDaNota } from '../ia/ensaio-da-nota';
 import { ensaiarAcerto, relatorioDoAcerto } from '../ia/ensaio-do-acerto';
 import { ensaiarOportunidade, relatorioDaOportunidade } from '../ia/ensaio-da-oportunidade';
 import { ensaiarPublico, relatorioDoPublico } from '../ia/ensaio-do-publico';
+import { ensaiarCompradoras, ensaiarRoteiro, relatorioDoRoteiro } from '../ia/ensaio-do-roteiro';
 import type { ContextoDaIa } from '../ia/execucao';
 import { criarBuscaNoMapa, nominatimDaIa } from '../ia/mapa';
 
@@ -314,6 +315,26 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
   // `--ensaio=publico` (02/12/2026): anúncios com o mercado, a procura e uma base de clientes
   // pelo publico-do-anuncio@v1 de verdade e pela rede do worker. Os anúncios e a base de
   // produção entram por PUBLICO_CASOS_B64; sem ela, os inventados. Não grava público.
+  // `--ensaio=roteiro` e `--ensaio=compradoras` (02/12/2026): o roteiro da ligação pelo
+  // roteiro-do-terreno@v1 de verdade, e a leitura da Receita como a carga do mês, sem gravar.
+  if (pedidoDeEnsaio === 'roteiro') {
+    const repeticoes = Math.min(5, Math.max(1, Math.trunc(Number(opcoes.repeticoes) || 1)));
+    const tetoUsd = Math.min(2, Math.max(0.05, Number(opcoes.teto) || 0.5));
+    const r = await ensaiarRoteiro(contexto, { repeticoes, tetoUsd });
+    logger.info('ensaio do roteiro concluído', {
+      prompt: r.promptVersion,
+      respostas: r.respostas.length,
+      certas: r.respostas.filter((x) => x.certo).length,
+      custo_usd: r.custoUsd,
+    });
+    process.stdout.write(relatorioDoRoteiro(r));
+    return 0;
+  }
+  if (pedidoDeEnsaio === 'compradoras') {
+    process.stdout.write(await ensaiarCompradoras());
+    return 0;
+  }
+
   if (pedidoDeEnsaio === 'publico') {
     const repeticoes = Math.min(5, Math.max(1, Math.trunc(Number(opcoes.repeticoes) || 1)));
     const tetoUsd = Math.min(3, Math.max(0.05, Number(opcoes.teto) || 1));

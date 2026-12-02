@@ -48,7 +48,8 @@ export type FluxoDoDuble =
   | 'nota_resposta'
   | 'licao_acerto'
   | 'oportunidade'
-  | 'publico';
+  | 'publico'
+  | 'roteiro';
 
 export class EsquemaDesconhecidoError extends Error {
   constructor(campos: readonly string[]) {
@@ -85,6 +86,8 @@ export function fluxoDoEsquema(esquema: Record<string, unknown>): FluxoDoDuble {
   if (campos.has('vale') && campos.has('descarte')) return 'oportunidade';
   // A Prospecção (Imova, 02/12/2026): a única que diz quem compra.
   if (campos.has('quemCompra')) return 'publico';
+  // O roteiro da ligação (Imova, 02/12/2026): o único que diz o que fazer se disserem não.
+  if (campos.has('seDisserNao')) return 'roteiro';
   if (campos.has('textoLimpo')) return 'transcricao';
   // A IA que atende o cliente da Imova (06/11/2026): é a única que devolve uma ação
   // e as anotações do treino.
@@ -1125,6 +1128,16 @@ function publicoNoDuble(mensagem: string): Record<string, unknown> {
   };
 }
 
+/** O roteiro da ligação no dublê: sempre o mesmo texto, sem número. */
+function roteiroNoDuble(): Record<string, unknown> {
+  return {
+    apresentacao: 'Simulação: aqui é [seu nome], da Imova Imobiliária, de Natal.',
+    oQueContar: '- Simulação: o terreno é grande e bem localizado.',
+    perguntas: '- Simulação: vocês procuram terreno na região?',
+    seDisserNao: 'Simulação: posso mandar a ficha do terreno por e-mail?',
+  };
+}
+
 const RESPOSTAS: Readonly<
   Record<FluxoDoDuble, (mensagem: string, pedido: PedidoAoModelo) => Record<string, unknown>>
 > = {
@@ -1147,6 +1160,7 @@ const RESPOSTAS: Readonly<
   licao_acerto: licaoDoAcertoNoDuble,
   oportunidade: oportunidadeNoDuble,
   publico: publicoNoDuble,
+  roteiro: roteiroNoDuble,
 };
 
 // ---------------------------------------------------------------------------

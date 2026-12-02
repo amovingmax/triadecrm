@@ -79,6 +79,12 @@ Opções de "ai":
                          verdade e pela rede do worker: vale ou descarte, e o motivo. Os casos
                          reais do dia entram por OPORTUNIDADE_CASOS_B64 (JSON em base64); sem
                          ela, os inventados. Imprime o relatório e o JSON. Não grava nada.
+  --ensaio=roteiro [--repeticoes=1] [--teto=0.5]
+                         Terrenos grandes pelo roteiro-do-terreno@v1 de verdade e pela rede do
+                         worker: o roteiro da ligação para construtoras. Os casos de produção
+                         entram por ROTEIRO_CASOS_B64; sem ela, os inventados. Não grava roteiro.
+  --ensaio=compradoras   Lê o Minha Receita como a carga do mês (construtoras e incorporadoras
+                         da Grande Natal) e imprime só as contas. Não grava nada.
   --ensaio=publico [--repeticoes=1] [--teto=1] [--casos=P01,R03]
                          Anúncios com o mercado, a procura e uma base de clientes pelo
                          publico-do-anuncio@v1 de verdade e pela rede do worker: o público e

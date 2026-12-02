@@ -230,6 +230,14 @@ export {
 } from './prompts/publico-do-anuncio/v1';
 
 export {
+  type EntradaDoRoteiro,
+  type SaidaDoRoteiro,
+  m2DoTerreno,
+  numerosDoRoteiro,
+  roteiroDoTerrenoV1,
+} from './prompts/roteiro-do-terreno/v1';
+
+export {
   BASE_DO_ENSAIO_V5,
   CENARIOS_DE_VISITA_V5,
   CENARIOS_DO_ATENDENTE_V5,

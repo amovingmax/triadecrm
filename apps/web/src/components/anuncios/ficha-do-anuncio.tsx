@@ -20,6 +20,7 @@ import { BotaoDaNota, DialogoDaNota, EtiquetaDaSituacao } from './cartao-do-anun
 import { CarrosselDaFicha } from './carrossel-de-fotos';
 import { carregarAnuncio, CHAVE_DOS_ANUNCIOS } from './dados';
 import { formatarQuando } from './no-portal';
+import { EmpresasQuePodemComprar } from './compradoras/empresas-que-podem-comprar';
 import { PublicoDoAnuncio } from './publico/publico-do-anuncio';
 import { formatarDia, qualidadeDoAnuncio } from './regras-do-cartao';
 import { type AnuncioNaLista, formatarPreco, precoDoAnuncio, tipoDeImovel } from './tipos';
@@ -31,7 +32,8 @@ import { type AnuncioNaLista, formatarPreco, precoDoAnuncio, tipoDeImovel } from
  * imóvel no Canal Pro e "De onde veio". Editar continua no editor de sempre.
  *
  * Desde 02/12/2026, o "Público" da Prospecção (no ar e em rascunho): quem compra e quem da
- * base combina.
+ * base combina. E, nos terrenos de R$ 1 milhão ou mais, "Empresas que podem comprar"
+ * (construtoras e incorporadoras da Receita, com o roteiro da ligação).
  */
 export function FichaDoAnuncio({
   anuncio: a,
@@ -239,6 +241,12 @@ function Conteudo({
 
         {!excluido && (a.situacao === 'no_ar' || a.situacao === 'rascunho') ? (
           <PublicoDoAnuncio anuncioId={a.id} rascunho={a.situacao === 'rascunho'} />
+        ) : null}
+
+        {!excluido &&
+        a.tipo === 'terreno' &&
+        (a.situacao === 'no_ar' || a.situacao === 'rascunho') ? (
+          <EmpresasQuePodemComprar anuncioId={a.id} />
         ) : null}
 
         {copias.length ? (
