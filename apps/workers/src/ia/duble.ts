@@ -47,7 +47,8 @@ export type FluxoDoDuble =
   | 'resposta_decisao'
   | 'nota_resposta'
   | 'licao_acerto'
-  | 'oportunidade';
+  | 'oportunidade'
+  | 'publico';
 
 export class EsquemaDesconhecidoError extends Error {
   constructor(campos: readonly string[]) {
@@ -82,6 +83,8 @@ export function fluxoDoEsquema(esquema: Record<string, unknown>): FluxoDoDuble {
   if (campos.has('mensagemQueAjudou')) return 'licao_acerto';
   // O agente Oportunidades (Imova, 01/12/2026): o único que diz se vale e o descarte.
   if (campos.has('vale') && campos.has('descarte')) return 'oportunidade';
+  // A Prospecção (Imova, 02/12/2026): a única que diz quem compra.
+  if (campos.has('quemCompra')) return 'publico';
   if (campos.has('textoLimpo')) return 'transcricao';
   // A IA que atende o cliente da Imova (06/11/2026): é a única que devolve uma ação
   // e as anotações do treino.
@@ -1101,6 +1104,27 @@ function oportunidadeNoDuble(mensagem: string): Record<string, unknown> {
   };
 }
 
+/**
+ * A Prospecção no dublê: o público é sempre o mesmo texto sem número; quem combina é o
+ * primeiro cliente da base cujo resumo fala do mesmo tipo do anúncio.
+ */
+function publicoNoDuble(mensagem: string): Record<string, unknown> {
+  const tipo = /^tipo: ([^·\n]+)/m.exec(mensagem)?.[1]?.trim().toLowerCase() ?? '';
+  const primeiro = mensagem
+    .split('\n')
+    .map((l) => /^\[(c\d+)\] (.*)$/.exec(l))
+    .find((m) => m !== null && tipo !== '' && m[2]!.toLowerCase().includes(tipo));
+  return {
+    quemCompra: 'Simulação: quem procura um imóvel assim na região.',
+    finalidades: ['morar'],
+    pagamentos: ['financiamento'],
+    porQue: 'Simulação: o preço e o tamanho combinam com quem procura na região.',
+    perguntas: 'Simulação: escritura e medidas.',
+    ondeAchar: 'Simulação: portais e anúncio pago na região.',
+    combina: primeiro ? [{ id: primeiro[1], porque: 'Simulação: procura o mesmo tipo.' }] : [],
+  };
+}
+
 const RESPOSTAS: Readonly<
   Record<FluxoDoDuble, (mensagem: string, pedido: PedidoAoModelo) => Record<string, unknown>>
 > = {
@@ -1122,6 +1146,7 @@ const RESPOSTAS: Readonly<
   nota_resposta: notaDaRespostaNoDuble,
   licao_acerto: licaoDoAcertoNoDuble,
   oportunidade: oportunidadeNoDuble,
+  publico: publicoNoDuble,
 };
 
 // ---------------------------------------------------------------------------

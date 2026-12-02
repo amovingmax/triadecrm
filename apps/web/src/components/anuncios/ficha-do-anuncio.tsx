@@ -20,6 +20,7 @@ import { BotaoDaNota, DialogoDaNota, EtiquetaDaSituacao } from './cartao-do-anun
 import { CarrosselDaFicha } from './carrossel-de-fotos';
 import { carregarAnuncio, CHAVE_DOS_ANUNCIOS } from './dados';
 import { formatarQuando } from './no-portal';
+import { PublicoDoAnuncio } from './publico/publico-do-anuncio';
 import { formatarDia, qualidadeDoAnuncio } from './regras-do-cartao';
 import { type AnuncioNaLista, formatarPreco, precoDoAnuncio, tipoDeImovel } from './tipos';
 
@@ -28,6 +29,9 @@ import { type AnuncioNaLista, formatarPreco, precoDoAnuncio, tipoDeImovel } from
  * Junta o que saiu do cartão para ele ficar curto: as fotos, a situação explicada,
  * os números, a nota de qualidade, a ficha do imóvel, as cópias antigas do mesmo
  * imóvel no Canal Pro e "De onde veio". Editar continua no editor de sempre.
+ *
+ * Desde 02/12/2026, o "Público" da Prospecção (no ar e em rascunho): quem compra e quem da
+ * base combina.
  */
 export function FichaDoAnuncio({
   anuncio: a,
@@ -232,6 +236,10 @@ function Conteudo({
             ))}
           </dl>
         </section>
+
+        {!excluido && (a.situacao === 'no_ar' || a.situacao === 'rascunho') ? (
+          <PublicoDoAnuncio anuncioId={a.id} rascunho={a.situacao === 'rascunho'} />
+        ) : null}
 
         {copias.length ? (
           <section className="flex flex-col gap-2.5">

@@ -56,6 +56,7 @@ import { ensaiarResumo, relatorioDoResumo } from '../ia/ensaio-do-resumo';
 import { ensaiarNota, relatorioDaNota } from '../ia/ensaio-da-nota';
 import { ensaiarAcerto, relatorioDoAcerto } from '../ia/ensaio-do-acerto';
 import { ensaiarOportunidade, relatorioDaOportunidade } from '../ia/ensaio-da-oportunidade';
+import { ensaiarPublico, relatorioDoPublico } from '../ia/ensaio-do-publico';
 import type { ContextoDaIa } from '../ia/execucao';
 import { criarBuscaNoMapa, nominatimDaIa } from '../ia/mapa';
 
@@ -189,7 +190,17 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
     };
     const pedida = numero('versao', 11);
     const versao =
-      pedida === 6 ? 6 : pedida === 7 ? 7 : pedida === 8 ? 8 : pedida === 9 ? 9 : pedida === 10 ? 10 : 11;
+      pedida === 6
+        ? 6
+        : pedida === 7
+          ? 7
+          : pedida === 8
+            ? 8
+            : pedida === 9
+              ? 9
+              : pedida === 10
+                ? 10
+                : 11;
     const r = await rodarBateria(contexto, {
       versao,
       repeticoes: Math.min(5, Math.trunc(numero('repeticoes', 1))),
@@ -257,9 +268,10 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
   if (pedidoDeEnsaio === 'acerto') {
     const repeticoes = Math.min(5, Math.max(1, Math.trunc(Number(opcoes.repeticoes) || 1)));
     const tetoUsd = Math.min(3, Math.max(0.05, Number(opcoes.teto) || 1.5));
-    const casos = typeof opcoes.casos === 'string' && opcoes.casos.trim() !== ''
-      ? opcoes.casos.split(',').map((c) => c.trim().toUpperCase())
-      : [];
+    const casos =
+      typeof opcoes.casos === 'string' && opcoes.casos.trim() !== ''
+        ? opcoes.casos.split(',').map((c) => c.trim().toUpperCase())
+        : [];
     const r = await ensaiarAcerto(contexto, { repeticoes, tetoUsd, casos });
     logger.info('ensaio da Avaliadora concluído', {
       prompt: r.promptVersion,
@@ -268,7 +280,9 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
       custo_usd: r.custoUsd,
     });
     process.stdout.write(relatorioDoAcerto(r));
-    process.stdout.write(`\n=====ACERTO-JSON=====\n${JSON.stringify(r)}\n=====FIM-ACERTO-JSON=====\n`);
+    process.stdout.write(
+      `\n=====ACERTO-JSON=====\n${JSON.stringify(r)}\n=====FIM-ACERTO-JSON=====\n`,
+    );
     return 0;
   }
 
@@ -291,7 +305,34 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
       custo_usd: r.custoUsd,
     });
     process.stdout.write(relatorioDaOportunidade(r));
-    process.stdout.write(`\n=====OPORTUNIDADE-JSON=====\n${JSON.stringify(r)}\n=====FIM-OPORTUNIDADE-JSON=====\n`);
+    process.stdout.write(
+      `\n=====OPORTUNIDADE-JSON=====\n${JSON.stringify(r)}\n=====FIM-OPORTUNIDADE-JSON=====\n`,
+    );
+    return 0;
+  }
+
+  // `--ensaio=publico` (02/12/2026): anúncios com o mercado, a procura e uma base de clientes
+  // pelo publico-do-anuncio@v1 de verdade e pela rede do worker. Os anúncios e a base de
+  // produção entram por PUBLICO_CASOS_B64; sem ela, os inventados. Não grava público.
+  if (pedidoDeEnsaio === 'publico') {
+    const repeticoes = Math.min(5, Math.max(1, Math.trunc(Number(opcoes.repeticoes) || 1)));
+    const tetoUsd = Math.min(3, Math.max(0.05, Number(opcoes.teto) || 1));
+    const casos =
+      typeof opcoes.casos === 'string' && opcoes.casos.trim() !== ''
+        ? opcoes.casos.split(',').map((c) => c.trim().toUpperCase())
+        : [];
+    const r = await ensaiarPublico(contexto, { repeticoes, tetoUsd, casos });
+    logger.info('ensaio da Prospecção concluído', {
+      prompt: r.promptVersion,
+      origem: r.origem,
+      respostas: r.respostas.length,
+      certas: r.respostas.filter((x) => x.certo).length,
+      custo_usd: r.custoUsd,
+    });
+    process.stdout.write(relatorioDoPublico(r));
+    process.stdout.write(
+      `\n=====PUBLICO-JSON=====\n${JSON.stringify(r)}\n=====FIM-PUBLICO-JSON=====\n`,
+    );
     return 0;
   }
 

@@ -46,6 +46,7 @@ export const ENSAIOS = [
   'nota',
   'acerto',
   'oportunidade',
+  'publico',
 ] as const;
 export type Ensaio = (typeof ENSAIOS)[number];
 

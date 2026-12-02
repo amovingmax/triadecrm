@@ -156,6 +156,9 @@ describe('catálogo do Tríade', () => {
       // O agente Oportunidades, só da Imova (01/12/2026): terreno do mercado bem abaixo dos
       // parecidos, olhado antes de a equipe procurar o dono.
       'oportunidade-de-captacao',
+      // A Prospecção, só da Imova (02/12/2026): o público de cada anúncio e quem da base
+      // combina com ele.
+      'publico-do-anuncio',
     ]);
   });
 

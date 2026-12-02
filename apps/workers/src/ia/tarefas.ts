@@ -109,6 +109,7 @@ import { payloadDaRespostaDaDecisao, responderDecisao } from './resposta-da-deci
 import { payloadDaNotaDaResposta, sugerirNota } from './nota-da-resposta';
 import { aprenderComOAcerto, payloadDoAcerto } from './licao-do-acerto';
 import { avaliarOportunidade, payloadDaOportunidade } from './oportunidade';
+import { montarPublico, payloadDoPublico } from './publico';
 
 import { ErroDaEsteira, type ClienteDoBanco } from '../fila/esteira';
 
@@ -251,6 +252,9 @@ const PAYLOADS = {
   // O agente Oportunidades (Imova, 01/12/2026): um terreno do mercado bem abaixo dos
   // parecidos vale a equipe procurar o dono? `ia/oportunidade.ts`.
   avaliar_oportunidade: payloadDaOportunidade,
+  // A Prospecção (Imova, 02/12/2026): o público de cada anúncio e quem da base combina.
+  // `ia/publico.ts`.
+  montar_publico: payloadDoPublico,
 } as const;
 
 export type PropositoConhecido = keyof typeof PAYLOADS;
@@ -955,7 +959,10 @@ async function lerCliente(
     mensagens,
     camposVazios: entrada.camposVazios.slice(0, 20),
   };
-  const contato = { ...contatoDoPrompt({ ...ficha, organizationId: entrada.organizationId }), leadId };
+  const contato = {
+    ...contatoDoPrompt({ ...ficha, organizationId: entrada.organizationId }),
+    leadId,
+  };
   // Um item do perfil com número pode parecer telefone (preço e área colados): a leitura desta
   // vez vai sem esses itens, que continuam na ficha (`perfilSemNumeros`, 01/12/2026).
   const protegida = perfilSemNumeros(leituraDoClienteV2, entradaDaLeitura, contato);
@@ -1366,6 +1373,10 @@ const TRABALHOS: Readonly<
     proposito: 'avaliar_oportunidade',
     ...(await avaliarOportunidade(contexto, bruto)),
   }),
+  montar_publico: async (contexto, bruto) => ({
+    proposito: 'montar_publico',
+    ...(await montarPublico(contexto, bruto)),
+  }),
 };
 
 /**
@@ -1395,6 +1406,8 @@ const TRABALHOS_DA_IMOVA: ReadonlySet<PropositoConhecido> = new Set<PropositoCon
   'aprender_acerto',
   // O terreno do mercado que pode ser oportunidade de captação (01/12/2026).
   'avaliar_oportunidade',
+  // O público de cada anúncio, da Prospecção (02/12/2026).
+  'montar_publico',
 ]);
 
 /** Os que só existem na Imova. Fora dela, saem da fila sem chamar o modelo. */
@@ -1406,6 +1419,7 @@ const SO_DA_IMOVA: ReadonlySet<PropositoConhecido> = new Set<PropositoConhecido>
   'sugerir_nota',
   'aprender_acerto',
   'avaliar_oportunidade',
+  'montar_publico',
 ]);
 
 export async function tratarTrabalho(

@@ -221,6 +221,15 @@ export {
 } from './prompts/oportunidade-de-captacao/v1';
 
 export {
+  type EntradaDoPublico,
+  FINALIDADES_DO_PUBLICO,
+  PAGAMENTOS_DO_PUBLICO,
+  type SaidaDoPublico,
+  numerosDoPublico,
+  publicoDoAnuncioV1,
+} from './prompts/publico-do-anuncio/v1';
+
+export {
   BASE_DO_ENSAIO_V5,
   CENARIOS_DE_VISITA_V5,
   CENARIOS_DO_ATENDENTE_V5,

@@ -397,6 +397,18 @@ describe('preços e conta por chamada', () => {
         semCache: 0.00262,
         comCache: 0.00118,
       },
+      {
+        // A Prospecção (Imova, 02/12/2026): uma chamada por anúncio cujo público falta ou cuja
+        // entrada mudou, segunda e quinta, no Sonnet 5.5. A mensagem real leva a descrição e a
+        // base (até 40 clientes), perto de US$ 0,015; uns 15 anúncios, só quando muda.
+        id: 'publico-do-anuncio',
+        modelo: 'claude-sonnet-5-5',
+        tokensDeSistema: 1113,
+        tokensDaMensagem: 231,
+        tokensDeSaida: 178,
+        semCache: 0.00447,
+        comCache: 0.00246,
+      },
     ]);
   });
 });

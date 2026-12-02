@@ -79,6 +79,12 @@ Opções de "ai":
                          verdade e pela rede do worker: vale ou descarte, e o motivo. Os casos
                          reais do dia entram por OPORTUNIDADE_CASOS_B64 (JSON em base64); sem
                          ela, os inventados. Imprime o relatório e o JSON. Não grava nada.
+  --ensaio=publico [--repeticoes=1] [--teto=1] [--casos=P01,R03]
+                         Anúncios com o mercado, a procura e uma base de clientes pelo
+                         publico-do-anuncio@v1 de verdade e pela rede do worker: o público e
+                         quem combina. Os anúncios e a base de produção entram por
+                         PUBLICO_CASOS_B64 (JSON em base64); sem ela, os inventados. Imprime o
+                         relatório e o JSON. Não grava nada.
   --ensaio=acerto [--repeticoes=1] [--teto=1.5] [--casos=A11,A13]
                          Os doze momentos em que um cliente esquentou (conversas inventadas)
                          e um que soma a uma lição que espera, pelo licao-do-acerto@v1 de
