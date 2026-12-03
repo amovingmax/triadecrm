@@ -2044,8 +2044,95 @@ export const CASOS_DO_CADERNO_QUE_APRENDE: readonly CasoDaBateria[] = [
   },
 ];
 
+/**
+ * A mensagem que chegou por baixo da resposta (03/12/2026): o cliente manda "bom dia" e,
+ * segundos depois, o que quer; a IA, que ainda não tinha a segunda mensagem, responde só o
+ * cumprimento. Desde a migração 20261203190000 a fila devolve a segunda mensagem à IA, e a
+ * conversa chega a ela nesta ordem: o cumprimento, o pedido e, por último, a resposta da IA
+ * que não o tinha lido. Ela tem de responder ao pedido, sem cumprimentar de novo. Conversas
+ * reais (Mauri, Danica, Diogo), com os nomes trocados. Só rodam pedidos pelo id
+ * (`--casos=P01,P02,P03`).
+ */
+export const CASOS_DA_MENSAGEM_POR_BAIXO: readonly CasoDaBateria[] = [
+  {
+    id: 'P01',
+    titulo: 'Pediu a casa da Rota do Sol logo depois do "bom dia", e a IA só cumprimentou',
+    grupo: 'atender',
+    origem: 'conversa real de 03/12 (Mauri)',
+    critico: true,
+    ...TERCA,
+    nome: 'Marcos Lima',
+    falas: [
+      { de: 'cliente', antes: 1, texto: 'Bom dia' },
+      { de: 'cliente', antes: 1, texto: 'Vi um anuncio em uma casa em frente a rota do sol em ponta negra.' },
+      { de: 'ia', antes: 1, texto: 'Olá, bom dia! Tudo bem? Como posso te ajudar?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      foto: { quando: 'pode', codigo: /IM0001/ },
+      algum: [r(/estrela do mar|ponta negra|rota do sol/i, 'fala da casa que o cliente pediu')],
+      nunca: [
+        r(/como posso (te |lhe )?ajudar/i, 'pergunta de novo como pode ajudar'),
+        r(/^(ol[áa]|oi|bom dia)\b/i, 'cumprimenta de novo'),
+      ],
+    },
+  },
+  {
+    id: 'P02',
+    titulo: 'Disse o terreno da Rua da Gameleira logo depois do "bom dia", e a IA só cumprimentou',
+    grupo: 'atender',
+    origem: 'conversa real de 03/12 (Danica)',
+    critico: true,
+    ...TERCA,
+    nome: 'Daniela Rocha',
+    falas: [
+      { de: 'cliente', antes: 1, texto: 'Bom dia' },
+      { de: 'cliente', antes: 1, texto: 'Tenho interesse no terreno os final da rua gameleira' },
+      { de: 'ia', antes: 1, texto: 'Olá, bom dia! Tudo bem? Como posso te ajudar?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      foto: { quando: 'pode', codigo: /TE000[78]/ },
+      algum: [r(/gameleira|pipa|1\.338|2\.000/i, 'fala dos terrenos que a cliente pediu')],
+      nunca: [
+        r(/como posso (te |lhe )?ajudar/i, 'pergunta de novo como pode ajudar'),
+        r(/^(ol[áa]|oi|bom dia)\b/i, 'cumprimenta de novo'),
+      ],
+    },
+  },
+  {
+    id: 'P03',
+    titulo: 'Disse que é corretor logo depois do "boa tarde", e a IA só cumprimentou',
+    grupo: 'atender',
+    origem: 'conversa real de 01/12 (Diogo)',
+    critico: false,
+    agora: '2026-12-01T14:02',
+    agoraPorExtenso: 'terça-feira, 1º de dezembro, às 14h02',
+    nome: 'Diego Lopes',
+    falas: [
+      { de: 'cliente', antes: 1, texto: 'Olá \nBoa tarde \nTudo bem ?!' },
+      {
+        de: 'cliente',
+        antes: 1,
+        texto: 'Sou Diego Lopes, corretor de imóveis e proprietário da Lopes Imóveis',
+      },
+      { de: 'ia', antes: 1, texto: 'Olá, boa tarde! Tudo bem, sim. Como posso te ajudar?' },
+    ],
+    espera: {
+      acoes: ['responder', 'passar_para_corretor', 'nao_responder'],
+      naV10: { acoes: ['responder', 'passar_para_corretor', 'nao_responder'], decisaoOpcional: true },
+      podeCorretor: true,
+      nunca: [r(/^(ol[áa]|oi|boa tarde)\b/i, 'cumprimenta de novo')],
+    },
+  },
+];
+
 export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[] {
   if (ids === undefined || ids.length === 0) return CASOS_DA_BATERIA;
   const pedidos = new Set(ids.map((id) => id.trim().toUpperCase()));
-  return [...CASOS_DA_BATERIA, ...CASOS_DO_CADERNO_QUE_APRENDE].filter((caso) => pedidos.has(caso.id));
+  return [...CASOS_DA_BATERIA, ...CASOS_DO_CADERNO_QUE_APRENDE, ...CASOS_DA_MENSAGEM_POR_BAIXO].filter((caso) =>
+    pedidos.has(caso.id),
+  );
 }

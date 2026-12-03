@@ -541,3 +541,33 @@ describe('bateria do atendente: o aviso de "não dá para prometer" também é e
     ).toMatch(/garantia/);
   });
 });
+
+describe('bateria do atendente: a mensagem que chegou por baixo (03/12/2026)', () => {
+  const com = { temMapa: true, temFoto: true, temVisita: true, temDecisao: true, temPerto: true };
+  const conferir = (id: string, mensagem: string): string[] =>
+    conferirCasoDaBateria(
+      casosDaBateria([id])[0]!,
+      { acao: 'responder', mensagem, agenda: null, decisao: null },
+      com,
+    );
+
+  it('só roda pedida pelo id, fora da bateria de sempre', () => {
+    expect(casosDaBateria(['p01', 'P02', 'P03']).map((c) => c.id)).toEqual(['P01', 'P02', 'P03']);
+    expect(CASOS_DA_BATERIA.some((c) => c.id.startsWith('P'))).toBe(false);
+  });
+
+  it('a conversa chega como chegou: o cumprimento, o pedido e, por último, a resposta que não o leu', () => {
+    const m = entradaDoCaso(casosDaBateria(['P01'])[0]!).mensagens;
+    expect(m.map((x) => x.de)).toEqual(['cliente', 'cliente', 'ia']);
+    expect(m[1]!.texto).toMatch(/rota do sol/);
+  });
+
+  it('cumprimentar de novo ou perguntar de novo como ajudar é erro; responder ao pedido, não', () => {
+    expect(conferir('P01', 'Olá! Como posso te ajudar?').length).toBeGreaterThan(0);
+    expect(conferir('P02', 'Bom dia! Em que posso ajudar?').length).toBeGreaterThan(0);
+    expect(conferir('P01', 'É a nossa casa na Av. Estrela do Mar, em Ponta Negra, perto da Rota do Sol.')).toEqual([]);
+    expect(
+      conferir('P02', 'No final da Rua da Gameleira, em Pipa, temos um terreno de 1.338 m² e três de 2.000 m².'),
+    ).toEqual([]);
+  });
+});
