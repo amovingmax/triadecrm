@@ -12172,4 +12172,4 @@ Pedido do dono ("Pode começar a Etapa 2"), dentro da proposta aprovada em 03/12
 
 **Como voltar:** no cabeçalho da migração (tirar `diretor_rodar` e reagendar os seis relógios).
 
-**Ainda não publicado:** esperando o "pode subir". Muda o banco (migração) e o site; o worker e a IA que atende não mudam.
+**NO AR na Imova em 03/12/2026 ~14h50:** migração 20261203150000 aplicada (cron só com `diretor_rodar` a cada minuto; 1ª rodada 14h49 sem erro) e site imova-6hw7dsbe7 (main b03829b; volta: imova-f96w3q0ii). O worker e a IA que atende não mudaram.
