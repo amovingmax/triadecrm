@@ -12129,3 +12129,21 @@ Pedido do dono ("Pode começar a Etapa 2"), dentro da proposta aprovada em 03/12
 **Testes:** `escritorio-dados.test.ts` (7 casos: a mesma regra do cartão, as paredes, o Cientista com problema, painel incompleto, o que volta do escritório, a altura entre 160 e 1.600 px, mensagens estranhas recusadas); web 2.587 + 1 pulado; lint e tipos limpos. Prévia local com os dados reais de 03/12 13h20 (todos parados, na copa) e com uma imitação (Corretor trabalhando com cliente na mesa, Funil com problema): o clique no boneco do Funil levou ao cartão dele; sem erro na página (só o tempo real, que a prévia não tem).
 
 **NO AR em 03/12/2026 (~13h35):** main 79930e3; site imova-6fe8pii6m (dpl_5NXWi3D1CTf2qgcUWFkF8s2ZFwXc), 11 arquivos conferidos pelo SHA-1, sem a pasta da prévia; o escritório pede login (307 para /login). Para voltar: promover imova-lwo0wr0l8. O banco e o worker não mudaram.
+
+## 03/12/2026 · A aba Agentes vira o fluxo dos agentes, com o Diretor (Imova)
+
+**Pedido do dono (03/12, depois de publicar o escritório):** "Eu não preciso de um escritório animado. Eu só preciso de uma aba que mostre de forma intuitiva o que cada agente fez e o que cada agente comunicou com o outro… Cada agente deve ter sua própria ficha mostrando suas ações, contribuições e comunicação com os demais agentes… Preciso ver o fluxo acontecendo… Também quero um agente Diretor que será o responsável por informar o que cada agente fará." Antes disso, no mesmo dia: o Corretor respondeu à mensagem dele em 3,5 s e a tela não mostrou, porque o painel era relido 4 s depois do aviso do diário.
+
+**Etapa 1 (esta entrega, só o site, sem custo de IA):**
+- **Sai o escritório animado** (`public/escritorio-dos-agentes/`, `escritorio.tsx`, `escritorio-dados.ts`).
+- **Agora:** um quadro por agente, com o Diretor na frente, dizendo o que cada um faz neste momento ("Respondendo Mariana", "Analisando uma oportunidade"). O aviso do Realtime (`agentes_diario`) entra na hora (`ao-vivo.ts`); a tarefa que acabou bem continua aparecendo por 1 minuto ("Respondeu Mariana agora há pouco"). O nome vem da `agentes_diario_ver`, uma leitura por tarefa.
+- **O fluxo** (`fluxo.ts`, `fluxo-tela.tsx`): cada tarefa do diário vira o PEDIDO (quem passou o trabalho) e a ENTREGA (para quem foi o resultado). Quem passa é o Diretor, menos quando o trabalho nasce do resultado de outro agente: Cientista → Oportunidades (os terrenos da coleta), Corretor → Avaliadora (o atendimento), Funil → Avaliadora (o cliente que esquentou), Admins → Corretor (a decisão). Os passos se juntam por conversa (pausa de 3 h começa outro fluxo), por dia do mercado e por dia dos imóveis; passos iguais viram um com a contagem. O que está acontecendo fica no topo, com "agora". Filtros: Tudo, Conversas, Mercado e imóveis. Conversas de teste aparecem, com a marca "teste".
+- **As fichas:** o Diretor (quantas tarefas passou a cada agente na semana e como passa o trabalho hoje: o Corretor e o Funil na hora, os outros em horário marcado, conferido no `cron.job` de produção) e uma por agente, com **Ações** (hoje, semana, "Ver o que fez"), **Contribuições** (entregou e deu certo) e **Comunicação na semana** (recebeu de quem e enviou para quem, contado no diário, sem teste), mais o "Esperando vocês".
+- O Diretor, nesta etapa, é o nome das regras e dos horários que já passam o trabalho; ele não usa IA. A tarefa do Oportunidades passou a se chamar "Analisando / Analisou uma oportunidade".
+- Sem banco novo: a semana vem da `agentes_diario_ver` que já existe, um agente por vez (até 300 linhas cada).
+
+**Conferido:** `fluxo.test.ts` (11 casos) e `ao-vivo.test.ts` (o caso real das 13h32); prévia local com o diário real da semana: o fluxo "O mercado" de 03/12 mostra Diretor → Cientista (coleta) → Oportunidades (328 anúncios novos, os terrenos para analisar) → Equipe (as oportunidades boas) e Diretor → Prospecção → Equipe; um aviso imitado pôs o Corretor "Respondendo Mariana" em "Agora" e no topo do fluxo em menos de 2 s; celular sem rolagem para o lado.
+
+**Etapa 2 (a fazer):** o Diretor passa o trabalho na hora, em vez dos horários marcados (Oportunidades e Prospecção logo depois da coleta, Avaliadora quando a conversa esfria), anotando cada passagem.
+
+**Ainda não publicado:** esperando o "pode subir". Só o site muda (o banco, o worker e a IA que atende não mudam).

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Check, CircleAlert, ListChecks, LoaderCircle, Moon } from 'lucide-react';
@@ -17,8 +17,25 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 
-import { Escritorio } from './escritorio';
 import {
+  type TarefaAoVivo,
+  comQuem,
+  estadoAoVivo,
+  juntarAviso,
+  lerAviso,
+  proximaMudanca,
+  vale,
+} from './ao-vivo';
+import {
+  type TarefaDoFluxo,
+  comunicacaoDoAgente,
+  juntarComAoVivo,
+  lerTarefasDoFluxo,
+  montarFluxos,
+} from './fluxo';
+import { Agora, Comunicacao, FichaDoDiretor, FluxoDosAgentes } from './fluxo-tela';
+import {
+  AGENTES,
   type Agente,
   type CartaoDoAgente,
   type Painel,
@@ -30,12 +47,11 @@ import {
   carregarDiario,
   carregarPainel,
   chaveDoDiario,
-  estadoDoAgente,
   fraseDaTarefa,
   fraseDoEsperando,
-  fraseDoEstado,
   haQuanto,
   linhasDaEntrega,
+  lerQuemNaTarefa,
   linhasDoAcerto,
   totalEsperando,
 } from './agentes-dados';
@@ -47,17 +63,52 @@ const ESPERA_DO_ECO_MS = 4_000;
 export interface FontesDosAgentes {
   readonly painel: () => Promise<Painel | null>;
   readonly diario: (agente: Agente) => Promise<TarefaFeita[]>;
-  /** O endereço do escritório animado; sem ele, o do CRM (que pede login). */
-  readonly escritorio?: string;
+  /** As tarefas dos últimos 7 dias de todos os agentes, para o fluxo e a comunicação. */
+  readonly semana?: () => Promise<TarefaDoFluxo[]>;
+  /** Escuta o diário: cada tarefa que começa ou termina chega aqui na hora. Devolve o "parar". */
+  readonly escutar?: (aoMudar: (novo: unknown) => void) => () => void;
+  /** O nome de quem está na tarefa (o aviso só traz ids). */
+  readonly quemNaTarefa?: (agente: Agente, id: number, comecou: number) => Promise<string | null>;
 }
 const DO_BANCO: FontesDosAgentes = { painel: carregarPainel, diario: carregarDiario };
 
+/** O diário da semana, um agente por vez (cada um cabe nas 300 linhas da leitura). */
+async function carregarSemana(): Promise<TarefaDoFluxo[]> {
+  const desde = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const partes = await Promise.all(
+    AGENTES.map(async (agente) => {
+      const { data, error } = await createClient().rpc('agentes_diario_ver', {
+        p_desde: desde,
+        p_agente: agente,
+        p_limite: 300,
+      });
+      if (error) throw new Error(error.message);
+      return lerTarefasDoFluxo(data);
+    }),
+  );
+  return partes.flat();
+}
+
+/** O diário no Realtime: a linha nova (ou a que mudou) vai direto para quem escuta. */
+function escutarDiario(aoMudar: (novo: unknown) => void): () => void {
+  const supabase = createClient();
+  const canal = supabase.channel(`agentes-${crypto.randomUUID().slice(0, 8)}`);
+  canal.on('postgres_changes', { event: '*', schema: 'public', table: 'agentes_diario' }, (p) =>
+    aoMudar(p.new),
+  );
+  canal.subscribe();
+  return () => void supabase.removeChannel(canal);
+}
+
 /**
- * A aba Agentes (Imova, 03/12/2026). Etapa 1: o painel. Etapa 2: o escritório animado em cima
- * dos cartões, com os bonecos seguindo o mesmo estado do cartão (ver `escritorio.tsx`).
- * Um cartão por agente: o que faz agora, o que fez hoje e na semana, o que entregou, o que deu certo e o que espera a equipe, com o
- * caminho de cada item. "Ver o que fez" abre a lista do diário. Atualiza sozinho: escuta o
- * diário (`agentes_diario` está no Realtime) e, por garantia, lê de novo a cada minuto.
+ * A aba Agentes (Imova, 03/12/2026). Pedido do dono, depois do escritório animado: "uma aba que
+ * mostre de forma intuitiva o que cada agente fez e o que cada agente comunicou com o outro",
+ * com uma ficha por agente e um Diretor que diz o que cada um fará.
+ *   - Agora: o que cada agente faz neste momento (o aviso do diário chega na hora).
+ *   - O fluxo: quem passou o quê para quem, por conversa e por dia do mercado (ver `fluxo.ts`).
+ *   - As fichas: o Diretor e cada agente, com ações, contribuições e comunicação.
+ * Atualiza sozinho: escuta o diário (`agentes_diario` no Realtime) e, por garantia, lê de novo a
+ * cada minuto. Não gasta crédito de IA.
  */
 export function TelaAgentes({ fontes = DO_BANCO }: { fontes?: FontesDosAgentes }) {
   const consulta = useQuery({
@@ -66,13 +117,21 @@ export function TelaAgentes({ fontes = DO_BANCO }: { fontes?: FontesDosAgentes }
     staleTime: 20_000,
     refetchInterval: 60_000,
   });
-  useEcoDoDiario();
+  const semana = useQuery({
+    queryKey: ['agentes-diario', 'semana'],
+    queryFn: fontes.semana ?? carregarSemana,
+    staleTime: 20_000,
+    refetchInterval: 60_000,
+  });
+  const { vivo } = useAoVivo(fontes, consulta.data ?? null);
   const [aberto, setAberto] = useState<Agente | null>(null);
-  const [destaque, setDestaque] = useState<Agente | null>(null);
+  const [destaque, setDestaque] = useState<Agente | 'diretor' | null>(null);
   const painel = consulta.data;
+  const tarefas = useMemo(() => juntarComAoVivo(semana.data ?? [], vivo), [semana.data, vivo]);
+  const fluxos = useMemo(() => montarFluxos(tarefas), [tarefas]);
 
-  // Tocar no boneco do escritório leva ao cartão dele, que fica marcado por uns segundos.
-  const irAoCartao = (agente: Agente) => {
+  // Tocar num agente em "Agora" leva à ficha dele, que fica marcada por uns segundos.
+  const irAFicha = (agente: Agente | 'diretor') => {
     const el = document.getElementById(`cartao-${agente}`);
     if (!el) return;
     const semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -88,16 +147,15 @@ export function TelaAgentes({ fontes = DO_BANCO }: { fontes?: FontesDosAgentes }
   const esperando = painel ? totalEsperando(painel) : 0;
 
   return (
-    <div className="flex w-full max-w-6xl flex-col gap-5">
+    <div className="flex w-full max-w-6xl flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
           Agentes
         </h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          O que cada agente de IA da Imova fez e entregou nos últimos 7 dias, e o que está esperando
-          vocês. No escritório, quem está trabalhando fica na mesa, quem está parado vai para a copa
-          e quem está com problema fica com um sinal vermelho; toque no boneco para ver o cartão.
-          Conversas de teste e de treino não contam. Abrir esta tela não gasta crédito de IA.
+          O que cada agente de IA da Imova está fazendo, o que passou para quem e o que entregou. O
+          Diretor recebe cada demanda e diz qual agente faz. Abrir esta tela não gasta crédito de
+          IA.
         </p>
       </header>
 
@@ -115,28 +173,52 @@ export function TelaAgentes({ fontes = DO_BANCO }: { fontes?: FontesDosAgentes }
         <p className="text-sm text-muted-foreground">Esta tela é da gestão (admin e gestor).</p>
       ) : (
         <>
-          <p className="text-sm" aria-live="polite">
-            {esperando === 0 ? (
-              <span className="text-muted-foreground">Nada esperando vocês agora.</span>
-            ) : (
-              <>
-                <span className="numerico font-semibold">{esperando}</span>{' '}
-                {esperando === 1 ? 'coisa esperando vocês' : 'coisas esperando vocês'}, nos cartões
-                abaixo.
-              </>
-            )}
-          </p>
-          <Escritorio painel={painel} endereco={fontes.escritorio} aoEscolher={irAoCartao} />
-          <ul className="grid gap-3 lg:grid-cols-2">
-            {painel.agentes.map((c) => (
-              <CartaoAgente
-                key={c.agente}
-                c={c}
-                destaque={destaque === c.agente}
-                aoVer={() => setAberto(c.agente)}
+          <Agora painel={painel} vivo={vivo} aoEscolher={irAFicha} />
+
+          <FluxoDosAgentes fluxos={fluxos} carregando={semana.isPending} erro={semana.isError} />
+
+          <section aria-labelledby="fichas-titulo" className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 id="fichas-titulo" className="text-sm font-semibold">
+                  As fichas
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Os últimos 7 dias de cada um. Conversas de teste e de treino não contam nos
+                  números.
+                </p>
+              </div>
+              <p className="text-sm" aria-live="polite">
+                {esperando === 0 ? (
+                  <span className="text-muted-foreground">Nada esperando vocês agora.</span>
+                ) : (
+                  <>
+                    <span className="numerico font-semibold">{esperando}</span>{' '}
+                    {esperando === 1 ? 'coisa esperando vocês' : 'coisas esperando vocês'}, nas
+                    fichas.
+                  </>
+                )}
+              </p>
+            </div>
+            <ul className="grid gap-3 lg:grid-cols-2">
+              <FichaDoDiretor
+                tarefas={semana.data ?? []}
+                carregando={semana.isPending}
+                destaque={destaque === 'diretor'}
               />
-            ))}
-          </ul>
+              {painel.agentes.map((c) => (
+                <CartaoAgente
+                  key={c.agente}
+                  c={c}
+                  vivo={vivo}
+                  tarefas={semana.data ?? []}
+                  carregandoTarefas={semana.isPending}
+                  destaque={destaque === c.agente}
+                  aoVer={() => setAberto(c.agente)}
+                />
+              ))}
+            </ul>
+          </section>
         </>
       )}
 
@@ -145,14 +227,37 @@ export function TelaAgentes({ fontes = DO_BANCO }: { fontes?: FontesDosAgentes }
   );
 }
 
-/** Uma mudança no diário (tarefa começou ou terminou) relê o painel, juntando as rajadas. */
-function useEcoDoDiario() {
+/**
+ * O diário ao vivo. Cada aviso (tarefa começou ou terminou):
+ *   - entra na hora na lista ao vivo (o agente aparece trabalhando sem esperar o painel);
+ *   - busca o nome de quem está na tarefa, uma vez por tarefa;
+ *   - relê o painel 4 s depois, juntando as rajadas (os números do cartão).
+ * `tique` muda quando um agente deve deixar de aparecer trabalhando, para a tela se refazer nessa hora.
+ */
+function useAoVivo(fontes: FontesDosAgentes, painel: Painel | null) {
   const clientes = useQueryClient();
+  const [vivo, setVivo] = useState<TarefaAoVivo[]>([]);
+  const [tique, setTique] = useState(0);
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const procurados = useRef(new Set<number>());
+  const escutar = useRef(fontes.escutar ?? escutarDiario);
+  const quemNaTarefa = useRef(fontes.quemNaTarefa ?? lerQuemNaTarefa);
+
   useEffect(() => {
-    const supabase = createClient();
-    const canal = supabase.channel(`agentes-${crypto.randomUUID().slice(0, 8)}`);
-    canal.on('postgres_changes', { event: '*', schema: 'public', table: 'agentes_diario' }, () => {
+    const parar = escutar.current((novo) => {
+      const t = lerAviso(novo);
+      if (t) {
+        setVivo((l) => juntarAviso(l, t));
+        if (t.conversa && !procurados.current.has(t.id)) {
+          procurados.current.add(t.id);
+          void quemNaTarefa
+            .current(t.agente, t.id, t.comecou)
+            .then((q) => {
+              if (q) setVivo((l) => comQuem(l, t.id, q));
+            })
+            .catch(() => undefined);
+        }
+      }
       if (espera.current !== null) return;
       espera.current = setTimeout(() => {
         espera.current = null;
@@ -160,16 +265,32 @@ function useEcoDoDiario() {
         void clientes.invalidateQueries({ queryKey: ['agentes-diario'] });
       }, ESPERA_DO_ECO_MS);
     });
-    canal.subscribe();
     return () => {
       if (espera.current !== null) clearTimeout(espera.current);
-      void supabase.removeChannel(canal);
+      parar();
     };
   }, [clientes]);
+
+  // Na hora em que alguém deve deixar de aparecer trabalhando, a tela se refaz (e a lista esquece o que passou).
+  useEffect(() => {
+    const agora = Date.now();
+    const quando = proximaMudanca(vivo, painel?.agentes ?? [], agora);
+    if (quando === null) return;
+    const t = setTimeout(
+      () => {
+        setVivo((l) => l.filter((x) => vale(x)));
+        setTique((n) => n + 1);
+      },
+      Math.max(250, quando - agora + 250),
+    );
+    return () => clearTimeout(t);
+  }, [vivo, painel, tique]);
+
+  return { vivo, tique };
 }
 
-function SinalDoEstado({ c }: { c: CartaoDoAgente }) {
-  const estado = estadoDoAgente(c);
+function SinalDoEstado({ c, vivo }: { c: CartaoDoAgente; vivo: readonly TarefaAoVivo[] }) {
+  const { estado, frase } = estadoAoVivo(c, vivo);
   const Icone =
     estado === 'trabalhando' ? LoaderCircle : estado === 'com_problema' ? CircleAlert : Moon;
   return (
@@ -188,17 +309,23 @@ function SinalDoEstado({ c }: { c: CartaoDoAgente }) {
         )}
         aria-hidden="true"
       />
-      {fraseDoEstado(c)}
+      {frase}
     </p>
   );
 }
 
 function CartaoAgente({
   c,
+  vivo,
+  tarefas,
+  carregandoTarefas,
   destaque,
   aoVer,
 }: {
   c: CartaoDoAgente;
+  vivo: readonly TarefaAoVivo[];
+  tarefas: readonly TarefaDoFluxo[];
+  carregandoTarefas: boolean;
   destaque: boolean;
   aoVer: () => void;
 }) {
@@ -207,6 +334,7 @@ function CartaoAgente({
   const acertos = linhasDoAcerto(c);
   const titulo = `agente-${c.agente}`;
   const faltam = c.esperando.n - c.esperando.itens.length;
+  const conversa = useMemo(() => comunicacaoDoAgente(c.agente, tarefas), [c.agente, tarefas]);
 
   return (
     <li
@@ -214,50 +342,84 @@ function CartaoAgente({
       tabIndex={-1}
       aria-labelledby={titulo}
       className={cn(
-        'sombra-base flex scroll-mt-20 flex-col gap-3 rounded-xl bg-card p-4 text-sm outline-none transition-shadow',
+        'sombra-base flex scroll-mt-20 flex-col gap-4 rounded-xl bg-card p-4 text-sm outline-none transition-shadow',
         destaque && 'ring-2 ring-primary',
       )}
     >
       <div className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-          <h2 id={titulo} className="text-base font-semibold">
-            {quem.nome}
-          </h2>
-          <p className="numerico text-xs text-muted-foreground">
-            hoje {c.hoje.feitas} · semana {c.semana.feitas}
-            {c.semana.erros > 0 ? ` · ${c.semana.erros} com erro` : ''}
-          </p>
-        </div>
+        <h2 id={titulo} className="text-base font-semibold">
+          Agente {quem.nome}
+        </h2>
         <p className="text-xs text-muted-foreground">{quem.funcao}</p>
-        <SinalDoEstado c={c} />
+        <SinalDoEstado c={c} vivo={vivo} />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground">Entregou na semana</p>
-          <ul className="mt-1 flex flex-col gap-0.5">
-            {entregas.map((l) => (
-              <li key={l.texto} className="numerico">
-                {l.texto}
-              </li>
-            ))}
-          </ul>
+      <div className="flex flex-col gap-2">
+        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          Ações
+        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="numerico">
+            {c.hoje.feitas} hoje · {c.semana.feitas} na semana
+            {c.semana.erros > 0 ? (
+              <span className="text-destructive-texto"> · {c.semana.erros} com erro</span>
+            ) : null}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="toque h-11 md:h-8"
+            onClick={aoVer}
+          >
+            <ListChecks aria-hidden="true" />
+            Ver o que fez
+          </Button>
         </div>
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground">Deu certo</p>
-          {acertos.length === 0 ? (
-            <p className="mt-1 text-muted-foreground">Nada ainda. {O_QUE_E_ACERTO[c.agente]}</p>
-          ) : (
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          Contribuições
+        </h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground">Entregou na semana</p>
             <ul className="mt-1 flex flex-col gap-0.5">
-              {acertos.map((l) => (
-                <li key={l.texto} className="numerico inline-flex items-center gap-1">
-                  <Check className="size-3.5 shrink-0" aria-hidden="true" />
+              {entregas.map((l) => (
+                <li key={l.texto} className="numerico">
                   {l.texto}
                 </li>
               ))}
             </ul>
-          )}
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground">Deu certo</p>
+            {acertos.length === 0 ? (
+              <p className="mt-1 text-muted-foreground">Nada ainda. {O_QUE_E_ACERTO[c.agente]}</p>
+            ) : (
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {acertos.map((l) => (
+                  <li key={l.texto} className="numerico inline-flex items-center gap-1">
+                    <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                    {l.texto}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          Comunicação na semana
+        </h3>
+        <Comunicacao
+          recebeu={conversa.recebeu}
+          enviou={conversa.enviou}
+          carregando={carregandoTarefas}
+        />
       </div>
 
       {c.esperando.n > 0 ? (
@@ -289,19 +451,6 @@ function CartaoAgente({
           ) : null}
         </div>
       ) : null}
-
-      <div className="mt-auto">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="toque h-11 md:h-8"
-          onClick={aoVer}
-        >
-          <ListChecks aria-hidden="true" />
-          Ver o que fez
-        </Button>
-      </div>
     </li>
   );
 }

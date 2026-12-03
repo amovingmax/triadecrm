@@ -1,0 +1,633 @@
+import { AGENTES, type Agente, QUEM } from './agentes-dados';
+import { type TarefaAoVivo } from './ao-vivo';
+
+/**
+ * A aba Agentes, o fluxo (Imova, 03/12/2026).
+ *
+ * Pedido do dono: "uma aba que mostre de forma intuitiva o que cada agente fez e o que cada
+ * agente comunicou com o outro", "algo como: Cientista enviou relatório para Oportunidades →
+ * Oportunidades enviou essa oportunidade ao Corretor", e "um agente Diretor que será o
+ * responsável por informar o que cada agente fará".
+ *
+ * Tudo aqui vem do diário (`agentes_diario_ver`): cada tarefa vira dois passos, o PEDIDO (quem
+ * passou o trabalho ao agente) e a ENTREGA (para quem o agente mandou o resultado). Quem passa o
+ * trabalho é o Diretor; quando o trabalho nasce do resultado de outro agente (o terreno que o
+ * Cientista coletou, o atendimento do Corretor, o cliente que o Funil esquentou), o pedido vem
+ * desse agente. Os passos se juntam em fluxos: um por conversa, um por dia do mercado, um por dia
+ * dos imóveis da Imova. Nada é inventado: tarefa que não está no diário não aparece.
+ */
+
+export type Ponta =
+  | { readonly tipo: 'agente'; readonly agente: Agente }
+  | { readonly tipo: 'diretor' }
+  | { readonly tipo: 'cliente'; readonly nome: string | null }
+  | { readonly tipo: 'equipe' }
+  | { readonly tipo: 'admins' }
+  | { readonly tipo: 'mercado' }
+  | { readonly tipo: 'receita' }
+  /** Não foi para ninguém: ficou só anotado (terreno descartado, nada a aprender). */
+  | { readonly tipo: 'diario' };
+
+export interface TarefaDoFluxo {
+  readonly id: string;
+  readonly agente: Agente;
+  readonly tarefa: string;
+  readonly situacao: string;
+  readonly comecou: number;
+  readonly terminou: number | null;
+  readonly conversa: string | null;
+  readonly cliente: string | null;
+  readonly comQuem: string | null;
+  readonly imovel: string | null;
+  readonly motivo: string | null;
+  readonly numeros: Readonly<Record<string, unknown>>;
+  readonly resultados: readonly string[];
+}
+
+/** Um passo do fluxo: de quem, para quem, o quê (pela `chave`), quando e quantas vezes. */
+export interface Passo {
+  readonly chave: string;
+  readonly de: Ponta;
+  readonly para: Ponta;
+  readonly em: number;
+  /** Quando passos iguais se juntam: a hora do último (o primeiro fica em `em`). */
+  readonly ate: number;
+  readonly situacao: 'fazendo' | 'feito' | 'erro';
+  readonly vezes: number;
+  /** Soma de um número da tarefa (anúncios novos, vantagens), quando faz sentido. */
+  readonly soma: number;
+  /** Nomes que entram na frase (fontes do mercado, imóveis, cliente). */
+  readonly nomes: readonly string[];
+  readonly resultados: readonly string[];
+}
+
+export interface Fluxo {
+  readonly chave: string;
+  readonly tipo: 'conversa' | 'mercado' | 'imoveis' | 'outro';
+  readonly titulo: string;
+  readonly teste: boolean;
+  readonly link: string | null;
+  readonly passos: readonly Passo[];
+  readonly comeco: number;
+  readonly fim: number;
+  readonly aoVivo: boolean;
+  /** Os agentes que trabalharam neste fluxo, na ordem em que entraram. */
+  readonly agentes: readonly Agente[];
+}
+
+// ---------------------------------------------------------------------------
+// Ler o diário
+// ---------------------------------------------------------------------------
+
+const texto = (v: unknown): string | null =>
+  typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+const hora = (v: unknown): number | null => {
+  const t = typeof v === 'string' ? Date.parse(v) : Number.NaN;
+  return Number.isFinite(t) ? t : null;
+};
+const objeto = (v: unknown): Record<string, unknown> =>
+  v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
+const RESULTADOS: Readonly<Record<string, string>> = {
+  cliente_respondeu: 'o cliente respondeu',
+  pediu_visita: 'pediu visita',
+  visita_marcada: 'visita marcada',
+  fez_proposta: 'fez proposta',
+};
+
+/** O que `agentes_diario_ver` devolve, com o agente, o começo, o fim e o motivo. */
+export function lerTarefasDoFluxo(bruto: unknown): TarefaDoFluxo[] {
+  return (Array.isArray(bruto) ? bruto : [])
+    .map((x): TarefaDoFluxo | null => {
+      const v = objeto(x);
+      const id = texto(v.id);
+      const tarefa = texto(v.tarefa);
+      const comecou = hora(v.comecou_em);
+      if (!id || !tarefa || comecou === null) return null;
+      if (!(AGENTES as readonly unknown[]).includes(v.agente)) return null;
+      return {
+        id,
+        agente: v.agente as Agente,
+        tarefa,
+        situacao: texto(v.situacao) ?? 'feito',
+        comecou,
+        terminou: hora(v.terminou_em),
+        conversa: texto(v.conversation_id),
+        cliente: texto(v.cliente),
+        comQuem: texto(v.com_quem),
+        imovel: texto(v.imovel_codigo),
+        motivo: texto(v.motivo),
+        numeros: objeto(v.numeros),
+        resultados: (Array.isArray(v.resultados) ? v.resultados : [])
+          .map((r) => RESULTADOS[texto(objeto(r).tipo) ?? ''] ?? null)
+          .filter((r): r is string => r !== null),
+      };
+    })
+    .filter((t): t is TarefaDoFluxo => t !== null);
+}
+
+/** A tarefa que acabou de chegar pelo Realtime, antes de o diário ser relido. */
+export function daTarefaAoVivo(t: TarefaAoVivo): TarefaDoFluxo {
+  return {
+    id: `tarefa:${t.id}`,
+    agente: t.agente,
+    tarefa: t.tarefa,
+    situacao: t.situacao,
+    comecou: t.comecou,
+    terminou: t.terminou,
+    conversa: t.conversa,
+    cliente: t.quem && t.quem !== 'a equipe' ? t.quem : null,
+    comQuem: t.quem === 'a equipe' ? 'colaborador' : null,
+    imovel: null,
+    motivo: null,
+    numeros: {},
+    resultados: [],
+  };
+}
+
+/** O diário relido manda; o que chegou ao vivo só entra enquanto o diário não tem a tarefa. */
+export function juntarComAoVivo(
+  doDiario: readonly TarefaDoFluxo[],
+  vivo: readonly TarefaAoVivo[],
+): TarefaDoFluxo[] {
+  const ids = new Set(doDiario.map((t) => t.id));
+  const novas = vivo.filter((v) => !ids.has(`tarefa:${v.id}`)).map(daTarefaAoVivo);
+  const doVivo = new Map(vivo.map((v) => [`tarefa:${v.id}`, v]));
+  // A tarefa que o diário ainda tem "fazendo" e o aviso já fechou: vale o aviso.
+  const atualizadas = doDiario.map((t) => {
+    const v = doVivo.get(t.id);
+    return v && t.situacao === 'fazendo' && v.situacao !== 'fazendo'
+      ? { ...t, situacao: v.situacao, terminou: v.terminou }
+      : t;
+  });
+  return [...novas, ...atualizadas];
+}
+
+// ---------------------------------------------------------------------------
+// De cada tarefa, o pedido e a entrega
+// ---------------------------------------------------------------------------
+
+const AG = (agente: Agente): Ponta => ({ tipo: 'agente', agente });
+const DIRETOR: Ponta = { tipo: 'diretor' };
+const EQUIPE: Ponta = { tipo: 'equipe' };
+const ADMINS: Ponta = { tipo: 'admins' };
+const DIARIO: Ponta = { tipo: 'diario' };
+
+function quemDaConversa(t: TarefaDoFluxo): Ponta {
+  return t.comQuem === 'colaborador' ? EQUIPE : { tipo: 'cliente', nome: t.cliente };
+}
+
+/** Quem passou o trabalho: o Diretor, ou o agente de cujo resultado o trabalho nasceu. */
+function pedido(t: TarefaDoFluxo): { de: Ponta; chave: string } {
+  switch (t.tarefa) {
+    case 'responder_decisao':
+      return { de: ADMINS, chave: 'decisao_dos_admins' };
+    case 'avaliar_oportunidade':
+      return { de: AG('cientista'), chave: 'terreno_abaixo' };
+    case 'avaliar_atendimento':
+      return { de: AG('corretor'), chave: 'atendimento_para_avaliar' };
+    case 'aprender_acerto':
+      return { de: AG('funil'), chave: 'cliente_esquentou' };
+    default:
+      return { de: DIRETOR, chave: `pedir:${t.tarefa}` };
+  }
+}
+
+/** Para quem o agente entregou, conforme a tarefa e o motivo. Null quando não entregou nada. */
+function entrega(t: TarefaDoFluxo): { para: Ponta; chave: string } | null {
+  if (t.situacao === 'erro' || t.situacao === 'parou') return { para: EQUIPE, chave: 'erro' };
+  if (t.situacao !== 'feito') return null;
+  switch (t.tarefa) {
+    case 'responder':
+    case 'retomar':
+    case 'responder_decisao':
+      if (t.motivo === 'passar_para_corretor') return { para: EQUIPE, chave: 'passou_ao_corretor' };
+      if (t.motivo === 'pediu_decisao') return { para: ADMINS, chave: 'pediu_decisao' };
+      if (t.motivo === 'enviou_link') return { para: quemDaConversa(t), chave: 'mandou_link' };
+      if (t.motivo === 'respondeu_com_foto')
+        return { para: quemDaConversa(t), chave: 'mandou_foto' };
+      return { para: quemDaConversa(t), chave: t.tarefa === 'retomar' ? 'retomou' : 'respondeu' };
+    case 'resumir_passagem':
+      return { para: EQUIPE, chave: 'resumo' };
+    case 'descobrir_chegada':
+      return { para: EQUIPE, chave: 'chegada' };
+    case 'sugerir_nota':
+      return { para: ADMINS, chave: 'nota_sugerida' };
+    case 'aconselhar_imovel':
+      return { para: EQUIPE, chave: 'conselho' };
+    case 'ler_conversa':
+      return { para: EQUIPE, chave: 'temperatura' };
+    case 'sugerir_passo':
+      return { para: EQUIPE, chave: 'proximo_passo' };
+    case 'sugerir_etapa':
+      return { para: EQUIPE, chave: 'etapa' };
+    case 'avaliar_atendimento':
+      return { para: EQUIPE, chave: 'nota_do_atendimento' };
+    case 'aprender_acerto':
+      if (t.motivo === 'nao_ajudou' || t.motivo === 'sem_resposta_nossa') {
+        return { para: DIARIO, chave: `acerto:${t.motivo}` };
+      }
+      return { para: EQUIPE, chave: 'licao' };
+    case 'coletar':
+      return { para: AG('oportunidades'), chave: 'anuncios_novos' };
+    case 'estudar_imovel':
+      return { para: EQUIPE, chave: 'vantagens' };
+    case 'avaliar_oportunidade':
+      if (t.motivo === 'descartada_ia') return { para: DIARIO, chave: 'descartou' };
+      return { para: EQUIPE, chave: 'oportunidade' };
+    case 'montar_publico':
+      return { para: EQUIPE, chave: 'publico' };
+    case 'carregar_empresas':
+      return { para: EQUIPE, chave: 'construtoras' };
+    case 'montar_roteiro':
+      return { para: EQUIPE, chave: 'roteiro' };
+    default:
+      return { para: EQUIPE, chave: 'entregou' };
+  }
+}
+
+const numero = (v: unknown): number => {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** Os dois passos de uma tarefa (o pedido e, se houve, a entrega). */
+export function passosDaTarefa(t: TarefaDoFluxo): Passo[] {
+  const p = pedido(t);
+  const nomes = [t.cliente, t.imovel, texto(t.numeros.fonte)].filter(
+    (n): n is string => n !== null,
+  );
+  const fazendo = t.situacao === 'fazendo';
+  const passos: Passo[] = [
+    {
+      chave: p.chave,
+      de: p.de,
+      para: AG(t.agente),
+      em: t.comecou,
+      ate: t.comecou,
+      situacao: fazendo ? 'fazendo' : 'feito',
+      vezes: 1,
+      soma: 0,
+      nomes,
+      resultados: [],
+    },
+  ];
+  const e = entrega(t);
+  if (e) {
+    passos.push({
+      chave: e.chave,
+      de: AG(t.agente),
+      para: e.para,
+      em: t.terminou ?? t.comecou,
+      ate: t.terminou ?? t.comecou,
+      situacao: e.chave === 'erro' ? 'erro' : 'feito',
+      vezes: 1,
+      soma:
+        t.tarefa === 'coletar'
+          ? numero(t.numeros.novos)
+          : t.tarefa === 'estudar_imovel'
+            ? numero(t.numeros.vantagens)
+            : 0,
+      nomes,
+      resultados: t.resultados,
+    });
+  }
+  return passos;
+}
+
+// ---------------------------------------------------------------------------
+// Os fluxos
+// ---------------------------------------------------------------------------
+
+const DO_MERCADO = new Set([
+  'coletar',
+  'avaliar_oportunidade',
+  'montar_publico',
+  'carregar_empresas',
+  'montar_roteiro',
+]);
+const DOS_IMOVEIS = new Set(['estudar_imovel', 'aconselhar_imovel']);
+/** Uma conversa parada por mais que isto começa um fluxo novo. */
+const PAUSA_DA_CONVERSA_MS = 3 * 3_600_000;
+
+/** O dia em Natal (UTC-3, sem horário de verão), para juntar o mercado de um dia. */
+const diaEmNatal = (t: number) => new Date(t - 3 * 3_600_000).toISOString().slice(0, 10);
+
+const mesmaPonta = (a: Ponta, b: Ponta): boolean =>
+  a.tipo === b.tipo &&
+  (a.tipo !== 'agente' || (b.tipo === 'agente' && a.agente === b.agente)) &&
+  (a.tipo !== 'cliente' || (b.tipo === 'cliente' && a.nome === b.nome));
+
+/** Passos iguais em sequência viram um só, com "vezes" (o mercado tem dezenas de tarefas iguais). */
+function juntarIguais(passos: readonly Passo[], tudo: boolean): Passo[] {
+  const saida: Passo[] = [];
+  for (const p of passos) {
+    const alvo = tudo
+      ? saida.find(
+          (q) =>
+            q.chave === p.chave &&
+            q.situacao === p.situacao &&
+            mesmaPonta(q.de, p.de) &&
+            mesmaPonta(q.para, p.para),
+        )
+      : saida.at(-1);
+    if (
+      alvo &&
+      alvo.chave === p.chave &&
+      alvo.situacao === p.situacao &&
+      mesmaPonta(alvo.de, p.de) &&
+      mesmaPonta(alvo.para, p.para)
+    ) {
+      const i = saida.indexOf(alvo);
+      saida[i] = {
+        ...alvo,
+        em: Math.min(alvo.em, p.em),
+        ate: Math.max(alvo.ate, p.ate),
+        vezes: alvo.vezes + p.vezes,
+        soma: alvo.soma + p.soma,
+        nomes: [...new Set([...alvo.nomes, ...p.nomes])],
+        resultados: [...new Set([...alvo.resultados, ...p.resultados])],
+      };
+    } else saida.push(p);
+  }
+  return saida;
+}
+
+export function montarFluxos(tarefas: readonly TarefaDoFluxo[]): Fluxo[] {
+  const ordenadas = [...tarefas].sort((a, b) => a.comecou - b.comecou);
+  const grupos = new Map<string, TarefaDoFluxo[]>();
+  const ultimaDaConversa = new Map<string, { chave: string; fim: number }>();
+
+  for (const t of ordenadas) {
+    let chave: string;
+    if (t.conversa) {
+      const antes = ultimaDaConversa.get(t.conversa);
+      chave =
+        antes && t.comecou - antes.fim < PAUSA_DA_CONVERSA_MS
+          ? antes.chave
+          : `conversa:${t.conversa}:${t.comecou}`;
+      ultimaDaConversa.set(t.conversa, {
+        chave,
+        fim: Math.max(antes?.chave === chave ? antes.fim : 0, t.terminou ?? t.comecou),
+      });
+    } else if (DO_MERCADO.has(t.tarefa)) chave = `mercado:${diaEmNatal(t.comecou)}`;
+    else if (DOS_IMOVEIS.has(t.tarefa)) chave = `imoveis:${diaEmNatal(t.comecou)}`;
+    else chave = `outro:${t.agente}:${diaEmNatal(t.comecou)}`;
+    grupos.set(chave, [...(grupos.get(chave) ?? []), t]);
+  }
+
+  const fluxos: Fluxo[] = [];
+  for (const [chave, lista] of grupos) {
+    const tipo: Fluxo['tipo'] = chave.startsWith('conversa:')
+      ? 'conversa'
+      : chave.startsWith('mercado:')
+        ? 'mercado'
+        : chave.startsWith('imoveis:')
+          ? 'imoveis'
+          : 'outro';
+    const passos = lista.flatMap(passosDaTarefa).sort((a, b) => a.em - b.em);
+    const primeira = lista[0]!;
+    const nome = lista.map((t) => t.cliente).find((n) => n !== null) ?? null;
+    const daEquipe = lista.some((t) => t.comQuem === 'colaborador');
+    const titulo =
+      tipo === 'conversa'
+        ? daEquipe
+          ? `${nome ?? 'Alguém da equipe'} (equipe)`
+          : (nome ?? 'Um cliente')
+        : tipo === 'mercado'
+          ? 'O mercado'
+          : tipo === 'imoveis'
+            ? 'Os imóveis da Imova'
+            : QUEM[primeira.agente].nome;
+    const agentes: Agente[] = [];
+    for (const t of lista) if (!agentes.includes(t.agente)) agentes.push(t.agente);
+    fluxos.push({
+      chave,
+      tipo,
+      titulo,
+      teste: lista.some((t) => t.comQuem === 'teste'),
+      link: primeira.conversa ? `/conversas?cliente=${primeira.conversa}` : null,
+      passos: juntarIguais(passos, tipo !== 'conversa'),
+      comeco: primeira.comecou,
+      fim: Math.max(...lista.map((t) => t.terminou ?? t.comecou)),
+      aoVivo: lista.some((t) => t.situacao === 'fazendo'),
+      agentes,
+    });
+  }
+  // O que está acontecendo primeiro; depois, o mais recente.
+  return fluxos.sort((a, b) => Number(b.aoVivo) - Number(a.aoVivo) || b.fim - a.fim);
+}
+
+// ---------------------------------------------------------------------------
+// As frases
+// ---------------------------------------------------------------------------
+
+export function nomeDaPonta(p: Ponta): string {
+  switch (p.tipo) {
+    case 'agente':
+      return QUEM[p.agente].nome;
+    case 'diretor':
+      return 'Diretor';
+    case 'cliente':
+      return p.nome ?? 'Cliente';
+    case 'equipe':
+      return 'Equipe';
+    case 'admins':
+      return 'Admins';
+    case 'mercado':
+      return 'Sites do mercado';
+    case 'receita':
+      return 'Receita';
+    case 'diario':
+      return 'Diário';
+  }
+}
+
+const plural = (n: number, um: string, varios: string) =>
+  `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
+const vezes = (p: Passo, um: string, varios: string) =>
+  p.vezes === 1 ? um : `${plural(p.vezes, '', '').trim()} ${varios}`;
+const lista = (nomes: readonly string[], max = 3) =>
+  nomes.length <= max
+    ? nomes.join(', ')
+    : `${nomes.slice(0, max).join(', ')} e mais ${nomes.length - max}`;
+
+/** O que foi passado, em português: "terreno abaixo do preço do mercado para analisar". */
+export function fraseDoPasso(p: Passo): string {
+  const quem = p.nomes[0] ?? 'o cliente';
+  const andando = p.situacao === 'fazendo';
+  switch (p.chave) {
+    // ---- pedidos
+    case 'pedir:responder':
+      return andando ? `Responder ${quem}: mensagem nova` : `Responder ${quem}`;
+    case 'pedir:retomar':
+      return `Retomar a conversa com ${quem}, que parou de responder`;
+    case 'decisao_dos_admins':
+      return `A decisão sobre ${quem}, para responder`;
+    case 'pedir:resumir_passagem':
+      return `Resumir a conversa com ${quem} para a equipe`;
+    case 'pedir:descobrir_chegada':
+      return `Descobrir de onde ${quem} veio`;
+    case 'pedir:sugerir_nota':
+      return 'Transformar a resposta dos admins numa nota para o caderno';
+    case 'pedir:aconselhar_imovel':
+      return `Escrever o conselho de venda de ${vezes(p, 'um imóvel', 'imóveis')}${p.nomes.length ? ` (${lista(p.nomes)})` : ''}`;
+    case 'pedir:ler_conversa':
+      return `Ler a conversa com ${quem}`;
+    case 'pedir:sugerir_passo':
+      return `Pensar no próximo passo com ${quem}`;
+    case 'pedir:sugerir_etapa':
+      return `Ver se a etapa de ${quem} muda`;
+    case 'atendimento_para_avaliar':
+      return `O atendimento de ${quem}, para avaliar`;
+    case 'cliente_esquentou':
+      return `${p.vezes === 1 ? `${quem} esquentou` : `${p.vezes} clientes esquentaram`}: o que deu certo?`;
+    case 'pedir:coletar':
+      return `Coletar o mercado${p.nomes.length ? ` (${lista(p.nomes)})` : ''}`;
+    case 'pedir:estudar_imovel':
+      return `Estudar ${vezes(p, 'um imóvel nosso', 'imóveis nossos')} contra o mercado`;
+    case 'terreno_abaixo':
+      return `${vezes(p, 'Um terreno', 'terrenos')} pedindo bem menos que os parecidos, para analisar`;
+    case 'pedir:montar_publico':
+      return `Escrever o público de ${vezes(p, 'um anúncio', 'anúncios')}`;
+    case 'pedir:carregar_empresas':
+      return 'Atualizar a lista de construtoras (Receita)';
+    case 'pedir:montar_roteiro':
+      return `Escrever o roteiro de ligação de ${vezes(p, 'um terreno', 'terrenos')}`;
+    // ---- entregas
+    case 'respondeu':
+      return p.vezes === 1 ? 'Respondeu' : `Respondeu ${p.vezes} vezes`;
+    case 'retomou':
+      return 'Retomou a conversa';
+    case 'mandou_link':
+      return 'Mandou o link da agenda';
+    case 'mandou_foto':
+      return 'Respondeu com foto do imóvel';
+    case 'passou_ao_corretor':
+      return `Passou ${quem} para um corretor de vocês`;
+    case 'pediu_decisao':
+      return `Pediu uma decisão sobre ${quem}`;
+    case 'resumo':
+      return `Resumo da conversa com ${quem}`;
+    case 'chegada':
+      return `De onde ${quem} veio`;
+    case 'nota_sugerida':
+      return 'Uma nota sugerida para o caderno';
+    case 'conselho':
+      return `Conselho de venda de ${vezes(p, 'um imóvel', 'imóveis')}`;
+    case 'temperatura':
+      return `Temperatura e perfil de ${quem} atualizados`;
+    case 'proximo_passo':
+      return `O próximo passo com ${quem}`;
+    case 'etapa':
+      return `Sugestão de mudar a etapa de ${quem}`;
+    case 'nota_do_atendimento':
+      return `A nota do atendimento de ${quem}`;
+    case 'acerto:nao_ajudou':
+      return `${vezes(p, 'Não foi a nossa mensagem', 'casos em que não foi a nossa mensagem')}: nada para aprender`;
+    case 'acerto:sem_resposta_nossa':
+      return `${vezes(p, 'Esquentou sozinho', 'esquentaram sozinhos')}: nada para aprender`;
+    case 'licao':
+      return `${vezes(p, 'Uma lição', 'lições')} para o caderno do Corretor`;
+    case 'anuncios_novos':
+      return `${plural(p.soma, 'anúncio novo', 'anúncios novos')} do mercado${p.nomes.length ? ` (${lista(p.nomes)})` : ''}`;
+    case 'vantagens':
+      return `${plural(p.soma, 'vantagem', 'vantagens')} de ${vezes(p, 'um imóvel nosso', 'imóveis nossos')}, para aprovar`;
+    case 'oportunidade':
+      return `${vezes(p, 'Uma oportunidade', 'oportunidades')} boa${p.vezes === 1 ? '' : 's'} para captar`;
+    case 'descartou':
+      return `${vezes(p, 'Um terreno descartado', 'terrenos descartados')} (parecia erro do anúncio)`;
+    case 'publico':
+      return `O público de ${vezes(p, 'um anúncio', 'anúncios')}`;
+    case 'construtoras':
+      return 'A lista de construtoras atualizada';
+    case 'roteiro':
+      return `${vezes(p, 'Um roteiro', 'roteiros')} de ligação`;
+    case 'erro':
+      return p.vezes === 1 ? 'Deu erro' : `${p.vezes} deram erro`;
+    default:
+      return p.chave.startsWith('pedir:') ? 'Uma tarefa' : 'Entregou';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// A comunicação de cada agente (a ficha)
+// ---------------------------------------------------------------------------
+
+export interface Conversa {
+  /** Com quem: "Diretor", "Cientista", "Clientes", "Equipe"... */
+  readonly com: string;
+  readonly n: number;
+}
+
+const nomeNaFicha = (p: Ponta): string => (p.tipo === 'cliente' ? 'Clientes' : nomeDaPonta(p));
+
+/**
+ * O que o agente recebeu (e de quem) e o que enviou (e para quem), contando as tarefas do
+ * diário. Teste e treino ficam de fora, como nos números do cartão.
+ */
+export function comunicacaoDoAgente(
+  agente: Agente,
+  tarefas: readonly TarefaDoFluxo[],
+): { recebeu: Conversa[]; enviou: Conversa[] } {
+  const recebeu = new Map<string, number>();
+  const enviou = new Map<string, number>();
+  for (const t of tarefas) {
+    if (t.comQuem === 'teste' || t.situacao === 'fazendo') continue;
+    for (const p of passosDaTarefa(t)) {
+      if (p.chave === 'erro') continue;
+      if (p.para.tipo === 'agente' && p.para.agente === agente && t.agente === agente) {
+        const k = nomeNaFicha(p.de);
+        recebeu.set(k, (recebeu.get(k) ?? 0) + 1);
+      }
+      if (p.de.tipo === 'agente' && p.de.agente === agente) {
+        const k = nomeNaFicha(p.para);
+        enviou.set(k, (enviou.get(k) ?? 0) + 1);
+      }
+    }
+  }
+  const lista = (m: Map<string, number>) =>
+    [...m].map(([com, n]) => ({ com, n })).sort((a, b) => b.n - a.n);
+  return { recebeu: lista(recebeu), enviou: lista(enviou) };
+}
+
+/** O que o Diretor passou a cada agente (as tarefas que ele mesmo pediu). */
+export function passadasPeloDiretor(tarefas: readonly TarefaDoFluxo[]): Conversa[] {
+  const m = new Map<string, number>();
+  for (const t of tarefas) {
+    if (t.comQuem === 'teste') continue;
+    if (pedido(t).de.tipo !== 'diretor') continue;
+    const k = QUEM[t.agente].nome;
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return [...m].map(([com, n]) => ({ com, n })).sort((a, b) => b.n - a.n);
+}
+
+/**
+ * Como o Diretor passa o trabalho hoje: o que dispara cada agente e em quanto tempo.
+ * São as regras e os horários que já estão no banco (`cron.job`, conferidos em 03/12/2026).
+ */
+export const COMO_O_DIRETOR_PASSA: readonly {
+  readonly agente: Agente;
+  readonly quando: string;
+  readonly naHora: boolean;
+}[] = [
+  { agente: 'corretor', quando: 'Mensagem nova de cliente: em até 10 segundos', naHora: true },
+  { agente: 'funil', quando: 'Conversa com mensagem nova: em até 1 minuto', naHora: true },
+  { agente: 'cientista', quando: 'Coleta do mercado: segunda e quinta às 6h', naHora: false },
+  {
+    agente: 'oportunidades',
+    quando: 'Terrenos da coleta: segunda e quinta às 10h',
+    naHora: false,
+  },
+  {
+    agente: 'prospeccao',
+    quando: 'Anúncios que mudaram: segunda e quinta às 10h30',
+    naHora: false,
+  },
+  {
+    agente: 'avaliadora',
+    quando: 'Atendimentos e clientes que esquentaram: todo dia às 6h15 e 6h30',
+    naHora: false,
+  },
+];

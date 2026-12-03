@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+
+import { lerAviso } from './ao-vivo';
+import {
+  type TarefaDoFluxo,
+  comunicacaoDoAgente,
+  fraseDoPasso,
+  juntarComAoVivo,
+  lerTarefasDoFluxo,
+  montarFluxos,
+  nomeDaPonta,
+  passadasPeloDiretor,
+  passosDaTarefa,
+} from './fluxo';
+
+/**
+ * O fluxo dos agentes (Imova, 03/12/2026). O que estes casos protegem: cada tarefa do diário
+ * vira "quem passou → agente" e "agente → para quem entregou", o trabalho que nasce do resultado
+ * de outro agente mostra esse agente (Cientista → Oportunidades), as conversas e o mercado viram
+ * fluxos, e o que chega ao vivo aparece antes de o diário ser relido.
+ */
+
+const t = (o: Partial<TarefaDoFluxo>): TarefaDoFluxo => ({
+  id: 'tarefa:1',
+  agente: 'corretor',
+  tarefa: 'responder',
+  situacao: 'feito',
+  comecou: Date.parse('2026-12-03T13:32:49-03:00'),
+  terminou: Date.parse('2026-12-03T13:32:53-03:00'),
+  conversa: 'c1',
+  cliente: 'Mariana',
+  comQuem: 'cliente',
+  imovel: null,
+  motivo: 'respondeu',
+  numeros: {},
+  resultados: [],
+  ...o,
+});
+
+const seta = (x: TarefaDoFluxo) =>
+  passosDaTarefa(x).map((p) => `${nomeDaPonta(p.de)} → ${nomeDaPonta(p.para)}: ${fraseDoPasso(p)}`);
+
+describe('cada tarefa: o pedido e a entrega', () => {
+  it('mensagem de cliente: o Diretor passa ao Corretor, que responde ao cliente', () => {
+    expect(seta(t({}))).toEqual([
+      'Diretor → Corretor: Responder Mariana',
+      'Corretor → Mariana: Respondeu',
+    ]);
+  });
+
+  it('o terreno da coleta: Cientista → Oportunidades → Equipe', () => {
+    const x = t({
+      agente: 'oportunidades',
+      tarefa: 'avaliar_oportunidade',
+      conversa: null,
+      cliente: null,
+      comQuem: null,
+      motivo: 'aberta',
+    });
+    expect(seta(x)).toEqual([
+      'Cientista → Oportunidades: Um terreno pedindo bem menos que os parecidos, para analisar',
+      'Oportunidades → Equipe: Uma oportunidade boa para captar',
+    ]);
+    expect(seta({ ...x, motivo: 'descartada_ia' })[1]).toBe(
+      'Oportunidades → Diário: Um terreno descartado (parecia erro do anúncio)',
+    );
+  });
+
+  it('o cliente que esquentou: Funil → Avaliadora', () => {
+    const x = t({ agente: 'avaliadora', tarefa: 'aprender_acerto', motivo: 'nao_ajudou' });
+    expect(seta(x)).toEqual([
+      'Funil → Avaliadora: Mariana esquentou: o que deu certo?',
+      'Avaliadora → Diário: Não foi a nossa mensagem: nada para aprender',
+    ]);
+  });
+
+  it('pedido de decisão vai aos admins; erro aparece como erro', () => {
+    expect(seta(t({ motivo: 'pediu_decisao' }))[1]).toBe(
+      'Corretor → Admins: Pediu uma decisão sobre Mariana',
+    );
+    expect(seta(t({ situacao: 'erro', motivo: null }))[1]).toBe('Corretor → Equipe: Deu erro');
+  });
+
+  it('tarefa em andamento: só o pedido, marcado como "fazendo"', () => {
+    const p = passosDaTarefa(t({ situacao: 'fazendo', terminou: null }));
+    expect(p).toHaveLength(1);
+    expect(p[0]!.situacao).toBe('fazendo');
+  });
+});
+
+describe('os fluxos', () => {
+  it('a conversa junta Corretor e Funil; o mercado do dia junta coleta e oportunidades', () => {
+    const base = Date.parse('2026-12-03T06:00:00-03:00');
+    const tarefas = [
+      t({ id: 'tarefa:1' }),
+      t({
+        id: 'tarefa:2',
+        agente: 'funil',
+        tarefa: 'ler_conversa',
+        motivo: null,
+        comecou: Date.parse('2026-12-03T13:33:30-03:00'),
+        terminou: Date.parse('2026-12-03T13:33:35-03:00'),
+      }),
+      t({
+        id: 'coleta:1',
+        agente: 'cientista',
+        tarefa: 'coletar',
+        conversa: null,
+        cliente: null,
+        comQuem: null,
+        motivo: null,
+        numeros: { fonte: 'olx', novos: 7 },
+        comecou: base,
+        terminou: base + 60_000,
+      }),
+      ...[1, 2, 3].map((i) =>
+        t({
+          id: `tarefa:o${i}`,
+          agente: 'oportunidades',
+          tarefa: 'avaliar_oportunidade',
+          conversa: null,
+          cliente: null,
+          comQuem: null,
+          motivo: 'aberta',
+          comecou: base + 4 * 3_600_000 + i * 5_000,
+          terminou: base + 4 * 3_600_000 + i * 5_000 + 3_000,
+        }),
+      ),
+    ];
+    const f = montarFluxos(tarefas);
+    const conversa = f.find((x) => x.tipo === 'conversa')!;
+    expect(conversa.titulo).toBe('Mariana');
+    expect(conversa.agentes).toEqual(['corretor', 'funil']);
+    expect(conversa.link).toBe('/conversas?cliente=c1');
+
+    const mercado = f.find((x) => x.tipo === 'mercado')!;
+    expect(
+      mercado.passos.map(
+        (p) => `${nomeDaPonta(p.de)} → ${nomeDaPonta(p.para)}: ${fraseDoPasso(p)}`,
+      ),
+    ).toEqual([
+      'Diretor → Cientista: Coletar o mercado (olx)',
+      'Cientista → Oportunidades: 7 anúncios novos do mercado (olx)',
+      'Cientista → Oportunidades: 3 terrenos pedindo bem menos que os parecidos, para analisar',
+      'Oportunidades → Equipe: 3 oportunidades boas para captar',
+    ]);
+  });
+
+  it('o que está acontecendo fica no topo', () => {
+    const f = montarFluxos([
+      t({ id: 'tarefa:1', conversa: 'c1', comecou: 1_000, terminou: 2_000 }),
+      t({
+        id: 'tarefa:2',
+        conversa: 'c2',
+        cliente: 'Rafael',
+        comecou: 500,
+        situacao: 'fazendo',
+        terminou: null,
+      }),
+    ]);
+    expect(f[0]!.titulo).toBe('Rafael');
+    expect(f[0]!.aoVivo).toBe(true);
+  });
+
+  it('a conversa parada por mais de 3 horas vira outro fluxo', () => {
+    const f = montarFluxos([
+      t({ id: 'tarefa:1', comecou: 0, terminou: 1_000 }),
+      t({ id: 'tarefa:2', comecou: 4 * 3_600_000, terminou: 4 * 3_600_000 + 1_000 }),
+    ]);
+    expect(f.filter((x) => x.tipo === 'conversa')).toHaveLength(2);
+  });
+});
+
+describe('o que chega ao vivo', () => {
+  it('a tarefa nova aparece antes de o diário ser relido, e o fim vale sobre o "fazendo"', () => {
+    const aviso = lerAviso({
+      id: 77,
+      agente: 'corretor',
+      tarefa: 'responder',
+      situacao: 'fazendo',
+      comecou_em: '2026-12-03T16:40:00Z',
+      conversation_id: 'c9',
+    })!;
+    const juntas = juntarComAoVivo([], [{ ...aviso, quem: 'Mariana' }]);
+    expect(juntas).toHaveLength(1);
+    expect(juntas[0]).toMatchObject({ id: 'tarefa:77', cliente: 'Mariana', situacao: 'fazendo' });
+
+    const doDiario = [t({ id: 'tarefa:77', situacao: 'fazendo', terminou: null })];
+    const fechado = { ...aviso, situacao: 'feito', terminou: Date.parse('2026-12-03T16:40:04Z') };
+    expect(juntarComAoVivo(doDiario, [fechado])[0]).toMatchObject({ situacao: 'feito' });
+  });
+});
+
+describe('a ficha', () => {
+  it('a comunicação do agente: de quem recebeu e para quem enviou, sem teste', () => {
+    const tarefas = [
+      t({ id: 'tarefa:1' }),
+      t({ id: 'tarefa:2', motivo: 'pediu_decisao' }),
+      t({ id: 'tarefa:3', comQuem: 'teste' }),
+      t({ id: 'tarefa:4', agente: 'avaliadora', tarefa: 'avaliar_atendimento', motivo: null }),
+    ];
+    expect(comunicacaoDoAgente('corretor', tarefas)).toEqual({
+      recebeu: [{ com: 'Diretor', n: 2 }],
+      // O atendimento que a Avaliadora avaliou conta como enviado pelo Corretor a ela.
+      enviou: [
+        { com: 'Clientes', n: 1 },
+        { com: 'Admins', n: 1 },
+        { com: 'Avaliadora', n: 1 },
+      ],
+    });
+    expect(comunicacaoDoAgente('avaliadora', tarefas).recebeu).toEqual([{ com: 'Corretor', n: 1 }]);
+    expect(passadasPeloDiretor(tarefas)).toEqual([{ com: 'Corretor', n: 2 }]);
+  });
+
+  it('lê o que o banco devolve e recusa linha sem agente conhecido', () => {
+    const l = lerTarefasDoFluxo([
+      {
+        id: 'tarefa:5',
+        agente: 'funil',
+        tarefa: 'ler_conversa',
+        situacao: 'feito',
+        comecou_em: '2026-12-03T10:00:00-03:00',
+        terminou_em: '2026-12-03T10:00:04-03:00',
+        conversation_id: 'c1',
+        cliente: 'Ana',
+        com_quem: 'cliente',
+        resultados: [{ tipo: 'cliente_respondeu' }],
+      },
+      { id: 'x', agente: 'robo', tarefa: 'a', comecou_em: '2026-12-03T10:00:00Z' },
+    ]);
+    expect(l).toHaveLength(1);
+    expect(l[0]).toMatchObject({
+      agente: 'funil',
+      cliente: 'Ana',
+      resultados: ['o cliente respondeu'],
+    });
+  });
+});

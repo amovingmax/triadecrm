@@ -337,7 +337,7 @@ export interface TarefaFeita {
   readonly resultados: readonly string[];
 }
 
-const TAREFAS: Readonly<Record<string, string>> = {
+export const TAREFAS: Readonly<Record<string, string>> = {
   responder: 'Respondeu',
   retomar: 'Retomou a conversa',
   responder_decisao: 'Respondeu com a decisão dos admins',
@@ -350,7 +350,7 @@ const TAREFAS: Readonly<Record<string, string>> = {
   sugerir_etapa: 'Sugeriu mudar a etapa',
   avaliar_atendimento: 'Avaliou o atendimento',
   aprender_acerto: 'Estudou o que fez o cliente esquentar',
-  avaliar_oportunidade: 'Olhou uma oportunidade',
+  avaliar_oportunidade: 'Analisou uma oportunidade',
   montar_publico: 'Escreveu o público de um anúncio',
   carregar_empresas: 'Atualizou a lista de construtoras',
   montar_roteiro: 'Escreveu o roteiro de ligação de um terreno',
@@ -391,6 +391,28 @@ export function lerDiario(bruto: unknown): TarefaFeita[] {
     .filter((x): x is TarefaFeita => x !== null);
 }
 
+/** Com quem foi a tarefa, para a frase ao vivo: o primeiro nome do cliente ou "a equipe". */
+export function quemDaTarefa(t: TarefaFeita | undefined): string | null {
+  if (!t) return null;
+  if (t.comQuem === 'colaborador') return 'a equipe';
+  return t.cliente;
+}
+
+/** O nome de quem está na tarefa que acabou de começar (o aviso do diário só traz ids). */
+export async function lerQuemNaTarefa(
+  agente: Agente,
+  id: number,
+  comecou: number,
+): Promise<string | null> {
+  const { data, error } = await createClient().rpc('agentes_diario_ver', {
+    p_desde: new Date(comecou - 1_000).toISOString(),
+    p_agente: agente,
+    p_limite: 20,
+  });
+  if (error) return null;
+  return quemDaTarefa(lerDiario(data).find((t) => t.id === `tarefa:${id}`));
+}
+
 export async function carregarDiario(agente: Agente): Promise<TarefaFeita[]> {
   const { data, error } = await createClient().rpc('agentes_diario_ver', {
     p_agente: agente,
@@ -404,8 +426,7 @@ export async function carregarDiario(agente: Agente): Promise<TarefaFeita[]> {
 /** "Respondeu Maria", "Coletou anúncios do mercado (olx: 7 novos)", "Estudou um imóvel nosso (TE0001)". */
 export function fraseDaTarefa(t: TarefaFeita): string {
   const base = TAREFAS[t.tarefa] ?? 'Fez uma tarefa';
-  const quem =
-    t.comQuem === 'colaborador' ? ' (com a equipe)' : t.cliente ? ` · ${t.cliente}` : '';
+  const quem = t.comQuem === 'colaborador' ? ' (com a equipe)' : t.cliente ? ` · ${t.cliente}` : '';
   const fonte = texto(t.numeros.fonte);
   const novos = Math.round(numero(t.numeros.novos));
   const vantagens = Math.round(numero(t.numeros.vantagens));
