@@ -12107,4 +12107,4 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 
 **Ensaio em produção, desfeito (03/12):** a função levou 1,3 s. Corretor 70 tarefas na semana (36 respostas a clientes, 9 clientes responderam), Funil 66 (3 com erro: a trava de segurança barrou duas leituras de conversa, a última hoje 12h38), Oportunidades 103 (17 entre as melhores e 77 outras abertas esperando decisão), Prospecção 35, Avaliadora 20, Cientista 99 (2 coletas com erro); 20 itens esperando a equipe.
 
-**Ainda não publicado:** esperando o "pode subir". Ordem: main, banco, site (o worker não muda).
+**NO AR em 03/12/2026 ~13h10:** main e028e25; migração 20261203100000 aplicada no banco da Imova (funções conferidas: anon sem acesso); site imova-lwo0wr0l8 (dpl_6nVYvPbDgyyx3R5WEsRu59jHb5V8, arquivos conferidos por SHA-1; para voltar: imova-axpvcbckr). O worker não mudou.
