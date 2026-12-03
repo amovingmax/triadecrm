@@ -12225,3 +12225,18 @@ Pedido do dono ("Pode começar a Etapa 2"), dentro da proposta aprovada em 03/12
 **NO AR na Imova em 03/12/2026 ~17h15 (as três partes; o dono respondeu "pode subir as três para a Imova"):** main `896d238`; banco `20261203160000` e `20261203170000`, ~17h12 (278 migrações, 0 pendentes), depois do ensaio desfeito em produção (35 clientes lidos, lote salvo, texto com o nome, relógio sem erro; nada ficou); 1ª volta do cron `lotes_de_clientes_envios` às 17h13 sem erro; os três cumprimentos GEN-ABR-OLA-* já estavam aprovados e ativos. Site `imova-bgqnjqrig` (dpl_67eKkysMYpVeeMQYMnNey8bPzUnC; volta: `imova-6hw7dsbe7`), pela cópia limpa `~/triadecrm-publicar-imova`. Worker e IA que atende não mudaram. Nada na KOMUNE (banco e site sem mudança). Os testes de banco foram renumerados para 231 e 232 (o 230 é do Diretor).
 
 **Como voltar:** o site, promovendo `imova-6hw7dsbe7`; o banco, pelo "COMO DESFAZER" no cabeçalho das duas migrações (a da mensagem primeiro). **Falta ver:** a 1ª mensagem ao lote de verdade.
+
+## 03/12/2026 · A IA espera o cliente terminar de escrever (Imova, sem publicar)
+
+Pedido do dono ("Identifique os maiores gargalos dela" → "pode", para o gargalo 2). Em 4 das 15 conversas reais desde 17/11 (Danica, Mauri, Diogo, Alinne) a IA respondeu "Como posso te ajudar?" por cima do cliente, e a mensagem que chegou enquanto ela escrevia nunca foi respondida (a Danica e o Mauri repetiram).
+
+**Por quê:** a hora da mensagem do cliente (`messages.created_at`) é a do celular, e a Meta a entrega ao banco 2 a 8 s depois (às vezes 17; medido pelo `audit_log`). A conferência de `app.ia_atendente_dizer` ("chegou mensagem nova?") não vê o que ainda não chegou; e, como a hora do celular fica ANTES da resposta da IA, a fila (`app.ia_atendente_enfileirar`, que olhava a última mensagem da conversa) nunca mais pegava a do cliente. Mauri: hora 10:11:39, chegou 10:11:42.84; resposta da IA gravada 10:11:42.14.
+
+**O que muda (migração `20261203190000_a_ia_espera_o_cliente_terminar.sql`, só a fila):**
+- A fila olha a última mensagem DO CLIENTE. Se depois dela só há respostas da IA escritas para mensagens mais velhas (ela não a tinha lido), a mensagem entra na fila e a IA lê tudo de novo. Qualquer outra saída depois dela (gente do time, lembrete, aviso, retomada, modelo) segura a fila, como antes.
+- Só cumprimento (`app.ia_so_cumprimento`: "bom dia", "olá, tudo bem?") espera `espera_cumprimento_seg` (35 s, gravado em `ia.atendente` pela migração; sem a chave vale 35); o resto continua em `espera_seg` (15 s).
+- Não muda: quem a IA atende, o pedido de corretor (continua por regra, também por baixo), o freio do orçamento, a conferência na hora de gravar, o prompt.
+
+**Conferido:** pgTAP novo 233 (20) e 133, 143, 146, 183 (222 no total) no banco local da Imova; repetição da regra nas mensagens reais desde 17/11 (só leitura): pega exatamente as 4 atropeladas (Alinne, Diogo, Mauri, Danica) e nenhuma outra. Ensaio com o modelo (v11, casos novos P01–P03 da bateria, só pelo id, 3 vezes cada, US$ 0,35, máquina temporária apagada; saída em `~/Documents/imova-bateria-ia/espera-do-cliente-2026-12-03.out`): Mauri 3/3 falou da casa (2 com a foto; 1 repetiu "Bom dia!"), Danica 3/3 os terrenos da Gameleira, Diogo 3/3 esperou (ele só se apresentou e a IA já tinha perguntado como ajudar). Prompts 644 testes, tipos e lint limpos.
+
+**Para publicar:** só o banco (`publicar-banco imova migrar`); worker e site não mudam. **Como voltar:** recriar `app.ia_atendente_enfileirar` como em `20261106170000` (a última mensagem da conversa, `espera_seg`) e apagar `app.ia_so_cumprimento` e a chave `espera_cumprimento_seg`.
