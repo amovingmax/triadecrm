@@ -12128,4 +12128,4 @@ Pedido do dono ("Pode começar a Etapa 2"), dentro da proposta aprovada em 03/12
 
 **Testes:** `escritorio-dados.test.ts` (7 casos: a mesma regra do cartão, as paredes, o Cientista com problema, painel incompleto, o que volta do escritório, a altura entre 160 e 1.600 px, mensagens estranhas recusadas); web 2.587 + 1 pulado; lint e tipos limpos. Prévia local com os dados reais de 03/12 13h20 (todos parados, na copa) e com uma imitação (Corretor trabalhando com cliente na mesa, Funil com problema): o clique no boneco do Funil levou ao cartão dele; sem erro na página (só o tempo real, que a prévia não tem).
 
-**Ainda não publicado:** esperando o "pode subir". Só o site muda (main e site; o banco e o worker não mudam).
+**NO AR em 03/12/2026 (~13h35):** main 79930e3; site imova-6fe8pii6m (dpl_5NXWi3D1CTf2qgcUWFkF8s2ZFwXc), 11 arquivos conferidos pelo SHA-1, sem a pasta da prévia; o escritório pede login (307 para /login). Para voltar: promover imova-lwo0wr0l8. O banco e o worker não mudaram.
