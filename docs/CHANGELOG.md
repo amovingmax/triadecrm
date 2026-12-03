@@ -12173,3 +12173,51 @@ Pedido do dono ("Pode começar a Etapa 2"), dentro da proposta aprovada em 03/12
 **Como voltar:** no cabeçalho da migração (tirar `diretor_rodar` e reagendar os seis relógios).
 
 **NO AR na Imova em 03/12/2026 ~14h50:** migração 20261203150000 aplicada (cron só com `diretor_rodar` a cada minuto; 1ª rodada 14h49 sem erro) e site imova-6hw7dsbe7 (main b03829b; volta: imova-f96w3q0ii). O worker e a IA que atende não mudaram.
+
+## 03/12/2026 · Lotes de clientes, parte 1: a aba Lotes (Imova, sem publicar)
+
+**Pedido do dono (01/12):** "Os lotes irão funcionar da seguinte forma: serão grupos de pessoas que terão uma característica ou mais de uma característica iguais… Assim que esse lote for montado, ele deve ter a opção de enviar mensagem para aqueles clientes… Esse campo de 'grupo' não deve mais existir no ambiente da Imova, somente no da KOMUNE." Três protótipos (https://claude.ai/artifact/1Cdx1iAr58oPuBu3LFyJ45); em 03/12 ele escolheu a **proposta C (Passo a passo)** e pediu "mandar mensagem para uma pessoa em específico dentro do lote".
+
+**Parte 1 (esta, só na branch `lotes-de-clientes`, sem commit):**
+- Módulo `lotesDeClientes` (Imova ligado, KOMUNE desligado). Na Imova, `/ligar` (item "Lotes") abre a tela nova; a fila de ligação continua igual na KOMUNE.
+- **A aba:** sugestões prontas no topo (quentes; a região com mais interessados; mornos que sumiram há 3 dias; visita marcada ou feita; só aparece a que pega alguém), os lotes da equipe em cartões (quantos clientes, as características, a barra de quentes, mornos e frios) e "Montar lote" em 3 passos: **Quem entra** (11 características: temperatura, imóvel, metragem a partir de/até/exatamente/entre, tipo, região, preço, etapa, de onde veio, última conversa, o que quer, quem atende; o número de quem entra muda enquanto se marca), **Confira** (separados por como recebem a mensagem; desmarcar tira à mão) e **Nome** (em branco, um nome tirado das características).
+- **Dentro do lote:** um cartão por cliente (temperatura, imóvel com a capa, metragem, há quanto tempo falou, quem atende, pediu para não receber, recebeu e não respondeu em 72 h), **Mensagem** e **Tirar do lote**; tirados à mão ficam embaixo com "Devolver"; editar características e excluir (sem DELETE).
+- **Mensagem para uma pessoa:** abre por cima do lote a MESMA conversa de Conversas (`components/conversas/conversa`), com a faixa "Só para Fulano. Os outros N clientes do lote não recebem." e "Abrir em Conversas". A janela de 24 h, o modelo aprovado e a IA que para continuam os de sempre: não há porta nova de envio.
+- **Banco** (`20261203160000_os_lotes_de_clientes.sql`): `public.lotes_de_clientes` (guarda as características e os tirados, não a lista), `lote_de_clientes_salvar`, `lote_de_clientes_excluir` e `clientes_para_lotes` (cliente = conversa com temperatura do Funil de clientes, fora "fora"; o imóvel é o de interesse mais forte; tipo, região, metragem e preço vêm do anúncio, senão do que a IA leu; o SDR recebe o telefone mascarado). Quem entra é calculado no site (`components/lotes-de-clientes/regras.ts`), a mesma conta da tela de montar.
+
+**Conferido:** pgTAP 231 (17/17; era 230, renumerado porque o Diretor ficou com o 230) no banco local da Imova (`resumo-teste`, em transação desfeita); a migração passa no banco local da KOMUNE (desfeita); Vitest `regras.test.ts` (14); tipos e lint limpos. Localhost http://localhost:3112 com o banco `resumo-teste` e 14 clientes de demonstração de nomes fictícios: sugestão → lote de 9, montar com "Quente ou Morno + a partir de 1.000 m²" (7, um desmarcado → 6), tirar e devolver, editar, conversa de uma pessoa aberta no computador e no celular; sem erro no console, sem rolagem para o lado em 390 px.
+
+**No banco local `resumo-teste`:** as 25 migrações de 25/11 a 03/12 aplicadas; o relógio `funil_rodar` foi **pausado** (`cron.alter_job(..., active := false)`, como `supabase_admin`) para as temperaturas de demonstração não serem recalculadas. Religar depois.
+
+**Falta:** a parte 3 (em Conversas, a pílula Lotes no lugar de Grupos na Imova). A parte 2 está na entrada abaixo.
+
+## 03/12/2026 · Lotes de clientes, parte 2: a mensagem ao lote todo (Imova, sem publicar)
+
+**Pedido do dono:** "pode seguir para a parte 2" (a mensagem ao lote, como no protótipo C).
+
+**O que entrou (branch `lotes-de-clientes`, sem commit):**
+- **"Mandar mensagem ao lote"** no topo do lote abre a mensagem: quem recebe em três linhas (falaram nas últimas 24 h: texto na hora, sem custo; fora das 24 h: o modelo aprovado pela Meta antes, R$ 0,32 cada, e o texto quando responderem; não recebem: quem pediu para não receber e quem recebeu mensagem nossa sem responder em 72 h), "Mandar para os N / Só os N de graça", o texto com **Nome** e **Imóvel** (cada um recebe o próprio nome e o imóvel de interesse; sem imóvel, "o imóvel"), o modelo (o cumprimento Bom dia/Boa tarde/Boa noite conforme a hora, ou outro aprovado que não peça campo de cada pessoa), **"Quando responderem: a IA continua / a equipe responde"** e "Como chega" com a conversa de um cliente à escolha. Embaixo, o custo estimado e quantas conversas novas sobram hoje.
+- **Andamento no lote:** a última mensagem com receberam o texto, esperam responder ao modelo, na fila, leram, responderam e não receberam (com o porquê), Pausar, Retomar e Cancelar. Cada cartão de cliente diz o que aconteceu com ele ("Recebeu o modelo; o texto sai quando responder", "Leu a mensagem do lote"...).
+- **Banco** (`20261203170000_a_mensagem_ao_lote.sql`): fila própria, `lotes_de_clientes_envios` e `_itens` (não `envios_em_massa`: o Disparo é por ficha e manda uma coisa só para todos; o lote é por conversa e manda texto ou modelo-e-depois-texto). `public.lote_de_clientes_mandar` confere cada conversa de novo (cliente, não tirado, sem supressão, sem a cortesia de 72 h) e separa texto e modelo; uma mensagem por lote de cada vez. O relógio `app.lotes_de_clientes_rodar` (cron `lotes_de_clientes_envios`, a cada minuto) manda uma a cada 45 s a 3 min; a porteira de sempre (`messages_guard` → `app.pode_enviar`) decide horário, teto do dia e supressão, e quando diz "agora não" o envio espera; 3 pedidos de saída acima de 2% param o envio. **Quando o cliente responde ao modelo**, o texto sai na mesma transação (`messages_lote_resposta`, como a resposta ao botão do Disparo): a última mensagem passa a ser a do lote e a IA não responde em cima. Resposta que parece pedido de saída não recebe o texto; se a conversa já seguiu (alguém ou a IA falou depois do modelo), também não; sem resposta em 7 dias, o texto não sai mais.
+- **A IA:** "a IA continua" devolve a conversa à IA depois do texto (`app.ia_atendente_mudar(..., 'atendendo')`) só onde ela já atendia; onde alguém da equipe atende, fica com a equipe. "A equipe responde" para a IA nessas conversas até alguém religar. Quem parou a IA à mão continua mandando.
+- O texto sai como mensagem de quem montou, com a assinatura automática ("*Rafael:*"), e a conversa passa a ser dessa pessoa (`messages_quem_responde_atende`), como qualquer mensagem da equipe.
+
+**Conferido:** pgTAP 232 (20/20) e 231 (17/17) no banco local da Imova; as duas migrações passam no banco local da KOMUNE (desfeitas); Vitest (17); tipos e lint limpos. No localhost 3112, com o cron rodando de verdade e sem worker de WhatsApp (nada sai do computador): lote de 6 → 1 texto na hora, 4 modelos na fila, 1 de fora pela cortesia; a IA continuou na conversa do texto; tela no computador e no celular sem erro no console e sem rolagem para o lado.
+
+**No banco local `resumo-teste`:** os três cumprimentos (GEN-ABR-OLA-*) foram marcados como aprovados pela Meta, para a tela mostrar o fluxo inteiro.
+
+**Para decidir:** nada novo. **Falta:** a parte 3 (pílula Lotes em Conversas), feita logo abaixo.
+
+## 03/12/2026 · Lotes de clientes, parte 3: Lotes no lugar de Grupos em Conversas (Imova, sem publicar)
+
+**Pedido do dono:** "Bora prosseguir com o que falta" (a parte 3 da proposta C).
+
+**O que entrou (branch `lotes-de-clientes`, sem commit):**
+- **Em Conversas, a pílula "Grupos" sai e entra "Lotes"**, só onde o módulo `lotesDeClientes` está ligado (Imova). Na KOMUNE, Grupos continua igual. Um link antigo com `?aba=grupos` cai em Lotes na Imova; `?aba=lotes` cai em Conversas na KOMUNE.
+- **A lista:** os lotes montados na aba Lotes, cada um com quantos clientes tem e a última mensagem ("6 clientes · mensagem há 1 h · 1 respondeu"); o número laranja diz quantos clientes do lote esperam resposta da equipe (a mesma marca "Nova" da lista de Conversas). "Montar lote" leva à aba Lotes já com a montagem aberta (`/ligar?montar=1`).
+- **O lote aberto:** a última mensagem ao lote (texto, receberam, esperam responder ao modelo, leram, responderam), "Nova mensagem ao lote" (a mesma janela da aba Lotes) e as pílulas **Responderam · Sem resposta · Na fila (quando há) · Não receberam · Todos**. Abre em Responderam quando alguém respondeu. Cada cliente é a MESMA linha da lista de Conversas, e tocar nele abre a conversa ao lado, a mesma de sempre. "Ver em Lotes" abre o lote na aba Lotes (`/ligar?lote=<id>`). No celular, voltar da conversa cai no mesmo lote e na mesma pílula.
+- Código: `components/lotes-de-clientes/nas-conversas.tsx` e `separar.ts` (+ teste), `tela-conversas.tsx` (aba `lotes`, `abaQueExiste`), `tipos.ts`, `ligar/page.tsx` e `tela-lotes.tsx` (os dois atalhos). Sem mudança no banco.
+
+**Conferido:** Vitest de Conversas e Lotes (430), tipos e lint limpos; no localhost 3112, computador (1366) e celular (390) sem erro no console e sem rolagem para o lado; os atalhos "Montar lote", "Ver em Lotes" e `?aba=grupos` conferidos.
+
+**Para decidir:** nada novo. **Falta:** publicar as três partes, quando o dono pedir.
