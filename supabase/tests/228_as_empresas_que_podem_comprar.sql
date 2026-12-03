@@ -255,7 +255,9 @@ select ok(not has_function_privilege('authenticated', 'public.compradoras_gravar
           and not has_function_privilege('authenticated', 'public.roteiro_entrada(uuid)', 'execute')
           and not has_function_privilege('authenticated', 'app.compradoras_rodar(timestamptz)', 'execute'),
           'as portas do worker e o relógio não são da tela');
-select is((select schedule from cron.job where jobname = 'compradoras_rodar'), '45 13 * * 1,4', 'segunda e quinta, 10h45 em Natal');
+select ok(not exists (select 1 from cron.job where jobname = 'compradoras_rodar')
+          and (select schedule from cron.job where jobname = 'diretor_rodar') = '* * * * *',
+          'sem horário marcado: o Diretor passa quando o público fica pronto (20261203150000)');
 
 select * from finish();
 rollback;

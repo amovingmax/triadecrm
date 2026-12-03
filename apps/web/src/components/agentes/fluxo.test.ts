@@ -6,11 +6,13 @@ import {
   comunicacaoDoAgente,
   fraseDoPasso,
   juntarComAoVivo,
+  lerPassagemAoVivo,
   lerTarefasDoFluxo,
   montarFluxos,
   nomeDaPonta,
   passadasPeloDiretor,
   passosDaTarefa,
+  ultimasPassagens,
 } from './fluxo';
 
 /**
@@ -234,5 +236,109 @@ describe('a ficha', () => {
       cliente: 'Ana',
       resultados: ['o cliente respondeu'],
     });
+  });
+});
+
+describe('as passagens do Diretor (Etapa 2)', () => {
+  const linha = {
+    id: 'passagem:7',
+    agente: 'diretor',
+    tarefa: 'avaliar_oportunidade',
+    situacao: 'feito',
+    comecou_em: '2026-12-03T06:56:00-03:00',
+    terminou_em: '2026-12-03T06:56:00-03:00',
+    conversation_id: null,
+    motivo: 'coleta_acabou',
+    numeros: { para: 'oportunidades', quantos: 12 },
+  };
+
+  it('a linha do diário vira uma passagem para o agente, com o porquê e quantos', () => {
+    const [p] = lerTarefasDoFluxo([linha]);
+    expect(p).toMatchObject({
+      id: 'passagem:7',
+      agente: 'oportunidades',
+      passagem: { porque: 'coleta_acabou', quantos: 12 },
+    });
+    expect(seta(p!)).toEqual([
+      'Diretor → Oportunidades: A coleta acabou: analisar 12 terrenos novos',
+    ]);
+    expect(lerTarefasDoFluxo([{ ...linha, numeros: { para: 'robo' } }])).toEqual([]);
+  });
+
+  it('a passagem que chega ao vivo entra antes de o diário ser relido, e o diário manda depois', () => {
+    const vivo = lerPassagemAoVivo({
+      id: 9,
+      em: '2026-12-04T00:01:00-03:00',
+      para: 'avaliadora',
+      tarefa: 'avaliar_atendimento',
+      porque: 'conversa_esfriou',
+      quantos: 1,
+      conversation_id: 'c1',
+    })!;
+    expect(vivo).toMatchObject({ id: 'passagem:9', agente: 'avaliadora', conversa: 'c1' });
+    expect(lerPassagemAoVivo({ id: 1, agente: 'corretor', tarefa: 'responder' })).toBeNull();
+    expect(juntarComAoVivo([], [], [vivo])).toHaveLength(1);
+    const doDiario = [{ ...vivo, cliente: 'Mariana' }];
+    expect(juntarComAoVivo(doDiario, [], [vivo])).toEqual(doDiario);
+    expect(seta(doDiario[0]!)).toEqual([
+      'Diretor → Avaliadora: A conversa com Mariana esfriou: avaliar o atendimento',
+    ]);
+  });
+
+  it('no fluxo, a passagem anotada tira o pedido deduzido (não aparece duas vezes)', () => {
+    const base = Date.parse('2026-12-03T06:56:00-03:00');
+    const passagem = lerTarefasDoFluxo([
+      { ...linha, tarefa: 'montar_publico', numeros: { para: 'prospeccao', quantos: 2 } },
+    ])[0]!;
+    const publico = (i: number) =>
+      t({
+        id: `tarefa:p${i}`,
+        agente: 'prospeccao',
+        tarefa: 'montar_publico',
+        conversa: null,
+        cliente: null,
+        comQuem: null,
+        motivo: null,
+        comecou: base + i * 10_000,
+        terminou: base + i * 10_000 + 3_000,
+      });
+    const mercado = montarFluxos([passagem, publico(1), publico(2)]).find(
+      (f) => f.tipo === 'mercado',
+    )!;
+    expect(
+      mercado.passos.map(
+        (p) => `${nomeDaPonta(p.de)} → ${nomeDaPonta(p.para)}: ${fraseDoPasso(p)}`,
+      ),
+    ).toEqual([
+      'Diretor → Prospecção: A coleta acabou: refazer o público de 2 anúncios',
+      'Prospecção → Equipe: O público de 2 anúncios',
+    ]);
+  });
+
+  it('a ficha do Diretor conta as passagens e, antes delas, o que a regra pediu', () => {
+    const passagem = lerTarefasDoFluxo([linha])[0]!;
+    const antes = t({ id: 'tarefa:1', comecou: Date.parse('2026-12-03T05:00:00-03:00') });
+    const publicoAntigo = t({
+      id: 'tarefa:2',
+      agente: 'prospeccao',
+      tarefa: 'montar_publico',
+      conversa: null,
+      comQuem: null,
+    });
+    expect(passadasPeloDiretor([passagem, antes, publicoAntigo])).toEqual([
+      { com: 'Oportunidades', n: 12 },
+      { com: 'Corretor', n: 1 },
+      { com: 'Prospecção', n: 1 },
+    ]);
+    expect(ultimasPassagens([antes, passagem])).toEqual([
+      {
+        id: 'passagem:7',
+        em: passagem.comecou,
+        para: 'oportunidades',
+        frase: 'A coleta acabou: analisar 12 terrenos novos',
+      },
+    ]);
+    // A passagem é do Diretor: não entra na comunicação entre os agentes.
+    expect(comunicacaoDoAgente('oportunidades', [passagem]).recebeu).toEqual([]);
   });
 });

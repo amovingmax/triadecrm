@@ -15,6 +15,11 @@ import { type TarefaAoVivo } from './ao-vivo';
  * Cientista coletou, o atendimento do Corretor, o cliente que o Funil esquentou), o pedido vem
  * desse agente. Os passos se juntam em fluxos: um por conversa, um por dia do mercado, um por dia
  * dos imóveis da Imova. Nada é inventado: tarefa que não está no diário não aparece.
+ *
+ * Desde a Etapa 2 (migração 20261203150000) o Diretor anota cada passagem de verdade
+ * (`diretor_passagens`, no diário como 'passagem:N'): a coleta acabou e ele passou os terrenos ao
+ * Oportunidades, a conversa esfriou e ele passou o atendimento à Avaliadora. A passagem vira um
+ * passo "Diretor → agente" com o porquê; onde ela existe, o pedido deduzido da tarefa sai do fluxo.
  */
 
 export type Ponta =
@@ -42,6 +47,8 @@ export interface TarefaDoFluxo {
   readonly motivo: string | null;
   readonly numeros: Readonly<Record<string, unknown>>;
   readonly resultados: readonly string[];
+  /** Só nas passagens do Diretor: por que passou (código) e quantos. `agente` é para quem. */
+  readonly passagem?: { readonly porque: string; readonly quantos: number } | null;
 }
 
 /** Um passo do fluxo: de quem, para quem, o quê (pela `chave`), quando e quantas vezes. */
@@ -104,10 +111,14 @@ export function lerTarefasDoFluxo(bruto: unknown): TarefaDoFluxo[] {
       const tarefa = texto(v.tarefa);
       const comecou = hora(v.comecou_em);
       if (!id || !tarefa || comecou === null) return null;
-      if (!(AGENTES as readonly unknown[]).includes(v.agente)) return null;
+      const numeros = objeto(v.numeros);
+      const diretor = v.agente === 'diretor';
+      // A passagem do Diretor: o agente da linha é para quem ele passou.
+      const agente = diretor ? numeros.para : v.agente;
+      if (!(AGENTES as readonly unknown[]).includes(agente)) return null;
       return {
         id,
-        agente: v.agente as Agente,
+        agente: agente as Agente,
         tarefa,
         situacao: texto(v.situacao) ?? 'feito',
         comecou,
@@ -117,13 +128,46 @@ export function lerTarefasDoFluxo(bruto: unknown): TarefaDoFluxo[] {
         comQuem: texto(v.com_quem),
         imovel: texto(v.imovel_codigo),
         motivo: texto(v.motivo),
-        numeros: objeto(v.numeros),
+        numeros,
         resultados: (Array.isArray(v.resultados) ? v.resultados : [])
           .map((r) => RESULTADOS[texto(objeto(r).tipo) ?? ''] ?? null)
           .filter((r): r is string => r !== null),
+        passagem: diretor
+          ? { porque: texto(v.motivo) ?? 'demanda', quantos: Math.max(1, numero(numeros.quantos)) }
+          : null,
       };
     })
     .filter((t): t is TarefaDoFluxo => t !== null);
+}
+
+/**
+ * A passagem que acabou de chegar pelo Realtime (uma linha de `diretor_passagens`), antes de o
+ * diário ser relido. Null quando a linha não é uma passagem.
+ */
+export function lerPassagemAoVivo(novo: unknown): TarefaDoFluxo | null {
+  const v = objeto(novo);
+  const id = typeof v.id === 'number' || typeof v.id === 'string' ? String(v.id) : null;
+  const tarefa = texto(v.tarefa);
+  const porque = texto(v.porque);
+  const em = hora(v.em);
+  if (!id || !tarefa || !porque || em === null) return null;
+  if (!(AGENTES as readonly unknown[]).includes(v.para)) return null;
+  return {
+    id: `passagem:${id}`,
+    agente: v.para as Agente,
+    tarefa,
+    situacao: 'feito',
+    comecou: em,
+    terminou: em,
+    conversa: texto(v.conversation_id),
+    cliente: null,
+    comQuem: null,
+    imovel: texto(v.imovel_codigo),
+    motivo: porque,
+    numeros: { para: v.para, quantos: v.quantos },
+    resultados: [],
+    passagem: { porque, quantos: Math.max(1, numero(v.quantos)) },
+  };
 }
 
 /** A tarefa que acabou de chegar pelo Realtime, antes de o diário ser relido. */
@@ -149,9 +193,13 @@ export function daTarefaAoVivo(t: TarefaAoVivo): TarefaDoFluxo {
 export function juntarComAoVivo(
   doDiario: readonly TarefaDoFluxo[],
   vivo: readonly TarefaAoVivo[],
+  passagens: readonly TarefaDoFluxo[] = [],
 ): TarefaDoFluxo[] {
   const ids = new Set(doDiario.map((t) => t.id));
-  const novas = vivo.filter((v) => !ids.has(`tarefa:${v.id}`)).map(daTarefaAoVivo);
+  const novas = [
+    ...vivo.filter((v) => !ids.has(`tarefa:${v.id}`)).map(daTarefaAoVivo),
+    ...passagens.filter((p) => !ids.has(p.id)),
+  ];
   const doVivo = new Map(vivo.map((v) => [`tarefa:${v.id}`, v]));
   // A tarefa que o diário ainda tem "fazendo" e o aviso já fechou: vale o aviso.
   const atualizadas = doDiario.map((t) => {
@@ -251,12 +299,28 @@ const numero = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-/** Os dois passos de uma tarefa (o pedido e, se houve, a entrega). */
+/** Os dois passos de uma tarefa (o pedido e, se houve, a entrega). A passagem é um passo só. */
 export function passosDaTarefa(t: TarefaDoFluxo): Passo[] {
-  const p = pedido(t);
   const nomes = [t.cliente, t.imovel, texto(t.numeros.fonte)].filter(
     (n): n is string => n !== null,
   );
+  if (t.passagem) {
+    return [
+      {
+        chave: `passou:${t.passagem.porque}:${t.tarefa}`,
+        de: DIRETOR,
+        para: AG(t.agente),
+        em: t.comecou,
+        ate: t.comecou,
+        situacao: 'feito',
+        vezes: 1,
+        soma: t.passagem.quantos,
+        nomes,
+        resultados: [],
+      },
+    ];
+  }
+  const p = pedido(t);
   const fazendo = t.situacao === 'fazendo';
   const passos: Passo[] = [
     {
@@ -385,7 +449,20 @@ export function montarFluxos(tarefas: readonly TarefaDoFluxo[]): Fluxo[] {
         : chave.startsWith('imoveis:')
           ? 'imoveis'
           : 'outro';
-    const passos = lista.flatMap(passosDaTarefa).sort((a, b) => a.em - b.em);
+    // Onde o Diretor anotou a passagem, o pedido deduzido da tarefa sai (senão aparece duas vezes);
+    // fica só o da tarefa que ainda está andando, que mostra o "trabalhando agora".
+    const passadas = new Set(lista.filter((t) => t.passagem).map((t) => `${t.agente}:${t.tarefa}`));
+    const passos = lista
+      .flatMap((t) => {
+        const ps = passosDaTarefa(t);
+        return !t.passagem &&
+          t.situacao !== 'fazendo' &&
+          passadas.has(`${t.agente}:${t.tarefa}`) &&
+          ps[0]?.de.tipo === 'diretor'
+          ? ps.slice(1)
+          : ps;
+      })
+      .sort((a, b) => a.em - b.em);
     const primeira = lista[0]!;
     const nome = lista.map((t) => t.cliente).find((n) => n !== null) ?? null;
     const daEquipe = lista.some((t) => t.comQuem === 'colaborador');
@@ -494,6 +571,27 @@ export function fraseDoPasso(p: Passo): string {
       return 'Atualizar a lista de construtoras (Receita)';
     case 'pedir:montar_roteiro':
       return `Escrever o roteiro de ligação de ${vezes(p, 'um terreno', 'terrenos')}`;
+    // ---- as passagens anotadas pelo Diretor
+    case 'passou:coleta_acabou:avaliar_oportunidade':
+      return `A coleta acabou: analisar ${plural(p.soma, 'terreno novo', 'terrenos novos')}`;
+    case 'passou:coleta_acabou:montar_publico':
+      return `A coleta acabou: refazer o público de ${plural(p.soma, 'anúncio', 'anúncios')}`;
+    case 'passou:anuncio_mudou:montar_publico':
+      return p.vezes === 1
+        ? `O anúncio ${p.nomes[0] ?? ''} mudou: refazer o público dele`.replace('  ', ' ')
+        : `${p.vezes} anúncios mudaram: refazer o público${p.nomes.length ? ` (${lista(p.nomes)})` : ''}`;
+    case 'passou:publico_pronto:montar_roteiro':
+      return `O público ficou pronto: o roteiro de ${plural(p.soma, 'terreno', 'terrenos')}`;
+    case 'passou:carga_vencida:carregar_empresas':
+      return 'A lista de construtoras venceu: carregar de novo';
+    case 'passou:conversa_esfriou:avaliar_atendimento':
+      return p.vezes === 1
+        ? `A conversa com ${quem} esfriou: avaliar o atendimento`
+        : `${p.vezes} conversas esfriaram: avaliar o atendimento`;
+    case 'passou:esquentou_ha_12h:aprender_acerto':
+      return `${p.vezes === 1 ? `${quem} esquentou` : `${p.vezes} clientes esquentaram`} há 12 horas: o que deu certo?`;
+    case 'passou:acerto_parado:aprender_acerto':
+      return `Tentar de novo: o que deu certo com ${quem}?`;
     // ---- entregas
     case 'respondeu':
       return p.vezes === 1 ? 'Respondeu' : `Respondeu ${p.vezes} vezes`;
@@ -546,7 +644,9 @@ export function fraseDoPasso(p: Passo): string {
     case 'erro':
       return p.vezes === 1 ? 'Deu erro' : `${p.vezes} deram erro`;
     default:
-      return p.chave.startsWith('pedir:') ? 'Uma tarefa' : 'Entregou';
+      return p.chave.startsWith('pedir:') || p.chave.startsWith('passou:')
+        ? 'Uma tarefa'
+        : 'Entregou';
   }
 }
 
@@ -573,7 +673,8 @@ export function comunicacaoDoAgente(
   const recebeu = new Map<string, number>();
   const enviou = new Map<string, number>();
   for (const t of tarefas) {
-    if (t.comQuem === 'teste' || t.situacao === 'fazendo') continue;
+    // A passagem é do Diretor: aparece na ficha dele, não na conversa entre os agentes.
+    if (t.comQuem === 'teste' || t.situacao === 'fazendo' || t.passagem) continue;
     for (const p of passosDaTarefa(t)) {
       if (p.chave === 'erro') continue;
       if (p.para.tipo === 'agente' && p.para.agente === agente && t.agente === agente) {
@@ -591,21 +692,67 @@ export function comunicacaoDoAgente(
   return { recebeu: lista(recebeu), enviou: lista(enviou) };
 }
 
-/** O que o Diretor passou a cada agente (as tarefas que ele mesmo pediu). */
+/**
+ * O que o Diretor passou a cada agente: as passagens anotadas (com quantos) e, antes da primeira
+ * passagem de cada tipo de tarefa, as tarefas que a regra dele pediu (o que veio antes da Etapa 2).
+ */
 export function passadasPeloDiretor(tarefas: readonly TarefaDoFluxo[]): Conversa[] {
   const m = new Map<string, number>();
+  const primeira = new Map<string, number>();
+  for (const t of tarefas) {
+    if (!t.passagem) continue;
+    const k = `${t.agente}:${t.tarefa}`;
+    primeira.set(k, Math.min(primeira.get(k) ?? Infinity, t.comecou));
+  }
   for (const t of tarefas) {
     if (t.comQuem === 'teste') continue;
-    if (pedido(t).de.tipo !== 'diretor') continue;
+    let n = 0;
+    if (t.passagem) n = t.passagem.quantos;
+    else if (
+      pedido(t).de.tipo === 'diretor' &&
+      t.comecou < (primeira.get(`${t.agente}:${t.tarefa}`) ?? Infinity)
+    )
+      n = 1;
+    if (n === 0) continue;
     const k = QUEM[t.agente].nome;
-    m.set(k, (m.get(k) ?? 0) + 1);
+    m.set(k, (m.get(k) ?? 0) + n);
   }
   return [...m].map(([com, n]) => ({ com, n })).sort((a, b) => b.n - a.n);
 }
 
+/** "o Corretor", "a Avaliadora": o artigo de cada agente, para as frases do Diretor. */
+export const ARTIGO: Readonly<Record<Agente, 'o' | 'a'>> = {
+  corretor: 'o',
+  funil: 'o',
+  cientista: 'o',
+  oportunidades: 'o',
+  prospeccao: 'a',
+  avaliadora: 'a',
+};
+/** "ao Corretor", "à Avaliadora". */
+export const aoAgente = (a: Agente): string => `${ARTIGO[a] === 'a' ? 'à' : 'ao'} ${QUEM[a].nome}`;
+
+/** As últimas passagens anotadas pelo Diretor, da mais nova para a mais velha. */
+export function ultimasPassagens(
+  tarefas: readonly TarefaDoFluxo[],
+  max = 5,
+): { id: string; em: number; para: Agente; frase: string }[] {
+  return tarefas
+    .filter((t) => t.passagem && t.comQuem !== 'teste')
+    .sort((a, b) => b.comecou - a.comecou)
+    .slice(0, max)
+    .map((t) => ({
+      id: t.id,
+      em: t.comecou,
+      para: t.agente,
+      frase: fraseDoPasso(passosDaTarefa(t)[0]!),
+    }));
+}
+
 /**
- * Como o Diretor passa o trabalho hoje: o que dispara cada agente e em quanto tempo.
- * São as regras e os horários que já estão no banco (`cron.job`, conferidos em 03/12/2026).
+ * Como o Diretor passa o trabalho: o que dispara cada agente e em quanto tempo. São as regras de
+ * `app.diretor_rodar` (a cada minuto, migração 20261203150000) e os relógios que ficaram: o do
+ * Corretor (10 s), o do Funil (1 min) e a coleta do Cientista.
  */
 export const COMO_O_DIRETOR_PASSA: readonly {
   readonly agente: Agente;
@@ -617,17 +764,19 @@ export const COMO_O_DIRETOR_PASSA: readonly {
   { agente: 'cientista', quando: 'Coleta do mercado: segunda e quinta às 6h', naHora: false },
   {
     agente: 'oportunidades',
-    quando: 'Terrenos da coleta: segunda e quinta às 10h',
-    naHora: false,
+    quando: 'Terrenos novos: assim que a coleta acaba e os anúncios são conferidos',
+    naHora: true,
   },
   {
     agente: 'prospeccao',
-    quando: 'Anúncios que mudaram: segunda e quinta às 10h30',
-    naHora: false,
+    quando:
+      'Público: quando a coleta acaba, ou 30 minutos depois de alguém mexer num anúncio. Roteiro: quando o público fica pronto',
+    naHora: true,
   },
   {
     agente: 'avaliadora',
-    quando: 'Atendimentos e clientes que esquentaram: todo dia às 6h15 e 6h30',
-    naHora: false,
+    quando:
+      'Atendimento: quando o dia da conversa acaba e ela fica 3 horas parada. Acerto: 12 horas depois de o cliente esquentar',
+    naHora: true,
   },
 ];

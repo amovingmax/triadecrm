@@ -477,8 +477,9 @@ select ok(not has_function_privilege('authenticated', 'public.ia_acerto_gravar(u
           'a gravação é só do worker');
 select ok(not has_function_privilege('authenticated', 'app.ia_acertos_enfileirar(timestamptz)', 'execute'),
           'o relógio não é da tela');
-select is((select schedule from cron.job where jobname = 'ia_acertos_enfileirar'), '30 9 * * *',
-          'todo dia às 6h30 em Natal');
+select ok(not exists (select 1 from cron.job where jobname = 'ia_acertos_enfileirar')
+          and (select schedule from cron.job where jobname = 'diretor_rodar') = '* * * * *',
+          'sem horário marcado: o Diretor passa 12 horas depois de esquentar (20261203150000)');
 
 select * from finish();
 rollback;

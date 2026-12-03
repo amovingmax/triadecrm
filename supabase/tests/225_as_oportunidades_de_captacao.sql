@@ -301,8 +301,9 @@ select ok(not has_function_privilege('authenticated', 'public.oportunidade_entra
 select ok(not has_function_privilege('authenticated', 'app.oportunidades_rodar(timestamptz)', 'execute')
           and not has_function_privilege('authenticated', 'app.oportunidades_avisar(timestamptz)', 'execute'),
           'nem os relógios');
-select is((select string_agg(jobname || '=' || schedule, ' ' order by jobname) from cron.job where jobname like 'oportunidades_%'),
-          'oportunidades_avisar=0 14 * * 1,4 oportunidades_rodar=0 13 * * 1,4', 'segunda e quinta, 10h e 11h em Natal');
+select ok(not exists (select 1 from cron.job where jobname like 'oportunidades_%')
+          and (select schedule from cron.job where jobname = 'diretor_rodar') = '* * * * *',
+          'sem horário marcado: o Diretor passa quando a coleta acaba (20261203150000)');
 
 select * from finish();
 rollback;

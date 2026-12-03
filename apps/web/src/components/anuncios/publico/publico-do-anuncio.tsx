@@ -24,7 +24,7 @@ import {
 
 /**
  * O público do anúncio, na ficha (Prospecção, Imova, 02/12/2026): quem compra, por quê, o que
- * pergunta e onde achar, escrito pela IA segunda e quinta; e "Quem na base combina" — clientes
+ * pergunta e onde achar, escrito pela IA quando o Diretor passa (20261203150000); e "Quem na base combina" — clientes
  * que falaram de outro imóvel e cuja busca bate com este. Em rascunho, a lista diz "se
  * publicar, já tem quem queira". Ninguém é chamado daqui: "Abrir a conversa" leva à conversa.
  */

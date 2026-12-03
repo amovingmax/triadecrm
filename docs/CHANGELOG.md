@@ -12144,6 +12144,32 @@ Pedido do dono ("Pode começar a Etapa 2"), dentro da proposta aprovada em 03/12
 
 **Conferido:** `fluxo.test.ts` (11 casos) e `ao-vivo.test.ts` (o caso real das 13h32); prévia local com o diário real da semana: o fluxo "O mercado" de 03/12 mostra Diretor → Cientista (coleta) → Oportunidades (328 anúncios novos, os terrenos para analisar) → Equipe (as oportunidades boas) e Diretor → Prospecção → Equipe; um aviso imitado pôs o Corretor "Respondendo Mariana" em "Agora" e no topo do fluxo em menos de 2 s; celular sem rolagem para o lado.
 
-**Etapa 2 (a fazer):** o Diretor passa o trabalho na hora, em vez dos horários marcados (Oportunidades e Prospecção logo depois da coleta, Avaliadora quando a conversa esfria), anotando cada passagem.
+**Etapa 2 (pedida com "Pode fazer a Etapa 2"):** o Diretor passa o trabalho na hora, em vez dos horários marcados. Ver a entrada seguinte.
 
 **NO AR em 03/12/2026 ~14h20 (Etapa 1):** main f3ea44c, site imova-f96w3q0ii (para voltar: imova-6fe8pii6m). Só o site mudou (o banco, o worker e a IA que atende não mudaram). A Etapa 2 ainda não foi feita.
+
+## 03/12/2026 · O Diretor passa o trabalho na hora (Imova, Etapa 2 da aba Agentes)
+
+**Pedido do dono:** "se chegou uma demanda para aquele agente, ele deve estar trabalhando instantaneamente naquela demanda" e "um agente Diretor que será o responsável por informar o que cada agente fará"; depois da Etapa 1, "Pode fazer a Etapa 2".
+
+**Antes:** o Oportunidades (seg/qui 10h), a Prospecção (seg/qui 10h30 e 10h45) e a Avaliadora (todo dia 6h15 e 6h30) trabalhavam em horário marcado, mesmo com a demanda pronta horas antes. Em 03/12 a coleta acabou às 6h51 e a veracidade às 6h55; o Oportunidades só começou às 10h.
+
+**O que muda (migração `20261203150000_o_diretor_passa_na_hora`, só na Imova):**
+- `app.diretor_rodar()`, pelo pg_cron a cada minuto, sem IA. Saem os relógios `oportunidades_rodar`, `oportunidades_avisar`, `publico_rodar`, `compradoras_rodar`, `ia_juiza_enfileirar` e `ia_acertos_enfileirar`; o trabalho é o MESMO, pelas mesmas funções e portas da fila (com o freio do orçamento), só que mais cedo:
+  - **A coleta acabou** (fila `mercado_coleta` vazia, nenhuma coleta rodando, veracidade conferida depois da última; ou 1 hora depois, se a veracidade travar): Oportunidades (`oportunidades_rodar`) e o público dos anúncios (`publico_rodar`), uma vez por rodada.
+  - **Um anúncio nosso foi criado ou mudado** (`anuncios.updated_at`) e ninguém mexe nele há 30 minutos: o público SÓ dele (`app.publico_pedir`, peça nova que o `publico_rodar` também passou a usar), e só se a entrada mudou.
+  - **O público ficou pronto** (nada na fila, ou 2 horas depois): os roteiros dos terrenos grandes e a carga da Receita (`compradoras_rodar`).
+  - **O dia da conversa acabou e ela está parada há 3 horas:** a Avaliadora avalia o atendimento (a mesma `avaliar_atendimento`; a nota é uma por conversa e dia, por isso o dia precisa ter acabado).
+  - **O cliente esquentou há 12 horas:** a Avaliadora procura o que deu certo (`ia_acertos_enfileirar`).
+  - **As oportunidades novas já foram analisadas:** o aviso aos admins, entre 8h e 20h em Natal.
+- Cada passagem fica em `public.diretor_passagens` (só ids e códigos; gestão lê; no Realtime) e entra no diário como `passagem:N`, agente `diretor`. Onde o Diretor parou fica em `app.diretor_marcas`, com o último erro de cada parte (uma parte com erro não segura as outras).
+- **A tela:** "Agora" mostra a última passagem ("Passou ao Oportunidades · A coleta acabou: analisar 12 terrenos novos"); o fluxo ganha os passos "Diretor → agente" com o porquê (e sai o pedido deduzido da mesma tarefa, para não aparecer duas vezes); a ficha do Diretor conta as passagens, mostra as últimas 5 e as regras novas. Os textos do público do anúncio e das oportunidades deixaram de prometer "segunda e quinta de manhã" e "por volta das 10h".
+- O Corretor (10 s), o Funil (1 min) e a coleta do Cientista (seg/qui 6h) não mudam. A IA que atende não muda. O worker não muda.
+
+**Conferido:** pgTAP 230 (31 casos: espera a coleta e a veracidade, passa uma vez; espera 30 min do anúncio; o roteiro espera o público; aviso só de 8h a 20h; a conversa só depois de 3 h parada; o acerto só depois de 12 h; quem vê; o relógio) e 223, 225, 227, 228 ajustados (o horário antigo saiu); 229, 213, 134, 226, 205 e 190 passam com a migração. `fluxo.test.ts` com 4 casos novos. Ensaio em produção, desfeito: a migração entra, o Diretor leva 10 ms (2 ms nas voltas seguintes) sem nada a passar; rodando como se fosse 04/12 às 3h, passaria 3 atendimentos de 03/12 e 1 acerto à Avaliadora (hoje sairiam às 6h15 e 6h30), em 54 ms, sem erro. Prévia local com três "Imitar" (a coleta, a conversa que esfria, o anúncio mexido).
+
+**Custo:** o Diretor não usa IA. Os agentes fazem o mesmo trabalho de antes, mais cedo; o público por anúncio mexido só roda para aquele anúncio e só se a entrada mudou.
+
+**Como voltar:** no cabeçalho da migração (tirar `diretor_rodar` e reagendar os seis relógios).
+
+**Ainda não publicado:** esperando o "pode subir". Muda o banco (migração) e o site; o worker e a IA que atende não mudam.

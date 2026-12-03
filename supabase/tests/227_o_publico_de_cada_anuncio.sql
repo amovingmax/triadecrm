@@ -311,7 +311,9 @@ select ok(not has_function_privilege('authenticated', 'public.publico_entrada(uu
           and not has_function_privilege('authenticated', 'public.publico_gravar(uuid, text, text, text[], text[], text, text, text, jsonb, bigint, text, text)', 'execute')
           and not has_function_privilege('authenticated', 'app.publico_rodar(timestamptz)', 'execute'),
           'as portas do worker e o relógio não são da tela');
-select is((select schedule from cron.job where jobname = 'publico_rodar'), '30 13 * * 1,4', 'segunda e quinta, 10h30 em Natal');
+select ok(not exists (select 1 from cron.job where jobname = 'publico_rodar')
+          and (select schedule from cron.job where jobname = 'diretor_rodar') = '* * * * *',
+          'sem horário marcado: o Diretor passa quando a coleta acaba ou o anúncio muda (20261203150000)');
 
 select * from finish();
 rollback;

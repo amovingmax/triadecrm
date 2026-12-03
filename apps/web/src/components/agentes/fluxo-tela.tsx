@@ -21,6 +21,9 @@ import {
   fraseDoPasso,
   nomeDaPonta,
   passadasPeloDiretor,
+  ultimasPassagens,
+  ARTIGO,
+  aoAgente,
 } from './fluxo';
 
 const HORA = new Intl.DateTimeFormat('pt-BR', {
@@ -37,6 +40,8 @@ const DIA = new Intl.DateTimeFormat('pt-BR', {
 const diaDe = (t: number) => DIA.format(t);
 /** O fluxo acabou hoje? (hoje não precisa de data no cartão) */
 const eDeHoje = (t: number) => diaDe(Date.now()) === diaDe(t);
+/** "14:32" hoje; "qua., 02/12 14:32" antes. */
+const quandoFoi = (t: number) => (eDeHoje(t) ? HORA.format(t) : `${diaDe(t)} ${HORA.format(t)}`);
 
 // ---------------------------------------------------------------------------
 // Quem está trabalhando agora
@@ -46,15 +51,19 @@ const eDeHoje = (t: number) => diaDe(Date.now()) === diaDe(t);
 export function Agora({
   painel,
   vivo,
+  passagens = [],
   aoEscolher,
 }: {
   painel: Painel;
   vivo: readonly TarefaAoVivo[];
+  /** As passagens do Diretor que chegaram ao vivo no último minuto. */
+  passagens?: readonly TarefaDoFluxo[];
   aoEscolher: (agente: Agente | 'diretor') => void;
 }) {
   const estados = painel.agentes.map((c) => ({ c, e: estadoAoVivo(c, vivo) }));
   const trabalhando = estados.filter((x) => x.e.estado === 'trabalhando');
   const passou = vivo.filter((v) => v.situacao === 'fazendo').length;
+  const ultima = ultimasPassagens(passagens, 1)[0];
   return (
     <section aria-labelledby="agora-titulo" className="flex flex-col gap-2">
       <h2 id="agora-titulo" className="text-sm font-semibold">
@@ -69,11 +78,13 @@ export function Agora({
           >
             <span className="text-sm font-semibold">Diretor</span>
             <span className="text-xs opacity-80">
-              {passou > 0
-                ? `Passando ${passou === 1 ? '1 tarefa' : `${passou} tarefas`} agora`
-                : trabalhando.length > 0
-                  ? `${trabalhando.length === 1 ? '1 agente trabalhando' : `${trabalhando.length} agentes trabalhando`}`
-                  : 'Esperando a próxima demanda'}
+              {ultima
+                ? `Passou ${aoAgente(ultima.para)} · ${ultima.frase}`
+                : passou > 0
+                  ? `Passando ${passou === 1 ? '1 tarefa' : `${passou} tarefas`} agora`
+                  : trabalhando.length > 0
+                    ? `${trabalhando.length === 1 ? '1 agente trabalhando' : `${trabalhando.length} agentes trabalhando`}`
+                    : 'Esperando a próxima demanda'}
             </span>
           </button>
         </li>
@@ -409,6 +420,7 @@ export function FichaDoDiretor({
   destaque: boolean;
 }) {
   const passadas = passadasPeloDiretor(tarefas);
+  const ultimas = ultimasPassagens(tarefas);
   const total = passadas.reduce((s, x) => s + x.n, 0);
   return (
     <li
@@ -430,8 +442,8 @@ export function FichaDoDiretor({
           </p>
         </div>
         <p className="text-xs text-muted-foreground">
-          Recebe cada demanda e diz qual agente faz. Hoje ele segue as regras e os horários abaixo;
-          não usa IA.
+          Olha a cada minuto o que chegou e passa na hora ao agente certo, anotando cada passagem.
+          Segue as regras abaixo; não usa IA.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -451,12 +463,27 @@ export function FichaDoDiretor({
               ))}
             </ul>
           )}
+          {!carregando && ultimas.length > 0 ? (
+            <>
+              <p className="mt-3 text-xs font-semibold text-muted-foreground">Últimas passagens</p>
+              <ul className="mt-1 flex flex-col gap-1">
+                {ultimas.map((x) => (
+                  <li key={x.id} className="flex flex-col text-xs">
+                    <span className="numerico text-muted-foreground">
+                      {quandoFoi(x.em)} · para {ARTIGO[x.para]} {QUEM[x.para].nome}
+                    </span>
+                    <span>{x.frase}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
         </div>
         <div>
           <p className="text-xs font-semibold text-muted-foreground">Como passa o trabalho</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            O Oportunidades e a Avaliadora recebem o trabalho direto de outro agente (o Cientista, o
-            Corretor e o Funil), nos horários abaixo.
+            Só a coleta do Cientista ainda tem horário marcado; o resto começa quando a demanda
+            chega.
           </p>
           <ul className="mt-1 flex flex-col gap-1">
             {COMO_O_DIRETOR_PASSA.map((r) => (

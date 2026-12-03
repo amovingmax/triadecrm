@@ -117,7 +117,7 @@ export function TelaOportunidades({ abaInicial = 'todas' }: { abaInicial?: AbaDa
               <p className="sombra-base rounded-xl bg-card p-5 text-sm text-muted-foreground">
                 {naDasMelhores
                   ? 'Nenhuma entre as melhores agora. As outras continuam em Todas.'
-                  : 'Nenhuma oportunidade para olhar agora. A coleta do mercado roda segunda e quinta de manhã, e as novas aparecem aqui por volta das 10h.'}
+                  : 'Nenhuma oportunidade para olhar agora. A coleta do mercado roda segunda e quinta de manhã, e as novas aparecem aqui assim que ela acaba.'}
               </p>
             ) : (
               <ul className="grid gap-3 lg:grid-cols-2">

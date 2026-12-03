@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/sheet';
 
 import {
+  SEGURA_MS,
   type TarefaAoVivo,
   comQuem,
   estadoAoVivo,
@@ -30,6 +31,7 @@ import {
   type TarefaDoFluxo,
   comunicacaoDoAgente,
   juntarComAoVivo,
+  lerPassagemAoVivo,
   lerTarefasDoFluxo,
   montarFluxos,
 } from './fluxo';
@@ -72,11 +74,14 @@ export interface FontesDosAgentes {
 }
 const DO_BANCO: FontesDosAgentes = { painel: carregarPainel, diario: carregarDiario };
 
-/** O diário da semana, um agente por vez (cada um cabe nas 300 linhas da leitura). */
+/**
+ * O diário da semana, um agente por vez (cada um cabe nas 300 linhas da leitura), mais as
+ * passagens do Diretor.
+ */
 async function carregarSemana(): Promise<TarefaDoFluxo[]> {
   const desde = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const partes = await Promise.all(
-    AGENTES.map(async (agente) => {
+    [...AGENTES, 'diretor' as const].map(async (agente) => {
       const { data, error } = await createClient().rpc('agentes_diario_ver', {
         p_desde: desde,
         p_agente: agente,
@@ -89,12 +94,20 @@ async function carregarSemana(): Promise<TarefaDoFluxo[]> {
   return partes.flat();
 }
 
-/** O diário no Realtime: a linha nova (ou a que mudou) vai direto para quem escuta. */
+/**
+ * O diário e as passagens do Diretor no Realtime: a linha nova (ou a que mudou) vai direto para
+ * quem escuta. As duas tabelas chegam pelo mesmo caminho; quem lê distingue pela forma da linha.
+ */
 function escutarDiario(aoMudar: (novo: unknown) => void): () => void {
   const supabase = createClient();
   const canal = supabase.channel(`agentes-${crypto.randomUUID().slice(0, 8)}`);
   canal.on('postgres_changes', { event: '*', schema: 'public', table: 'agentes_diario' }, (p) =>
     aoMudar(p.new),
+  );
+  canal.on(
+    'postgres_changes',
+    { event: 'INSERT', schema: 'public', table: 'diretor_passagens' },
+    (p) => aoMudar(p.new),
   );
   canal.subscribe();
   return () => void supabase.removeChannel(canal);
@@ -123,11 +136,14 @@ export function TelaAgentes({ fontes = DO_BANCO }: { fontes?: FontesDosAgentes }
     staleTime: 20_000,
     refetchInterval: 60_000,
   });
-  const { vivo } = useAoVivo(fontes, consulta.data ?? null);
+  const { vivo, passagens } = useAoVivo(fontes, consulta.data ?? null);
   const [aberto, setAberto] = useState<Agente | null>(null);
   const [destaque, setDestaque] = useState<Agente | 'diretor' | null>(null);
   const painel = consulta.data;
-  const tarefas = useMemo(() => juntarComAoVivo(semana.data ?? [], vivo), [semana.data, vivo]);
+  const tarefas = useMemo(
+    () => juntarComAoVivo(semana.data ?? [], vivo, passagens),
+    [semana.data, vivo, passagens],
+  );
   const fluxos = useMemo(() => montarFluxos(tarefas), [tarefas]);
 
   // Tocar num agente em "Agora" leva à ficha dele, que fica marcada por uns segundos.
@@ -173,7 +189,7 @@ export function TelaAgentes({ fontes = DO_BANCO }: { fontes?: FontesDosAgentes }
         <p className="text-sm text-muted-foreground">Esta tela é da gestão (admin e gestor).</p>
       ) : (
         <>
-          <Agora painel={painel} vivo={vivo} aoEscolher={irAFicha} />
+          <Agora painel={painel} vivo={vivo} passagens={passagens} aoEscolher={irAFicha} />
 
           <FluxoDosAgentes fluxos={fluxos} carregando={semana.isPending} erro={semana.isError} />
 
@@ -237,6 +253,8 @@ export function TelaAgentes({ fontes = DO_BANCO }: { fontes?: FontesDosAgentes }
 function useAoVivo(fontes: FontesDosAgentes, painel: Painel | null) {
   const clientes = useQueryClient();
   const [vivo, setVivo] = useState<TarefaAoVivo[]>([]);
+  // As passagens do Diretor que chegaram ao vivo: ficam um minuto em "Agora".
+  const [passagens, setPassagens] = useState<TarefaDoFluxo[]>([]);
   const [tique, setTique] = useState(0);
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
   const procurados = useRef(new Set<number>());
@@ -245,6 +263,14 @@ function useAoVivo(fontes: FontesDosAgentes, painel: Painel | null) {
 
   useEffect(() => {
     const parar = escutar.current((novo) => {
+      const passagem = lerPassagemAoVivo(novo);
+      if (passagem) {
+        setPassagens((l) => (l.some((x) => x.id === passagem.id) ? l : [passagem, ...l]));
+        setTimeout(
+          () => setPassagens((l) => l.filter((x) => x.id !== passagem.id)),
+          Math.max(1_000, passagem.comecou + SEGURA_MS - Date.now()),
+        );
+      }
       const t = lerAviso(novo);
       if (t) {
         setVivo((l) => juntarAviso(l, t));
@@ -286,7 +312,7 @@ function useAoVivo(fontes: FontesDosAgentes, painel: Painel | null) {
     return () => clearTimeout(t);
   }, [vivo, painel, tique]);
 
-  return { vivo, tique };
+  return { vivo, passagens, tique };
 }
 
 function SinalDoEstado({ c, vivo }: { c: CartaoDoAgente; vivo: readonly TarefaAoVivo[] }) {

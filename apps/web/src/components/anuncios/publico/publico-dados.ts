@@ -144,7 +144,7 @@ const dia = (iso: string | null): string | null => {
 /** "Revisto em 03/12", ou o que está acontecendo. */
 export function fraseDaSituacao(p: PublicoDoAnuncio): string {
   if (p.situacao === 'ainda_nao') {
-    return 'A Prospecção ainda não olhou este anúncio. Ela olha segunda e quinta de manhã.';
+    return 'A Prospecção ainda não olhou este anúncio. Ela olha 30 minutos depois de alguém mexer nele, e de novo quando a coleta do mercado acaba (segunda e quinta).';
   }
   if (p.quemCompra === null) {
     return p.situacao === 'erro'
