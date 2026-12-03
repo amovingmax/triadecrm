@@ -12092,3 +12092,19 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 **Ensaio em produção, desfeito (02/12):** antes, `app.diario_tarefa` com o mesmo md5 da base. As 4.946 empresas gravadas e a carga fechada em 0,3 s; elegíveis TE0001, TE0002, TE0003 e TE0006 (rascunho, exatamente R$ 1 milhão); no topo MRV, Sol Investimentos, Constel e o grupo do Mood (nos de Parnamirim, a HL Engenharia); "Criar ficha" fez a ficha de Comprador no funil Clientes, com o CNPJ e o porquê; 4 roteiros e a carga na fila.
 
 **NO AR na Imova (02/12/2026, ~15h10):** main 373009a; worker de IA v32 `prospeccao2-373009a` (volta: v31); banco com a migração 20261202140000; site imova-axpvcbckr (volta: imova-9kb3je7s4). Primeira carga rodada à mão: 4.946 empresas em 2.785 grupos, carga `ok`; os 4 roteiros (TE0001, TE0002, TE0003, TE0006) prontos, sem bloqueio, cerca de US$ 0,03. Nenhuma tarefa solta. Daqui em diante, o pg_cron roda `compradoras_rodar` às segundas e quintas, 10h45.
+
+## 03/12/2026 · A aba Agentes, Etapa 1: o painel (Imova)
+
+**Por quê.** Proposta aprovada pelo dono em 03/12 ("Aprovo, pode começar"), depois da pergunta "por essa aba de agentes a gente consegue ter acesso ao que cada agente fez e entregou?". O diário (30/11) já anotava cada tarefa, e cada agente já guardava o que entrega, mas não havia tela. O escritório animado do protótipo é a Etapa 2.
+
+**O que muda.**
+- **Banco** (`20261203100000_o_painel_dos_agentes`): `public.agentes_painel()`, só leitura e `stable`, para admin e gestor (`app.admin_ou_gestor()`; outro papel recebe nulo). Por agente (Corretor, Funil, Oportunidades, Prospecção, Avaliadora e Cientista): tarefas abertas agora, a última terminada, feitas e erros de hoje e dos últimos 7 dias, o último erro, o que entregou, o que deu certo e o que espera a equipe (`app.agentes_painel_esperando`: até 5 itens, com o total e o endereço de cada um). Esperando: a pergunta ou proposta aos admins, o pedido de visita e a nota sugerida (Corretor); a etapa sugerida (Funil); a lição do que deu certo (Avaliadora); as melhores e as outras abertas (Oportunidades); quem da base combina e ninguém chamou, e o terreno grande sem nenhuma ficha de construtora (Prospecção). Teste e treino não contam; o Colaborador não entra nos números de cliente.
+- **Tela** `/agentes` (Controle, ao lado da IA que atende; admin e gestor; só na Imova): um cartão por agente com o estado (trabalhando, com problema, parado), hoje e semana, "Entregou na semana", "Deu certo" (ou o que conta como acerto, quando nada deu certo ainda) e "Esperando vocês" com o link de cada item. "Ver o que fez" abre a lista do diário (`public.agentes_diario_ver`, sem as conversas de teste), cada linha com o link da conversa e o resultado da mensagem. Atualiza sozinha: escuta `agentes_diario` pelo Realtime (junta as rajadas em 4 s) e lê de novo a cada minuto.
+
+**O que não muda:** a IA que atende, os agentes e o custo de IA (a tela só lê). O SDR não vê a aba (a proposta disse admin e gestor), embora veja o diário pela função antiga.
+
+**Testes:** pgTAP 229 novo (50/50), com 12 quebras de propósito: 11 pegas; a que escapou tira um corte de 7 dias que a leitura já faz antes (sem efeito). 213 e 228 iguais. Site 2.580 (14 novos); lint e tipos limpos. Prévia local com os dados reais de produção (lidos num ensaio desfeito), vista no computador e no celular.
+
+**Ensaio em produção, desfeito (03/12):** a função levou 1,3 s. Corretor 70 tarefas na semana (36 respostas a clientes, 9 clientes responderam), Funil 66 (3 com erro: a trava de segurança barrou duas leituras de conversa, a última hoje 12h38), Oportunidades 103 (17 entre as melhores e 77 outras abertas esperando decisão), Prospecção 35, Avaliadora 20, Cientista 99 (2 coletas com erro); 20 itens esperando a equipe.
+
+**Ainda não publicado:** esperando o "pode subir". Ordem: main, banco, site (o worker não muda).

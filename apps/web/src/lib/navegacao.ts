@@ -105,6 +105,7 @@ import {
   Sun,
   Target,
   Telescope,
+  Users,
 } from 'lucide-react';
 
 import type { Empresa } from '@komune/schema/empresas';
@@ -234,6 +235,12 @@ export const PAPEIS_DO_CRM: readonly AppRole[] = ['admin', 'gestor', 'sdr'];
  * 21/10/2026 passou a ter nelas o mesmo poder do gestor (`temPoderDeGestao`).
  */
 const PAPEIS_QUE_GERENCIAM: readonly AppRole[] = ['admin', 'gestor'];
+
+/**
+ * A aba Agentes (03/12/2026): admin e gestor, como a proposta aprovada disse. No banco,
+ * `public.agentes_painel` confere `app.admin_ou_gestor()`.
+ */
+export const PAPEIS_DOS_AGENTES: readonly AppRole[] = PAPEIS_QUE_GERENCIAM;
 
 /**
  * Espelho de `app.is_manager()`: o poder da gestão no dia a dia — mensagem
@@ -416,6 +423,20 @@ export const NAVEGACAO: readonly ItemNavegacao[] = [
     descricao:
       'A IA que responde os clientes sozinha: ligar e desligar, a conversa do treino, o caderno do que ela sabe, as respostas para avaliar (boa ou corrigir) e o placar da semana.',
     papeis: PAPEIS_DO_CRM,
+    modulo: 'iaQueAtende',
+  },
+  {
+    // A aba Agentes, Etapa 1 (03/12/2026), só na Imova: o painel de cada agente de IA. Fica em
+    // Controle, ao lado da IA que atende: é para olhar, não é trabalho do dia.
+    href: '/agentes',
+    rotulo: 'Agentes',
+    icone: Users,
+    grupo: 'controle',
+    // As palavras que alguém digitaria na paleta: agentes, robôs, IA, Funil, Corretor,
+    // Avaliadora, Oportunidades, Prospecção, Cientista, o que fizeram, entregas, esperando.
+    descricao:
+      'Os agentes de IA (Corretor, Funil, Oportunidades, Prospecção, Avaliadora e Cientista): o que cada um está fazendo, o que fez e entregou na semana, o que deu certo e o que está esperando vocês.',
+    papeis: PAPEIS_DOS_AGENTES,
     modulo: 'iaQueAtende',
   },
   {
