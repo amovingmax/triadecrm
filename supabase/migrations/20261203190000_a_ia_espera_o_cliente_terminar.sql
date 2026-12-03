@@ -29,6 +29,11 @@
 --
 -- Não muda: quem a IA atende (`app.ia_atende`), o pedido de corretor, o freio
 -- do orçamento, a conferência na hora de gravar, nada do que ela diz.
+--
+-- COMO DESFAZER: recriar `app.ia_atendente_enfileirar` como está em
+-- 20261106170000 (a última mensagem da conversa, só `espera_seg`); depois
+-- `drop function app.ia_so_cumprimento(text);` e
+-- `update public.app_settings set value = value - 'espera_cumprimento_seg' where key = 'ia.atendente';`
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
