@@ -353,10 +353,22 @@ export const ROTULO_JANELA: Record<JanelaSemContato, string> = {
  * deixa de ser captação e passa a ser acompanhamento —, e por isso sai da lista
  * de Conversas e mora aqui (`ItemConversa.fechou`).
  */
-export type AbaDaEsquerda = 'conversas' | 'consultoria' | 'fora' | 'automaticas' | 'grupos';
+export type AbaDaEsquerda =
+  'conversas' | 'consultoria' | 'fora' | 'automaticas' | 'grupos' | 'lotes';
 
-/** `grupos` entrou em 27/10/2026: a aba dos grupos de WhatsApp (`components/grupos`). */
-const ABAS: readonly AbaDaEsquerda[] = ['conversas', 'consultoria', 'fora', 'automaticas', 'grupos'];
+/**
+ * `grupos` entrou em 27/10/2026: a aba dos grupos de WhatsApp (`components/grupos`).
+ * `lotes` entrou em 03/12/2026, no lugar de `grupos` onde `lotesDeClientes` está
+ * ligado (Imova): os lotes de clientes (`components/lotes-de-clientes/nas-conversas`).
+ */
+const ABAS: readonly AbaDaEsquerda[] = [
+  'conversas',
+  'consultoria',
+  'fora',
+  'automaticas',
+  'grupos',
+  'lotes',
+];
 
 export function ehAbaDaEsquerda(v: string): v is AbaDaEsquerda {
   return (ABAS as readonly string[]).includes(v);
@@ -543,7 +555,9 @@ export function estadoDaUrl(
       concluidas: EMPRESA.modulos.concluirConversa && texto('concluidas') === '1',
       // Só a Imova tem a ordem por interesse: na KOMUNE o parâmetro é ignorado.
       ordem:
-        EMPRESA.modulos.atitudeDoCliente && texto('ordem') === 'interesse' ? 'interesse' : 'recentes',
+        EMPRESA.modulos.atitudeDoCliente && texto('ordem') === 'interesse'
+          ? 'interesse'
+          : 'recentes',
       chegada: chegadaDaUrl(texto('chegada')),
     },
     organizacaoId: texto('org') || null,
@@ -632,9 +646,7 @@ export const ROTULO_TIPO_MENSAGEM: Record<MsgType, string> = {
  * A frase diz o que chegou e, quando há, o que fazer. Texto e modelo sem corpo
  * continuam sendo o caso da retenção de 12 meses (PRD §10.6).
  */
-export function avisoSemConteudo(
-  mensagem: Pick<MensagemDoFio, 'tipo' | 'tipoNaMeta'>,
-): string {
+export function avisoSemConteudo(mensagem: Pick<MensagemDoFio, 'tipo' | 'tipoNaMeta'>): string {
   if (mensagem.tipo === 'text' || mensagem.tipo === 'template') {
     return 'O texto desta mensagem foi apagado pela retenção de 12 meses; a linha fica como registro.';
   }

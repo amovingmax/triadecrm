@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 
 import { requireRole } from '@/lib/auth/session';
+import { EMPRESA } from '@/lib/empresa';
+import { PAPEIS_DO_CRM } from '@/lib/navegacao';
+import { carregarCatalogos } from '@/components/conversas/catalogos';
+import { TelaLotesDeClientes } from '@/components/lotes-de-clientes/tela-lotes';
 import { temPoderDeGestao } from '@/lib/navegacao';
 import { PAPEIS_QUE_LIGAM } from '@/components/ligacao/chamada-contexto';
 import { TelaDeLotes } from '@/components/ligacao/lote-tela';
@@ -35,6 +39,26 @@ export default async function Pagina({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // Lotes de clientes (Imova, 03/12/2026): a aba deixa de ser a fila de ligação e
+  // vira grupos de clientes com as mesmas características. A KOMUNE continua igual.
+  // `?montar=1` abre a montagem e `?lote=<id>` abre o lote: são os atalhos de
+  // Conversas › Lotes.
+  if (EMPRESA.modulos.lotesDeClientes) {
+    const [sessao, catalogos, params] = await Promise.all([
+      requireRole(...PAPEIS_DO_CRM),
+      carregarCatalogos(),
+      searchParams,
+    ]);
+    return (
+      <TelaLotesDeClientes
+        catalogos={catalogos}
+        dono={sessao.id}
+        abrirMontagem={params.montar === '1'}
+        loteInicial={typeof params.lote === 'string' ? params.lote : null}
+      />
+    );
+  }
+
   const [sessao, params] = await Promise.all([requireRole(...PAPEIS_QUE_LIGAM), searchParams]);
   // Quem monta o lote, para si ou para outra pessoa: admin, gestor e, desde
   // 21/10/2026, o SDR (no pivô de 06/10 ele só encontrava aqui os lotes que

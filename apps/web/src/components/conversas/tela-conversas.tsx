@@ -23,6 +23,8 @@ import { Chip } from '@/components/ui/chip';
 import { FaixaDeslizante } from '@/components/ui/faixa-deslizante';
 import { useAcoesDosAvisos, useAvisos } from '@/components/avisos/provedor-avisos';
 import { TelaGrupos } from '@/components/grupos/tela-grupos';
+import { LotesNasConversas } from '@/components/lotes-de-clientes/nas-conversas';
+import type { Separacao } from '@/components/lotes-de-clientes/separar';
 import { juntarAsPerdidas } from '@/components/ligacao-whatsapp/logica';
 import { useLigacoesPerdidas } from '@/components/ligacao-whatsapp/perdidas';
 
@@ -148,6 +150,21 @@ import { AvatarDaConversa, BotaoRedondo } from './wpp';
 const CAIXAS = EMPRESA.modulos.caixasDeConversa;
 
 /**
+ * LOTES NO LUGAR DE GRUPOS (Imova, 03/12/2026, parte 3 dos lotes de clientes): a
+ * pílula "Grupos" sai e entra "Lotes", com os lotes montados na aba Lotes e os
+ * clientes de cada um. Na KOMUNE (desligado) Grupos continua como está.
+ */
+const LOTES = EMPRESA.modulos.lotesDeClientes;
+
+/** Um link antigo com a aba que esta empresa não tem cai na equivalente. */
+function abaQueExiste(aba: AbaDaEsquerda): AbaDaEsquerda {
+  if (PERFIS && aba === 'fora') return 'conversas';
+  if (LOTES && aba === 'grupos') return 'lotes';
+  if (!LOTES && aba === 'lotes') return 'conversas';
+  return aba;
+}
+
+/**
  * CLIENTES E PARCEIROS (23/11/2026, só onde `clientesEParceiros` está ligado: a
  * Imova). "Todos os que entram em contato pela primeira vez com a Imova devem
  * entrar como Cliente e devem permanecer por lá até que seja mudado o perfil
@@ -190,9 +207,10 @@ export function TelaConversas({
   const [escolhidoId, setEscolhidoId] = useState<string | null>(organizacaoInicial);
   // Na Imova, desde Clientes e Parceiros, a aba "Clientes" é a própria lista de
   // Conversas: um link antigo com `?aba=fora` cai nela.
-  const [aba, setAba] = useState<AbaDaEsquerda>(
-    PERFIS && abaInicial === 'fora' ? 'conversas' : abaInicial,
-  );
+  const [aba, setAba] = useState<AbaDaEsquerda>(abaQueExiste(abaInicial));
+  /** Conversas › Lotes: o lote aberto e a separação dentro dele (aqui para sobreviver à conversa aberta no celular). */
+  const [loteAberto, setLoteAberto] = useState<string | null>(null);
+  const [separacao, setSeparacao] = useState<Separacao | null>(null);
   /**
    * A conversa de cliente aberta (id da conversa, não da ficha). Vale na aba
    * "Clientes" e, desde 01/10/2026, na aba "Conversas", onde o cliente também
@@ -271,6 +289,12 @@ export function TelaConversas({
     }),
     [consulta.data],
   );
+  // O primeiro nome de quem está olhando: a assinatura da mensagem ao lote.
+  const meuNome =
+    catalogos.pessoas
+      .find((p) => p.id === quem.euId)
+      ?.nome.trim()
+      .split(/\s+/)[0] ?? 'Você';
   // Quem fechou saiu da lista de captação e mora na aba "Consultoria" (06/10/2026).
   const captacao = useMemo(() => emCaptacao(todos), [todos]);
   const consultoria = useMemo(() => contatosDeConsultoria(todos), [todos]);
@@ -357,7 +381,10 @@ export function TelaConversas({
   // escolha, a direita mostra a tela de entrada com a marca da empresa, como o
   // WhatsApp do computador (`TelaDeEntrada`). Até aqui o desktop abria sozinho a
   // primeira linha da lista.
-  const foraAberta = aba === 'fora' || (!CAIXAS && aba === 'conversas') ? clienteEscolhido : null;
+  const foraAberta =
+    aba === 'fora' || (!CAIXAS && (aba === 'conversas' || aba === 'lotes'))
+      ? clienteEscolhido
+      : null;
 
   // A lista da caixa Clientes: as abertas ou, na gaveta, as concluídas; e a busca
   // por nome, telefone (a partir de 3 dígitos) ou, embaixo, pelo texto.
@@ -655,7 +682,28 @@ export function TelaConversas({
             é a condição que muda. O feed é por mensagem e não por parceiro — uma
             lista de parceiros ao lado dele não responderia pergunta nenhuma, e
             roubaria 20rem do texto que saiu. */}
-        {telaCheia || aba === 'automaticas' || aba === 'grupos' ? null : (
+        {telaCheia || aba === 'automaticas' || aba === 'grupos' ? null : aba === 'lotes' ? (
+          <LotesNasConversas
+            cabecalho={chips}
+            loteId={loteAberto}
+            aoAbrirLote={(id) => {
+              setLoteAberto(id);
+              setSeparacao(null);
+            }}
+            separacao={separacao}
+            aoSeparar={setSeparacao}
+            itens={todos}
+            fios={consulta.data?.fios ?? []}
+            selecionadoId={aberta?.id ?? null}
+            clienteSelecionadoId={foraAberta?.id ?? null}
+            aoEscolher={escolherParceiro}
+            aoEscolherCliente={escolherCliente}
+            meuNome={meuNome}
+            preferencias={preferencias.data}
+            atitudes={atitudes}
+            canais={canais}
+          />
+        ) : (
           <section
             aria-label={
               aba === 'consultoria'
@@ -1015,7 +1063,13 @@ export function TelaConversas({
                 aoAlternarFicha={alternarFicha}
               />
             ) : (
-              <TelaDeEntrada />
+              <TelaDeEntrada
+                texto={
+                  aba === 'lotes'
+                    ? 'Abra um lote e toque num cliente para conversar com ele aqui.'
+                    : undefined
+                }
+              />
             )}
           </section>
         )}
@@ -1111,8 +1165,9 @@ function FaixaDoTopo({
     // e o feed não é fila — a maior parte das automáticas não pede nada de
     // ninguém.
     { id: 'automaticas', rotulo: 'Automáticas' },
-    // Os grupos de WhatsApp (27/10/2026): até 8 pessoas, entrada por link.
-    { id: 'grupos', rotulo: 'Grupos' },
+    // Os grupos de WhatsApp (27/10/2026): até 8 pessoas, entrada por link. Na
+    // Imova (03/12/2026) dão lugar aos lotes de clientes.
+    LOTES ? { id: 'lotes', rotulo: 'Lotes' } : { id: 'grupos', rotulo: 'Grupos' },
   ];
   // Com as caixas (13/11/2026), Clientes é a outra caixa, não uma ficha; com
   // Clientes e Parceiros (Imova, 23/11/2026), a Consultoria também.

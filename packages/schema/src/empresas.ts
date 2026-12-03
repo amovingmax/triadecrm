@@ -242,6 +242,14 @@ export interface Empresa {
      * e a rota `/inteligencia/painel`).
      */
     inteligenciaMercado: boolean;
+    /**
+     * Lotes de clientes (03/12/2026, proposta C escolhida pelo dono): a aba Lotes
+     * deixa de ser a fila de ligação e vira grupos de clientes que têm as mesmas
+     * características (temperatura, imóvel, metragem, região...), com mensagem a
+     * cada um e, depois, ao lote todo. Em Conversas, a pílula Grupos dá lugar a
+     * Lotes. Só da Imova; a KOMUNE continua com a fila de ligação e os Grupos.
+     */
+    lotesDeClientes: boolean;
   };
   /**
    * As palavras de tela que mudam com o ramo (11/11/2026: Agenda, Meu dia e Metas).
@@ -394,6 +402,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       caixasDeConversa: true,
       clientesEParceiros: false,
       inteligenciaMercado: false,
+      lotesDeClientes: false,
     },
     vocabulario: {
       parceiro: 'parceiro',
@@ -465,6 +474,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       caixasDeConversa: false,
       clientesEParceiros: true,
       inteligenciaMercado: true,
+      lotesDeClientes: true,
     },
     // Quem está do outro lado é o cliente (ou o proprietário), e quem marca sozinho é
     // a IA que atende. As métricas trocam o jargão da captação ("porta batida",
