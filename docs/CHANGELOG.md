@@ -12146,4 +12146,4 @@ Pedido do dono ("Pode começar a Etapa 2"), dentro da proposta aprovada em 03/12
 
 **Etapa 2 (a fazer):** o Diretor passa o trabalho na hora, em vez dos horários marcados (Oportunidades e Prospecção logo depois da coleta, Avaliadora quando a conversa esfria), anotando cada passagem.
 
-**Ainda não publicado:** esperando o "pode subir". Só o site muda (o banco, o worker e a IA que atende não mudam).
+**NO AR em 03/12/2026 ~14h20 (Etapa 1):** main f3ea44c, site imova-f96w3q0ii (para voltar: imova-6fe8pii6m). Só o site mudou (o banco, o worker e a IA que atende não mudaram). A Etapa 2 ainda não foi feita.
