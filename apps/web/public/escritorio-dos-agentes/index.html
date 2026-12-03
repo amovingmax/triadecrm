@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data: blob:">
+<meta name="robots" content="noindex">
+<title>Escritório dos agentes</title>
+<!--
+  A aba Agentes, Etapa 2 (Imova, 03/12/2026): o escritório animado. Vem do protótipo de 27 a
+  30/11 (~/Documents/imova-agentes-2026-11-27). Aqui não há dado nenhum: a aba Agentes manda
+  o estado de cada agente pela ponte (ponte.js) e os bonecos obedecem (vida.js).
+  Sem fonte de fora, sem armazenamento no navegador, sem som.
+-->
+<style>
+:root { --jogo: #0f2624; --jogo-2: #18403c; --jogo-3: #245853; --jogo-fg: #e6f0ee; --jogo-fg-2: #a9c4bf; --jogo-acc: #f7923a; --jogo-acc-on: #1a0d02; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--jogo); color: var(--jogo-fg); font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--jogo-acc); outline-offset: 2px; }
+.topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 10px 14px; }
+.nome { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.nome h1 { margin: 0; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 1.15rem; font-weight: 600; letter-spacing: 0.01em; }
+.nome span { font-size: 0.82rem; color: var(--jogo-fg-2); }
+.nome span[hidden] { display: none; }
+.grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.jb { background: var(--jogo-2); color: var(--jogo-fg); border: 2px solid var(--jogo-3); border-radius: 0; padding: 4px 10px; min-height: 36px; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+.jb:hover:not(:disabled) { background: var(--jogo-3); }
+.jb:disabled { opacity: 0.45; cursor: default; }
+.jb[aria-pressed="true"] { background: var(--jogo-acc); border-color: var(--jogo-acc); color: var(--jogo-acc-on); }
+.jb.quad { min-width: 36px; padding-inline: 0; font-size: 1.05rem; line-height: 1; }
+.palco { position: relative; background: #0b1a19; min-height: 160px; }
+.palco canvas { display: block; width: 100%; image-rendering: pixelated; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.carregando { padding: 64px 16px; text-align: center; color: var(--jogo-fg-2); font-size: 0.9rem; }
+.rotulo { position: absolute; z-index: 3; pointer-events: none; max-width: 260px; background: var(--jogo); color: var(--jogo-fg); border: 2px solid var(--jogo-3); padding: 6px 10px; font-size: 0.8rem; line-height: 1.35; }
+.rotulo b { display: block; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 0.95rem; }
+.rotulo span { color: var(--jogo-fg-2); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+</style>
+</head>
+<body>
+  <div class="topo">
+    <div class="nome"><h1>Escritório da Imova</h1><span id="salaAgora">Natal</span><span id="dica" hidden>Arraste para ver o resto do escritório.</span></div>
+    <div class="grupo">
+      <button type="button" class="jb" id="b-pausa" aria-pressed="false">Pausar</button>
+      <button type="button" class="jb quad" id="b-menos" aria-label="Afastar">−</button>
+      <button type="button" class="jb quad" id="b-mais" aria-label="Aproximar">+</button>
+    </div>
+  </div>
+  <div class="palco" id="caixa">
+    <p class="carregando" id="carregando">Abrindo o escritório…</p>
+    <canvas id="tela" hidden role="img" aria-label="Escritório da Imova em pixel art. Quem está trabalhando fica na mesa, quem está parado vai para a copa e quem está com problema fica com um sinal vermelho. Os cartões abaixo mostram o mesmo em texto."></canvas>
+    <div class="rotulo" id="rotulo" hidden></div>
+  </div>
+  <script src="arte1.js"></script>
+  <script src="arte2.js"></script>
+  <script src="mundo.js"></script>
+  <script src="vida.js"></script>
+  <script src="cena.js"></script>
+  <script src="ponte.js"></script>
+</body>
+</html>

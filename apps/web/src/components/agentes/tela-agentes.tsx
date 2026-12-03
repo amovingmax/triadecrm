@@ -17,6 +17,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 
+import { Escritorio } from './escritorio';
 import {
   type Agente,
   type CartaoDoAgente,
@@ -46,12 +47,15 @@ const ESPERA_DO_ECO_MS = 4_000;
 export interface FontesDosAgentes {
   readonly painel: () => Promise<Painel | null>;
   readonly diario: (agente: Agente) => Promise<TarefaFeita[]>;
+  /** O endereço do escritório animado; sem ele, o do CRM (que pede login). */
+  readonly escritorio?: string;
 }
 const DO_BANCO: FontesDosAgentes = { painel: carregarPainel, diario: carregarDiario };
 
 /**
- * A aba Agentes, Etapa 1: o painel (Imova, 03/12/2026). Um cartão por agente: o que faz agora,
- * o que fez hoje e na semana, o que entregou, o que deu certo e o que espera a equipe, com o
+ * A aba Agentes (Imova, 03/12/2026). Etapa 1: o painel. Etapa 2: o escritório animado em cima
+ * dos cartões, com os bonecos seguindo o mesmo estado do cartão (ver `escritorio.tsx`).
+ * Um cartão por agente: o que faz agora, o que fez hoje e na semana, o que entregou, o que deu certo e o que espera a equipe, com o
  * caminho de cada item. "Ver o que fez" abre a lista do diário. Atualiza sozinho: escuta o
  * diário (`agentes_diario` está no Realtime) e, por garantia, lê de novo a cada minuto.
  */
@@ -64,7 +68,23 @@ export function TelaAgentes({ fontes = DO_BANCO }: { fontes?: FontesDosAgentes }
   });
   useEcoDoDiario();
   const [aberto, setAberto] = useState<Agente | null>(null);
+  const [destaque, setDestaque] = useState<Agente | null>(null);
   const painel = consulta.data;
+
+  // Tocar no boneco do escritório leva ao cartão dele, que fica marcado por uns segundos.
+  const irAoCartao = (agente: Agente) => {
+    const el = document.getElementById(`cartao-${agente}`);
+    if (!el) return;
+    const semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'center', behavior: semMovimento ? 'auto' : 'smooth' });
+    el.focus({ preventScroll: true });
+    setDestaque(agente);
+  };
+  useEffect(() => {
+    if (!destaque) return;
+    const t = setTimeout(() => setDestaque(null), 2_500);
+    return () => clearTimeout(t);
+  }, [destaque]);
   const esperando = painel ? totalEsperando(painel) : 0;
 
   return (
@@ -74,9 +94,10 @@ export function TelaAgentes({ fontes = DO_BANCO }: { fontes?: FontesDosAgentes }
           Agentes
         </h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          O que cada agente de IA da Imova fez e entregou nos últimos 7 dias, e o que está
-          esperando vocês. Conversas de teste e de treino não contam. Abrir esta tela não gasta
-          crédito de IA.
+          O que cada agente de IA da Imova fez e entregou nos últimos 7 dias, e o que está esperando
+          vocês. No escritório, quem está trabalhando fica na mesa, quem está parado vai para a copa
+          e quem está com problema fica com um sinal vermelho; toque no boneco para ver o cartão.
+          Conversas de teste e de treino não contam. Abrir esta tela não gasta crédito de IA.
         </p>
       </header>
 
@@ -100,14 +121,20 @@ export function TelaAgentes({ fontes = DO_BANCO }: { fontes?: FontesDosAgentes }
             ) : (
               <>
                 <span className="numerico font-semibold">{esperando}</span>{' '}
-                {esperando === 1 ? 'coisa esperando vocês' : 'coisas esperando vocês'}, nos
-                cartões abaixo.
+                {esperando === 1 ? 'coisa esperando vocês' : 'coisas esperando vocês'}, nos cartões
+                abaixo.
               </>
             )}
           </p>
+          <Escritorio painel={painel} endereco={fontes.escritorio} aoEscolher={irAoCartao} />
           <ul className="grid gap-3 lg:grid-cols-2">
             {painel.agentes.map((c) => (
-              <CartaoAgente key={c.agente} c={c} aoVer={() => setAberto(c.agente)} />
+              <CartaoAgente
+                key={c.agente}
+                c={c}
+                destaque={destaque === c.agente}
+                aoVer={() => setAberto(c.agente)}
+              />
             ))}
           </ul>
         </>
@@ -125,18 +152,14 @@ function useEcoDoDiario() {
   useEffect(() => {
     const supabase = createClient();
     const canal = supabase.channel(`agentes-${crypto.randomUUID().slice(0, 8)}`);
-    canal.on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'agentes_diario' },
-      () => {
-        if (espera.current !== null) return;
-        espera.current = setTimeout(() => {
-          espera.current = null;
-          void clientes.invalidateQueries({ queryKey: CHAVE_DO_PAINEL });
-          void clientes.invalidateQueries({ queryKey: ['agentes-diario'] });
-        }, ESPERA_DO_ECO_MS);
-      },
-    );
+    canal.on('postgres_changes', { event: '*', schema: 'public', table: 'agentes_diario' }, () => {
+      if (espera.current !== null) return;
+      espera.current = setTimeout(() => {
+        espera.current = null;
+        void clientes.invalidateQueries({ queryKey: CHAVE_DO_PAINEL });
+        void clientes.invalidateQueries({ queryKey: ['agentes-diario'] });
+      }, ESPERA_DO_ECO_MS);
+    });
     canal.subscribe();
     return () => {
       if (espera.current !== null) clearTimeout(espera.current);
@@ -159,7 +182,10 @@ function SinalDoEstado({ c }: { c: CartaoDoAgente }) {
       )}
     >
       <Icone
-        className={cn('size-3.5', estado === 'trabalhando' && 'animate-spin motion-reduce:animate-none')}
+        className={cn(
+          'size-3.5',
+          estado === 'trabalhando' && 'animate-spin motion-reduce:animate-none',
+        )}
         aria-hidden="true"
       />
       {fraseDoEstado(c)}
@@ -167,7 +193,15 @@ function SinalDoEstado({ c }: { c: CartaoDoAgente }) {
   );
 }
 
-function CartaoAgente({ c, aoVer }: { c: CartaoDoAgente; aoVer: () => void }) {
+function CartaoAgente({
+  c,
+  destaque,
+  aoVer,
+}: {
+  c: CartaoDoAgente;
+  destaque: boolean;
+  aoVer: () => void;
+}) {
   const quem = QUEM[c.agente];
   const entregas = linhasDaEntrega(c);
   const acertos = linhasDoAcerto(c);
@@ -176,8 +210,13 @@ function CartaoAgente({ c, aoVer }: { c: CartaoDoAgente; aoVer: () => void }) {
 
   return (
     <li
+      id={`cartao-${c.agente}`}
+      tabIndex={-1}
       aria-labelledby={titulo}
-      className="sombra-base flex flex-col gap-3 rounded-xl bg-card p-4 text-sm"
+      className={cn(
+        'sombra-base flex scroll-mt-20 flex-col gap-3 rounded-xl bg-card p-4 text-sm outline-none transition-shadow',
+        destaque && 'ring-2 ring-primary',
+      )}
     >
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -207,9 +246,7 @@ function CartaoAgente({ c, aoVer }: { c: CartaoDoAgente; aoVer: () => void }) {
         <div>
           <p className="text-xs font-semibold text-muted-foreground">Deu certo</p>
           {acertos.length === 0 ? (
-            <p className="mt-1 text-muted-foreground">
-              Nada ainda. {O_QUE_E_ACERTO[c.agente]}
-            </p>
+            <p className="mt-1 text-muted-foreground">Nada ainda. {O_QUE_E_ACERTO[c.agente]}</p>
           ) : (
             <ul className="mt-1 flex flex-col gap-0.5">
               {acertos.map((l) => (
@@ -226,7 +263,8 @@ function CartaoAgente({ c, aoVer }: { c: CartaoDoAgente; aoVer: () => void }) {
       {c.esperando.n > 0 ? (
         <div className="rounded-lg bg-muted/60 p-3">
           <p className="text-xs font-semibold">
-            Esperando vocês <span className="numerico text-muted-foreground">· {c.esperando.n}</span>
+            Esperando vocês{' '}
+            <span className="numerico text-muted-foreground">· {c.esperando.n}</span>
           </p>
           <ul className="mt-1 flex flex-col">
             {c.esperando.itens.map((i, n) => (
@@ -253,7 +291,13 @@ function CartaoAgente({ c, aoVer }: { c: CartaoDoAgente; aoVer: () => void }) {
       ) : null}
 
       <div className="mt-auto">
-        <Button type="button" size="sm" variant="outline" className="toque h-11 md:h-8" onClick={aoVer}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="toque h-11 md:h-8"
+          onClick={aoVer}
+        >
           <ListChecks aria-hidden="true" />
           Ver o que fez
         </Button>
@@ -329,7 +373,10 @@ function ListaDoQueFez({ agente, fontes }: { agente: Agente; fontes: FontesDosAg
                       </span>
                     ) : null}
                     {t.resultados.length > 0 ? (
-                      <span className="font-medium text-foreground"> · {t.resultados.join(', ')}</span>
+                      <span className="font-medium text-foreground">
+                        {' '}
+                        · {t.resultados.join(', ')}
+                      </span>
                     ) : null}
                   </span>
                 </li>

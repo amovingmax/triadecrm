@@ -12108,3 +12108,24 @@ Branch `funil-etapa-1`, sobre a main 4215bde. Só banco: worker e site não muda
 **Ensaio em produção, desfeito (03/12):** a função levou 1,3 s. Corretor 70 tarefas na semana (36 respostas a clientes, 9 clientes responderam), Funil 66 (3 com erro: a trava de segurança barrou duas leituras de conversa, a última hoje 12h38), Oportunidades 103 (17 entre as melhores e 77 outras abertas esperando decisão), Prospecção 35, Avaliadora 20, Cientista 99 (2 coletas com erro); 20 itens esperando a equipe.
 
 **NO AR em 03/12/2026 ~13h10:** main e028e25; migração 20261203100000 aplicada no banco da Imova (funções conferidas: anon sem acesso); site imova-lwo0wr0l8 (dpl_6nVYvPbDgyyx3R5WEsRu59jHb5V8, arquivos conferidos por SHA-1; para voltar: imova-axpvcbckr). O worker não mudou.
+
+## 03/12/2026 · A aba Agentes, Etapa 2: o escritório animado (Imova)
+
+Pedido do dono ("Pode começar a Etapa 2"), dentro da proposta aprovada em 03/12: o escritório em pixel art do protótipo de 27 a 30/11 entra na aba Agentes, em cima dos cartões, e os bonecos passam a seguir o trabalho de verdade.
+
+**O que entrega**
+- **Os bonecos seguem o estado do cartão** (a mesma regra, `estadoDoAgente`): trabalhando senta na própria mesa e trabalha; parado vai para a copa (café, água, geladeira, banco da mesa, rede; sem lugar livre, fica de pé na copa); com problema fica na mesa com o balão vermelho de erro e o nome em vermelho. O único cliente que aparece é o da mesa do Corretor, enquanto ele está trabalhando.
+- **Tocar no boneco (ou na mesa dele) leva ao cartão**, que fica marcado por 2,5 s e recebe o foco.
+- **As paredes usam os números do painel:** o quadro do funil mostra os quentes, mornos e frios do Funil; os pinos do mapa, as "melhores" do Oportunidades (até 3); os papéis na mesa de vocês, as melhores e as lições; as luzes vermelhas dos servidores só acendem quando o Cientista está com problema.
+- **Atualiza junto com o painel:** a cada leitura (o eco do diário, 4 s depois de uma tarefa começar ou terminar, e a cada minuto).
+- **Celular:** a câmera começa onde está a maioria dos agentes, com a dica "Arraste para ver o resto do escritório."; sem rolagem para o lado. Pausar e zoom ficam; quem pede menos movimento no aparelho já abre pausado.
+- **Saiu do protótipo:** os botões de teste (Chegou cliente, Caiu uma fonte, Reunião, Pausa do café), o Decorar, o som, os textos e números fixos de novembro.
+
+**Como é feito**
+- `apps/web/public/escritorio-dos-agentes/`: `index.html`, `arte1.js`, `arte2.js` e `cena.js` do protótipo (a cena com o quadro do funil real e sem a troca de mesa), `mundo.js` sem guardar nada no navegador, `vida.js` (novo: o que cada boneco faz, só pelo estado) e `ponte.js` (novo: a conversa com a aba). A página não lê o banco, não tem dado nenhum, não chama nada de fora (CSP `default-src 'none'; script-src 'self'`) e, como `.html` e `.js` passam pelo proxy, só abre com login.
+- A aba (`components/agentes/escritorio.tsx`) põe a página num `iframe` da mesma origem e manda por `postMessage` só o que o boneco precisa (`escritorio-dados.ts`, `dadosDoEscritorio`). Os dois lados conferem a origem, a janela e a etiqueta (`imova-agentes` / `imova-escritorio`); do escritório só voltam "pronto", a altura e o agente tocado (`lerDoEscritorio`). `FontesDosAgentes.escritorio` troca o endereço (a prévia local usa um sem login).
+- Sem migração, sem mudança no worker, sem custo de IA. A IA que atende não muda.
+
+**Testes:** `escritorio-dados.test.ts` (7 casos: a mesma regra do cartão, as paredes, o Cientista com problema, painel incompleto, o que volta do escritório, a altura entre 160 e 1.600 px, mensagens estranhas recusadas); web 2.587 + 1 pulado; lint e tipos limpos. Prévia local com os dados reais de 03/12 13h20 (todos parados, na copa) e com uma imitação (Corretor trabalhando com cliente na mesa, Funil com problema): o clique no boneco do Funil levou ao cartão dele; sem erro na página (só o tempo real, que a prévia não tem).
+
+**Ainda não publicado:** esperando o "pode subir". Só o site muda (main e site; o banco e o worker não mudam).
