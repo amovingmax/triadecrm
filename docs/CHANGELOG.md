@@ -12220,4 +12220,8 @@ Pedido do dono ("Pode começar a Etapa 2"), dentro da proposta aprovada em 03/12
 
 **Conferido:** Vitest de Conversas e Lotes (430), tipos e lint limpos; no localhost 3112, computador (1366) e celular (390) sem erro no console e sem rolagem para o lado; os atalhos "Montar lote", "Ver em Lotes" e `?aba=grupos` conferidos.
 
-**Para decidir:** nada novo. **Falta:** publicar as três partes, quando o dono pedir.
+**Para decidir:** nada novo.
+
+**NO AR na Imova em 03/12/2026 ~17h15 (as três partes; o dono respondeu "pode subir as três para a Imova"):** main `896d238`; banco `20261203160000` e `20261203170000`, ~17h12 (278 migrações, 0 pendentes), depois do ensaio desfeito em produção (35 clientes lidos, lote salvo, texto com o nome, relógio sem erro; nada ficou); 1ª volta do cron `lotes_de_clientes_envios` às 17h13 sem erro; os três cumprimentos GEN-ABR-OLA-* já estavam aprovados e ativos. Site `imova-bgqnjqrig` (dpl_67eKkysMYpVeeMQYMnNey8bPzUnC; volta: `imova-6hw7dsbe7`), pela cópia limpa `~/triadecrm-publicar-imova`. Worker e IA que atende não mudaram. Nada na KOMUNE (banco e site sem mudança). Os testes de banco foram renumerados para 231 e 232 (o 230 é do Diretor).
+
+**Como voltar:** o site, promovendo `imova-6hw7dsbe7`; o banco, pelo "COMO DESFAZER" no cabeçalho das duas migrações (a da mensagem primeiro). **Falta ver:** a 1ª mensagem ao lote de verdade.
