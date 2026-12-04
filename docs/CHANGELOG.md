@@ -12241,7 +12241,7 @@ Pedido do dono ("Identifique os maiores gargalos dela" → "pode", para o gargal
 
 **NO AR na Imova em 04/12/2026 ~09h46 (o dono respondeu "pode subir"):** banco `20261203190000` pela cópia limpa `~/triadecrm-publicar-imova` (279 migrações, 0 pendentes); conferido em produção: a fila nova no lugar, `espera_cumprimento_seg` = 35, o cron `ia_atendente_enfileirar` seguindo a cada 10 s sem erro, nenhuma mensagem antiga respondida de surpresa. A versão de antes da fila ficou em `~/Documents/imova-bateria-ia/enfileirar-ANTES-2026-12-04.sql`. Worker e site não mudaram; nada na KOMUNE. **Falta ver:** o 1º cliente real que mande "bom dia" e o pedido em seguida. **Como voltar:** recriar `app.ia_atendente_enfileirar` como em `20261106170000` (a última mensagem da conversa, `espera_seg`) e apagar `app.ia_so_cumprimento` e a chave `espera_cumprimento_seg`.
 
-## 04/12/2026 · As funções dos agentes, passo 1: cada tarefa no agente certo (Imova, sem publicar)
+## 04/12/2026 · As funções dos agentes, passo 1: cada tarefa no agente certo (Imova)
 
 **Pedido do dono:** "os agentes ainda não estão 100% instruídos a respeito das suas respectivas funções; me entreviste para esclarecer em quais tarefas cada agente atuará. Aceite recomendações também." Entrevista de 04/12 com 11 decisões (todas na recomendação) e as 6 fichas de função aprovadas ("Aprovo as 6"). Regra dele de 30/11: cada agente responsável por UMA função. Este é o passo 1 de 7; "Sim" para começar.
 
@@ -12253,6 +12253,6 @@ Pedido do dono ("Identifique os maiores gargalos dela" → "pode", para o gargal
 
 **Conferido:** as três funções em produção iguais às das migrações de 02/12 e 03/12 (md5); pgTAP novo 234 (14) e 217 (92) e 229 (50) atualizados para a regra nova, no banco local da Imova dentro de transação desfeita; Vitest da aba (41), tipos e lint limpos. Ensaio em produção desfeito: 76 linhas da semana passam ao dono novo (43 origens e 5 resumos ao Funil, 27 conselhos à Prospecção, 1 nota à Avaliadora); o Corretor fica com 31 respostas na semana; conferido depois que nada ficou. Prévia local com esses números (computador 1280 e celular 390, sem erro no console e sem rolagem para o lado).
 
-**Para publicar (só com "pode subir"):** banco primeiro, depois o site. **Como voltar:** o "COMO DESFAZER" do cabeçalho da migração; o site, promovendo o de antes.
+**NO AR na Imova em 04/12/2026 ~16h49 (o dono aprovou a prévia, "Ficou", e respondeu "Pode"):** banco `20261204120000` (280 migrações, 0 pendentes), antes conferido que as três funções em produção seguiam iguais às de origem (md5); conferido em produção: `app.diario_tarefa` com o dono novo das 4 tarefas, 0 linhas de bastidor no Corretor (43 origens e 5 resumos no Funil, 27 conselhos na Prospecção, 1 nota na Avaliadora) e o painel lido como admin (Corretor só com respostas). Site `imova-b8hmz7sor` da main `a211ae1` (arquivos da aba conferidos por SHA-1). Worker e instruções da IA não mudaram; nada na KOMUNE. **Como voltar:** o "COMO DESFAZER" do cabeçalho da migração; o site, promovendo `imova-bgqnjqrig`.
 
 **Atenção:** o protótipo "fluxo mais claro" (branch `fluxo-mais-claro`, sem commit) tem o `acoes.ts`, que ainda põe o resumo, a origem, a nota e o conselho no Corretor; ajustar ao juntar.
