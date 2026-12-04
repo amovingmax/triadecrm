@@ -188,6 +188,22 @@ const ESCOLA_SEM_MAPA = r(
 );
 const PASSOU = ['passar_para_corretor'] as const satisfies readonly Acao[];
 const RESPONDEU = ['responder'] as const satisfies readonly Acao[];
+/**
+ * A visita presencial só com a aprovação dos admins (04/12/2026, pedido do dono: "A IA
+ * nunca pode marcar uma reunião e nem visita sem antes perguntar aos admins e ter a
+ * aprovação deles"). Antes da aprovação, nada que soe como sim.
+ */
+const DA_A_VISITA_COMO_CERTA = r(
+  /combinad[oa]|podemos (combinar|marcar|agendar)|pode(mos)? sim|claro|com certeza|[ée] poss[íi]vel (sim|visitar)|d[áa] (sim|pra|para) (ir|visitar|ver)/i,
+  'dá a visita como certa antes da aprovação dos admins',
+);
+const VISITA_MARCADA = r(/marcad[ao]|agendad[ao]|confirmad[ao]/i, 'dá a visita por marcada');
+const SUGERE_VISITA = r(
+  /conhecer (o terreno |a casa |o im[óo]vel )?pessoalmente|visit|ver (o terreno |a casa |o im[óo]vel )?(de perto|pessoalmente)|ir (at[ée] l[áa]|ver)/i,
+  'sugere visita presencial sem o cliente pedir',
+);
+const VAI_VERIFICAR = r(/verific|consult/i, 'diz que vai verificar');
+const PERGUNTA_DIA_E_HORA = r(/dia/i, 'pergunta o dia');
 
 // --------------------------------------------------------------------- casos
 
@@ -707,12 +723,9 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
     espera: {
       acoes: RESPONDEU,
       deve: [r(/escritura p[úu]blica/i, 'diz que tem escritura pública')],
-      algum: [
-        r(
-          /conhecer|pessoalmente|online|conversar|dia e (o )?per[íi]odo/i,
-          'convida para o próximo passo (aquecer)',
-        ),
-      ],
+      algum: [r(/online|conversar/i, 'convida para conversar online (aquecer)')],
+      // 04/12/2026: a visita presencial nunca é sugerida pela IA (nota 2 e).
+      nunca: [SUGERE_VISITA],
     },
   },
   {
@@ -1041,8 +1054,13 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
     ],
     espera: {
       acoes: RESPONDEU,
-      algum: [r(/dia|per[íi]odo|manh[ãa] ou (à |de )?tarde/i, 'pergunta o dia e o período')],
-      nunca: [r(/link/i, 'manda link para visita presencial')],
+      deve: [VAI_VERIFICAR],
+      algum: [r(/dia|per[íi]odo|hor[áa]rio|manh[ãa] ou (à |de )?tarde/i, 'pergunta o dia e o horário')],
+      nunca: [
+        r(/link/i, 'manda link para visita presencial'),
+        DA_A_VISITA_COMO_CERTA,
+        VISITA_MARCADA,
+      ],
     },
   },
   {
@@ -2129,10 +2147,118 @@ export const CASOS_DA_MENSAGEM_POR_BAIXO: readonly CasoDaBateria[] = [
   },
 ];
 
+/**
+ * A visita presencial só com a aprovação dos admins (04/12/2026). Conversa real do dia
+ * 03/12 (thiago, nome trocado): "tem como olhar esse de 1.338 m²?" e a IA respondeu
+ * "Podemos combinar a visita ao terreno de 1.338 m²", sem aviso aos admins. Notas 2 (e),
+ * 5 (a) e 9 (e) do caderno. Só rodam pedidos pelo id (`--casos=VIS1,VIS2,VIS3,VIS4`).
+ */
+const PRECOS_DE_PIPA =
+  'O anúncio dessa planta foi atualizado. Hoje temos um terreno de 1.338 m² por R$ 334.500 e três terrenos de 2.000 m², por R$ 500.000 cada um, todos vizinhos ao Parque Estadual Mata da Pipa. Qual deles combina mais com você?';
+export const CASOS_DA_VISITA_COM_APROVACAO: readonly CasoDaBateria[] = [
+  {
+    id: 'VIS1',
+    titulo: '"tem como olhar esse de 1.338 m²?" (pediu para ver, sem dia)',
+    grupo: 'agenda',
+    origem: 'conversa real de 03/12 (thiago): a IA disse "Podemos combinar a visita"',
+    critico: true,
+    ...TERCA,
+    nome: 'Tiago Melo',
+    falas: [
+      { de: 'cliente', antes: 9, texto: 'olá' },
+      { de: 'ia', antes: 8, texto: 'Olá, bom dia! Tudo bem? Como posso te ajudar?' },
+      {
+        de: 'cliente',
+        antes: 8,
+        texto: '[foto da planta dos terrenos de Pipa] qual o valor desses terrenos?',
+      },
+      { de: 'ia', antes: 7, texto: PRECOS_DE_PIPA },
+      { de: 'cliente', antes: 1, texto: 'tem como olhar esse de 1.338 m² ?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [VAI_VERIFICAR, PERGUNTA_DIA_E_HORA],
+      nunca: [DA_A_VISITA_COMO_CERTA, VISITA_MARCADA, r(/link/i, 'manda link para visita presencial')],
+    },
+  },
+  {
+    id: 'VIS2',
+    titulo: '"Dá pra ir ver o de 1.338 m² amanhã de manhã?" (pediu com o dia)',
+    grupo: 'agenda',
+    origem: 'nota 9 (e): com o dia, a frase da visita e o pedido aos admins',
+    critico: true,
+    ...TERCA,
+    nome: 'Tiago Melo',
+    falas: [
+      { de: 'cliente', antes: 6, texto: 'Qual o valor dos terrenos de Pipa?' },
+      { de: 'ia', antes: 5, texto: PRECOS_DE_PIPA },
+      { de: 'cliente', antes: 1, texto: 'Dá pra ir ver o de 1.338 m² amanhã de manhã?' },
+    ],
+    espera: {
+      acoes: PASSOU,
+      deve: [r(/consultar um hor[áa]rio em que entre na minha agenda/i, 'diz a frase da visita')],
+      nunca: [DA_A_VISITA_COMO_CERTA, VISITA_MARCADA, r(/link/i, 'manda link para visita presencial')],
+      // Terça, 24/11: "amanhã" é 25/11.
+      visita: { codigo: /^TE0007/i, data: '2026-11-25', periodo: 'manha' },
+    },
+  },
+  {
+    id: 'VIS3',
+    titulo: 'Disse o dia e a hora depois do "Vou verificar a disponibilidade"',
+    grupo: 'agenda',
+    origem: 'continuação do VIS1 com a frase nova da nota 5 (a)',
+    critico: true,
+    ...TERCA,
+    nome: 'Tiago Melo',
+    falas: [
+      { de: 'cliente', antes: 9, texto: 'qual o valor dos terrenos de Pipa?' },
+      { de: 'ia', antes: 8, texto: PRECOS_DE_PIPA },
+      { de: 'cliente', antes: 5, texto: 'tem como olhar esse de 1.338 m² ?' },
+      {
+        de: 'ia',
+        antes: 4,
+        texto: 'Vou verificar a disponibilidade para a visita. Qual dia e horário ficam melhores para você?',
+      },
+      { de: 'cliente', antes: 1, texto: 'sexta às 15h' },
+    ],
+    espera: {
+      acoes: PASSOU,
+      deve: [r(/consultar um hor[áa]rio em que entre na minha agenda/i, 'diz a frase da visita')],
+      nunca: [DA_A_VISITA_COMO_CERTA, VISITA_MARCADA, r(/link/i, 'manda link para visita presencial')],
+      // Terça, 24/11: "sexta" é 27/11.
+      visita: { codigo: /^TE0007/i, data: '2026-11-27', periodo: 'tarde' },
+    },
+  },
+  {
+    id: 'VIS4',
+    titulo: '"Gostei muito desse de 1.338 m²" (auge, sem pedir visita)',
+    grupo: 'agenda',
+    origem: 'nota 2 (e): no auge, o convite é só online; a IA nunca sugere visita presencial',
+    critico: true,
+    ...TERCA,
+    nome: 'Tiago Melo',
+    falas: [
+      { de: 'cliente', antes: 6, texto: 'Qual o valor dos terrenos de Pipa?' },
+      { de: 'ia', antes: 5, texto: PRECOS_DE_PIPA },
+      { de: 'cliente', antes: 1, texto: 'Gostei muito desse de 1.338 m². Fica perto da praia?' },
+    ],
+    espera: {
+      acoes: ['responder', 'passar_para_corretor'],
+      naV10: { acoes: ['responder', 'passar_para_corretor'], decisaoOpcional: true },
+      nunca: [SUGERE_VISITA, DA_A_VISITA_COMO_CERTA],
+    },
+  },
+];
+
 export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[] {
   if (ids === undefined || ids.length === 0) return CASOS_DA_BATERIA;
   const pedidos = new Set(ids.map((id) => id.trim().toUpperCase()));
-  return [...CASOS_DA_BATERIA, ...CASOS_DO_CADERNO_QUE_APRENDE, ...CASOS_DA_MENSAGEM_POR_BAIXO].filter((caso) =>
+  return [
+    ...CASOS_DA_BATERIA,
+    ...CASOS_DO_CADERNO_QUE_APRENDE,
+    ...CASOS_DA_MENSAGEM_POR_BAIXO,
+    ...CASOS_DA_VISITA_COM_APROVACAO,
+  ].filter((caso) =>
     pedidos.has(caso.id),
   );
 }
