@@ -3,7 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, CircleAlert, ListChecks, LoaderCircle, Moon } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  CircleAlert,
+  ListChecks,
+  LoaderCircle,
+  Moon,
+} from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
@@ -35,6 +43,7 @@ import {
   lerTarefasDoFluxo,
   montarFluxos,
 } from './fluxo';
+import { FICHAS } from './fichas';
 import { Agora, Comunicacao, FichaDoDiretor, FluxoDosAgentes } from './fluxo-tela';
 import {
   AGENTES,
@@ -376,8 +385,11 @@ function CartaoAgente({
         <h2 id={titulo} className="text-base font-semibold">
           Agente {quem.nome}
         </h2>
-        <p className="text-xs text-muted-foreground">{quem.funcao}</p>
+        <p className="text-xs text-muted-foreground">
+          Função: {quem.funcao.charAt(0).toLowerCase() + quem.funcao.slice(1)}.
+        </p>
         <SinalDoEstado c={c} vivo={vivo} />
+        <FichaDaFuncao agente={c.agente} />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -478,6 +490,77 @@ function CartaoAgente({
         </div>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * A ficha da função (aprovada pelo dono em 04/12, `fichas.ts`): fechada, para o cartão continuar
+ * curto; aberta, diz o que o agente faz, o que não faz, para quem vai o resultado e quem passa.
+ */
+function FichaDaFuncao({ agente }: { agente: Agente }) {
+  const [aberta, setAberta] = useState(false);
+  const f = FICHAS[agente];
+  const id = `ficha-${agente}`;
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        aria-expanded={aberta}
+        aria-controls={id}
+        onClick={() => setAberta((x) => !x)}
+        className="toque inline-flex min-h-11 items-center gap-1 self-start text-xs font-medium hover:underline md:min-h-6"
+      >
+        {aberta ? 'Fechar a ficha' : 'Ver a ficha'}
+        <ChevronDown
+          className={cn(
+            'size-3.5 transition-transform motion-reduce:transition-none',
+            aberta && 'rotate-180',
+          )}
+          aria-hidden="true"
+        />
+      </button>
+      {aberta ? (
+        <div id={id} className="flex flex-col gap-3 rounded-lg border p-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground">Faço</p>
+              <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-[13px] leading-snug">
+                {f.faco.map((i) => (
+                  <li key={i.texto}>
+                    {i.texto}
+                    {i.emBreve ? (
+                      <span className="ml-1.5 inline-block rounded-full bg-muted px-1.5 py-px text-[11px] text-muted-foreground">
+                        em breve
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground">Não faço</p>
+              <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-[13px] leading-snug">
+                {f.naoFaco.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1 text-[13px] leading-snug">
+            <p>
+              <span className="font-semibold text-muted-foreground">O resultado vai para: </span>
+              {f.resultado}
+            </p>
+            <p>
+              <span className="font-semibold text-muted-foreground">
+                Quem me passa o trabalho:{' '}
+              </span>
+              {f.quemPassa}
+            </p>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

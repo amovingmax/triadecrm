@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  type Agente,
   type CartaoDoAgente,
   estadoDoAgente,
   fraseDaTarefa,
@@ -97,7 +98,9 @@ describe('o estado de agora', () => {
   });
 
   it('deu certo depois do erro, ou o erro é velho: parado', () => {
-    expect(estadoDoAgente(cartao({ ultimoErro: '2026-12-03T14:00:00-03:00' }), AGORA)).toBe('parado');
+    expect(estadoDoAgente(cartao({ ultimoErro: '2026-12-03T14:00:00-03:00' }), AGORA)).toBe(
+      'parado',
+    );
     expect(
       estadoDoAgente(
         cartao({
@@ -121,13 +124,34 @@ describe('o estado de agora', () => {
 });
 
 describe('o que entregou e o que deu certo', () => {
-  it('Corretor: a resposta aparece mesmo zero; o resto só quando há', () => {
-    expect(linhasDaEntrega(cartao({ entregas: { respostas: 0, conselhos: 0 } })).map((l) => l.texto)).toEqual([
+  it('Corretor: só as respostas, que aparecem mesmo zero (desde 04/12 o bastidor é dos outros)', () => {
+    expect(linhasDaEntrega(cartao({ entregas: { respostas: 0 } })).map((l) => l.texto)).toEqual([
       '0 respostas a clientes',
     ]);
     expect(
-      linhasDaEntrega(cartao({ entregas: { respostas: 1, conselhos: 19 } })).map((l) => l.texto),
-    ).toEqual(['1 resposta a cliente', '19 conselhos de venda dos imóveis']);
+      linhasDaEntrega(cartao({ entregas: { respostas: 1, conselhos: 19, passagens: 2 } })).map(
+        (l) => l.texto,
+      ),
+    ).toEqual(['1 resposta a cliente']);
+  });
+
+  it('o bastidor que saiu do Corretor aparece no agente novo', () => {
+    const textos = (agente: Agente, entregas: Record<string, number>) =>
+      linhasDaEntrega(cartao({ agente, entregas })).map((l) => l.texto);
+    expect(textos('funil', { lidas: 1, resumos: 2, origens: 1 })).toEqual([
+      '1 conversa lida',
+      '0 clientes quentes, 0 mornos e 0 frios agora',
+      '2 conversas resumidas para a equipe',
+      '1 origem de cliente descoberta',
+    ]);
+    expect(textos('prospeccao', { publicos: 1, conselhos: 27 })).toEqual([
+      '1 anúncio com o público escrito',
+      '27 conselhos de venda dos imóveis',
+    ]);
+    expect(textos('avaliadora', { atendimentos: 1, notas: 1 })).toEqual([
+      '1 atendimento avaliado',
+      '1 nota sugerida da resposta dos admins',
+    ]);
   });
 
   it('Funil: as temperaturas numa linha', () => {
@@ -142,9 +166,9 @@ describe('o que entregou e o que deu certo', () => {
 
   it('Prospecção: milhar com ponto', () => {
     expect(
-      linhasDaEntrega(cartao({ agente: 'prospeccao', entregas: { publicos: 13, construtoras: 2785 } })).map(
-        (l) => l.texto,
-      ),
+      linhasDaEntrega(
+        cartao({ agente: 'prospeccao', entregas: { publicos: 13, construtoras: 2785 } }),
+      ).map((l) => l.texto),
     ).toEqual(['13 anúncios com o público escrito', '2.785 construtoras na lista']);
   });
 
@@ -160,8 +184,12 @@ describe('o que espera a equipe', () => {
   it('uma frase por tipo', () => {
     const f = (tipo: string, nome: string | null, detalhe: string | null) =>
       fraseDoEsperando({ tipo, nome, detalhe, link: '/x' });
-    expect(f('decisao', 'Danica', 'pergunta')).toBe('Danica: pergunta esperando a resposta dos admins');
-    expect(f('decisao', 'Danica', 'proposta')).toBe('Danica: proposta esperando a resposta dos admins');
+    expect(f('decisao', 'Danica', 'pergunta')).toBe(
+      'Danica: pergunta esperando a resposta dos admins',
+    );
+    expect(f('decisao', 'Danica', 'proposta')).toBe(
+      'Danica: proposta esperando a resposta dos admins',
+    );
     expect(f('visita', 'João', null)).toBe('João: pedido de visita para aceitar');
     expect(f('etapa', 'Marcus', null)).toBe('Marcus: sugestão de mudar a etapa');
     expect(f('melhores', null, '17')).toBe('17 entre as melhores para decidir');
@@ -197,7 +225,12 @@ describe('o que cada um fez', () => {
   it('as frases das tarefas sem conversa', () => {
     const [coleta, estudo, colaborador] = lerDiario([
       { id: 'coleta:1', tarefa: 'coletar', numeros: { fonte: 'olx', novos: 7 } },
-      { id: 'estudo:1', tarefa: 'estudar_imovel', imovel_codigo: 'TE0001', numeros: { vantagens: 1 } },
+      {
+        id: 'estudo:1',
+        tarefa: 'estudar_imovel',
+        imovel_codigo: 'TE0001',
+        numeros: { vantagens: 1 },
+      },
       { id: 'tarefa:2', tarefa: 'responder', com_quem: 'colaborador', cliente: 'Luyz' },
     ]);
     expect(fraseDaTarefa(coleta!)).toBe('Coletou anúncios do mercado · olx, 7 novos');
@@ -205,4 +238,3 @@ describe('o que cada um fez', () => {
     expect(fraseDaTarefa(colaborador!)).toBe('Respondeu (com a equipe)');
   });
 });
-

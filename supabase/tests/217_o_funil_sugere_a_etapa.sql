@@ -166,11 +166,11 @@ select results_eq(
                    ('sugerir_nota'), ('analisar_conversa'), ('aconselhar_vendas'), ('avaliar_atendimento')) p (purpose)
      cross join lateral app.diario_tarefa(p.purpose) t$$,
   $$values ('draft_reply', 'corretor/responder'), ('retomar_conversa', 'corretor/retomar'),
-           ('responder_decisao', 'corretor/responder_decisao'), ('resumir_passagem', 'corretor/resumir_passagem'),
-           ('identificar_canal', 'corretor/descobrir_chegada'), ('sugerir_nota', 'corretor/sugerir_nota'),
+           ('responder_decisao', 'corretor/responder_decisao'), ('resumir_passagem', 'funil/resumir_passagem'),
+           ('identificar_canal', 'funil/descobrir_chegada'), ('sugerir_nota', 'avaliadora/sugerir_nota'),
            ('analisar_conversa', 'funil/ler_conversa'), ('aconselhar_vendas', 'funil/sugerir_passo'),
            ('avaliar_atendimento', 'avaliadora/avaliar_atendimento')$$,
-  'ler a conversa e sugerir o próximo passo são do Funil; o resto não muda de agente');
+  'ler a conversa e sugerir o próximo passo são do Funil; desde 04/12 (20261204120000) também a origem e o resumo, e a nota é da Avaliadora');
 select is((select count(*)::int from app.diario_tarefa('transcribe_audio', 'imovel')), 0, 'tarefa fora da lista não entra');
 -- Como o worker manda (`apps/workers/src/ia/diario.ts`): só conversa, decisão, código e
 -- chave. O `alvo` não chega (o erro das 6h40 de 01/12, migração 20261201110000).
@@ -182,10 +182,10 @@ select results_eq(
   $$select d.agente, d.tarefa, d.imovel_codigo, d.conversation_id
       from public.agentes_diario d, t_diario t where d.id in (t.lead, t.imovel) order by d.id = t.imovel$$,
   $$select 'funil'::text, 'sugerir_passo'::text, null::text, pg_temp.c(1)
-    union all select 'corretor', 'aconselhar_imovel', 'TE0007', null$$,
-  'o próximo passo do cliente é do Funil; o conselho de imóvel continua do Corretor, com nome próprio');
+    union all select 'prospeccao', 'aconselhar_imovel', 'TE0007', null$$,
+  'o próximo passo do cliente é do Funil; o conselho de imóvel tem nome próprio (da Prospecção desde 04/12)');
 select is((select d.agente || '/' || d.tarefa from public.agentes_diario d, t_diario t where d.id = t.com_alvo),
-          'corretor/aconselhar_imovel', 'com o alvo escrito, também');
+          'prospeccao/aconselhar_imovel', 'com o alvo escrito, também');
 select is((select count(*)::int from public.agentes_diario
             where agente = 'corretor' and tarefa in ('ler_conversa', 'sugerir_passo')), 0,
           'o que já estava anotado também passou para o Funil');

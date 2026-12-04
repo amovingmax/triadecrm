@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+
+import { AGENTES, QUEM } from './agentes-dados';
+import { FICHAS } from './fichas';
+
+describe('as fichas aprovadas em 04/12', () => {
+  it('cada um dos seis tem função, o que faz, o que não faz, o resultado e quem passa', () => {
+    for (const a of AGENTES) {
+      expect(QUEM[a].funcao.length).toBeGreaterThan(0);
+      expect(FICHAS[a].faco.length).toBeGreaterThan(0);
+      expect(FICHAS[a].naoFaco.length).toBeGreaterThan(0);
+      expect(FICHAS[a].resultado.length).toBeGreaterThan(0);
+      expect(FICHAS[a].quemPassa.startsWith('o Diretor')).toBe(true);
+    }
+  });
+
+  it('o que ainda não foi construído aparece como "em breve": etapa, lote, temperatura e aviso', () => {
+    const emBreve = AGENTES.flatMap((a) => FICHAS[a].faco.filter((i) => i.emBreve).map(() => a));
+    expect(emBreve).toEqual(['funil', 'prospeccao', 'avaliadora', 'cientista']);
+  });
+
+  it('o Corretor só conversa e nunca fala dos outros agentes ao cliente', () => {
+    expect(FICHAS.corretor.naoFaco).toContain(
+      'Nunca falo ao cliente do Funil, da Avaliadora ou de qualquer outro agente.',
+    );
+    expect(FICHAS.corretor.faco.some((i) => /resumo|conselho|origem|nota/u.test(i.texto))).toBe(
+      false,
+    );
+  });
+});

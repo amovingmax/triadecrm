@@ -19,13 +19,17 @@ export const AGENTES = [
 ] as const;
 export type Agente = (typeof AGENTES)[number];
 
+/** O nome e a função de cada um; a função é a da ficha aprovada pelo dono em 04/12 (`fichas.ts`). */
 export const QUEM: Readonly<Record<Agente, { nome: string; funcao: string }>> = {
-  corretor: { nome: 'Corretor', funcao: 'Conversa com os clientes no WhatsApp' },
-  funil: { nome: 'Funil', funcao: 'Lê as conversas e mede a temperatura de cada cliente' },
-  oportunidades: { nome: 'Oportunidades', funcao: 'Acha terrenos bons para a Imova captar' },
-  prospeccao: { nome: 'Prospecção', funcao: 'Acha quem compra cada anúncio' },
-  avaliadora: { nome: 'Avaliadora', funcao: 'Avalia o atendimento e aprende com o que deu certo' },
-  cientista: { nome: 'Cientista', funcao: 'Coleta o mercado e estuda os nossos imóveis' },
+  corretor: {
+    nome: 'Corretor',
+    funcao: 'Conversar com os clientes e os colaboradores da Imova no WhatsApp',
+  },
+  funil: { nome: 'Funil', funcao: 'Conhecer cada cliente e dizer à equipe o próximo passo' },
+  oportunidades: { nome: 'Oportunidades', funcao: 'Achar terrenos bons para a Imova captar' },
+  prospeccao: { nome: 'Prospecção', funcao: 'Vender cada anúncio da Imova, achando quem compra' },
+  avaliadora: { nome: 'Avaliadora', funcao: 'Aprender com o que funciona e dar retorno ao time' },
+  cientista: { nome: 'Cientista', funcao: 'Estudar o mercado' },
 };
 
 export interface Contagem {
@@ -172,7 +176,8 @@ export function fraseDoEstado(c: CartaoDoAgente, agora: number = Date.now()): st
     return c.agora === 1 ? 'Trabalhando agora' : `Trabalhando agora em ${c.agora} tarefas`;
   }
   const quando = haQuanto(e === 'com_problema' ? c.ultimoErro : (c.ultima?.em ?? null), agora);
-  if (e === 'com_problema') return `Com problema: a última tarefa deu erro${quando ? ` ${quando}` : ''}`;
+  if (e === 'com_problema')
+    return `Com problema: a última tarefa deu erro${quando ? ` ${quando}` : ''}`;
   return quando ? `Parado · última tarefa ${quando}` : 'Parado · nada nos últimos 7 dias';
 }
 
@@ -196,11 +201,9 @@ export function linhasDaEntrega(c: CartaoDoAgente): Linha[] {
   const linhas: (Linha | null)[] = (() => {
     switch (c.agente) {
       case 'corretor':
-        return [
-          l(e('respostas'), 'resposta a cliente', 'respostas a clientes', true),
-          l(e('conselhos'), 'conselho de venda de um imóvel', 'conselhos de venda dos imóveis'),
-          l(e('passagens'), 'conversa resumida para a equipe', 'conversas resumidas para a equipe'),
-        ];
+        // Desde 04/12 o Corretor só conversa: o resumo e a origem são do Funil, o conselho do
+        // imóvel é da Prospecção e a nota da resposta dos admins é da Avaliadora.
+        return [l(e('respostas'), 'resposta a cliente', 'respostas a clientes', true)];
       case 'funil':
         return [
           l(e('lidas'), 'conversa lida', 'conversas lidas', true),
@@ -209,6 +212,8 @@ export function linhasDaEntrega(c: CartaoDoAgente): Linha[] {
             n: e('quentes') + e('mornos') + e('frios'),
           },
           l(e('sugestoes'), 'próximo passo sugerido', 'próximos passos sugeridos'),
+          l(e('resumos'), 'conversa resumida para a equipe', 'conversas resumidas para a equipe'),
+          l(e('origens'), 'origem de cliente descoberta', 'origens de clientes descobertas'),
         ];
       case 'oportunidades':
         return [
@@ -222,11 +227,21 @@ export function linhasDaEntrega(c: CartaoDoAgente): Linha[] {
           l(e('combinam'), 'pessoa da base que combina', 'pessoas da base que combinam'),
           l(e('roteiros'), 'roteiro de ligação de terreno', 'roteiros de ligação de terreno'),
           l(e('construtoras'), 'construtora na lista', 'construtoras na lista'),
+          l(e('conselhos'), 'conselho de venda de um imóvel', 'conselhos de venda dos imóveis'),
         ];
       case 'avaliadora':
         return [
           l(e('atendimentos'), 'atendimento avaliado', 'atendimentos avaliados', true),
-          l(e('acertos_olhados'), 'cliente que esquentou estudado', 'clientes que esquentaram estudados'),
+          l(
+            e('acertos_olhados'),
+            'cliente que esquentou estudado',
+            'clientes que esquentaram estudados',
+          ),
+          l(
+            e('notas'),
+            'nota sugerida da resposta dos admins',
+            'notas sugeridas das respostas dos admins',
+          ),
         ];
       case 'cientista':
         return [
@@ -271,7 +286,9 @@ export function linhasDoAcerto(c: CartaoDoAgente): Linha[] {
           l(a('guardadas'), 'guardada no caderno', 'guardadas no caderno'),
         ];
       case 'cientista':
-        return [l(a('vantagens'), 'vantagem achada para um imóvel', 'vantagens achadas para os imóveis')];
+        return [
+          l(a('vantagens'), 'vantagem achada para um imóvel', 'vantagens achadas para os imóveis'),
+        ];
     }
   })();
   return linhas.filter((x): x is Linha => x !== null);

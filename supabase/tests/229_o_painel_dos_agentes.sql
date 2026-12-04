@@ -117,7 +117,8 @@ select pg_temp.diario('corretor', 'responder', 'feito', 'luyz', interval '2 hour
 select pg_temp.diario('corretor', 'responder', 'erro', 'joao', interval '1 hour');
 select pg_temp.diario('corretor', 'responder', 'fazendo', 'maria', interval '1 minute');
 select pg_temp.diario('corretor', 'responder', 'feito', 'maria', interval '9 days');
-select pg_temp.diario('corretor', 'aconselhar_imovel', 'feito', null, interval '5 hours');
+-- O conselho de venda do imóvel é da Prospecção desde 04/12 (20261204120000).
+select pg_temp.diario('prospeccao', 'aconselhar_imovel', 'feito', null, interval '5 hours');
 select pg_temp.diario('corretor', 'responder', 'feito', 'teste', interval '2 hours');
 select pg_temp.diario('corretor', 'responder', 'erro', 'teste', interval '2 hours');
 select pg_temp.diario('corretor', 'responder', 'fazendo', 'teste', interval '30 seconds');
@@ -221,12 +222,12 @@ select ok((select (p ->> 'gerado_em') is not null from p229), 'diz quando foi mo
 -- 3. O Corretor
 -- ---------------------------------------------------------------------
 select is((pg_temp.ag('corretor') ->> 'agora')::int, 1, 'Corretor: uma tarefa agora (a do teste não conta)');
-select is((pg_temp.ag('corretor') -> 'semana' ->> 'feitas')::int, 3,
-          'semana: 2 respostas a clientes e 1 conselho (o Colaborador, o teste e a de 9 dias não contam)');
+select is((pg_temp.ag('corretor') -> 'semana' ->> 'feitas')::int, 2,
+          'semana: 2 respostas a clientes (o Colaborador, o teste e a de 9 dias não contam)');
 select is((pg_temp.ag('corretor') -> 'semana' ->> 'erros')::int, 1, 'semana: 1 erro (o do teste não conta)');
 select ok((pg_temp.ag('corretor') ->> 'ultimo_erro') is not null, 'o último erro tem a hora');
 select is((pg_temp.ag('corretor') -> 'entregas' ->> 'respostas')::int, 2, 'entregas: 2 respostas a clientes');
-select is((pg_temp.ag('corretor') -> 'entregas' ->> 'conselhos')::int, 1, 'entregas: 1 conselho de imóvel');
+select is((pg_temp.ag('prospeccao') -> 'entregas' ->> 'conselhos')::int, 1, 'entregas: 1 conselho de imóvel, da Prospecção');
 select is((pg_temp.ag('corretor') -> 'acertos' ->> 'responderam')::int, 1,
           'acerto: a Maria respondeu (o Colaborador não conta)');
 select is((pg_temp.ag('corretor') -> 'acertos' ->> 'visitas')::int, 0, 'acerto: nenhuma visita');
@@ -235,19 +236,21 @@ select is((pg_temp.ag('corretor') -> 'ultima' ->> 'tarefa'), 'responder', 'a úl
 -- ---------------------------------------------------------------------
 -- 4. O que espera a equipe
 -- ---------------------------------------------------------------------
-select is((pg_temp.ag('corretor') -> 'esperando' ->> 'n')::int, 3,
-          'Corretor: a pergunta aberta, o pedido de visita e a nota (a respondida e a do teste não)');
+select is((pg_temp.ag('corretor') -> 'esperando' ->> 'n')::int, 2,
+          'Corretor: a pergunta aberta e o pedido de visita (a respondida e a do teste não; a nota é da Avaliadora)');
 select is((select array_agg(i ->> 'tipo' order by o) from jsonb_array_elements(pg_temp.ag('corretor') -> 'esperando' -> 'itens')
              with ordinality x(i, o)),
-          array['decisao', 'visita', 'nota_resposta'], 'a pergunta primeiro, depois a visita, depois a nota');
+          array['decisao', 'visita'], 'a pergunta primeiro, depois a visita');
 select is((pg_temp.ag('corretor') -> 'esperando' -> 'itens' -> 0 ->> 'nome'), 'Maria', 'o primeiro nome do cliente');
 select is((pg_temp.ag('corretor') -> 'esperando' -> 'itens' -> 0 ->> 'link'),
           '/conversas?cliente=' || pg_temp.id('maria'), 'o endereço abre a conversa');
-select is((pg_temp.ag('corretor') -> 'esperando' -> 'itens' -> 2 ->> 'link'), '/ia?aba=caderno',
-          'a nota abre o Caderno');
+select is((select i ->> 'link' from jsonb_array_elements(pg_temp.ag('avaliadora') -> 'esperando' -> 'itens') i
+            where i ->> 'tipo' = 'nota_resposta'), '/ia?aba=caderno',
+          'a nota da resposta do aviso espera pela Avaliadora e abre o Caderno');
 select is((pg_temp.ag('funil') -> 'esperando' -> 'itens' -> 0 ->> 'tipo'), 'etapa', 'Funil: a etapa sugerida');
 select is((pg_temp.ag('funil') -> 'esperando' -> 'itens' -> 0 ->> 'nome'), 'João', 'com o nome do cliente');
-select is((pg_temp.ag('avaliadora') -> 'esperando' -> 'itens' -> 0 ->> 'detalhe'), '1',
+select is((select i ->> 'detalhe' from jsonb_array_elements(pg_temp.ag('avaliadora') -> 'esperando' -> 'itens') i
+            where i ->> 'tipo' = 'licao'), '1',
           'Avaliadora: 1 lição para guardar (a descartada não)');
 select is((pg_temp.ag('oportunidades') -> 'esperando' -> 'itens' -> 0 ->> 'detalhe'), '3',
           'Oportunidades: 3 abertas para decidir');
@@ -269,7 +272,7 @@ select pg_temp.id('extra' || g), 'pendente', now() - g * interval '1 minute' fro
 set local session_replication_role = origin;
 select pg_temp.entrar('a0000000-0000-4000-8000-000000022901', 'admin');
 select is((select (a -> 'esperando' ->> 'n')::int from jsonb_array_elements(public.agentes_painel() -> 'agentes') a
-            where a ->> 'agente' = 'corretor'), 7, 'o total conta todos');
+            where a ->> 'agente' = 'corretor'), 6, 'o total conta todos (a pergunta, a visita e mais 4 visitas)');
 select is((select jsonb_array_length(a -> 'esperando' -> 'itens') from jsonb_array_elements(public.agentes_painel() -> 'agentes') a
             where a ->> 'agente' = 'corretor'), 5, 'a lista mostra 5');
 select pg_temp.sair();
