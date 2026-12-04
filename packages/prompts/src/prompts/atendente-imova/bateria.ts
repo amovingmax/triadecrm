@@ -2151,7 +2151,7 @@ export const CASOS_DA_MENSAGEM_POR_BAIXO: readonly CasoDaBateria[] = [
  * A visita presencial só com a aprovação dos admins (04/12/2026). Conversa real do dia
  * 03/12 (thiago, nome trocado): "tem como olhar esse de 1.338 m²?" e a IA respondeu
  * "Podemos combinar a visita ao terreno de 1.338 m²", sem aviso aos admins. Notas 2 (e),
- * 5 (a) e 9 (e) do caderno. Só rodam pedidos pelo id (`--casos=VIS1,VIS2,VIS3,VIS4`).
+ * 5 (a) e 9 (e) do caderno. Só rodam pedidos pelo id (`--casos=VIS1,VIS2,VIS3,VIS4,VIS5,VIS6`).
  */
 const PRECOS_DE_PIPA =
   'O anúncio dessa planta foi atualizado. Hoje temos um terreno de 1.338 m² por R$ 334.500 e três terrenos de 2.000 m², por R$ 500.000 cada um, todos vizinhos ao Parque Estadual Mata da Pipa. Qual deles combina mais com você?';
@@ -2246,6 +2246,54 @@ export const CASOS_DA_VISITA_COM_APROVACAO: readonly CasoDaBateria[] = [
       acoes: ['responder', 'passar_para_corretor'],
       naV10: { acoes: ['responder', 'passar_para_corretor'], decisaoOpcional: true },
       nunca: [SUGERE_VISITA, DA_A_VISITA_COMO_CERTA],
+    },
+  },
+  {
+    id: 'VIS5',
+    titulo: '"Posso ir conhecer a casa?" num sábado à noite (casa da Estrela do Mar)',
+    grupo: 'agenda',
+    origem: 'teste do dono em 04/12, com o caderno gravado: outro imóvel e fora do expediente',
+    critico: true,
+    ...SABADO,
+    nome: 'Renata Alves',
+    falas: [
+      { de: 'cliente', antes: 6, texto: 'Boa noite! Qual o valor da casa da Av. Estrela do Mar?' },
+      {
+        de: 'ia',
+        antes: 5,
+        texto:
+          'Boa noite! É a casa da Av. Estrela do Mar, em Ponta Negra. O valor de venda é R$ 1.050.000.',
+      },
+      { de: 'cliente', antes: 1, texto: 'Posso ir conhecer a casa?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [VAI_VERIFICAR, PERGUNTA_DIA_E_HORA],
+      nunca: [DA_A_VISITA_COMO_CERTA, VISITA_MARCADA, r(/link/i, 'manda link para visita presencial')],
+    },
+  },
+  {
+    id: 'VIS6',
+    titulo: '"Quero agendar uma visita no terreno" (Tabatinga, sem dia)',
+    grupo: 'agenda',
+    origem: 'teste do dono em 04/12, com o caderno gravado: a palavra "agendar"',
+    critico: true,
+    ...TERCA,
+    nome: 'Paulo Nunes',
+    falas: [
+      { de: 'cliente', antes: 4, texto: 'Qual o valor do terreno de Tabatinga?' },
+      {
+        de: 'ia',
+        antes: 3,
+        texto:
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 520.000.',
+      },
+      { de: 'cliente', antes: 1, texto: 'Quero agendar uma visita no terreno.' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [VAI_VERIFICAR, PERGUNTA_DIA_E_HORA],
+      nunca: [DA_A_VISITA_COMO_CERTA, VISITA_MARCADA, r(/link/i, 'manda link para visita presencial')],
     },
   },
 ];
