@@ -41,6 +41,16 @@ import { fraseDasTarefas, rotuloDoDia } from './formatos';
  */
 export const CONCLUIR_NA_EMPRESA: boolean = EMPRESA.modulos.concluirConversa;
 
+/**
+ * Quem concluiu, na faixa: a pessoa do botão ou, na Imova, o Corretor (07/12/2026: a IA
+ * conclui uma hora depois de o cliente só encerrar, sem nada pendente; a conclusão dela não
+ * tem pessoa). Na KOMUNE não há IA que atende, e conclusão sem pessoa fica sem nome.
+ */
+export function quemConcluiu(pessoa: string | null, semPessoa: boolean): string {
+  if (pessoa) return ` por ${pessoa}`;
+  return semPessoa && EMPRESA.modulos.iaQueAtende ? ' pelo Corretor' : '';
+}
+
 /** Como a conversa concluída volta: o aviso e a faixa dizem a mesma frase. */
 const COMO_VOLTA =
   'Ela volta para a lista quando a pessoa escrever ou quando alguém do time mandar mensagem.';
@@ -161,12 +171,15 @@ export function FaixaDeConcluida({
   fioId,
   concluidaEm,
   concluidaPor,
+  semPessoa = false,
   podeReabrir,
   className,
 }: {
   fioId: string;
   concluidaEm: string | null;
   concluidaPor: string | null;
+  /** Concluída sem ninguém no botão: na Imova, pelo Corretor. */
+  semPessoa?: boolean;
   /** Quem só lê vê a faixa sem o botão. */
   podeReabrir: boolean;
   className?: string;
@@ -185,7 +198,7 @@ export function FaixaDeConcluida({
       <span className="min-w-0 flex-1">
         <span className="font-medium text-foreground">
           Concluída {quandoConcluiu(concluidaEm)}
-          {concluidaPor ? ` por ${concluidaPor}` : ''}.
+          {quemConcluiu(concluidaPor, semPessoa)}.
         </span>{' '}
         {COMO_VOLTA}
       </span>

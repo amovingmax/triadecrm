@@ -79,7 +79,7 @@ describe('as fichas dos agentes: o texto', () => {
       const bloco = blocoDaFicha(a);
       expect(bloco).toContain(`Função: ${f.funcao}.`);
       for (const item of f.faco) {
-        if (item.emBreve === true) expect(bloco).not.toContain(item.texto);
+        if (item.emBreve === true || item.soNaAba === true) expect(bloco).not.toContain(item.texto);
         else expect(bloco).toContain(`- ${item.texto}`);
       }
       for (const texto of f.naoFaco) expect(bloco).toContain(`- ${texto}`);
@@ -95,6 +95,16 @@ describe('as fichas dos agentes: o texto', () => {
       FICHAS_DOS_AGENTES[a].faco.filter((i) => i.emBreve === true).map(() => a),
     );
     expect(emBreve).toEqual(['funil', 'prospeccao', 'avaliadora', 'cientista']);
+  });
+
+  it('a conclusão da conversa (07/12) aparece só na aba: as instruções do Corretor não mudam', () => {
+    const soNaAba = AGENTES_DA_EQUIPE.flatMap((a) =>
+      FICHAS_DOS_AGENTES[a].faco.filter((i) => i.soNaAba === true).map((i) => `${a}: ${i.texto}`),
+    );
+    expect(soNaAba).toEqual([
+      'corretor: Concluo a conversa quando o cliente só encerrou e não há nada pendente.',
+    ]);
+    expect(blocoDaFicha('corretor')).not.toMatch(/conclu/i);
   });
 
   it('a ficha do Corretor não diz "corretor" nem dá nome a ele', () => {

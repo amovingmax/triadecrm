@@ -12286,3 +12286,20 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 **NO AR na Imova em 07/12/2026 ~13h32 (o dono respondeu "Pode subir"):** main `07d7c3b` (rebase sobre a visita com o ano certo; testes de novo: prompts 655, workers 1001, web 2629). Worker `imova-worker-ai` v33 (imagem `fichas-07d7c3b`, pela cópia limpa `~/triadecrm-publicar-imova`; de 373009a até aqui só mudaram a bateria, uma chave de tela do pacote de empresas e esta mudança), "worker-ai pronto" sem erro. Site `imova-1mcwpxpc4` (arquivos da ficha conferidos por SHA-1). Sem banco; nada na KOMUNE. **Como voltar:** worker de volta à v32 com `fly deploy --image registry.fly.io/imova-worker-ai:prospeccao2-373009a --config infra/nuvem/fly.imova-worker-ai.toml` ou trocar `VIGENTES` e os imports do worker para as versões de antes; site, promovendo `imova-b8hmz7sor`.
 
 **Atenção:** a `atendente-imova@v12` do recado do Funil (branch `funil-recado-ao-corretor`, guardada em 01/12) terá de virar v13 se voltar.
+
+## 07/12/2026 · O Corretor conclui a conversa quando o cliente só encerrou (Imova, sem publicar)
+
+**Pedido do dono:** "O agente corretor já finaliza conversas de forma autônoma?" Não: só o botão Concluir, de uma pessoa. Ele viu o protótipo com os 8 fins de conversa reais (artifact `G5Sf9FEGF49nrq1h2or6Kt`) e aprovou: "Aprovo, pode montar no localhost".
+
+**O que muda:**
+- **Banco (migração `20261207160000`, só Imova):** `app.corretor_concluir()` roda a cada 5 minutos (pg_cron `corretor_concluir`). Para cada silêncio do Corretor (`ia_respostas.acao = 'nao_respondeu'`) com 1 hora (`app_settings` `corretor.conclui.espera_min`), confere as travas (`app.corretor_trava`, na ordem: já concluída, não é cliente, bloqueada, alguém escreveu depois, pergunta aberta aos admins, pedido de visita, visita ou reunião marcada, cliente quente, tarefa criada pela equipe). Sem trava, conclui como o botão (`arquivada_em`, `app.concluir_fecha_tarefas`; visita e reunião marcadas ficam) com `arquivada_por` nulo, e grava a linha `concluir_conversa` no diário do Corretor. Cada silêncio é julgado uma vez e fica em `public.corretor_conclusoes` (concluiu ou segurou, e por quê). Só os silêncios depois de ligar contam (`corretor.conclui.desde`). O cliente que escreve de novo reabre a conversa (o gatilho de sempre).
+- **Conversa:** a faixa diz "Concluída hoje pelo Corretor" quando `arquivada_por` é nulo (só onde há IA que atende; `FioDaConversa.concluidaSemPessoa`). Nenhuma coluna nova em `conversations`: o site da KOMUNE não muda.
+- **Aba Agentes:** o fluxo mostra "Marina só encerrou, e nada ficou pendente" e "Concluiu a conversa com Marina: saiu do Meu dia"; o silêncio do Corretor passa a aparecer como "Não respondeu: Marina só encerrou" (antes "Respondeu"). A ficha do Corretor ganha "Concluo a conversa quando o cliente só encerrou e não há nada pendente." só na tela (`soNaAba`): as instruções do Corretor (v12 e as outras) não mudam, e não há bateria a rodar.
+
+**Conferido:** pgTAP `236_o_corretor_conclui_a_conversa.sql` 37/37 (conclui, espera a hora, ignora o antigo, cada trava, julga uma vez, desliga e religa, reabre quando o cliente volta e volta ao Meu dia, privilégios). Vitest web (agentes e conversas, 452), prompts (656); tipos e lint limpos. No localhost (porta 3115, banco local `conclui-teste`) com 5 clientes fictícios: Marina e Paulo concluídos (a tarefa "Reengajar" do Paulo fechada), Beatriz (visita marcada), Carlos (escreveu de novo) e Lúcia (pergunta aberta) seguraram. Fora do escopo: pgTAP 93, 122 e 222 falham no banco da Imova nos próprios preparos, antes de tocar nesta mudança.
+
+**Para publicar (só com "pode subir"):** migração pela cópia limpa `~/triadecrm-publicar-imova` e o site da Imova. O worker não muda.
+
+**Como desligar / desfazer:** o cabeçalho da migração (`corretor.conclui.ligado = false` desliga sem apagar nada).
+
+**Pendente:** o "pode subir"; depois, ver a 1ª conversa concluída de verdade.

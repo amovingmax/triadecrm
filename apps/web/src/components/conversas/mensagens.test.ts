@@ -434,6 +434,15 @@ describe('montarFio', () => {
     expect(montado.naoLidas).toBe(2);
   });
 
+  it('concluída sem pessoa é a do Corretor (07/12); a do botão tem quem concluiu', () => {
+    const quando = '2026-12-07T17:25:00.000Z';
+    expect(montarFio({ ...fio, arquivada_em: quando }, NOMES).concluidaSemPessoa).toBe(true);
+    expect(
+      montarFio({ ...fio, arquivada_em: quando, arquivada_por: HELOISA }, NOMES).concluidaSemPessoa,
+    ).toBe(false);
+    expect(montarFio(fio, NOMES).concluidaSemPessoa).toBe(false);
+  });
+
   it('estado desconhecido cai em "esperando a gente", que é o que pede ação', () => {
     expect(montarFio({ ...fio, status: 'hibernando' }, NOMES).estado).toBe('aguardando_nos');
   });

@@ -883,6 +883,12 @@ export type FioDaConversa = {
    * concluída diz quem foi, para quem abrir saber a quem perguntar (03/11/2026).
    */
   arquivadaPor: string | null;
+  /**
+   * Concluída sem pessoa: na Imova, é o Corretor (a IA) que concluiu, uma hora depois de o
+   * cliente só encerrar sem nada pendente (07/12/2026, `app.corretor_concluir`). A faixa diz
+   * "pelo Corretor". Toda conclusão pelo botão grava quem foi.
+   */
+  concluidaSemPessoa: boolean;
   /** O número da KOMUNE que fala neste fio (RF-CON-01). */
   numeroDaEmpresa: string;
   responsavelId: string;

@@ -357,6 +357,7 @@ export const TAREFAS: Readonly<Record<string, string>> = {
   responder: 'Respondeu',
   retomar: 'Retomou a conversa',
   responder_decisao: 'Respondeu com a decisão dos admins',
+  concluir_conversa: 'Concluiu a conversa',
   resumir_passagem: 'Resumiu a conversa para a equipe',
   descobrir_chegada: 'Descobriu de onde o cliente veio',
   sugerir_nota: 'Sugeriu uma nota para o caderno',

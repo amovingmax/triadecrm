@@ -469,6 +469,7 @@ export function ConversaForaDaBase({
             fioId={fio.id}
             concluidaEm={fio.arquivada_em}
             concluidaPor={fio.arquivada_por ? (nomeDaPessoa.get(fio.arquivada_por) ?? null) : null}
+            semPessoa={fio.arquivada_em !== null && fio.arquivada_por === null}
             podeReabrir={Boolean(eu?.podeEscrever)}
           />
           {/* Os avisos numa faixa própria acima das mensagens (24/11/2026). */}

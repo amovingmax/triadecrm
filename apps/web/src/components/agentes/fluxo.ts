@@ -230,6 +230,10 @@ function pedido(t: TarefaDoFluxo): { de: Ponta; chave: string } {
   switch (t.tarefa) {
     case 'responder_decisao':
       return { de: ADMINS, chave: 'decisao_dos_admins' };
+    // O cliente só encerrou, o Corretor ficou calado, e uma hora depois nada estava pendente
+    // (07/12/2026): quem "pede" é o próprio fim da conversa.
+    case 'concluir_conversa':
+      return { de: quemDaConversa(t), chave: 'cliente_encerrou' };
     case 'avaliar_oportunidade':
       return { de: AG('cientista'), chave: 'terreno_abaixo' };
     case 'avaliar_atendimento':
@@ -250,11 +254,17 @@ function entrega(t: TarefaDoFluxo): { para: Ponta; chave: string } | null {
     case 'retomar':
     case 'responder_decisao':
       if (t.motivo === 'passar_para_corretor') return { para: EQUIPE, chave: 'passou_ao_corretor' };
+      // O silêncio de quando o cliente só encerra ("ok", "obrigada"): nada foi ao cliente
+      // (07/12/2026; antes aparecia como "Respondeu"). Uma hora depois vem a conclusão.
+      if (t.motivo === 'nao_responder' || t.motivo === 'nao_respondeu')
+        return { para: DIARIO, chave: 'ficou_calado' };
       if (t.motivo === 'pediu_decisao') return { para: ADMINS, chave: 'pediu_decisao' };
       if (t.motivo === 'enviou_link') return { para: quemDaConversa(t), chave: 'mandou_link' };
       if (t.motivo === 'respondeu_com_foto')
         return { para: quemDaConversa(t), chave: 'mandou_foto' };
       return { para: quemDaConversa(t), chave: t.tarefa === 'retomar' ? 'retomou' : 'respondeu' };
+    case 'concluir_conversa':
+      return { para: EQUIPE, chave: 'concluiu' };
     case 'resumir_passagem':
       return { para: EQUIPE, chave: 'resumo' };
     case 'descobrir_chegada':
@@ -541,6 +551,8 @@ export function fraseDoPasso(p: Passo): string {
       return `Retomar a conversa com ${quem}, que parou de responder`;
     case 'decisao_dos_admins':
       return `A decisão sobre ${quem}, para responder`;
+    case 'cliente_encerrou':
+      return `${quem.charAt(0).toUpperCase()}${quem.slice(1)} só encerrou, e nada ficou pendente`;
     case 'pedir:resumir_passagem':
       return `Resumir a conversa com ${quem} para a equipe`;
     case 'pedir:descobrir_chegada':
@@ -605,6 +617,14 @@ export function fraseDoPasso(p: Passo): string {
       return `Passou ${quem} para um corretor de vocês`;
     case 'pediu_decisao':
       return `Pediu uma decisão sobre ${quem}`;
+    case 'ficou_calado':
+      return p.vezes === 1
+        ? `Não respondeu: ${quem} só encerrou`
+        : `Não respondeu ${p.vezes} vezes: o cliente só encerrou`;
+    case 'concluiu':
+      return p.vezes === 1
+        ? `Concluiu a conversa com ${quem}: saiu do Meu dia`
+        : `Concluiu ${p.vezes} conversas: saíram do Meu dia`;
     case 'resumo':
       return `Resumo da conversa com ${quem}`;
     case 'chegada':

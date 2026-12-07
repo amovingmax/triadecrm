@@ -14,6 +14,12 @@ import { type PromptVersionado, definirPrompt } from './nucleo/versionamento';
  *
  * `emBreve`: decidido em 04/12 e ainda não construído. Aparece na aba com a marca "em breve"
  * e NÃO vai às instruções (o agente não faz isso ainda). Sai quando a mudança for ao ar.
+ *
+ * `soNaAba`: o que é feito em nome do agente por uma regra do banco, sem passar pelo modelo.
+ * Aparece na aba como os outros e NÃO vai às instruções: o agente não decide nada ali, e a
+ * linha mudaria as instruções (e as respostas) sem razão. Primeiro caso: o Corretor conclui a
+ * conversa quando o cliente só encerrou (07/12/2026, texto aprovado pelo dono com a proposta);
+ * quem conclui é `app.corretor_concluir`, uma hora depois do silêncio que ele já decidia.
  */
 export const AGENTES_DA_EQUIPE = [
   'corretor',
@@ -29,6 +35,7 @@ export type AgenteDaEquipe = (typeof AGENTES_DA_EQUIPE)[number];
 export interface ItemDaFichaDoAgente {
   readonly texto: string;
   readonly emBreve?: boolean;
+  readonly soNaAba?: boolean;
 }
 
 export interface FichaDoAgente {
@@ -52,6 +59,10 @@ export const FICHAS_DOS_AGENTES: Readonly<Record<AgenteDaEquipe, FichaDoAgente>>
       },
       { texto: 'Passo o cliente para a equipe quando o caderno manda.' },
       { texto: 'Só falo de vantagem de mercado que o dono aprovou.' },
+      {
+        texto: 'Concluo a conversa quando o cliente só encerrou e não há nada pendente.',
+        soNaAba: true,
+      },
     ],
     naoFaco: [
       'Não escrevo resumo nem próximo passo para a equipe: isso é do Funil.',
@@ -199,7 +210,8 @@ const NOME_NA_EQUIPE: Readonly<Record<Exclude<AgenteDaEquipe, 'corretor'>, strin
 };
 
 /**
- * A ficha como vai nas instruções do agente: o texto aprovado, sem os itens "em breve", e
+ * A ficha como vai nas instruções do agente: o texto aprovado, sem os itens "em breve" e
+ * "só na aba", e
  * uma moldura curta que diz o que ela é e que as regras de cada tarefa continuam mandando.
  *
  * A moldura do Corretor não diz o nome dele ("corretor" nunca vai ao cliente, nota 9 d do
@@ -218,7 +230,9 @@ export function blocoDaFicha(agente: AgenteDaEquipe): string {
     quem,
     `Função: ${ficha.funcao}.`,
     'Faço:',
-    ...ficha.faco.filter((item) => item.emBreve !== true).map((item) => `- ${item.texto}`),
+    ...ficha.faco
+      .filter((item) => item.emBreve !== true && item.soNaAba !== true)
+      .map((item) => `- ${item.texto}`),
     'Não faço:',
     ...ficha.naoFaco.map((texto) => `- ${texto}`),
     `O resultado vai para: ${ficha.resultado}`,

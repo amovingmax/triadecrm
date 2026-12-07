@@ -44,6 +44,7 @@ const NO_GERUNDIO: Readonly<Record<string, string>> = {
   responder: 'Respondendo',
   retomar: 'Retomando a conversa',
   responder_decisao: 'Respondendo com a decisão dos admins',
+  concluir_conversa: 'Concluindo a conversa',
   resumir_passagem: 'Resumindo a conversa para a equipe',
   descobrir_chegada: 'Descobrindo de onde o cliente veio',
   sugerir_nota: 'Pensando numa nota para o caderno',

@@ -858,6 +858,7 @@ function fioDaLista(parcial: Partial<FioDaConversa> = {}): FioDaConversa {
     nomeDoPerfil: null,
     arquivadaEm: null,
     arquivadaPor: null,
+    concluidaSemPessoa: false,
     numeroDaEmpresa: '+5584999990000',
     responsavelId: HELOISA,
     responsavel: 'Heloísa',

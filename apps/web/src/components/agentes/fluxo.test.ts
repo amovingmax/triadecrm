@@ -83,6 +83,20 @@ describe('cada tarefa: o pedido e a entrega', () => {
     expect(seta(t({ situacao: 'erro', motivo: null }))[1]).toBe('Corretor → Equipe: Deu erro');
   });
 
+  it('o silêncio do Corretor não aparece como resposta: nada foi ao cliente', () => {
+    expect(seta(t({ motivo: 'nao_responder' }))[1]).toBe(
+      'Corretor → Diário: Não respondeu: Mariana só encerrou',
+    );
+  });
+
+  it('a conversa que o Corretor concluiu (07/12): o cliente encerrou → Corretor → Equipe', () => {
+    const x = t({ tarefa: 'concluir_conversa', motivo: 'cliente_so_encerrou' });
+    expect(seta(x)).toEqual([
+      'Mariana → Corretor: Mariana só encerrou, e nada ficou pendente',
+      'Corretor → Equipe: Concluiu a conversa com Mariana: saiu do Meu dia',
+    ]);
+  });
+
   it('tarefa em andamento: só o pedido, marcado como "fazendo"', () => {
     const p = passosDaTarefa(t({ situacao: 'fazendo', terminou: null }));
     expect(p).toHaveLength(1);

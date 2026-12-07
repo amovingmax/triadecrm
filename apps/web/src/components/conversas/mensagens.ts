@@ -582,6 +582,7 @@ export function montarFio(cru: FioCru, nomeDaPessoa: Map<string, string>): FioDa
     nomeDoPerfil: cru.peer_nome?.trim() || null,
     arquivadaEm: cru.arquivada_em,
     arquivadaPor: cru.arquivada_por ? (nomeDaPessoa.get(cru.arquivada_por) ?? null) : null,
+    concluidaSemPessoa: cru.arquivada_em !== null && cru.arquivada_por === null,
     numeroDaEmpresa: cru.business_number,
     responsavelId: cru.assignee_id,
     responsavel: nomeDaPessoa.get(cru.assignee_id) ?? null,

@@ -706,6 +706,7 @@ export function Conversa({
             fioId={fio.id}
             concluidaEm={fio.arquivadaEm}
             concluidaPor={fio.arquivadaPor}
+            semPessoa={fio.concluidaSemPessoa}
             podeReabrir={Boolean(eu?.podeEscrever)}
           />
         ) : null}
