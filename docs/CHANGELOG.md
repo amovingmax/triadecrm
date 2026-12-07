@@ -12341,3 +12341,7 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 **Nome da migração:** montada como `20261207180000`, renomeada para `20261207210000` antes de publicar, porque a `20261207200000` (anúncios da Meta) já estava no banco da Imova.
 
 **Como desligar / desfazer:** o cabeçalho da migração (`funil.muda_etapa.ligado = false` desliga sem apagar nada).
+
+**NO AR na Imova em 07/12/2026 ~18h25 (o dono respondeu "pode subir"):** main `0b8a4b3` (avanço direto de `d5ac367`). Banco: `20261207210000` pelo `publicar-banco imova migrar` na cópia limpa `~/triadecrm-publicar-imova` (a 1ª tentativa e a conferência pegaram o api.supabase.com fora, 502, sem gravar nada; repetido quando voltou). Na 1ª rodada depois (18h24) o Funil mudou a etapa que o ensaio previa (visita de 09/12 às 15h na agenda → Visita marcada), com "Mudado pelo Funil: …" no histórico e `mudar_etapa` no diário; as 6 sugestões abertas continuam sugestão; rodadas do `funil_rodar` sem erro. Site `imova-6iiip59ev` em imova-crm.vercel.app (volta: `imova-373kvut1u`); conferido de fora: `data-empresa="imova"`, `/login` 200, `/conversas` e `/agentes` pedem login, `/auth/dev` 404. Worker e KOMUNE não mudaram.
+
+**Pendente:** ver a equipe usar o "Desfazer" ou deixar a etapa mudada; ver a 1ª "Visita realizada" e a 1ª "Proposta" mudadas pelo Funil.
