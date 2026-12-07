@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { VIGENTES, obterPrompt, promptVigente } from '../src/catalogo';
+import { sistemaComAFicha } from '../src/fichas-dos-agentes';
 import { esquemaDeSaida, prepararChamada } from '../src/nucleo/chamada';
 import { MODELOS } from '../src/nucleo/versionamento';
 import {
@@ -233,8 +234,9 @@ describe('avaliacao-do-atendimento@v2: a lacuna', () => {
   const validaV2 = () => ({ ...v2.exemplos[0]!.saida });
 
   it('é a vigente, com o modelo, o propósito, a entrada e a mensagem da v1', () => {
-    expect(VIGENTES['avaliacao-do-atendimento']).toBe(2);
-    expect(promptVigente('avaliacao-do-atendimento')).toBe(v2);
+    expect(VIGENTES['avaliacao-do-atendimento']).toBe(3);
+    // Desde o passo 2 das funções dos agentes (04/12/2026), a vigente é esta com a ficha.
+    expect(promptVigente('avaliacao-do-atendimento').sistema).toBe(sistemaComAFicha(v2.sistema, 'avaliadora'));
     expect(v2.versao).toBe(2);
     expect(v2.modelo).toBe(prompt.modelo);
     expect(v2.proposito).toBe('avaliar_atendimento');

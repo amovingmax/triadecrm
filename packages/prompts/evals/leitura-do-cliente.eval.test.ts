@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { VIGENTES, promptVigente } from '../src/catalogo';
+import { sistemaComAFicha } from '../src/fichas-dos-agentes';
 import { esquemaDeSaida, prepararChamada } from '../src/nucleo/chamada';
 import { MODELOS } from '../src/nucleo/versionamento';
 import {
@@ -186,7 +187,8 @@ describe('leitura-do-cliente@v2 (04/11/2026)', () => {
   });
 
   it('é a vigente', () => {
-    expect(VIGENTES['leitura-do-cliente']).toBe(2);
-    expect(promptVigente('leitura-do-cliente')).toBe(leituraDoClienteV2);
+    expect(VIGENTES['leitura-do-cliente']).toBe(3);
+    // Desde o passo 2 das funções dos agentes (04/12/2026), a vigente é esta com a ficha.
+    expect(promptVigente('leitura-do-cliente').sistema).toBe(sistemaComAFicha(leituraDoClienteV2.sistema, 'funil'));
   });
 });

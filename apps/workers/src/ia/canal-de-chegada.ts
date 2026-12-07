@@ -24,7 +24,7 @@
  * `canal-de-chegada.test.ts` confere as duas coisas.
  */
 import {
-  canalDeChegadaV1,
+  canalDeChegadaV2,
   conferirImagens,
   type EntradaDoCanal,
   type SaidaDoCanal,
@@ -220,7 +220,7 @@ async function prepararFotos(
   const elegiveis = mensagens.filter(
     (m) => m.tipo === 'foto' && m.foto_elegivel && m.media_path !== null,
   );
-  const teto = Math.min(entrada.fotosMax, canalDeChegadaV1.imagens?.maximo ?? 0);
+  const teto = Math.min(entrada.fotosMax, canalDeChegadaV2.imagens?.maximo ?? 0);
   const escolhidas = elegiveis.slice(0, teto);
   let indisponiveis = entrada.fotosIndisponiveis + (elegiveis.length - escolhidas.length);
   if (escolhidas.length === 0) return { fotos: [], indisponiveis };
@@ -247,7 +247,7 @@ async function prepararFotos(
   // O rótulo provisório é a etiqueta da mensagem (única): é por ele que a foto aceita
   // volta a saber de que mensagem veio.
   const conferidas = conferirImagens(
-    canalDeChegadaV1,
+    canalDeChegadaV2,
     baixadas.map((b) => ({ mime: b.mime, base64: b.base64, rotulo: b.etiqueta })),
   );
   indisponiveis += conferidas.descartadas.length;
@@ -338,13 +338,13 @@ export async function identificarCanal(
     nome: entrada.peerNome,
     telefones: entrada.peerTelefone === null ? [] : [entrada.peerTelefone],
   };
-  const entradaSegura = blindarEntrada(canalDeChegadaV1, entradaDoPrompt, contato).entrada;
+  const entradaSegura = blindarEntrada(canalDeChegadaV2, entradaDoPrompt, contato).entrada;
 
   let executada;
   try {
     executada = await executar(
       contexto,
-      canalDeChegadaV1,
+      canalDeChegadaV2,
       entradaSegura,
       contato,
       vinculos,

@@ -223,7 +223,7 @@ describe('"Escrever outra resposta": a IA diz o que o admin escreveu', () => {
     expect(ditas[0]).toMatchObject({
       p_id: DECISAO,
       p_texto: 'Simulação: ajudamos sim, com toda a parte do banco',
-      p_prompt_version: 'resposta-da-decisao@v1',
+      p_prompt_version: 'resposta-da-decisao@v2',
     });
     expect(typeof ditas[0]?.p_ai_run_id).toBe('number');
   });

@@ -17,7 +17,7 @@ import { z } from 'zod';
 import {
   type EntradaDaNotaDaResposta,
   motivoParaNaoSugerirANota,
-  notaDaRespostaV1,
+  notaDaRespostaV2,
 } from '@komune/prompts';
 
 import { ErroDaEsteira } from '../fila/esteira';
@@ -190,7 +190,7 @@ export async function sugerirNota(
 
   let executada;
   try {
-    executada = await executar(contexto, notaDaRespostaV1, entrada, contato, vinculos);
+    executada = await executar(contexto, notaDaRespostaV2, entrada, contato, vinculos);
   } catch (erro) {
     if (erro instanceof OrcamentoEsgotadoError) return { feito: false, motivo: 'orcamento' };
     if (erro instanceof ChamadaBloqueadaError) {

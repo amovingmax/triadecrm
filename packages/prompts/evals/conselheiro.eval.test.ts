@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { VIGENTES, promptVigente } from '../src/catalogo';
+import { sistemaComAFicha } from '../src/fichas-dos-agentes';
 import { esquemaDeSaida, prepararChamada } from '../src/nucleo/chamada';
 import { custoDaChamada } from '../src/nucleo/custos';
 import { estimarTokens } from '../src/nucleo/tokens';
@@ -57,8 +58,9 @@ describe('conselheiro-do-lead@v1: o contrato', () => {
     expect(lead.modelo).toBe('claude-haiku-5-5');
     expect(lead.escala).toBe('conversa');
     expect(lead.proposito).toBe('aconselhar_vendas');
-    expect(VIGENTES['conselheiro-do-lead']).toBe(1);
-    expect(promptVigente('conselheiro-do-lead')).toBe(lead);
+    expect(VIGENTES['conselheiro-do-lead']).toBe(2);
+    // Desde o passo 2 das funções dos agentes (04/12/2026), a vigente é esta com a ficha.
+    expect(promptVigente('conselheiro-do-lead').sistema).toBe(sistemaComAFicha(lead.sistema, 'funil'));
   });
 
   it('o texto é da Imova, fala com a equipe e tem a regra de não prometer condição', () => {
@@ -346,8 +348,9 @@ describe('conselheiro-do-imovel@v1', () => {
     expect(imovel.escala).toBe('conversa');
     expect(imovel.proposito).toBe('aconselhar_vendas');
     expect(imovel.proposito).toBe(lead.proposito);
-    expect(VIGENTES['conselheiro-do-imovel']).toBe(1);
-    expect(promptVigente('conselheiro-do-imovel')).toBe(imovel);
+    expect(VIGENTES['conselheiro-do-imovel']).toBe(2);
+    // Desde o passo 2 das funções dos agentes (04/12/2026), a vigente é esta com a ficha.
+    expect(promptVigente('conselheiro-do-imovel').sistema).toBe(sistemaComAFicha(imovel.sistema, 'prospeccao'));
   });
 
   it('o texto tem a regra de não prometer e manda o preço ao proprietário, com número', () => {

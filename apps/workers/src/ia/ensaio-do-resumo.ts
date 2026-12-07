@@ -13,7 +13,7 @@ import {
   type EntradaDoResumoDaPassagem,
   type SaidaDoResumoDaPassagem,
   conferirResumoDaPassagem,
-  resumoDaPassagemV1,
+  resumoDaPassagemV2,
 } from '@komune/prompts';
 
 import { type ContextoDaIa, executar } from './execucao';
@@ -182,7 +182,7 @@ export async function ensaiarResumo(
       try {
         const r = await executar<EntradaDoResumoDaPassagem, Saida>(
           contexto,
-          resumoDaPassagemV1,
+          resumoDaPassagemV2,
           entrada,
           { leadId: entrada.leadId, nome: null, empresa: null },
           {},
@@ -212,7 +212,7 @@ export async function ensaiarResumo(
     }
   }
   return {
-    promptVersion: `${resumoDaPassagemV1.id}@v${resumoDaPassagemV1.versao}`,
+    promptVersion: `${resumoDaPassagemV2.id}@v${resumoDaPassagemV2.versao}`,
     respostas,
     custoUsd: Math.round(custo * 10_000) / 10_000,
   };

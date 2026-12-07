@@ -46,7 +46,7 @@ import {
   detectarOptOut,
   fichaDaConversaV1,
   followupLigacaoV1,
-  leituraDoClienteV2,
+  leituraDoClienteV3,
   pulsoDoDiaV1,
   triagemDoRadarV2,
   reidratar,
@@ -971,7 +971,7 @@ async function lerCliente(
   };
   // Um item do perfil com número pode parecer telefone (preço e área colados): a leitura desta
   // vez vai sem esses itens, que continuam na ficha (`perfilSemNumeros`, 01/12/2026).
-  const protegida = perfilSemNumeros(leituraDoClienteV2, entradaDaLeitura, contato);
+  const protegida = perfilSemNumeros(leituraDoClienteV3, entradaDaLeitura, contato);
   if (protegida.tirados > 0) {
     // Só a conta e o tipo: o trecho pode ser dado pessoal.
     contexto.logger.warn('leitura do cliente: o perfil com número ficou de fora desta leitura', {
@@ -981,7 +981,7 @@ async function lerCliente(
     });
   }
 
-  const executada = await executar(contexto, leituraDoClienteV2, protegida.entrada, contato, {
+  const executada = await executar(contexto, leituraDoClienteV3, protegida.entrada, contato, {
     organizationId: entrada.organizationId,
     contactId: entrada.contactId,
     conversationId: entrada.conversationId,

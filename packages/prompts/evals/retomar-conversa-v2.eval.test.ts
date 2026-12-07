@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { VIGENTES, promptVigente } from '../src/catalogo';
+import { sistemaComAFicha } from '../src/fichas-dos-agentes';
 import { esquemaDeSaida, prepararChamada } from '../src/nucleo/chamada';
 import { MODELOS } from '../src/nucleo/versionamento';
 import {
@@ -60,8 +61,9 @@ function entrada(extra: Partial<EntradaDaRetomadaV2> = {}): EntradaDaRetomadaV2 
 
 describe('retomar-conversa@v2: o contrato', () => {
   it('é a vigente, no Haiku 5.5, conta como texto da IA que atende e lê a conversa', () => {
-    expect(VIGENTES['retomar-conversa']).toBe(2);
-    expect(promptVigente('retomar-conversa')).toBe(prompt);
+    expect(VIGENTES['retomar-conversa']).toBe(4);
+    // Desde o passo 2 das funções dos agentes (04/12/2026), a vigente é esta com a ficha.
+    expect(promptVigente('retomar-conversa').sistema).toBe(sistemaComAFicha(prompt.sistema, 'corretor'));
     expect(prompt.versao).toBe(2);
     expect(prompt.modelo).toBe(MODELOS.haiku55);
     expect(prompt.proposito).toBe('draft_reply');

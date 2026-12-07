@@ -107,7 +107,7 @@ describe('a nota da resposta: o trabalho sugerir_nota', () => {
       p_texto_geral: null,
       p_escopo: 'imovel',
       p_titulo_da_ficha: 'IMÓVEL DE SIMULAÇÃO',
-      p_prompt_version: 'nota-da-resposta@v1',
+      p_prompt_version: 'nota-da-resposta@v2',
     });
     expect(String(sugeridas[0]?.p_texto_imovel)).toContain('energia individualizada');
     expect(typeof sugeridas[0]?.p_ai_run_id).toBe('number');

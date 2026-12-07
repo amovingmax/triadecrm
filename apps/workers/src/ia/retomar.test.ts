@@ -175,14 +175,14 @@ describe('a retomada: o caminho feliz', () => {
     const run = banco.tabelas.ai_runs?.[0] as Record<string, unknown> | undefined;
     expect(run?.purpose).toBe('draft_reply');
     expect(run?.model).toBe('claude-haiku-5-5');
-    expect(run?.prompt_version).toBe('retomar-conversa@v2');
+    expect(run?.prompt_version).toBe('retomar-conversa@v4');
     expect(run?.conversation_id).toBe(CONVERSA);
 
     expect(ditos).toHaveLength(1);
     const dito = ditos[0]!;
     expect(dito.p_retomada_id).toBe(RETOMADA);
     expect(dito.p_ai_run_id).toBe(run?.id);
-    expect(dito.p_prompt_version).toBe('retomar-conversa@v2');
+    expect(dito.p_prompt_version).toBe('retomar-conversa@v4');
     // O nome volta só no texto que sai, e só o primeiro.
     expect(dito.p_texto).toBe(
       'Simulação: oi, Ana! O apartamento em Ponta Negra que você viu continua disponível. Qualquer dúvida, é só me chamar.',
@@ -289,11 +289,11 @@ describe('a retomada: quando não sai', () => {
 describe('a antecipada, do cliente quente (30/11/2026)', () => {
   const ANTECIPADA = { antecipada: true, horas_sem_resposta: 4 };
 
-  it('usa a v3; a das 20 h e o banco de antes, sem o campo, continuam na v2', async () => {
+  it('usa a v5 (a v3 com a ficha); a das 20 h e o banco de antes, sem o campo, ficam na v4 (a v2 com a ficha)', async () => {
     for (const [extras, versao] of [
-      [ANTECIPADA, 'retomar-conversa@v3'],
-      [{ antecipada: false }, 'retomar-conversa@v2'],
-      [{}, 'retomar-conversa@v2'],
+      [ANTECIPADA, 'retomar-conversa@v5'],
+      [{ antecipada: false }, 'retomar-conversa@v4'],
+      [{}, 'retomar-conversa@v4'],
     ] as const) {
       const { banco, contexto, ditos } = montar(entradaNoBanco(extras));
       const resultado = await tratarTrabalho(contexto, PAYLOAD);
@@ -419,7 +419,7 @@ describe('a leitura antes do modelo (revisão de 11/11/2026)', () => {
     expect(leituras[0]).toMatchObject({
       p_leitura_id: LEITURA,
       p_decisao: 'segue',
-      p_prompt_version: 'retomar-conversa@v2',
+      p_prompt_version: 'retomar-conversa@v4',
     });
   });
 

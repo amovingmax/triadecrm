@@ -21,7 +21,7 @@ import {
   type EntradaDoPublico,
   motivoParaNaoMostrar,
   numerosDoPublico,
-  publicoDoAnuncioV1,
+  publicoDoAnuncioV2,
 } from '@komune/prompts';
 
 import { ErroDaEsteira } from '../fila/esteira';
@@ -244,10 +244,10 @@ export function entradaSegura(entrada: EntradaDoPublico): EntradaDoPublico | nul
   const contato = { leadId: entrada.leadId, nome: null, empresa: null };
   let segura = entrada;
   for (const minimo of [10, 4]) {
-    if (problemasDaChamada(publicoDoAnuncioV1, segura, contato).length === 0) return segura;
+    if (problemasDaChamada(publicoDoAnuncioV2, segura, contato).length === 0) return segura;
     segura = nosTextos(segura, (t) => semNumerosLongos(t, minimo));
   }
-  return problemasDaChamada(publicoDoAnuncioV1, segura, contato).length === 0 ? segura : null;
+  return problemasDaChamada(publicoDoAnuncioV2, segura, contato).length === 0 ? segura : null;
 }
 
 export interface PublicoConferido {
@@ -339,7 +339,7 @@ async function gravarErro(
     p_anuncio: anuncioId,
     p_chave: chave,
     p_ai_run_id: aiRunId,
-    p_prompt_version: `${publicoDoAnuncioV1.id}@v${publicoDoAnuncioV1.versao}`,
+    p_prompt_version: `${publicoDoAnuncioV2.id}@v${publicoDoAnuncioV2.versao}`,
     p_erro: motivo,
   });
 }
@@ -388,7 +388,7 @@ export async function montarPublico(
 
   let executada;
   try {
-    executada = await executar(contexto, publicoDoAnuncioV1, segura, contato, {});
+    executada = await executar(contexto, publicoDoAnuncioV2, segura, contato, {});
   } catch (erro) {
     // Fica na fila: o relógio tenta de novo na rodada seguinte.
     if (erro instanceof OrcamentoEsgotadoError) return { feito: false, motivo: 'orcamento' };

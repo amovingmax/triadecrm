@@ -9,7 +9,7 @@
  */
 import { gunzipSync } from 'node:zlib';
 
-import { type EntradaDoPublico, type SaidaDoPublico, publicoDoAnuncioV1 } from '@komune/prompts';
+import { type EntradaDoPublico, type SaidaDoPublico, publicoDoAnuncioV2 } from '@komune/prompts';
 
 import { type ContextoDaIa, executar } from './execucao';
 import { conferirSaida, entradaSegura } from './publico';
@@ -354,7 +354,7 @@ export async function ensaiarPublico(
       try {
         const r = await executar<EntradaDoPublico, SaidaDoPublico>(
           contexto,
-          publicoDoAnuncioV1,
+          publicoDoAnuncioV2,
           entrada,
           { leadId: entrada.leadId, nome: null, empresa: null },
           {},
@@ -391,7 +391,7 @@ export async function ensaiarPublico(
     }
   }
   return {
-    promptVersion: `${publicoDoAnuncioV1.id}@v${publicoDoAnuncioV1.versao}`,
+    promptVersion: `${publicoDoAnuncioV2.id}@v${publicoDoAnuncioV2.versao}`,
     origem: doAmbiente ? 'ambiente' : 'inventados',
     respostas,
     custoUsd: Math.round(custo * 10_000) / 10_000,

@@ -8,7 +8,7 @@
  * `workers ai --ensaio=compradoras`: lê o Minha Receita como a carga do mês e imprime as
  * contas (quantas empresas, grupos, por cidade), sem gravar nada no banco.
  */
-import { type EntradaDoRoteiro, type SaidaDoRoteiro, roteiroDoTerrenoV1 } from '@komune/prompts';
+import { type EntradaDoRoteiro, type SaidaDoRoteiro, roteiroDoTerrenoV2 } from '@komune/prompts';
 
 import { lerCompradoras } from './compradoras';
 import { type ContextoDaIa, executar } from './execucao';
@@ -149,7 +149,7 @@ export async function ensaiarRoteiro(
       try {
         const r = await executar<EntradaDoRoteiro, SaidaDoRoteiro>(
           contexto,
-          roteiroDoTerrenoV1,
+          roteiroDoTerrenoV2,
           entrada,
           { leadId: entrada.leadId, nome: null, empresa: null },
           {},
@@ -178,7 +178,7 @@ export async function ensaiarRoteiro(
     }
   }
   return {
-    promptVersion: `${roteiroDoTerrenoV1.id}@v${roteiroDoTerrenoV1.versao}`,
+    promptVersion: `${roteiroDoTerrenoV2.id}@v${roteiroDoTerrenoV2.versao}`,
     origem: doAmbiente ? 'ambiente' : 'inventados',
     respostas,
     custoUsd: Math.round(custo * 10_000) / 10_000,

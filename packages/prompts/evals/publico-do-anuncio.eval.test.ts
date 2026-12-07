@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { VIGENTES, promptVigente } from '../src/catalogo';
+import { sistemaComAFicha } from '../src/fichas-dos-agentes';
 import { prepararChamada } from '../src/nucleo/chamada';
 import { MODELOS } from '../src/nucleo/versionamento';
 import { motivoParaNaoMostrar } from '../src/prompts/oportunidade-de-captacao/v1';
@@ -27,8 +28,9 @@ describe('publico-do-anuncio@v1: o contrato', () => {
     expect(pub.modelo).toBe(MODELOS.sonnet55);
     expect(pub.escala).toBe('conversa');
     expect(pub.proposito).toBe('aconselhar_vendas');
-    expect(VIGENTES['publico-do-anuncio']).toBe(1);
-    expect(promptVigente('publico-do-anuncio')).toBe(pub);
+    expect(VIGENTES['publico-do-anuncio']).toBe(2);
+    // Desde o passo 2 das funções dos agentes (04/12/2026), a vigente é esta com a ficha.
+    expect(promptVigente('publico-do-anuncio').sistema).toBe(sistemaComAFicha(pub.sistema, 'prospeccao'));
   });
 
   it('a saída corta o texto longo e a lista longa em vez de recusar a resposta', () => {

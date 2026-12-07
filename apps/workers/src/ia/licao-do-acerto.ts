@@ -21,7 +21,7 @@ import { z } from 'zod';
 
 import {
   type EntradaDaLicaoDoAcerto,
-  licaoDoAcertoV1,
+  licaoDoAcertoV2,
   motivoParaNaoSugerirANota,
   reidratar,
 } from '@komune/prompts';
@@ -117,7 +117,7 @@ async function gravarSemAvaliacao(
     p_ajudou: ajudou,
     p_porque: porque,
     p_ai_run_id: aiRunId,
-    p_prompt_version: `${licaoDoAcertoV1.id}@v${licaoDoAcertoV1.versao}`,
+    p_prompt_version: `${licaoDoAcertoV2.id}@v${licaoDoAcertoV2.versao}`,
   });
 }
 
@@ -215,13 +215,13 @@ export async function aprenderComOAcerto(
   // chamada barrada abriria uma tarefa para a equipe, e aqui ninguém precisa agir.
   let segura = entrada;
   for (const minimo of [10, 4]) {
-    if (problemasDaChamada(licaoDoAcertoV1, segura, contato).length === 0) break;
+    if (problemasDaChamada(licaoDoAcertoV2, segura, contato).length === 0) break;
     segura = {
       ...segura,
       mensagens: segura.mensagens.map((m) => ({ ...m, texto: semNumerosLongos(m.texto, minimo) })),
     };
   }
-  const acusa = problemasDaChamada(licaoDoAcertoV1, segura, contato);
+  const acusa = problemasDaChamada(licaoDoAcertoV2, segura, contato);
   if (acusa.length > 0) {
     await gravarSemAvaliacao(contexto, payload.acerto_id, 'erro', 'dado_pessoal');
     contexto.logger.warn('a Avaliadora não leu um acerto: dado pessoal na conversa', {
@@ -233,7 +233,7 @@ export async function aprenderComOAcerto(
 
   let executada;
   try {
-    executada = await executar(contexto, licaoDoAcertoV1, segura, contato, vinculos);
+    executada = await executar(contexto, licaoDoAcertoV2, segura, contato, vinculos);
   } catch (erro) {
     // O acerto fica na fila: o relógio tenta de novo amanhã.
     if (erro instanceof OrcamentoEsgotadoError) return { feito: false, motivo: 'orcamento' };

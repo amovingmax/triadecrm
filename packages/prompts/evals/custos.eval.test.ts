@@ -215,10 +215,10 @@ describe('preços e conta por chamada', () => {
         // (04/11/2026) tem 60 tokens a mais de sistema: a regra dos tamanhos.
         id: 'leitura-do-cliente',
         modelo: 'claude-haiku-5-5',
-        tokensDeSistema: 1144,
+        tokensDeSistema: 1538,
         tokensDaMensagem: 277,
         tokensDeSaida: 402,
-        semCache: 0.00034,
+        semCache: 0.00038,
         comCache: 0.00024,
       },
       {
@@ -243,10 +243,10 @@ describe('preços e conta por chamada', () => {
         // 6.219 desde a v10 (25/11/2026): o bloco do aviso de decisão. 8.764 desde a v11
         // (27/11/2026), contando as regras das vantagens de mercado, que só vão quando há
         // vantagem aprovada na conversa; sem elas, o sistema da v11 fica perto de 6.800.
-        tokensDeSistema: 8764,
+        tokensDeSistema: 9105,
         tokensDaMensagem: 165,
         tokensDeSaida: 123,
-        semCache: 0.00095,
+        semCache: 0.00099,
         comCache: 0.00017,
       },
       {
@@ -273,11 +273,11 @@ describe('preços e conta por chamada', () => {
         // sistema e 5 de saída: a lacuna, onde a IA que atende falhou no dia.
         id: 'avaliacao-do-atendimento',
         modelo: 'claude-haiku-5-5',
-        tokensDeSistema: 1750,
+        tokensDeSistema: 2166,
         tokensDaMensagem: 243,
         tokensDeSaida: 80,
-        semCache: 0.00024,
-        comCache: 0.00008,
+        semCache: 0.00028,
+        comCache: 0.00009,
       },
       {
         // O conselho por cliente do "relatório que vende" (09/11/2026, Imova): uma chamada
@@ -288,10 +288,10 @@ describe('preços e conta por chamada', () => {
         // ~US$ 0,0013; 60 clientes por dia dão menos de US$ 2,50 no mês.
         id: 'conselheiro-do-lead',
         modelo: 'claude-haiku-5-5',
-        tokensDeSistema: 1430,
+        tokensDeSistema: 1824,
         tokensDaMensagem: 509,
         tokensDeSaida: 146,
-        semCache: 0.00027,
+        semCache: 0.00031,
         comCache: 0.00014,
       },
       {
@@ -299,11 +299,11 @@ describe('preços e conta por chamada', () => {
         // interessado, por dia. ~15 imóveis por dia ficam abaixo de US$ 0,50 no mês.
         id: 'conselheiro-do-imovel',
         modelo: 'claude-haiku-5-5',
-        tokensDeSistema: 878,
+        tokensDeSistema: 1277,
         tokensDaMensagem: 374,
         tokensDeSaida: 155,
-        semCache: 0.0002,
-        comCache: 0.00012,
+        semCache: 0.00024,
+        comCache: 0.00013,
       },
       {
         // O canal de chegada da Imova (06/11/2026). A conta é só do TEXTO: a foto da
@@ -314,11 +314,11 @@ describe('preços e conta por chamada', () => {
         id: 'canal-de-chegada',
         modelo: 'claude-haiku-5-5',
         // 1.119 desde 09/11/2026: a explicação de Outros (indicação, site, Google).
-        tokensDeSistema: 1119,
+        tokensDeSistema: 1513,
         tokensDaMensagem: 89,
         tokensDeSaida: 124,
-        semCache: 0.00018,
-        comCache: 0.00008,
+        semCache: 0.00022,
+        comCache: 0.00009,
       },
       {
         // A IA que atende retoma o contato (Imova): o texto do dia 1, uma chamada por
@@ -329,11 +329,11 @@ describe('preços e conta por chamada', () => {
         // retomada.
         id: 'retomar-conversa',
         modelo: 'claude-haiku-5-5',
-        tokensDeSistema: 1043,
+        tokensDeSistema: 1385,
         tokensDaMensagem: 213,
         tokensDeSaida: 86,
-        semCache: 0.00017,
-        comCache: 0.00007,
+        semCache: 0.0002,
+        comCache: 0.00008,
       },
       {
         // O resumo da passagem da Imova (11/11/2026): uma chamada por passagem da IA que
@@ -343,22 +343,22 @@ describe('preços e conta por chamada', () => {
         id: 'resumo-da-passagem',
         modelo: 'claude-haiku-5-5',
         // 1.340 desde a revisão de 11/11/2026: o trecho literal de cada campo dito.
-        tokensDeSistema: 1340,
+        tokensDeSistema: 1733,
         tokensDaMensagem: 290,
         tokensDeSaida: 241,
-        semCache: 0.00028,
-        comCache: 0.00016,
+        semCache: 0.00032,
+        comCache: 0.00017,
       },
       {
         // A resposta que um admin escreveu no aviso de decisão (Imova, 25/11/2026): uma
         // chamada por "Escrever outra resposta", no Haiku 5.5. Abaixo de US$ 0,0001.
         id: 'resposta-da-decisao',
         modelo: 'claude-haiku-5-5',
-        tokensDeSistema: 522,
+        tokensDeSistema: 864,
         tokensDaMensagem: 78,
         tokensDeSaida: 20,
-        semCache: 0.00007,
-        comCache: 0.00002,
+        semCache: 0.0001,
+        comCache: 0.00003,
       },
       {
         // A nota que guardaria no caderno a resposta de um admin (Imova, 27/11/2026): uma
@@ -366,10 +366,10 @@ describe('preços e conta por chamada', () => {
         // raciocínio e o esquema da saída, perto de US$ 0,005; poucas por dia.
         id: 'nota-da-resposta',
         modelo: 'claude-haiku-5-5',
-        tokensDeSistema: 874,
+        tokensDeSistema: 1290,
         tokensDaMensagem: 109,
         tokensDeSaida: 80,
-        semCache: 0.00014,
+        semCache: 0.00018,
         comCache: 0.00006,
       },
       {
@@ -379,11 +379,11 @@ describe('preços e conta por chamada', () => {
         // de US$ 0,03 por chamada; poucas por semana.
         id: 'licao-do-acerto',
         modelo: 'claude-sonnet-5-5',
-        tokensDeSistema: 9731,
+        tokensDeSistema: 10147,
         tokensDaMensagem: 242,
         tokensDeSaida: 119,
-        semCache: 0.02114,
-        comCache: 0.00362,
+        semCache: 0.02197,
+        comCache: 0.0037,
       },
       {
         // O agente Oportunidades (Imova, 01/12/2026): uma chamada por terreno do mercado que
@@ -391,11 +391,11 @@ describe('preços e conta por chamada', () => {
         // parecidos, perto de US$ 0,01; a primeira passada é a maior, depois só os novos.
         id: 'oportunidade-de-captacao',
         modelo: 'claude-sonnet-5-5',
-        tokensDeSistema: 803,
+        tokensDeSistema: 1134,
         tokensDaMensagem: 208,
         tokensDeSaida: 60,
-        semCache: 0.00262,
-        comCache: 0.00118,
+        semCache: 0.00328,
+        comCache: 0.00124,
       },
       {
         // A Prospecção (Imova, 02/12/2026): uma chamada por anúncio cujo público falta ou cuja
@@ -403,11 +403,11 @@ describe('preços e conta por chamada', () => {
         // base (até 40 clientes), perto de US$ 0,015; uns 15 anúncios, só quando muda.
         id: 'publico-do-anuncio',
         modelo: 'claude-sonnet-5-5',
-        tokensDeSistema: 1113,
+        tokensDeSistema: 1512,
         tokensDaMensagem: 231,
         tokensDeSaida: 178,
-        semCache: 0.00447,
-        comCache: 0.00246,
+        semCache: 0.00527,
+        comCache: 0.00254,
       },
       {
         // O roteiro da ligação (Prospecção, Etapa 2, Imova, 02/12/2026): uma chamada por terreno
@@ -415,11 +415,11 @@ describe('preços e conta por chamada', () => {
         // terrenos hoje: centavos por mês.
         id: 'roteiro-do-terreno',
         modelo: 'claude-sonnet-5-5',
-        tokensDeSistema: 550,
+        tokensDeSistema: 949,
         tokensDaMensagem: 148,
         tokensDeSaida: 210,
-        semCache: 0.0035,
-        comCache: 0.00251,
+        semCache: 0.00429,
+        comCache: 0.00259,
       },
     ]);
   });

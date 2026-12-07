@@ -12,7 +12,7 @@
 import {
   type EntradaDaLicaoDoAcerto,
   type SaidaDaLicaoDoAcerto,
-  licaoDoAcertoV1,
+  licaoDoAcertoV2,
   motivoParaNaoSugerirANota,
 } from '@komune/prompts';
 
@@ -514,7 +514,7 @@ export async function ensaiarAcerto(
       try {
         const r = await executar<EntradaDaLicaoDoAcerto, SaidaDaLicaoDoAcerto>(
           contexto,
-          licaoDoAcertoV1,
+          licaoDoAcertoV2,
           entrada,
           { leadId: entrada.leadId, nome: caso.nome, empresa: null },
           {},
@@ -547,7 +547,7 @@ export async function ensaiarAcerto(
     }
   }
   return {
-    promptVersion: `${licaoDoAcertoV1.id}@v${licaoDoAcertoV1.versao}`,
+    promptVersion: `${licaoDoAcertoV2.id}@v${licaoDoAcertoV2.versao}`,
     notasDoCaderno: caderno.length,
     respostas,
     custoUsd: Math.round(custo * 10_000) / 10_000,

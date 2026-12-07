@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { VIGENTES, promptVigente } from '../src/catalogo';
+import { sistemaComAFicha } from '../src/fichas-dos-agentes';
 import { PiiNaChamadaError } from '../src/nucleo/auditoria-pii';
 import { esquemaDeSaida, prepararChamada } from '../src/nucleo/chamada';
 import {
@@ -90,8 +91,9 @@ describe('canal-de-chegada@v1: o prompt', () => {
   });
 
   it('é a vigente', () => {
-    expect(VIGENTES['canal-de-chegada']).toBe(1);
-    expect(promptVigente('canal-de-chegada')).toBe(prompt);
+    expect(VIGENTES['canal-de-chegada']).toBe(2);
+    // Desde o passo 2 das funções dos agentes (04/12/2026), a vigente é esta com a ficha.
+    expect(promptVigente('canal-de-chegada').sistema).toBe(sistemaComAFicha(prompt.sistema, 'funil'));
   });
 });
 

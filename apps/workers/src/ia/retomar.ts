@@ -36,8 +36,8 @@ import {
   motivoParaNaoMandarV2,
   motivoParaNaoMandarV3,
   reidratar,
-  retomarConversaV2,
-  retomarConversaV3,
+  retomarConversaV4,
+  retomarConversaV5,
   semTelefone,
 } from '@komune/prompts';
 
@@ -298,7 +298,7 @@ async function lerComAIa(
   // O modelo é o do prompt (Haiku 5.5): a retomada é curta e não carrega a base da Imova.
   // A v3 é só da antecipada; a das 20 h e a leitura antes do modelo continuam na v2.
   const prompt: PromptVersionado<EntradaDaRetomadaV2, SaidaDaRetomadaV2> =
-    e.antecipada === true ? retomarConversaV3 : retomarConversaV2;
+    e.antecipada === true ? retomarConversaV5 : retomarConversaV4;
   const versao = `${prompt.id}@v${prompt.versao}`;
   try {
     const executada = await executar(

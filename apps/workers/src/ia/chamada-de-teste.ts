@@ -31,7 +31,7 @@
 import { readFile } from 'node:fs/promises';
 
 import {
-  canalDeChegadaV1,
+  canalDeChegadaV2,
   conferirImagens,
   fichaDaConversaV1,
   type EntradaDaFicha,
@@ -114,7 +114,7 @@ async function canalDeTeste(
       'a chamada de teste do canal de chegada precisa de uma foto: --foto=/caminho/da/placa.jpg',
     );
   }
-  const exemplo = canalDeChegadaV1.exemplos[0];
+  const exemplo = canalDeChegadaV2.exemplos[0];
   if (exemplo === undefined) throw new Error('canal-de-chegada@v1 sem exemplo: não há o que medir');
   const comFoto = exemplo.entrada.mensagens.find((m) => m.fotoId !== null);
   if (comFoto?.fotoId == null) throw new Error('o exemplo do canal de chegada não tem foto');
@@ -127,7 +127,7 @@ async function canalDeTeste(
     base64: bytes.toString('base64'),
     rotulo: `Foto ${comFoto.fotoId}, enviada na mensagem ${comFoto.messageId}`,
   };
-  const conferidas = conferirImagens(canalDeChegadaV1, [imagem]);
+  const conferidas = conferirImagens(canalDeChegadaV2, [imagem]);
   const recusada = conferidas.descartadas[0];
   if (recusada !== undefined) {
     throw new Error(`a foto ${caminho} não passa na porteira das imagens: ${recusada.motivo}`);
@@ -135,7 +135,7 @@ async function canalDeTeste(
 
   const executada = await executar(
     contexto,
-    canalDeChegadaV1,
+    canalDeChegadaV2,
     exemplo.entrada,
     { leadId: exemplo.entrada.leadId, nome: null },
     {},
@@ -151,7 +151,7 @@ async function canalDeTeste(
     aiRunId: executada.aiRunId,
     custoUsd: executada.custoUsd,
     promptVersion: executada.promptVersion,
-    modelo: canalDeChegadaV1.modelo,
+    modelo: canalDeChegadaV2.modelo,
     resposta: `${lida.canal}/${lida.subcanal} (${lida.confianca}) — ${lida.motivo} [${foto}]`,
   };
 }

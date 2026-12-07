@@ -56,7 +56,7 @@ function entrada(extra: Partial<EntradaDaRetomada> = {}): EntradaDaRetomada {
 
 describe('retomar-conversa@v1: o contrato', () => {
   it('continua no catálogo (a vigente é a v2 desde 25/11/2026), no Haiku 5.5, conta como texto da IA que atende e lê a conversa', () => {
-    expect(VIGENTES['retomar-conversa']).toBe(2);
+    expect(VIGENTES['retomar-conversa']).toBe(4);
     expect(promptVigente('retomar-conversa')).not.toBe(prompt);
     expect(prompt.modelo).toBe(MODELOS.haiku55);
     expect(prompt.proposito).toBe('draft_reply');

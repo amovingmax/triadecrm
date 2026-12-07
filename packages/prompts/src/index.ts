@@ -533,3 +533,31 @@ export {
   MAXIMO_DE_INAUDIVEIS,
   decidirRoteamento,
 } from './prompts/transcricao-audio/roteamento';
+
+// As fichas dos agentes da Imova (04/12/2026): o texto aprovado pelo dono, a fonte única da
+// aba Agentes e das instruções; e as versões com a ficha (passo 2 das funções dos agentes).
+export {
+  AGENTES_DA_EQUIPE,
+  type AgenteDaEquipe,
+  FICHAS_DOS_AGENTES,
+  type FichaDoAgente,
+  type ItemDaFichaDoAgente,
+  blocoDaFicha,
+  comAFicha,
+  sistemaComAFicha,
+} from './fichas-dos-agentes';
+export { atendenteImovaV12, montarSistemaV12, sistemaComBaseV12 } from './prompts/atendente-imova/v12';
+export { retomarConversaV4 } from './prompts/retomar-conversa/v4';
+export { retomarConversaV5 } from './prompts/retomar-conversa/v5';
+export { respostaDaDecisaoV2 } from './prompts/resposta-da-decisao/v2';
+export { leituraDoClienteV3 } from './prompts/leitura-do-cliente/v3';
+export { conselheiroDoLeadV2 } from './prompts/conselheiro-do-lead/v2';
+export { canalDeChegadaV2 } from './prompts/canal-de-chegada/v2';
+export { resumoDaPassagemV2 } from './prompts/resumo-da-passagem/v2';
+export { avaliacaoDoAtendimentoV3 } from './prompts/avaliacao-do-atendimento/v3';
+export { licaoDoAcertoV2 } from './prompts/licao-do-acerto/v2';
+export { notaDaRespostaV2 } from './prompts/nota-da-resposta/v2';
+export { oportunidadeDeCaptacaoV2 } from './prompts/oportunidade-de-captacao/v2';
+export { publicoDoAnuncioV2 } from './prompts/publico-do-anuncio/v2';
+export { roteiroDoTerrenoV2 } from './prompts/roteiro-do-terreno/v2';
+export { conselheiroDoImovelV2 } from './prompts/conselheiro-do-imovel/v2';

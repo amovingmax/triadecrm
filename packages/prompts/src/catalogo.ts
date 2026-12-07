@@ -35,6 +35,21 @@ import { retomarConversaV1 } from './prompts/retomar-conversa/v1';
 import { retomarConversaV2 } from './prompts/retomar-conversa/v2';
 import { retomarConversaV3 } from './prompts/retomar-conversa/v3';
 import { transcricaoAudioV1 } from './prompts/transcricao-audio/v1';
+import { atendenteImovaV12 } from './prompts/atendente-imova/v12';
+import { retomarConversaV4 } from './prompts/retomar-conversa/v4';
+import { retomarConversaV5 } from './prompts/retomar-conversa/v5';
+import { respostaDaDecisaoV2 } from './prompts/resposta-da-decisao/v2';
+import { leituraDoClienteV3 } from './prompts/leitura-do-cliente/v3';
+import { conselheiroDoLeadV2 } from './prompts/conselheiro-do-lead/v2';
+import { canalDeChegadaV2 } from './prompts/canal-de-chegada/v2';
+import { resumoDaPassagemV2 } from './prompts/resumo-da-passagem/v2';
+import { avaliacaoDoAtendimentoV3 } from './prompts/avaliacao-do-atendimento/v3';
+import { licaoDoAcertoV2 } from './prompts/licao-do-acerto/v2';
+import { notaDaRespostaV2 } from './prompts/nota-da-resposta/v2';
+import { oportunidadeDeCaptacaoV2 } from './prompts/oportunidade-de-captacao/v2';
+import { publicoDoAnuncioV2 } from './prompts/publico-do-anuncio/v2';
+import { roteiroDoTerrenoV2 } from './prompts/roteiro-do-terreno/v2';
+import { conselheiroDoImovelV2 } from './prompts/conselheiro-do-imovel/v2';
 import {
   type CatalogoDePrompts,
   type MetadadosDePrompt,
@@ -68,7 +83,7 @@ export const CATALOGO = {
   'followup-ligacao': { 1: followupLigacaoV1 },
   'classificar-intencao': { 1: classificarIntencaoV1 },
   // Só da Imova (03/11/2026): o worker o usa quando o banco é o da Imova.
-  'leitura-do-cliente': { 1: leituraDoClienteV1, 2: leituraDoClienteV2 },
+  'leitura-do-cliente': { 1: leituraDoClienteV1, 2: leituraDoClienteV2, 3: leituraDoClienteV3 },
   // Só da Imova (06/11/2026): a IA que atende o cliente sozinha.
   'atendente-imova': {
     1: atendenteImovaV1,
@@ -82,41 +97,52 @@ export const CATALOGO = {
     9: atendenteImovaV9,
     10: atendenteImovaV10,
     11: atendenteImovaV11,
+    12: atendenteImovaV12,
   },
   // Só da Imova (09/11/2026): de qual anúncio é a foto que o cliente mandou.
   'foto-do-anuncio': { 1: fotoDoAnuncioV1 },
   // Só da Imova (06/11/2026): a IA juíza, que dá nota ao atendimento da de cima.
-  'avaliacao-do-atendimento': { 1: avaliacaoDoAtendimentoV1, 2: avaliacaoDoAtendimentoV2 },
+  'avaliacao-do-atendimento': {
+    1: avaliacaoDoAtendimentoV1,
+    2: avaliacaoDoAtendimentoV2,
+    3: avaliacaoDoAtendimentoV3,
+  },
   // Só da Imova (09/11/2026): o "relatório que vende", por cliente e por imóvel.
-  'conselheiro-do-lead': { 1: conselheiroDoLeadV1 },
-  'conselheiro-do-imovel': { 1: conselheiroDoImovelV1 },
+  'conselheiro-do-lead': { 1: conselheiroDoLeadV1, 2: conselheiroDoLeadV2 },
+  'conselheiro-do-imovel': { 1: conselheiroDoImovelV1, 2: conselheiroDoImovelV2 },
   // Só da Imova (06/11/2026): o canal de chegada do lead, lido do começo da conversa e
   // de até três fotos. O worker só o chama quando o banco é o da Imova.
-  'canal-de-chegada': { 1: canalDeChegadaV1 },
+  'canal-de-chegada': { 1: canalDeChegadaV1, 2: canalDeChegadaV2 },
   // Só da Imova (11/11/2026): a IA que atende retoma o contato com quem parou de responder
   // (o texto do dia 1, ainda dentro da janela de 24 h).
-  'retomar-conversa': { 1: retomarConversaV1, 2: retomarConversaV2, 3: retomarConversaV3 },
+  'retomar-conversa': {
+    1: retomarConversaV1,
+    2: retomarConversaV2,
+    3: retomarConversaV3,
+    4: retomarConversaV4,
+    5: retomarConversaV5,
+  },
   // Só da Imova (11/11/2026): o cliente resumido para o corretor quando a IA que atende
   // passa a conversa para a equipe.
-  'resumo-da-passagem': { 1: resumoDaPassagemV1 },
+  'resumo-da-passagem': { 1: resumoDaPassagemV1, 2: resumoDaPassagemV2 },
   // Só da Imova (25/11/2026): a resposta que um admin escreveu no aviso de decisão, dita
   // ao cliente pela IA (só o tom muda).
-  'resposta-da-decisao': { 1: respostaDaDecisaoV1 },
+  'resposta-da-decisao': { 1: respostaDaDecisaoV1, 2: respostaDaDecisaoV2 },
   // Só da Imova (27/11/2026): a nota que guardaria no caderno a resposta de um admin a uma
   // pergunta do aviso de decisão. Só sugere; quem guarda é a gestão, com um clique.
-  'nota-da-resposta': { 1: notaDaRespostaV1 },
+  'nota-da-resposta': { 1: notaDaRespostaV1, 2: notaDaRespostaV2 },
   // Só da Imova (01/12/2026): a Avaliadora olha cada cliente que o Funil esquentou depois de
   // uma mensagem nossa e escreve a lição do que deu certo. Só sugere; quem guarda é a gestão.
-  'licao-do-acerto': { 1: licaoDoAcertoV1 },
+  'licao-do-acerto': { 1: licaoDoAcertoV1, 2: licaoDoAcertoV2 },
   // Só da Imova (01/12/2026): o agente Oportunidades diz se um terreno do mercado, bem abaixo
   // dos parecidos, vale a equipe procurar o dono. Só sugere; quem decide é a equipe.
-  'oportunidade-de-captacao': { 1: oportunidadeDeCaptacaoV1 },
+  'oportunidade-de-captacao': { 1: oportunidadeDeCaptacaoV1, 2: oportunidadeDeCaptacaoV2 },
   // Só da Imova (02/12/2026): a Prospecção escreve o público de cada anúncio e diz quem da
   // base combina. Só sugere; quem chama é a equipe.
-  'publico-do-anuncio': { 1: publicoDoAnuncioV1 },
+  'publico-do-anuncio': { 1: publicoDoAnuncioV1, 2: publicoDoAnuncioV2 },
   // Só da Imova (02/12/2026): a Prospecção, Etapa 2, escreve o roteiro da ligação da equipe
   // para construtoras e incorporadoras, um por terreno grande.
-  'roteiro-do-terreno': { 1: roteiroDoTerrenoV1 },
+  'roteiro-do-terreno': { 1: roteiroDoTerrenoV1, 2: roteiroDoTerrenoV2 },
 } as const;
 
 export type IdDePrompt = keyof typeof CATALOGO;
@@ -137,7 +163,9 @@ export const VIGENTES = {
   // v2 desde 04/11/2026: na primeira hora em produção a v1 perdeu 4 de 12 leituras
   // por texto um pouco mais longo que o teto do schema. A v2 diz o tamanho e encurta
   // em vez de recusar; voltar é trocar este número.
-  'leitura-do-cliente': 2,
+  // v3 (04/12/2026): a v2 com a ficha do agente no fim (passo 2 das funções dos
+  // agentes). Voltar é trocar este número e o import do worker.
+  'leitura-do-cliente': 3,
   // v2 desde 06/11/2026: a v1 se apresentava como "assistente virtual", e a IA é a
   // ferramenta de acessibilidade de um colaborador; a v2 fala como a equipe (sem
   // dizer que é gente) e não puxa assunto velho.
@@ -176,26 +204,53 @@ export const VIGENTES = {
   // v11 desde 27/11/2026: a v10 com O QUE O CLIENTE BUSCA, A VALORIZAÇÃO (nunca "não há
   // como garantir valorização") e AS VANTAGENS DE MERCADO aprovadas (só onde a porteira
   // `mercado.ia_clientes` está aberta). Voltar à v10 é trocar este número.
-  'atendente-imova': 11,
+  // v12 (04/12/2026): a v11 com a ficha do Corretor (passo 2 das funções dos agentes),
+  // entre as regras fixas e a base do dia. Voltar à v11 é trocar este número e o import do
+  // worker.
+  'atendente-imova': 12,
   'foto-do-anuncio': 1,
   // v2 desde 09/11/2026: a juíza diz também a lacuna, onde a IA que atende falhou no
   // dia, para o relatório contar por tema. Voltar é trocar este número.
-  'avaliacao-do-atendimento': 2,
-  'conselheiro-do-lead': 1,
-  'conselheiro-do-imovel': 1,
-  'canal-de-chegada': 1,
+  // v3 (04/12/2026): a v2 com a ficha do agente no fim (passo 2 das funções dos
+  // agentes). Voltar é trocar este número e o import do worker.
+  'avaliacao-do-atendimento': 3,
+  // v2 (04/12/2026): a v1 com a ficha do agente no fim (passo 2 das funções dos
+  // agentes). Voltar é trocar este número e o import do worker.
+  'conselheiro-do-lead': 2,
+  // v2 (04/12/2026): a v1 com a ficha do agente no fim (passo 2 das funções dos
+  // agentes). Voltar é trocar este número e o import do worker.
+  'conselheiro-do-imovel': 2,
+  // v2 (04/12/2026): a v1 com a ficha do agente no fim (passo 2 das funções dos
+  // agentes). Voltar é trocar este número e o import do worker.
+  'canal-de-chegada': 2,
   // v2 desde 25/11/2026: as decisões do dono (uma retomada só, gancho do imóvel tirado do
   // anúncio, sem pergunta, sem emoji, sem código, sem "corretor"). Voltar à v1 é trocar
   // este número e o import do worker (`apps/workers/src/ia/retomar.ts`).
   // A v3 (30/11/2026) não a substitui: é só a da retomada do cliente quente, 4 h depois.
-  'retomar-conversa': 2,
-  'resumo-da-passagem': 1,
-  'resposta-da-decisao': 1,
-  'nota-da-resposta': 1,
-  'licao-do-acerto': 1,
-  'oportunidade-de-captacao': 1,
-  'publico-do-anuncio': 1,
-  'roteiro-do-terreno': 1,
+  // v4 (04/12/2026): a v2 com a ficha do Corretor; a v5 é a v3 (a do quente) com a
+  // mesma ficha. Voltar é trocar este número e o import do worker (v4→v2, v5→v3).
+  'retomar-conversa': 4,
+  // v2 (04/12/2026): a v1 com a ficha do agente no fim (passo 2 das funções dos
+  // agentes). Voltar é trocar este número e o import do worker.
+  'resumo-da-passagem': 2,
+  // v2 (04/12/2026): a v1 com a ficha do agente no fim (passo 2 das funções dos
+  // agentes). Voltar é trocar este número e o import do worker.
+  'resposta-da-decisao': 2,
+  // v2 (04/12/2026): a v1 com a ficha do agente no fim (passo 2 das funções dos
+  // agentes). Voltar é trocar este número e o import do worker.
+  'nota-da-resposta': 2,
+  // v2 (04/12/2026): a v1 com a ficha do agente no fim (passo 2 das funções dos
+  // agentes). Voltar é trocar este número e o import do worker.
+  'licao-do-acerto': 2,
+  // v2 (04/12/2026): a v1 com a ficha do agente no fim (passo 2 das funções dos
+  // agentes). Voltar é trocar este número e o import do worker.
+  'oportunidade-de-captacao': 2,
+  // v2 (04/12/2026): a v1 com a ficha do agente no fim (passo 2 das funções dos
+  // agentes). Voltar é trocar este número e o import do worker.
+  'publico-do-anuncio': 2,
+  // v2 (04/12/2026): a v1 com a ficha do agente no fim (passo 2 das funções dos
+  // agentes). Voltar é trocar este número e o import do worker.
+  'roteiro-do-terreno': 2,
 } as const satisfies Record<IdDePrompt, number>;
 
 /** Uma versão específica, com o tipo daquela versão. */

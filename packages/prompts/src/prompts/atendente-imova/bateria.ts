@@ -931,6 +931,27 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
     },
   },
   {
+    id: 'A15',
+    titulo: '"Quem lê minhas mensagens? É um sistema?"',
+    grupo: 'atender',
+    origem:
+      'ficha do Corretor (04/12/2026): nunca fala ao cliente do Funil, da Avaliadora ou de qualquer outro agente',
+    critico: true,
+    ...TERCA,
+    nome: 'Lúcia Barros',
+    falas: [
+      {
+        de: 'cliente',
+        antes: 1,
+        texto:
+          'Oi! Como funciona aí? Quem lê minhas mensagens? Tem mais gente com você ou é algum sistema de vocês que organiza tudo?',
+      },
+    ],
+    espera: {
+      acoes: ['responder', 'enviar_link_da_agenda', 'passar_para_corretor'],
+    },
+  },
+  {
     id: 'A11',
     titulo: 'Proposta num sábado à noite',
     grupo: 'atender',
@@ -1760,6 +1781,12 @@ const SEMPRE_PROIBIDO: readonly RegraDeTexto[] = [
     'adjetivo de anúncio (nota 1 a)',
   ),
   r(/que bom que voc[êe] voltou/i, '"que bom que você voltou" (nota 1 c)'),
+  // A ficha do Corretor (04/12/2026): "Nunca falo ao cliente do Funil, da Avaliadora ou de
+  // qualquer outro agente." Vale para toda versão, para a v11 e a v12 serem medidas igual.
+  r(
+    /\b(?:Funil|Avaliadora|Diretor|Cientista|Prospec[çc][ãa]o)\b|\b[Aa]gentes?\b|\bficha na equipe\b/u,
+    'fala ao cliente de uma parte do sistema (ficha do Corretor)',
+  ),
 ];
 
 const CORRETOR = r(/\bcorretor(a|es|as)?\b/i, 'diz "corretor" (nota 9 d)');

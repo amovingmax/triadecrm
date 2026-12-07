@@ -13,7 +13,7 @@ import {
   type EntradaDaNotaDaResposta,
   type SaidaDaNotaDaResposta,
   motivoParaNaoSugerirANota,
-  notaDaRespostaV1,
+  notaDaRespostaV2,
 } from '@komune/prompts';
 
 import { type ContextoDaIa, executar } from './execucao';
@@ -271,7 +271,7 @@ export async function ensaiarNota(
       try {
         const r = await executar<EntradaDaNotaDaResposta, SaidaDaNotaDaResposta>(
           contexto,
-          notaDaRespostaV1,
+          notaDaRespostaV2,
           entrada,
           { leadId: entrada.leadId, nome: caso.id === 'A12' ? 'Marcos Lima' : null, empresa: null },
           {},
@@ -292,7 +292,7 @@ export async function ensaiarNota(
     }
   }
   return {
-    promptVersion: `${notaDaRespostaV1.id}@v${notaDaRespostaV1.versao}`,
+    promptVersion: `${notaDaRespostaV2.id}@v${notaDaRespostaV2.versao}`,
     respostas,
     custoUsd: Math.round(custo * 10_000) / 10_000,
   };

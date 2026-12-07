@@ -15,7 +15,7 @@ import {
   type SaidaDaOportunidade,
   motivoParaNaoMostrar,
   numerosDaOportunidade,
-  oportunidadeDeCaptacaoV1,
+  oportunidadeDeCaptacaoV2,
 } from '@komune/prompts';
 
 import { type ContextoDaIa, executar } from './execucao';
@@ -218,7 +218,7 @@ export async function ensaiarOportunidade(
       try {
         const r = await executar<EntradaDaOportunidade, SaidaDaOportunidade>(
           contexto,
-          oportunidadeDeCaptacaoV1,
+          oportunidadeDeCaptacaoV2,
           entrada,
           { leadId: entrada.leadId, nome: null, empresa: null },
           {},
@@ -260,7 +260,7 @@ export async function ensaiarOportunidade(
     }
   }
   return {
-    promptVersion: `${oportunidadeDeCaptacaoV1.id}@v${oportunidadeDeCaptacaoV1.versao}`,
+    promptVersion: `${oportunidadeDeCaptacaoV2.id}@v${oportunidadeDeCaptacaoV2.versao}`,
     origem: doAmbiente ? 'ambiente' : 'inventados',
     respostas,
     custoUsd: Math.round(custo * 10_000) / 10_000,

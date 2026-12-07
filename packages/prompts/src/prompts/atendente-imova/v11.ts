@@ -157,7 +157,8 @@ combustível, igreja, ponto de ônibus), com o nome e a distância em linha reta
 
 `;
 
-const sistemaSemVantagens = trocarUmaVez(
+/** O texto fixo da v11 sem vantagens (exportado em 04/12/2026 para a v12 pôr a ficha logo depois). */
+export const sistemaSemVantagens = trocarUmaVez(
   v10.sistema,
   ANTES_DO_JEITO_DE_FALAR,
   `${BLOCO_DO_QUE_O_CLIENTE_BUSCA}${ANTES_DO_JEITO_DE_FALAR}`,
@@ -242,7 +243,8 @@ const MOTIVO_NA_SAIDA_DA_V10 = '- `motivo`: uma frase para a equipe entender a d
 const MOTIVO_NA_SAIDA_DA_V11 =
   '- `motivo`: uma frase para a equipe entender a decisão (com "Vantagem: <código> (<letra>)"\n  quando usar uma vantagem de mercado).';
 
-const sistemaComVantagens = trocarUmaVez(
+/** O texto fixo da v11 com as regras das vantagens (exportado em 04/12/2026 para a v12). */
+export const sistemaComVantagens = trocarUmaVez(
   trocarUmaVez(
     trocarUmaVez(
       trocarUmaVez(sistemaSemVantagens, REGRA_1_NA_V10, REGRA_1_NA_V11),

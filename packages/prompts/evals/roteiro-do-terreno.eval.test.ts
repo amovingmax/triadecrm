@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { VIGENTES, promptVigente } from '../src/catalogo';
+import { sistemaComAFicha } from '../src/fichas-dos-agentes';
 import { prepararChamada } from '../src/nucleo/chamada';
 import { MODELOS } from '../src/nucleo/versionamento';
 import { motivoParaNaoMostrar } from '../src/prompts/oportunidade-de-captacao/v1';
@@ -26,8 +27,9 @@ describe('roteiro-do-terreno@v1', () => {
     expect(rot.modelo).toBe(MODELOS.sonnet55);
     expect(rot.escala).toBe('conversa');
     expect(rot.proposito).toBe('aconselhar_vendas');
-    expect(VIGENTES['roteiro-do-terreno']).toBe(1);
-    expect(promptVigente('roteiro-do-terreno')).toBe(rot);
+    expect(VIGENTES['roteiro-do-terreno']).toBe(2);
+    // Desde o passo 2 das funções dos agentes (04/12/2026), a vigente é esta com a ficha.
+    expect(promptVigente('roteiro-do-terreno').sistema).toBe(sistemaComAFicha(rot.sistema, 'prospeccao'));
   });
 
   it('a mensagem traz o terreno, o preço por m², o mercado e o público', () => {

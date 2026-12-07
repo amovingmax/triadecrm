@@ -15,8 +15,8 @@ import {
   motivoParaNaoMandarV2,
   motivoParaNaoMandarV3,
   reidratar,
-  retomarConversaV2,
-  retomarConversaV3,
+  retomarConversaV4,
+  retomarConversaV5,
 } from '@komune/prompts';
 
 import { limparTexto, soOPrimeiroNome } from './atendente';
@@ -394,7 +394,7 @@ export async function ensaiarRetomada(
 ): Promise<ResultadoDoEnsaioDaRetomada> {
   const horas = opcoes.horas ?? 21;
   const doQuente = horas < 12;
-  const prompt = doQuente ? retomarConversaV3 : retomarConversaV2;
+  const prompt = doQuente ? retomarConversaV5 : retomarConversaV4;
   const conferir = doQuente ? motivoParaNaoMandarV3 : motivoParaNaoMandarV2;
   const casos = doQuente
     ? [...CASOS, ...CASOS_DO_QUENTE].map((c) => ({

@@ -183,7 +183,7 @@ describe('a Avaliadora: o trabalho aprender_acerto', () => {
       p_contraria: false,
       p_licao: SIM.licao,
       p_igual_a: null,
-      p_prompt_version: 'licao-do-acerto@v1',
+      p_prompt_version: 'licao-do-acerto@v2',
     });
     expect(typeof gravadas[0]?.p_ai_run_id).toBe('number');
   });

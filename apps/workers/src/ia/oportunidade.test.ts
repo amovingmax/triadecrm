@@ -147,7 +147,7 @@ describe('o agente Oportunidades: o trabalho avaliar_oportunidade', () => {
       p_descarte: null,
       p_porque: VALE.porque,
       p_conferir: VALE.conferir,
-      p_prompt_version: 'oportunidade-de-captacao@v1',
+      p_prompt_version: 'oportunidade-de-captacao@v2',
     });
     expect(typeof gravadas[0]?.p_ai_run_id).toBe('number');
     // O modelo lê o lugar e o que a fonte marcou como verdadeiro.

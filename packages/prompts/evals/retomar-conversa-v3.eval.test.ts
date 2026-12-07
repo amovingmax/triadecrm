@@ -37,7 +37,7 @@ const ENTRADA: EntradaDaRetomadaV2 = {
 
 describe('retomar-conversa@v3: só a do cliente quente', () => {
   it('não substitui a v2, que continua vigente', () => {
-    expect(VIGENTES['retomar-conversa']).toBe(2);
+    expect(VIGENTES['retomar-conversa']).toBe(4);
     expect(obterPrompt('retomar-conversa', 3)).toBe(retomarConversaV3);
     expect(retomarConversaV3.versao).toBe(3);
   });

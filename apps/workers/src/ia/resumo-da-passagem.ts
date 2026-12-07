@@ -52,7 +52,7 @@ import {
   encurtarTexto,
   prepararChamada,
   reidratar,
-  resumoDaPassagemV1,
+  resumoDaPassagemV2,
   versaoDoPrompt,
   type EntradaDoResumoDaPassagem,
   type MapaDePseudonimos,
@@ -411,13 +411,13 @@ async function resumir(
   // bloqueio): o resumo não abre uma segunda, mas deixa a linha `bloqueado` em `ai_runs`,
   // como o `executar` deixa, e diz que não saiu.
   try {
-    prepararChamada(resumoDaPassagemV1, entrada, contato);
+    prepararChamada(resumoDaPassagemV2, entrada, contato);
   } catch (erro) {
     if (erro instanceof PiiNaChamadaError || erro instanceof TipoNaoAuditavelError) {
       const registro = await registrarChamada(contexto.cliente, contexto.logger, {
-        proposito: resumoDaPassagemV1.proposito,
-        modelo: resumoDaPassagemV1.modelo,
-        promptVersion: versaoDoPrompt(resumoDaPassagemV1),
+        proposito: resumoDaPassagemV2.proposito,
+        modelo: resumoDaPassagemV2.modelo,
+        promptVersion: versaoDoPrompt(resumoDaPassagemV2),
         situacao: 'bloqueado',
         uso: USO_ZERADO,
         latenciaMs: null,
@@ -434,7 +434,7 @@ async function resumir(
 
   let executada;
   try {
-    executada = await executar(contexto, resumoDaPassagemV1, entrada, contato, vinculos);
+    executada = await executar(contexto, resumoDaPassagemV2, entrada, contato, vinculos);
   } catch (erro) {
     if (erro instanceof OrcamentoEsgotadoError) {
       return registrarFalha(contexto, payload.resposta_id, 'orcamento', erro.aiRunId);

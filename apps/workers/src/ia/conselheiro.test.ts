@@ -296,7 +296,7 @@ describe('o conselheiro do cliente: o caminho feliz', () => {
     const run = banco.tabelas.ai_runs?.[0] as Record<string, unknown> | undefined;
     expect(run?.purpose).toBe('aconselhar_vendas');
     expect(run?.model).toBe('claude-haiku-5-5');
-    expect(run?.prompt_version).toBe('conselheiro-do-lead@v1');
+    expect(run?.prompt_version).toBe('conselheiro-do-lead@v2');
     expect(run?.conversation_id).toBe(CONVERSA);
     expect(run?.organization_id).toBe(ORG);
     expect(run?.status).toBe('ok');
@@ -310,7 +310,7 @@ describe('o conselheiro do cliente: o caminho feliz', () => {
     );
     expect(argumentos.p_conversation_id).toBe(CONVERSA);
     expect(argumentos.p_ai_run_id).toBe(run?.id);
-    expect(argumentos.p_prompt_version).toBe('conselheiro-do-lead@v1');
+    expect(argumentos.p_prompt_version).toBe('conselheiro-do-lead@v2');
 
     const saida = argumentos.p_saida as SaidaGravadaDoLead;
     // Exatamente as chaves que a porta de escrita lê.
@@ -439,7 +439,7 @@ describe('o conselheiro do imóvel: o caminho feliz', () => {
 
     const run = banco.tabelas.ai_runs?.[0] as Record<string, unknown>;
     expect(run.purpose).toBe('aconselhar_vendas');
-    expect(run.prompt_version).toBe('conselheiro-do-imovel@v1');
+    expect(run.prompt_version).toBe('conselheiro-do-imovel@v2');
     expect(run.conversation_id).toBeNull();
 
     const { nome, argumentos } = gravacoes[0]!;

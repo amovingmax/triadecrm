@@ -48,8 +48,8 @@ import {
   type EntradaDoConselhoDoLead,
   type ImovelDaCarteira,
   type MapaDePseudonimos,
-  conselheiroDoImovelV1,
-  conselheiroDoLeadV1,
+  conselheiroDoImovelV2,
+  conselheiroDoLeadV2,
   encurtarTexto,
 } from '@komune/prompts';
 
@@ -597,7 +597,7 @@ async function aconselharSobreOCliente(
     emails: ficha.emails,
     instagram: ficha.instagram,
   };
-  const blindada = blindarEntrada(conselheiroDoLeadV1, entrada, contato);
+  const blindada = blindarEntrada(conselheiroDoLeadV2, entrada, contato);
   if (blindada.tipos.length > 0) {
     // Só o tipo: o trecho pode ser dado pessoal.
     contexto.logger.warn('conselheiro: a entrada parecia ter dado pessoal', {
@@ -609,7 +609,7 @@ async function aconselharSobreOCliente(
 
   let executada;
   try {
-    executada = await executar(contexto, conselheiroDoLeadV1, blindada.entrada, contato, {
+    executada = await executar(contexto, conselheiroDoLeadV2, blindada.entrada, contato, {
       organizationId,
       contactId,
       conversationId,
@@ -704,7 +704,7 @@ async function aconselharSobreOImovel(
   // O conselho do imóvel não é de uma pessoa: não há nome nem telefone conhecidos. A
   // pseudonimização ainda troca o telefone que a descrição do anúncio trouxer.
   const contato = { leadId: 'imovel', nome: null, empresa: null };
-  const blindada = blindarEntrada(conselheiroDoImovelV1, entrada, contato);
+  const blindada = blindarEntrada(conselheiroDoImovelV2, entrada, contato);
   if (blindada.tipos.length > 0) {
     contexto.logger.warn('conselheiro: a entrada parecia ter dado pessoal', {
       codigo,
@@ -715,7 +715,7 @@ async function aconselharSobreOImovel(
 
   let executada;
   try {
-    executada = await executar(contexto, conselheiroDoImovelV1, blindada.entrada, contato, {});
+    executada = await executar(contexto, conselheiroDoImovelV2, blindada.entrada, contato, {});
   } catch (erro) {
     throw recusaDoModelo(erro);
   }

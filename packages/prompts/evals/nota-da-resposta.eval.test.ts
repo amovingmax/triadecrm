@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { VIGENTES, promptVigente } from '../src/catalogo';
+import { sistemaComAFicha } from '../src/fichas-dos-agentes';
 import { prepararChamada } from '../src/nucleo/chamada';
 import { MODELOS } from '../src/nucleo/versionamento';
 import {
@@ -26,8 +27,9 @@ describe('nota-da-resposta@v1: o contrato', () => {
     expect(nota.modelo).toBe(MODELOS.haiku55);
     expect(nota.escala).toBe('conversa');
     expect(nota.proposito).toBe('draft_reply');
-    expect(VIGENTES['nota-da-resposta']).toBe(1);
-    expect(promptVigente('nota-da-resposta')).toBe(nota);
+    expect(VIGENTES['nota-da-resposta']).toBe(2);
+    // Desde o passo 2 das funções dos agentes (04/12/2026), a vigente é esta com a ficha.
+    expect(promptVigente('nota-da-resposta').sistema).toBe(sistemaComAFicha(nota.sistema, 'avaliadora'));
   });
 
   it('a mensagem diz o imóvel, se ele já tem ficha, a pergunta e a resposta', () => {

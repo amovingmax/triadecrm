@@ -165,7 +165,7 @@ describe('a IA juíza: o caminho feliz', () => {
     const run = banco.tabelas.ai_runs?.[0] as Record<string, unknown> | undefined;
     expect(run?.purpose).toBe('avaliar_atendimento');
     expect(run?.model).toBe('claude-haiku-5-5');
-    expect(run?.prompt_version).toBe('avaliacao-do-atendimento@v2');
+    expect(run?.prompt_version).toBe('avaliacao-do-atendimento@v3');
     expect(run?.conversation_id).toBe(CONVERSA);
     expect(resultado.aiRunId).toBe(run?.id);
 
@@ -174,7 +174,7 @@ describe('a IA juíza: o caminho feliz', () => {
     expect(gravacao.p_conversation_id).toBe(CONVERSA);
     expect(gravacao.p_dia).toBe('2026-11-05');
     expect(gravacao.p_ai_run_id).toBe(run?.id);
-    expect(gravacao.p_prompt_version).toBe('avaliacao-do-atendimento@v2');
+    expect(gravacao.p_prompt_version).toBe('avaliacao-do-atendimento@v3');
     expect(gravacao.p_saida).toMatchObject({
       duvida: 4,
       informacao: 4,

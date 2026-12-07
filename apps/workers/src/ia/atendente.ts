@@ -50,9 +50,9 @@ import {
   MAX_BUSCAS_PERTO,
   MAX_VOLTAS_DO_ATENDENTE_V11,
   atendenteImovaV6,
-  atendenteImovaV11,
+  atendenteImovaV12,
   lerVantagensDoBanco,
-  montarSistemaV11,
+  montarSistemaV12,
   reidratar,
   sistemaComBaseV6,
   vantagemDoMotivo,
@@ -502,19 +502,20 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
   // Desde 25/11/2026, a v10: a v9 com o aviso de decisão (a IA pergunta aos admins).
   // Desde 27/11/2026, a v11: a v10 com o que o cliente busca, a valorização e, onde a
   // porteira está aberta, as vantagens de mercado aprovadas (o bloco no fim do sistema).
+  // Desde 04/12/2026, a v12: a v11 com a ficha do Corretor (passo 2 das funções dos agentes).
   const hoje = /^\d{4}-\d{2}-\d{2}/.test(entrada.agora) ? entrada.agora.slice(0, 10) : undefined;
   type FontesDoSistema = { base: typeof base; vantagens: ReturnType<typeof lerVantagensDoBanco> };
   const montarPrompt = (fontes: FontesDoSistema) => {
-    const daV11 = comMapa
-      ? montarSistemaV11(fontes.base, fontes.vantagens, hoje === undefined ? {} : { hoje })
+    const daV12 = comMapa
+      ? montarSistemaV12(fontes.base, fontes.vantagens, hoje === undefined ? {} : { hoje })
       : null;
     const prompt: PromptVersionado<
       EntradaDoAtendenteV6,
       SaidaDoAtendenteV6 | SaidaDoAtendenteV8 | SaidaDoAtendenteV9 | SaidaDoAtendenteV10
-    > = daV11 !== null
-      ? { ...atendenteImovaV11, modelo, sistema: daV11.sistema }
+    > = daV12 !== null
+      ? { ...atendenteImovaV12, modelo, sistema: daV12.sistema }
       : { ...atendenteImovaV6, modelo, sistema: sistemaComBaseV6(fontes.base) };
-    return { prompt, mercado: daV11 === null ? null : daV11.bloco };
+    return { prompt, mercado: daV12 === null ? null : daV12.bloco };
   };
   // Antes de gastar, a mesma conferência da chamada (sem modelo): se ela ainda acusar algo
   // (nas vantagens, na mensagem do cliente, entre duas mensagens), o trecho sai desta

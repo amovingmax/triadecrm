@@ -39,6 +39,7 @@ import {
   atendenteImovaV9,
   atendenteImovaV10,
   atendenteImovaV11,
+  atendenteImovaV12,
   avaliacaoDoAtendimentoV2,
   casosDaBateria,
   conferirCasoDaBateria,
@@ -52,6 +53,7 @@ import {
   sistemaComBaseV9,
   sistemaComBaseV10,
   sistemaComBaseV11,
+  sistemaComBaseV12,
 } from '@komune/prompts';
 
 import { ErroDaEsteira } from '../fila/esteira';
@@ -77,10 +79,11 @@ const AVISO_PADRAO = 'Vou verificar isso direitinho e já te retorno por aqui.';
 
 export interface OpcoesDaBateria {
   /**
-   * 11 (vigente: o que o cliente busca, a valorização e as vantagens de mercado), 10 (o
+   * 12 (vigente desde o passo 2 das funções dos agentes: a v11 com a ficha do Corretor), 11
+   * (o que o cliente busca, a valorização e as vantagens de mercado), 10 (o
    * aviso de decisão), 9 (pedido de visita), 8 (foto), 7 (mapa) ou 6 (sem mapa).
    */
-  readonly versao: 6 | 7 | 8 | 9 | 10 | 11;
+  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12;
   /** Quantas vezes cada caso roda (a IA não responde sempre igual). */
   readonly repeticoes: number;
   /** Teto da rodada inteira, em US$, conferido antes de cada caso. */
@@ -288,7 +291,9 @@ export async function rodarBateria(
   const prompt: PromptVersionado<
     EntradaDoAtendenteV6,
     SaidaDoAtendenteV6 | SaidaDoAtendenteV8 | SaidaDoAtendenteV9 | SaidaDoAtendenteV10
-  > = opcoes.versao >= 11
+  > = opcoes.versao >= 12
+    ? { ...atendenteImovaV12, modelo, sistema: sistemaComBaseV12(base) }
+    : opcoes.versao === 11
     ? { ...atendenteImovaV11, modelo, sistema: sistemaComBaseV11(base) }
     : comDecisao
     ? { ...atendenteImovaV10, modelo, sistema: sistemaComBaseV10(base) }
@@ -322,9 +327,11 @@ export async function rodarBateria(
         opcoes.versao >= 11 && caso.vantagens !== undefined
           ? {
               ...prompt,
-              sistema: sistemaComBaseV11(base, lerVantagensDoBanco(caso.vantagens), {
-                hoje: caso.agora.slice(0, 10),
-              }),
+              sistema: (opcoes.versao >= 12 ? sistemaComBaseV12 : sistemaComBaseV11)(
+                base,
+                lerVantagensDoBanco(caso.vantagens),
+                { hoje: caso.agora.slice(0, 10) },
+              ),
             }
           : prompt;
       const contato = { leadId: entrada.leadId, nome: caso.nome, empresa: null };

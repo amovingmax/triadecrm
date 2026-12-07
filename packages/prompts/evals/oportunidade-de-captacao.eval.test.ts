@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { VIGENTES, promptVigente } from '../src/catalogo';
+import { sistemaComAFicha } from '../src/fichas-dos-agentes';
 import { prepararChamada } from '../src/nucleo/chamada';
 import { MODELOS } from '../src/nucleo/versionamento';
 import {
@@ -28,8 +29,9 @@ describe('oportunidade-de-captacao@v1: o contrato', () => {
     expect(oport.modelo).toBe(MODELOS.sonnet55);
     expect(oport.escala).toBe('conversa');
     expect(oport.proposito).toBe('aconselhar_vendas');
-    expect(VIGENTES['oportunidade-de-captacao']).toBe(1);
-    expect(promptVigente('oportunidade-de-captacao')).toBe(oport);
+    expect(VIGENTES['oportunidade-de-captacao']).toBe(2);
+    // Desde o passo 2 das funções dos agentes (04/12/2026), a vigente é esta com a ficha.
+    expect(promptVigente('oportunidade-de-captacao').sistema).toBe(sistemaComAFicha(oport.sistema, 'oportunidades'));
   });
 });
 

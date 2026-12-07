@@ -26,7 +26,7 @@ import {
   motivoParaNaoMostrar,
   numeroBR,
   numerosDaOportunidade,
-  oportunidadeDeCaptacaoV1,
+  oportunidadeDeCaptacaoV2,
   quantoMenos,
 } from '@komune/prompts';
 
@@ -147,7 +147,7 @@ async function gravarErro(
     p_id: id,
     p_vale: null,
     p_ai_run_id: aiRunId,
-    p_prompt_version: `${oportunidadeDeCaptacaoV1.id}@v${oportunidadeDeCaptacaoV1.versao}`,
+    p_prompt_version: `${oportunidadeDeCaptacaoV2.id}@v${oportunidadeDeCaptacaoV2.versao}`,
     p_erro: motivo,
   });
 }
@@ -247,21 +247,21 @@ export async function avaliarOportunidade(
   const contato = { leadId: entrada.leadId, nome: null, empresa: null };
   let segura = entrada;
   for (const minimo of [10, 4]) {
-    if (problemasDaChamada(oportunidadeDeCaptacaoV1, segura, contato).length === 0) break;
+    if (problemasDaChamada(oportunidadeDeCaptacaoV2, segura, contato).length === 0) break;
     segura = {
       ...segura,
       titulo: segura.titulo === null ? null : semNumerosLongos(segura.titulo, minimo),
       lugar: semNumerosLongos(segura.lugar, minimo),
     };
   }
-  if (problemasDaChamada(oportunidadeDeCaptacaoV1, segura, contato).length > 0) {
+  if (problemasDaChamada(oportunidadeDeCaptacaoV2, segura, contato).length > 0) {
     await gravarErro(contexto, payload.oportunidade_id, 'dado_pessoal');
     return { feito: false, motivo: 'dado_pessoal' };
   }
 
   let executada;
   try {
-    executada = await executar(contexto, oportunidadeDeCaptacaoV1, segura, contato, {});
+    executada = await executar(contexto, oportunidadeDeCaptacaoV2, segura, contato, {});
   } catch (erro) {
     // Fica na fila: o relógio tenta de novo na rodada seguinte.
     if (erro instanceof OrcamentoEsgotadoError) return { feito: false, motivo: 'orcamento' };

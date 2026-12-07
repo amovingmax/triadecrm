@@ -14,7 +14,7 @@ import {
   type EntradaDoRoteiro,
   motivoParaNaoMostrar,
   numerosDoRoteiro,
-  roteiroDoTerrenoV1,
+  roteiroDoTerrenoV2,
 } from '@komune/prompts';
 
 import { ErroDaEsteira } from '../fila/esteira';
@@ -135,7 +135,7 @@ export function entradaSeguraDoRoteiro(entrada: EntradaDoRoteiro): EntradaDoRote
   const contato = { leadId: entrada.leadId, nome: null, empresa: null };
   let segura = entrada;
   for (const minimo of [10, 4]) {
-    if (problemasDaChamada(roteiroDoTerrenoV1, segura, contato).length === 0) return segura;
+    if (problemasDaChamada(roteiroDoTerrenoV2, segura, contato).length === 0) return segura;
     const troca = (t: string) => semNumerosLongos(t, minimo);
     segura = {
       ...segura,
@@ -151,7 +151,7 @@ export function entradaSeguraDoRoteiro(entrada: EntradaDoRoteiro): EntradaDoRote
             },
     };
   }
-  return problemasDaChamada(roteiroDoTerrenoV1, segura, contato).length === 0 ? segura : null;
+  return problemasDaChamada(roteiroDoTerrenoV2, segura, contato).length === 0 ? segura : null;
 }
 
 /** A rede do roteiro, campo a campo. */
@@ -208,7 +208,7 @@ async function gravarErro(
     p_anuncio: anuncioId,
     p_chave: chave,
     p_ai_run_id: aiRunId,
-    p_prompt_version: `${roteiroDoTerrenoV1.id}@v${roteiroDoTerrenoV1.versao}`,
+    p_prompt_version: `${roteiroDoTerrenoV2.id}@v${roteiroDoTerrenoV2.versao}`,
     p_erro: motivo,
   });
 }
@@ -256,7 +256,7 @@ export async function montarRoteiro(
   const contato = { leadId: segura.leadId, nome: null, empresa: null };
   let executada;
   try {
-    executada = await executar(contexto, roteiroDoTerrenoV1, segura, contato, {});
+    executada = await executar(contexto, roteiroDoTerrenoV2, segura, contato, {});
   } catch (erro) {
     if (erro instanceof OrcamentoEsgotadoError) return { feito: false, motivo: 'orcamento' };
     if (erro instanceof RespostaIlegivelError) return { feito: false, motivo: 'resposta_ilegivel' };

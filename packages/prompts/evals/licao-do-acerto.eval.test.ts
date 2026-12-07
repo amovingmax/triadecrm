@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { VIGENTES, promptVigente } from '../src/catalogo';
+import { sistemaComAFicha } from '../src/fichas-dos-agentes';
 import { prepararChamada } from '../src/nucleo/chamada';
 import { MODELOS } from '../src/nucleo/versionamento';
 import { atendenteImovaV11 } from '../src/prompts/atendente-imova/v11';
@@ -33,8 +34,9 @@ describe('licao-do-acerto@v1: o contrato', () => {
     expect(licao.modelo).toBe(MODELOS.sonnet55);
     expect(licao.escala).toBe('conversa');
     expect(licao.proposito).toBe('avaliar_atendimento');
-    expect(VIGENTES['licao-do-acerto']).toBe(1);
-    expect(promptVigente('licao-do-acerto')).toBe(licao);
+    expect(VIGENTES['licao-do-acerto']).toBe(2);
+    // Desde o passo 2 das funções dos agentes (04/12/2026), a vigente é esta com a ficha.
+    expect(promptVigente('licao-do-acerto').sistema).toBe(sistemaComAFicha(licao.sistema, 'avaliadora'));
   });
 
   it('as regras da IA que atende vão no bloco de sistema, como referência', () => {

@@ -214,7 +214,7 @@ describe('identificar_canal: o caminho inteiro', () => {
 
     const run = banco.tabelas.ai_runs?.[0] as LinhaFalsa;
     expect(run.purpose).toBe('identificar_canal');
-    expect(run.prompt_version).toBe('canal-de-chegada@v1');
+    expect(run.prompt_version).toBe('canal-de-chegada@v2');
     expect(run.model).toBe('claude-haiku-5-5');
     expect(run.conversation_id).toBe(CONVERSA);
     expect(run.status).toBe('ok');

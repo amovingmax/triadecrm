@@ -189,7 +189,7 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
         ? valor
         : padrao;
     };
-    const pedida = numero('versao', 11);
+    const pedida = numero('versao', 12);
     const versao =
       pedida === 6
         ? 6
@@ -201,7 +201,9 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
               ? 9
               : pedida === 10
                 ? 10
-                : 11;
+                : pedida === 11
+                  ? 11
+                  : 12;
     const r = await rodarBateria(contexto, {
       versao,
       repeticoes: Math.min(5, Math.trunc(numero('repeticoes', 1))),

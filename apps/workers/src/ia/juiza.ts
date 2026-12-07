@@ -41,7 +41,7 @@ import {
   ACOES_DA_IA_NO_DIA,
   ATITUDES_DO_CLIENTE,
   type EntradaDaAvaliacao,
-  avaliacaoDoAtendimentoV2,
+  avaliacaoDoAtendimentoV3,
   encurtarTexto,
   reidratar,
 } from '@komune/prompts';
@@ -216,7 +216,7 @@ export async function avaliarAtendimento(
   try {
     executada = await executar(
       contexto,
-      avaliacaoDoAtendimentoV2,
+      avaliacaoDoAtendimentoV3,
       entrada,
       {
         leadId,

@@ -18,7 +18,7 @@ import {
   type EntradaDaRespostaDaDecisao,
   motivoParaNaoMandarDaDecisao,
   reidratar,
-  respostaDaDecisaoV1,
+  respostaDaDecisaoV2,
 } from '@komune/prompts';
 
 import { ErroDaEsteira } from '../fila/esteira';
@@ -165,7 +165,7 @@ export async function responderDecisao(
 
   let executada;
   try {
-    executada = await executar(contexto, respostaDaDecisaoV1, entrada, contato, vinculos);
+    executada = await executar(contexto, respostaDaDecisaoV2, entrada, contato, vinculos);
   } catch (erro) {
     if (erro instanceof OrcamentoEsgotadoError) {
       return dizerOQueOAdminEscreveu(contexto, payload.decisao_id, 'orcamento', erro.aiRunId);

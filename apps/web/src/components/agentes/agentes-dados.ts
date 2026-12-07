@@ -7,6 +7,8 @@
  * A lista do que cada um fez vem do diário (`public.agentes_diario_ver`, 20261130160000). Aqui
  * ficam a leitura, os nomes e as frases. Nada aqui chama a IA nem grava.
  */
+import { FICHAS_DOS_AGENTES } from '@komune/prompts';
+
 import { createClient } from '@/lib/supabase/client';
 
 export const AGENTES = [
@@ -19,17 +21,14 @@ export const AGENTES = [
 ] as const;
 export type Agente = (typeof AGENTES)[number];
 
-/** O nome e a função de cada um; a função é a da ficha aprovada pelo dono em 04/12 (`fichas.ts`). */
+/** O nome e a função de cada um; a função é a da ficha aprovada pelo dono em 04/12 (`@komune/prompts`). */
 export const QUEM: Readonly<Record<Agente, { nome: string; funcao: string }>> = {
-  corretor: {
-    nome: 'Corretor',
-    funcao: 'Conversar com os clientes e os colaboradores da Imova no WhatsApp',
-  },
-  funil: { nome: 'Funil', funcao: 'Conhecer cada cliente e dizer à equipe o próximo passo' },
-  oportunidades: { nome: 'Oportunidades', funcao: 'Achar terrenos bons para a Imova captar' },
-  prospeccao: { nome: 'Prospecção', funcao: 'Vender cada anúncio da Imova, achando quem compra' },
-  avaliadora: { nome: 'Avaliadora', funcao: 'Aprender com o que funciona e dar retorno ao time' },
-  cientista: { nome: 'Cientista', funcao: 'Estudar o mercado' },
+  corretor: { nome: 'Corretor', funcao: FICHAS_DOS_AGENTES.corretor.funcao },
+  funil: { nome: 'Funil', funcao: FICHAS_DOS_AGENTES.funil.funcao },
+  oportunidades: { nome: 'Oportunidades', funcao: FICHAS_DOS_AGENTES.oportunidades.funcao },
+  prospeccao: { nome: 'Prospecção', funcao: FICHAS_DOS_AGENTES.prospeccao.funcao },
+  avaliadora: { nome: 'Avaliadora', funcao: FICHAS_DOS_AGENTES.avaliadora.funcao },
+  cientista: { nome: 'Cientista', funcao: FICHAS_DOS_AGENTES.cientista.funcao },
 };
 
 export interface Contagem {

@@ -199,7 +199,7 @@ describe('o resumo da passagem: o caminho feliz', () => {
     const run = banco.tabelas.ai_runs?.[0] as Record<string, unknown> | undefined;
     expect(run?.purpose).toBe('summarize_deal');
     expect(run?.model).toBe('claude-haiku-5-5');
-    expect(run?.prompt_version).toBe('resumo-da-passagem@v1');
+    expect(run?.prompt_version).toBe('resumo-da-passagem@v2');
     expect(run?.conversation_id).toBe(CONVERSA);
     expect(resultado.aiRunId).toBe(run?.id);
 
@@ -207,7 +207,7 @@ describe('o resumo da passagem: o caminho feliz', () => {
     const gravacao = gravacoes[0]!;
     expect(gravacao.p_resposta_id).toBe(RESPOSTA);
     expect(gravacao.p_ai_run_id).toBe(run?.id);
-    expect(gravacao.p_prompt_version).toBe('resumo-da-passagem@v1');
+    expect(gravacao.p_prompt_version).toBe('resumo-da-passagem@v2');
   });
 
   it('as provas vão ao banco como o uuid da mensagem, com o trecho literal', async () => {
