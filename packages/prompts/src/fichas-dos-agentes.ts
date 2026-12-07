@@ -20,6 +20,8 @@ import { type PromptVersionado, definirPrompt } from './nucleo/versionamento';
  * linha mudaria as instruções (e as respostas) sem razão. Primeiro caso: o Corretor conclui a
  * conversa quando o cliente só encerrou (07/12/2026, texto aprovado pelo dono com a proposta);
  * quem conclui é `app.corretor_concluir`, uma hora depois do silêncio que ele já decidia.
+ * Segundo caso: o Funil muda a etapa quando é fato (passo 3, 07/12/2026; texto aprovado em
+ * 04/12, que era "em breve"); quem muda é `app.funil_sugerir_etapas`, pela regra de 30/11.
  */
 export const AGENTES_DA_EQUIPE = [
   'corretor',
@@ -89,7 +91,7 @@ export const FICHAS_DOS_AGENTES: Readonly<Record<AgenteDaEquipe, FichaDoAgente>>
       {
         texto:
           'Mudo a etapa do negócio sozinho quando é fato (visita na agenda, visita feita, proposta), anotando "mudado pelo Funil". A equipe pode desfazer.',
-        emBreve: true,
+        soNaAba: true,
       },
     ],
     naoFaco: [

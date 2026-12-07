@@ -24,6 +24,10 @@ end $$;
 
 select plan(92);
 
+-- Desde 07/12/2026 o Funil muda a etapa sozinho quando o fato está no CRM (migração
+-- 20261207210000, pgTAP 237). Este teste prova o que vinha antes, com a chave desligada.
+update public.app_settings set value = jsonb_set(value, '{ligado}', 'false') where key = 'funil.muda_etapa';
+
 insert into public.allowed_users (email, role, note) values ('g217@teste.local', 'gestor', 'pgTAP 217');
 insert into auth.users (id, email, raw_user_meta_data) values
   ('a0000000-0000-4000-8000-000000021701'::uuid, 'g217@teste.local', '{"full_name":"Gil Gestor"}');

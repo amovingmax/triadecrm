@@ -97,6 +97,14 @@ describe('cada tarefa: o pedido e a entrega', () => {
     ]);
   });
 
+  it('a etapa que o Funil mudou (07/12): Diretor → Funil → Equipe, que pode desfazer', () => {
+    const x = t({ agente: 'funil', tarefa: 'mudar_etapa', motivo: 'visita_na_agenda' });
+    expect(seta(x)).toEqual([
+      'Diretor → Funil: Ver se a etapa de Mariana muda',
+      'Funil → Equipe: Etapa de Mariana mudada (a equipe pode desfazer)',
+    ]);
+  });
+
   it('tarefa em andamento: só o pedido, marcado como "fazendo"', () => {
     const p = passosDaTarefa(t({ situacao: 'fazendo', terminou: null }));
     expect(p).toHaveLength(1);

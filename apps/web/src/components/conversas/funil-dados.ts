@@ -5,9 +5,11 @@ import { createClient } from '@/lib/supabase/client';
 
 import {
   clienteDaLinha,
+  etapaMudadaDaLinha,
   mudancasDasLinhas,
   sugestaoDaLinha,
   type ClienteNoFunil,
+  type EtapaMudadaPeloFunil,
   type MudancaNoFunil,
   type SugestaoDeEtapa,
 } from './funil-regra';
@@ -119,3 +121,50 @@ async function decidir(funcao: string, id: number): Promise<RespostaDaDecisao> {
 
 export const confirmarSugestao = (id: number) => decidir('funil_sugestao_confirmar', id);
 export const recusarSugestao = (id: number) => decidir('funil_sugestao_recusar', id);
+
+// ------------------------------------------------------------- a etapa que o Funil mudou
+
+/** Por quantos dias a conversa mostra a etapa que o Funil mudou, com "Desfazer". */
+export const DIAS_DA_ETAPA_MUDADA = 7;
+
+export function chaveDaEtapaMudada(conversaId: string) {
+  return ['conversas', 'funil-etapa-mudada', conversaId] as const;
+}
+
+export async function carregarEtapaMudada(
+  conversaId: string,
+  agora: Date = new Date(),
+): Promise<EtapaMudadaPeloFunil | null> {
+  const desde = new Date(agora.getTime() - DIAS_DA_ETAPA_MUDADA * 24 * 60 * 60 * 1000);
+  const { data, error } = await createClient()
+    .from('funil_sugestoes')
+    .select(
+      `id, para_etapa, texto, decidida_em,
+       de:stages!funil_sugestoes_de_etapa_fkey(name),
+       para:stages!funil_sugestoes_para_etapa_fkey(name),
+       negocio:deals(stage_id)`,
+    )
+    .eq('conversation_id', conversaId)
+    .eq('situacao', 'mudada')
+    .gte('decidida_em', desde.toISOString())
+    .order('decidida_em', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return etapaMudadaDaLinha(data);
+}
+
+/** Consulta à parte, no ritmo da sugestão: se falhar, o resto continua na tela. */
+export function useEtapaMudada(conversaId: string): EtapaMudadaPeloFunil | null {
+  const consulta = useQuery({
+    queryKey: chaveDaEtapaMudada(conversaId),
+    queryFn: () => carregarEtapaMudada(conversaId),
+    enabled: FUNIL_NA_EMPRESA,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: false,
+  });
+  return consulta.data ?? null;
+}
+
+export const desfazerEtapaMudada = (id: number) => decidir('funil_mudanca_desfazer', id);

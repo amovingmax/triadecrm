@@ -14,9 +14,10 @@ describe('as fichas aprovadas em 04/12', () => {
     }
   });
 
-  it('o que ainda não foi construído aparece como "em breve": etapa, lote, temperatura e aviso', () => {
+  it('o que ainda não foi construído aparece como "em breve": lote, temperatura e aviso', () => {
     const emBreve = AGENTES.flatMap((a) => FICHAS[a].faco.filter((i) => i.emBreve).map(() => a));
-    expect(emBreve).toEqual(['funil', 'prospeccao', 'avaliadora', 'cientista']);
+    // A etapa do Funil foi ao ar com o passo 3, em 07/12.
+    expect(emBreve).toEqual(['prospeccao', 'avaliadora', 'cientista']);
   });
 
   it('o Corretor só conversa e nunca fala dos outros agentes ao cliente', () => {

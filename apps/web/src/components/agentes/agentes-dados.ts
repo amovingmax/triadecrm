@@ -365,6 +365,7 @@ export const TAREFAS: Readonly<Record<string, string>> = {
   ler_conversa: 'Leu a conversa',
   sugerir_passo: 'Sugeriu o próximo passo',
   sugerir_etapa: 'Sugeriu mudar a etapa',
+  mudar_etapa: 'Mudou a etapa',
   avaliar_atendimento: 'Avaliou o atendimento',
   aprender_acerto: 'Estudou o que fez o cliente esquentar',
   avaliar_oportunidade: 'Analisou uma oportunidade',

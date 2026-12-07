@@ -279,6 +279,10 @@ function entrega(t: TarefaDoFluxo): { para: Ponta; chave: string } | null {
       return { para: EQUIPE, chave: 'proximo_passo' };
     case 'sugerir_etapa':
       return { para: EQUIPE, chave: 'etapa' };
+    // O fato está no CRM (visita na agenda, visita feita, proposta): o Funil muda a etapa
+    // e a equipe pode desfazer (07/12/2026).
+    case 'mudar_etapa':
+      return { para: EQUIPE, chave: 'etapa_mudada' };
     case 'avaliar_atendimento':
       return { para: EQUIPE, chave: 'nota_do_atendimento' };
     case 'aprender_acerto':
@@ -566,6 +570,7 @@ export function fraseDoPasso(p: Passo): string {
     case 'pedir:sugerir_passo':
       return `Pensar no próximo passo com ${quem}`;
     case 'pedir:sugerir_etapa':
+    case 'pedir:mudar_etapa':
       return `Ver se a etapa de ${quem} muda`;
     case 'atendimento_para_avaliar':
       return `O atendimento de ${quem}, para avaliar`;
@@ -639,6 +644,8 @@ export function fraseDoPasso(p: Passo): string {
       return `O próximo passo com ${quem}`;
     case 'etapa':
       return `Sugestão de mudar a etapa de ${quem}`;
+    case 'etapa_mudada':
+      return `Etapa de ${quem} mudada (a equipe pode desfazer)`;
     case 'nota_do_atendimento':
       return `A nota do atendimento de ${quem}`;
     case 'acerto:nao_ajudou':

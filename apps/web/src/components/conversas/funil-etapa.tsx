@@ -11,12 +11,22 @@ import { carregarParaMover } from '@/components/funis/mudar-etapa-dados';
 import type { EtapaQuadro } from '@/components/funis/tipos';
 
 import {
+  chaveDaEtapaMudada,
   chaveDaSugestao,
   confirmarSugestao,
+  desfazerEtapaMudada,
   recusarSugestao,
+  useEtapaMudada,
   useSugestaoDeEtapa,
 } from './funil-dados';
-import { avisoDaRecusa, motivoDaMudanca, type SugestaoDeEtapa } from './funil-regra';
+import {
+  avisoDaRecusa,
+  avisoDoDesfazer,
+  motivoDaMudanca,
+  quandoMudou,
+  type EtapaMudadaPeloFunil,
+  type SugestaoDeEtapa,
+} from './funil-regra';
 
 /** O que a sugestão precisa saber da ficha aberta. */
 export type FichaDaSugestao = {
@@ -28,8 +38,12 @@ export type FichaDaSugestao = {
 };
 
 /**
- * A etapa que o Funil sugere, com o motivo (Imova, 30/11/2026). O Funil não muda
- * etapa: só muda se alguém da equipe confirmar aqui (ou pelos caminhos de sempre).
+ * A etapa que o Funil sugere, com o motivo (Imova, 30/11/2026), e a que ele mudou
+ * sozinho (07/12/2026).
+ *
+ * Quando o fato está no CRM (visita na agenda, visita feita, proposta), o Funil muda a
+ * etapa e a conversa mostra isso por alguns dias, com "Desfazer". O resto continua
+ * sugestão: só muda se alguém da equipe confirmar aqui (ou pelos caminhos de sempre).
  *
  * "Mudar etapa" pergunta ao banco, que confere tudo de novo. O que pede um dado (o
  * motivo da perda, a data da visita que só foi combinada na conversa) abre a folha
@@ -43,8 +57,10 @@ export function EtapaSugerida({
   ficha: FichaDaSugestao;
 }) {
   const sugestao = useSugestaoDeEtapa(conversaId);
+  const mudada = useEtapaMudada(conversaId);
   const clientes = useQueryClient();
   const [enviando, setEnviando] = useState<'mudar' | 'recusar' | null>(null);
+  const [desfazendo, setDesfazendo] = useState(false);
   const [alvo, setAlvo] = useState<AlvoDeMovimento | null>(null);
   const [etapas, setEtapas] = useState<EtapaQuadro[]>([]);
 
@@ -100,6 +116,26 @@ export function EtapaSugerida({
     }
   }
 
+  async function desfazer(m: EtapaMudadaPeloFunil) {
+    setDesfazendo(true);
+    try {
+      const r = await desfazerEtapaMudada(m.id);
+      if (r.ok) {
+        toast.success(`A etapa voltou para ${m.de}.`, { description: ficha.nome });
+      } else {
+        toast.error(avisoDoDesfazer(r.motivo));
+      }
+      clientes.setQueryData(chaveDaEtapaMudada(conversaId), null);
+      void clientes.invalidateQueries({ queryKey: chaveDaEtapaMudada(conversaId) });
+      recarregar();
+      ficha.aoMudar();
+    } catch {
+      toast.error('Não deu para desfazer. Tente de novo.');
+    } finally {
+      setDesfazendo(false);
+    }
+  }
+
   async function recusar(s: SugestaoDeEtapa) {
     setEnviando('recusar');
     try {
@@ -120,6 +156,14 @@ export function EtapaSugerida({
 
   return (
     <>
+      {mudada ? (
+        <BlocoDaEtapaMudada
+          mudada={mudada}
+          podeEscrever={ficha.podeEscrever}
+          desfazendo={desfazendo}
+          aoDesfazer={() => void desfazer(mudada)}
+        />
+      ) : null}
       {sugestao ? (
         <BlocoDaSugestao
           sugestao={sugestao}
@@ -200,6 +244,57 @@ export function BlocoDaSugestao({
           >
             {enviando === 'recusar' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
             Agora não
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Só o desenho da etapa que o Funil mudou, para caber em teste. */
+export function BlocoDaEtapaMudada({
+  mudada,
+  podeEscrever,
+  desfazendo,
+  aoDesfazer,
+  agora,
+}: {
+  mudada: EtapaMudadaPeloFunil;
+  podeEscrever: boolean;
+  desfazendo: boolean;
+  aoDesfazer: () => void;
+  agora?: Date;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Etapa mudada pelo Funil"
+      className="flex flex-col gap-2 border-t border-hairline px-3 py-2.5 text-xs"
+    >
+      <div className="flex flex-col gap-1">
+        <p className="text-[11px] text-muted-foreground">
+          Etapa mudada pelo Funil, {quandoMudou(mudada.em, agora)}
+        </p>
+        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm leading-snug">
+          <span className="text-muted-foreground">{mudada.de}</span>
+          <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="sr-only">para</span>
+          <span className="font-semibold">{mudada.para}</span>
+        </p>
+        <p className="leading-relaxed text-muted-foreground">{mudada.texto}</p>
+      </div>
+      {podeEscrever ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={aoDesfazer}
+            disabled={desfazendo}
+            className="toque h-8 px-3 text-xs"
+          >
+            {desfazendo ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            Desfazer
           </Button>
         </div>
       ) : null}

@@ -52,6 +52,7 @@ const NO_GERUNDIO: Readonly<Record<string, string>> = {
   ler_conversa: 'Lendo a conversa',
   sugerir_passo: 'Pensando no próximo passo',
   sugerir_etapa: 'Vendo se a etapa muda',
+  mudar_etapa: 'Mudando a etapa',
   avaliar_atendimento: 'Avaliando o atendimento',
   aprender_acerto: 'Estudando o que fez o cliente esquentar',
   avaliar_oportunidade: 'Analisando uma oportunidade',

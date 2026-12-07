@@ -9,7 +9,9 @@ import type { CartaoQuadro } from '@/components/funis/tipos';
 import {
   CODIGOS_COM_TEXTO,
   avisoDaRecusa,
+  avisoDoDesfazer,
   clienteDaLinha,
+  etapaMudadaDaLinha,
   fraseDoCliente,
   fraseDosMotivos,
   motivoDaMudanca,
@@ -18,6 +20,7 @@ import {
   mudancasDasLinhas,
   pontosPorExtenso,
   porQueMudou,
+  quandoMudou,
   sugestaoDaLinha,
   textoDosPontos,
   type ClienteNoFunil,
@@ -294,5 +297,76 @@ describe('a etapa sugerida', () => {
     const motivos = [...lista.matchAll(/'([a-z_]+)'/g)].flatMap((m) => (m[1] ? [m[1]] : []));
     expect(motivos).toHaveLength(9);
     for (const motivo of motivos) expect(migracao).toMatch(new RegExp(`when '${motivo}'\\s+then '`));
+  });
+});
+
+describe('a etapa que o Funil mudou (07/12/2026)', () => {
+  const migracao = readFileSync(
+    join(process.cwd(), '../../supabase/migrations/20261207210000_o_funil_muda_a_etapa.sql'),
+    'utf8',
+  );
+  const linha = {
+    id: 9,
+    para_etapa: 14,
+    texto: 'A visita está na agenda para 09/12, às 15h.',
+    decidida_em: '2026-12-07T17:40:00Z',
+    de: { name: 'Respondeu' },
+    para: { name: 'Visita marcada' },
+    negocio: { stage_id: 14 },
+  };
+
+  it('lê a linha, com os nomes das etapas e a hora da mudança', () => {
+    expect(etapaMudadaDaLinha(linha)).toEqual({
+      id: 9,
+      de: 'Respondeu',
+      para: 'Visita marcada',
+      texto: 'A visita está na agenda para 09/12, às 15h.',
+      em: '2026-12-07T17:40:00Z',
+    });
+  });
+
+  it('some quando o negócio já saiu da etapa que o Funil pôs: não há o que desfazer', () => {
+    expect(etapaMudadaDaLinha({ ...linha, negocio: { stage_id: 13 } })).toBeNull();
+    expect(etapaMudadaDaLinha({ ...linha, negocio: null })).toBeNull();
+  });
+
+  it('sem linha ou incompleta, não mostra nada', () => {
+    expect(etapaMudadaDaLinha(null)).toBeNull();
+    expect(etapaMudadaDaLinha({ ...linha, de: null })).toBeNull();
+    expect(etapaMudadaDaLinha({ ...linha, decidida_em: 'ontem' })).toBeNull();
+    expect(etapaMudadaDaLinha({ ...linha, id: 0 })).toBeNull();
+  });
+
+  it('diz quando mudou, no fuso de Natal', () => {
+    const agora = new Date('2026-12-07T20:00:00Z');
+    expect(quandoMudou('2026-12-07T17:40:00Z', agora)).toBe('hoje às 14:40');
+    expect(quandoMudou('2026-12-06T12:05:00Z', agora)).toBe('ontem às 09:05');
+    expect(quandoMudou('2026-12-04T19:00:00Z', agora)).toBe('sexta-feira, 04/12 às 16:00');
+  });
+
+  it('cada recusa do desfazer tem o seu aviso', () => {
+    const corpo = migracao.slice(migracao.indexOf('function public.funil_mudanca_desfazer'));
+    const doBanco = new Set(
+      [...corpo.slice(0, corpo.indexOf('$$;')).matchAll(/'ok', false, 'motivo', '([a-z_]+)'/g)].flatMap(
+        (m) => (m[1] ? [m[1]] : []),
+      ),
+    );
+    expect([...doBanco].sort()).toEqual([
+      'etapa_mudou',
+      'ja_desfeita',
+      'nao_existe',
+      'nao_foi_o_funil',
+      'sem_permissao',
+    ]);
+    expect(avisoDoDesfazer('sem_permissao')).toBe('Só a equipe da Imova pode desfazer.');
+    expect(avisoDoDesfazer('ja_desfeita')).toBe('Alguém da equipe já desfez esta mudança.');
+    expect(avisoDoDesfazer('etapa_mudou')).toBe('A etapa deste cliente já mudou de novo.');
+    expect(avisoDoDesfazer('outra_coisa')).toBe('Não deu para desfazer. Tente de novo.');
+  });
+
+  it('o "Mudar etapa" da equipe continua escrevendo "Sugestão do Funil", e o Funil, "Mudado pelo Funil"', () => {
+    expect(migracao).toContain(
+      "case when p_quem is null then 'Mudado pelo Funil: ' else 'Sugestão do Funil: ' end",
+    );
   });
 });

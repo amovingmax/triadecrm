@@ -7,6 +7,8 @@
  * o que mudou de uma temperatura para a outra.
  */
 
+import { hora, rotuloDoDia } from './formatos';
+
 export type TemperaturaDoFunil = 'frio' | 'morno' | 'quente' | 'fora';
 
 export type ClienteNoFunil = {
@@ -226,6 +228,39 @@ export function avisoDaRecusa(motivo: unknown): string | null {
   }
 }
 
+/**
+ * A etapa que o Funil mudou sozinho porque o fato está no CRM: visita na agenda, visita
+ * feita ou proposta (migração 20261207210000, 07/12/2026). A equipe pode desfazer.
+ */
+export type EtapaMudadaPeloFunil = {
+  readonly id: number;
+  readonly de: string;
+  readonly para: string;
+  readonly texto: string;
+  /** Quando o Funil mudou. */
+  readonly em: string;
+};
+
+/** "hoje às 14:32", "ontem às 09:10", "sexta-feira, 04/12 às 16:00" (fuso de Natal). */
+export function quandoMudou(iso: string, agora: Date = new Date()): string {
+  const dia = rotuloDoDia(iso, agora);
+  return `${dia.palavra}${dia.numero ?? ''} às ${hora(iso)}`;
+}
+
+/** O que dizer quando o banco não desfaz. */
+export function avisoDoDesfazer(motivo: unknown): string {
+  switch (motivo) {
+    case 'sem_permissao':
+      return 'Só a equipe da Imova pode desfazer.';
+    case 'ja_desfeita':
+      return 'Alguém da equipe já desfez esta mudança.';
+    case 'etapa_mudou':
+      return 'A etapa deste cliente já mudou de novo.';
+    default:
+      return 'Não deu para desfazer. Tente de novo.';
+  }
+}
+
 // ------------------------------------------------------------- o que vem do banco
 
 function temperaturaDe(valor: unknown): TemperaturaDoFunil | null {
@@ -272,6 +307,29 @@ export function sugestaoDaLinha(linha: unknown): SugestaoDeEtapa | null {
   }
   if (Number(negocio?.stage_id) !== deId) return null;
   return { id, negocioId: l.deal_id, deId, de, paraId, para, texto: l.texto };
+}
+
+/**
+ * Uma linha de `funil_sugestoes` que o Funil mudou (situacao 'mudada'). `null` se vier
+ * incompleta ou se o negócio já saiu da etapa que o Funil pôs: aí não há o que desfazer.
+ */
+export function etapaMudadaDaLinha(linha: unknown): EtapaMudadaPeloFunil | null {
+  if (typeof linha !== 'object' || linha === null) return null;
+  const l = linha as Record<string, unknown>;
+  const nome = (valor: unknown): string | null => {
+    const n = typeof valor === 'object' && valor !== null ? (valor as { name?: unknown }).name : null;
+    return typeof n === 'string' && n !== '' ? n : null;
+  };
+  const id = Number(l.id);
+  const paraId = Number(l.para_etapa);
+  const de = nome(l.de);
+  const para = nome(l.para);
+  const negocio = l.negocio as { stage_id?: unknown } | null | undefined;
+  if (![id, paraId].every((n) => Number.isInteger(n) && n > 0)) return null;
+  if (de === null || para === null || typeof l.texto !== 'string') return null;
+  if (typeof l.decidida_em !== 'string' || Number.isNaN(Date.parse(l.decidida_em))) return null;
+  if (Number(negocio?.stage_id) !== paraId) return null;
+  return { id, de, para, texto: l.texto, em: l.decidida_em };
 }
 
 /** As linhas de `funil_mudancas`, da mais nova para a mais antiga. */
