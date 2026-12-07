@@ -573,6 +573,18 @@ Deno.test('botão escolhido, documento com nome, anúncio e não suportado', () 
     'mensagem',
   )[0];
   assertEquals(a.extra.conteudo, { anuncio: { titulo: 'Seja parceiro', tipo: 'ad' } });
+  const c = so(
+    uma({
+      id: 'wamid.C',
+      type: 'text',
+      text: { body: 'Tenho interesse' },
+      referral: { headline: 'Terrenos na Mata da Pipa', source_type: 'ad', source_id: '120209876543210000', ctwa_clid: 'ARAkLmN0pQ' },
+    }),
+    'mensagem',
+  )[0];
+  assertEquals(c.extra.conteudo, {
+    anuncio: { titulo: 'Terrenos na Mata da Pipa', tipo: 'ad', id: '120209876543210000', clique: 'ARAkLmN0pQ' },
+  });
   const u = so(uma({ id: 'wamid.U', type: 'unsupported', unsupported: { type: 'edit' } }), 'mensagem')[0];
   assertEquals(u.extra.conteudo, { nao_suportado: { tipo: 'edit' } });
 });

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { cn } from '@/lib/utils';
+import { CHAVE_DOS_ANUNCIOS_DA_META } from '@/components/anuncios-da-meta/tela-anuncios-da-meta';
 import { APARENCIA_DO_CANAL } from '@/components/conversas/canal-de-chegada-regra';
 
 import { chaveDoRelatorio, mensagemDoErro } from './dados';
@@ -514,6 +515,7 @@ function LinhaDoAnuncioDaMeta({
     onSuccess: (_, daImova) => {
       toast.success(daImova ? 'Anúncio marcado como da Imova' : 'Anúncio marcado como de fora');
       void cliente.invalidateQueries({ queryKey: chaveDoRelatorio('origem', periodo) });
+      void cliente.invalidateQueries({ queryKey: CHAVE_DOS_ANUNCIOS_DA_META });
     },
     onError: (erro) => toast.error(mensagemDoErro(erro)),
   });

@@ -387,6 +387,8 @@ function conteudo(m: Record<string, unknown>): {
       url: texto(anuncio.source_url),
       tipo: texto(anuncio.source_type),
       id: texto(anuncio.source_id),
+      // O código do clique: o que a Meta pede para ligar uma visita ou venda a ele.
+      clique: texto(anuncio.ctwa_clid),
     });
   }
 

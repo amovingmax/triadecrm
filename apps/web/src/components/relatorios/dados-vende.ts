@@ -587,3 +587,51 @@ export const carregarPainelOrigem = (periodo: Periodo) =>
 /** Admin e gestor: o anúncio da Meta é (ou não é) da Imova. */
 export const marcarAnuncioDaMeta = (anuncioId: string, daImova: boolean) =>
   rpc<null>('anuncio_da_meta_marcar', { p_anuncio_id: anuncioId, p_da_imova: daImova });
+
+// ---------------------------------------------------------------------------
+// Anúncios da Meta com quem veio (07/12/2026)
+// ---------------------------------------------------------------------------
+
+/** Uma pessoa que chamou no WhatsApp tocando num anúncio da Meta. */
+export type PessoaDoAnuncioDaMeta = {
+  conversation_id: string;
+  organization_id: string | null;
+  nome: string | null;
+  /** E.164, inteiro: pode ir para outra campanha. */
+  telefone: string | null;
+  chegou_em: string;
+  /** A última vez que tocou no anúncio, quando tocou mais de uma. */
+  voltou_em: string | null;
+  cliques: number;
+  /** A temperatura do Funil agora; nulo = o Funil ainda não leu. */
+  temperatura: 'frio' | 'morno' | 'quente' | 'fora' | null;
+  motivos: string[];
+  concluida: boolean;
+  /** De quem é a vez na conversa aberta: nulo quando concluída. */
+  esperando: 'gente' | 'cliente' | null;
+  responsavel: string | null;
+};
+
+export type AnuncioDaMetaComPessoas = {
+  id: string;
+  titulo: string | null;
+  corpo: string | null;
+  link: string | null;
+  tipo: string | null;
+  /** O que admin ou gestor disse: nulo = ninguém disse. */
+  da_imova: boolean | null;
+  primeira_em: string;
+  ultima_em: string;
+  pessoas: PessoaDoAnuncioDaMeta[];
+};
+
+export type AnunciosDaMeta = {
+  pode_marcar: boolean;
+  /** A primeira mensagem que chegou por anúncio: desde quando o CRM guarda. */
+  desde: string | null;
+  kpis: { anuncios: number; pessoas: number; da_imova: number };
+  anuncios: AnuncioDaMetaComPessoas[];
+};
+
+/** Todos os anúncios da Meta que trouxeram gente, desde o começo (sem o período da aba). */
+export const carregarAnunciosDaMeta = () => rpc<AnunciosDaMeta>('relatorio_imova_anuncios_da_meta', {});

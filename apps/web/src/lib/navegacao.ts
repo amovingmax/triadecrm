@@ -99,6 +99,7 @@ import {
   type LucideIcon,
   Megaphone,
   MessageCircle,
+  MousePointerClick,
   PhoneCall,
   Settings,
   SquareKanban,
@@ -391,6 +392,20 @@ export const NAVEGACAO: readonly ItemNavegacao[] = [
     // Lead dos portais que escreveu e ninguém respondeu (11/11/2026): é trabalho
     // parado. Quem conta é o vigia de leads no navegador, como as respostas.
     fila: 'leads',
+  },
+  {
+    // O "pixel" da Imova (07/12/2026): tela própria, a pedido do dono. Só existe onde
+    // a função do banco existe, por isso segue o módulo dos relatórios da Imova.
+    href: '/anuncios-da-meta',
+    rotulo: 'Anúncios da Meta',
+    icone: MousePointerClick,
+    grupo: 'a_base',
+    // As palavras da paleta: Meta, Facebook, Instagram, patrocinado, campanha, pixel,
+    // WhatsApp, números, leads.
+    descricao:
+      'Anúncios patrocinados da Meta (Facebook e Instagram) e quem chamou no WhatsApp por cada um: nome, número inteiro, temperatura e situação, com um botão que copia os números para outra campanha. O pixel do CRM.',
+    papeis: PAPEIS_DO_CRM,
+    modulo: 'relatoriosDaImova',
   },
   // -------------------------------------------------------------------------
   // Controle
