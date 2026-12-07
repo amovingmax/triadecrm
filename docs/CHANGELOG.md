@@ -12302,4 +12302,6 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 
 **Como desligar / desfazer:** o cabeçalho da migração (`corretor.conclui.ligado = false` desliga sem apagar nada).
 
-**Pendente:** o "pode subir"; depois, ver a 1ª conversa concluída de verdade.
+**NO AR na Imova em 07/12/2026 ~14h30 (o dono respondeu "Pode subir"):** main `4b0367b` (avanço direto de `ec433eb`). Antes, ensaio no banco da Imova num bloco só que se desfaz no fim (a migração inteira + a rodada com `desde` em 19/11): rodou sem erro e seguraria os 8 silêncios de 19/11 a 07/12 no estado de hoje (3 já concluídos por pessoas, 5 em que o cliente voltou a escrever); nada gravado. Banco: `20261207160000` pelo `publicar-banco imova migrar` na cópia limpa `~/triadecrm-publicar-imova`; ligado desde 14h28min57s (`corretor.conclui.desde`), relógio `corretor_concluir` a cada 5 minutos, 0 julgados na hora. Site `imova-4d96x5kw5` em imova-crm.vercel.app (volta: `imova-1mcwpxpc4`); conferido de fora: `data-empresa="imova"`, `/login` 200, `/conversas` e `/agentes` pedem login, `/auth/dev` 404. Worker e KOMUNE não mudaram.
+
+**Pendente:** ver a 1ª conversa concluída de verdade (no mínimo 1 hora depois do 1º silêncio do Corretor após 14h28).
