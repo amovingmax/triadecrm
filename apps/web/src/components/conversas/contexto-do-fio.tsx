@@ -37,6 +37,12 @@ export type BuscaNoFio = {
   atual: string | null;
 };
 
+/** O que a conversa sabe do negócio da ficha. */
+export type NegocioDoFio = {
+  /** A "Próxima ação" do negócio (`deals.next_action`): a regra, o Funil ou a equipe. */
+  readonly proximaAcao: string | null;
+};
+
 export type Fio = {
   fioId: string;
   /** Pode escrever (admin, gestor, SDR): reagir, responder, apagar, encaminhar. */
@@ -48,6 +54,11 @@ export type Fio = {
   mensagens: readonly MensagemDoFio[];
   porId: ReadonlyMap<string, MensagemDoFio>;
   nomeDoParceiro: string | null;
+  /**
+   * O negócio da ficha, quando a conversa tem ficha (08/12/2026): o resumo da passagem
+   * mostra a próxima ação dele, a mesma do painel. Sem ficha, `null`.
+   */
+  negocio: NegocioDoFio | null;
 
   citando: MensagemDoFio | null;
   citar: (mensagem: MensagemDoFio | null) => void;
@@ -87,6 +98,8 @@ export function ProvedorDoFio({
   janelaAberta,
   bloqueada,
   nomeDoParceiro,
+  temNegocio = false,
+  proximaAcaoDoNegocio = null,
   atualizar: chaves,
   soltarRolagem,
   mensagemAlvo = null,
@@ -98,6 +111,13 @@ export function ProvedorDoFio({
   janelaAberta: boolean;
   bloqueada: boolean;
   nomeDoParceiro: string | null;
+  /**
+   * A conversa tem ficha com negócio, e a próxima ação dele (o resumo da passagem mostra
+   * a mesma do painel). A conversa sem ficha não passa. Valores simples, para o contexto
+   * não mudar a cada desenho da conversa.
+   */
+  temNegocio?: boolean;
+  proximaAcaoDoNegocio?: string | null;
   /** As leituras desta conversa, além da lista. */
   atualizar: readonly (readonly unknown[])[];
   /** Descola a rolagem do fim: quem foi até uma mensagem não é puxado de volta. */
@@ -123,6 +143,10 @@ export function ProvedorDoFio({
   });
 
   const porId = useMemo(() => new Map(mensagens.map((m) => [m.id, m])), [mensagens]);
+  const negocio = useMemo<NegocioDoFio | null>(
+    () => (temNegocio ? { proximaAcao: proximaAcaoDoNegocio } : null),
+    [temNegocio, proximaAcaoDoNegocio],
+  );
   const achados = useMemo(
     () => (busca.aberta ? achadosNoFio(mensagens, busca.termo) : []),
     [busca.aberta, busca.termo, mensagens],
@@ -189,6 +213,7 @@ export function ProvedorDoFio({
       mensagens,
       porId,
       nomeDoParceiro,
+      negocio,
       citando,
       citar: setCitando,
       favoritas: favoritas.data ?? SEM_FAVORITAS,
@@ -214,6 +239,7 @@ export function ProvedorDoFio({
       mensagens,
       porId,
       nomeDoParceiro,
+      negocio,
       citando,
       favoritas.data,
       irPara,

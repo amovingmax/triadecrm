@@ -197,6 +197,29 @@ export function manchete(r: ResumoDaPassagem): string | null {
   return partes.length === 0 ? null : partes.join(' · ');
 }
 
+/** O que a conversa sabe do negócio da ficha; `null` quando ela não tem ficha. */
+export type NegocioDaPassagem = { readonly proximaAcao: string | null } | null;
+
+/**
+ * O próximo passo do destaque (08/12/2026): um só por cliente, o do Funil. Com ficha, é a
+ * "Próxima ação" do negócio, a mesma do painel, do Meu dia e do quadro (o banco a escreve
+ * com o próximo passo do resumo na hora em que ele fica pronto, e a leitura seguinte do
+ * Funil a atualiza). Sem ficha, ou com o negócio sem próxima ação, o que o resumo escreveu.
+ */
+export function proximoPassoDoDestaque(r: ResumoDaPassagem, negocio: NegocioDaPassagem): string | null {
+  const doNegocio = negocio?.proximaAcao?.trim();
+  return doNegocio ? doNegocio : r.proximoPasso;
+}
+
+/**
+ * O próximo passo no cartão do ponto da passagem: só sem ficha. Com ficha, o próximo
+ * passo é o do painel, que muda com o cliente; o cartão, que fica para sempre, não repete
+ * um texto que logo fica velho.
+ */
+export function proximoPassoNoCartao(r: ResumoDaPassagem, negocio: NegocioDaPassagem): string | null {
+  return negocio === null ? r.proximoPasso : null;
+}
+
 const SEM_RESUMO: Readonly<Record<string, string>> = {
   dado_pessoal: 'a conversa tem telefone, e-mail ou @ que não pode ir para a IA',
   orcamento: 'o orçamento de IA do mês chegou ao limite',

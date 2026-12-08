@@ -19,6 +19,8 @@ import {
   fraseDoMotivo,
   lerPassagens,
   manchete,
+  proximoPassoDoDestaque,
+  proximoPassoNoCartao,
   type PassagemDaIa,
   type PassagensDaConversa,
 } from './resumo-da-passagem-formatos';
@@ -37,6 +39,11 @@ import {
  *   * NO TOPO, em destaque, enquanto ninguém da equipe respondeu depois da passagem (e a
  *     IA continua parada ali): a linha do que ele quer, a temperatura e o próximo passo,
  *     com o resto a um toque.
+ *
+ * UM PRÓXIMO PASSO SÓ (08/12/2026, passo 4 das funções dos agentes): com ficha, o próximo
+ * passo é a "Próxima ação" do negócio, a mesma do painel. O banco a escreve com o próximo
+ * passo do resumo assim que ele fica pronto, e a leitura seguinte do Funil a atualiza. O
+ * cartão do ponto da passagem só mostra o próximo passo da conversa sem ficha.
  *
  * O que o cliente não disse aparece como "não disse". Quem decide o que vale e o que fica
  * em destaque é o banco (`public.ia_passagens_da_conversa`); nada aqui escreve.
@@ -83,8 +90,8 @@ function hora(iso: string): string {
   });
 }
 
-/** Os campos do resumo, o porquê e o próximo passo. */
-function CamposDoResumo({ passagem }: { passagem: PassagemDaIa }) {
+/** Os campos do resumo, o porquê e, quando vem, o próximo passo. */
+function CamposDoResumo({ passagem, passo }: { passagem: PassagemDaIa; passo: string | null }) {
   const r = passagem.resumo;
   if (!r || passagem.situacao !== 'pronto') return null;
   const porque = r.porquePassou ?? fraseDoMotivo(passagem.motivo);
@@ -122,10 +129,10 @@ function CamposDoResumo({ passagem }: { passagem: PassagemDaIa }) {
           <dd className="min-w-0 break-words text-foreground">{porque}</dd>
         </div>
       ) : null}
-      {r.proximoPasso ? (
+      {passo ? (
         <div className="contents">
           <dt className="font-medium text-foreground">Próximo passo</dt>
-          <dd className="min-w-0 font-medium break-words text-foreground">{r.proximoPasso}</dd>
+          <dd className="min-w-0 font-medium break-words text-foreground">{passo}</dd>
         </div>
       ) : null}
     </dl>
@@ -185,7 +192,12 @@ export function ResumoNaMensagem({ fioId, mensagemId }: { fioId: string; mensage
                 : 'Resumo para o corretor'}
           </p>
           {passagem.situacao === 'pronto' ? (
-            <CamposDoResumo passagem={passagem} />
+            <CamposDoResumo
+              passagem={passagem}
+              passo={
+                passagem.resumo ? proximoPassoNoCartao(passagem.resumo, fio?.negocio ?? null) : null
+              }
+            />
           ) : (
             <SemResumoAinda passagem={passagem} />
           )}
@@ -234,11 +246,26 @@ export function FaixaDoResumoDaPassagem({
   }, [clientes, fioId, ultimaDaIa]);
 
   const passagem = data?.destaque ?? null;
+
+  // O resumo ficou pronto: o banco já escreveu o próximo passo dele no negócio. Lê a
+  // conversa de novo, para o painel e o destaque mostrarem o mesmo na hora.
+  const pronta = passagem?.situacao === 'pronto' ? passagem.respostaId : null;
+  const prontaVista = useRef<string | null | undefined>(undefined);
+  const atualizarConversa = fio?.atualizar;
+  useEffect(() => {
+    if (!IA_QUE_ATENDE) return;
+    if (prontaVista.current !== undefined && pronta !== null && prontaVista.current !== pronta) {
+      atualizarConversa?.();
+    }
+    prontaVista.current = pronta;
+  }, [pronta, atualizarConversa]);
+
   if (!IA_QUE_ATENDE || !data || !passagem) return null;
   if (fio && equipeRespondeuDepois(fio.mensagens, passagem.criadaEm)) return null;
 
   const r = passagem.situacao === 'pronto' ? passagem.resumo : null;
   const linha = r ? manchete(r) : null;
+  const passo = r ? proximoPassoDoDestaque(r, fio?.negocio ?? null) : null;
   const para = data.passadaPara ? ` para ${data.passadaPara}` : '';
 
   return (
@@ -268,9 +295,9 @@ export function FaixaDoResumoDaPassagem({
                   {linha ?? 'O cliente não disse o que procura nem o orçamento.'}
                 </span>
               </p>
-              {r.proximoPasso ? (
+              {passo ? (
                 <p className="min-w-0 break-words text-foreground">
-                  <span className="font-medium">Próximo passo:</span> {r.proximoPasso}
+                  <span className="font-medium">Próximo passo:</span> {passo}
                 </p>
               ) : null}
             </>
@@ -297,7 +324,7 @@ export function FaixaDoResumoDaPassagem({
       </div>
       {r && aberta ? (
         <div id={idDoResumo} className="pl-8.5">
-          <CamposDoResumo passagem={passagem} />
+          <CamposDoResumo passagem={passagem} passo={null} />
         </div>
       ) : null}
     </section>

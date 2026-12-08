@@ -867,6 +867,8 @@ export function Conversa({
       janelaAberta={podeEscreverLivre(janela)}
       bloqueada={fio.bloqueadaEm !== null}
       nomeDoParceiro={item.nome}
+      temNegocio={negocio !== null}
+      proximaAcaoDoNegocio={negocio?.next_action ?? null}
       atualizar={chavesDaConversa}
       soltarRolagem={soltar}
       mensagemAlvo={mensagemAlvo}

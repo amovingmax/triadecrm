@@ -14,6 +14,8 @@ import {
   linhaDoOrcamento,
   linhaDosImoveis,
   manchete,
+  proximoPassoDoDestaque,
+  proximoPassoNoCartao,
   type ResumoDaPassagem,
 } from './resumo-da-passagem-formatos';
 
@@ -293,5 +295,27 @@ describe('o imóvel de interesse lido pela IA (25/11/2026)', () => {
       }),
     );
     expect(p?.passagens[0]?.resumo?.interesse).toEqual(['terreno em Pipa (TE0007)']);
+  });
+});
+
+describe('um próximo passo só, o do Funil (08/12/2026)', () => {
+  const resumo = lerPassagens(doBanco())!.passagens[0]!.resumo!;
+
+  it('com ficha, o destaque mostra a próxima ação do negócio, a mesma do painel', () => {
+    expect(proximoPassoDoDestaque(resumo, { proximaAcao: 'Ligar para combinar a visita' })).toBe(
+      'Ligar para combinar a visita',
+    );
+  });
+
+  it('sem ficha, ou com o negócio sem próxima ação, o destaque mostra o que o resumo escreveu', () => {
+    expect(proximoPassoDoDestaque(resumo, null)).toBe('Levar o pedido ao proprietário.');
+    expect(proximoPassoDoDestaque(resumo, { proximaAcao: null })).toBe('Levar o pedido ao proprietário.');
+    expect(proximoPassoDoDestaque(resumo, { proximaAcao: '   ' })).toBe('Levar o pedido ao proprietário.');
+  });
+
+  it('o cartão do ponto da passagem só mostra o próximo passo da conversa sem ficha', () => {
+    expect(proximoPassoNoCartao(resumo, { proximaAcao: 'Ligar para combinar a visita' })).toBeNull();
+    expect(proximoPassoNoCartao(resumo, { proximaAcao: null })).toBeNull();
+    expect(proximoPassoNoCartao(resumo, null)).toBe('Levar o pedido ao proprietário.');
   });
 });

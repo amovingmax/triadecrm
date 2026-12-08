@@ -12427,3 +12427,20 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 **Pendente:** ver a 1ª pessoa de verdade que toca na publicação entrar no cartão "Pelo vídeo do anúncio".
 
 **Como desfazer:** o cabeçalho da migração.
+
+## 08/12/2026 · O resumo da passagem com o próximo passo do Funil (Imova, sem publicar)
+
+**Pedido do dono:** passo 4 das funções dos agentes (decisão 4 da entrevista de 04/12): o resumo para a equipe na passagem é do Funil e usa o próximo passo DELE, para acabar com dois "próximos passos" para o mesmo cliente. "Sim, comece o passo 4".
+
+**Como era:** quando a IA passava o cliente, o resumo (~5 s depois) escrevia o próprio próximo passo e a conversa o mostrava em destaque no alto; a "Próxima ação" do negócio (painel, Meu dia, quadro) vinha da regra ou da leitura do Funil, que chega de 3 a 13 minutos depois da passagem. Nas 7 passagens reais de 30/11 a 08/12 os dois textos nunca foram iguais (ex.: o resumo da Barbie em 03/12 falava da visita de sexta, 04/12; a próxima ação, da visita de 09/12).
+
+**O que muda:**
+- **Banco (migração `20261208200000`, só Imova):** `app.proxima_acao_da_ia` passa a escolher entre duas leituras do Funil, a mais nova: a leitura do cliente (como antes) e o resumo da passagem pronto, de verdade, com próximo passo. O resumo vale até a equipe escrever depois da passagem, o Funil ler a conversa de novo (depois disso ele não volta), ou a etapa ou a agenda mudarem. O cliente escrever de novo não o tira: ele ainda espera a primeira resposta da equipe, e o passo concreto vale mais que "Responder a mensagem" (só a hora da próxima ação passa a ser a da mensagem nova). O gatilho `ia_resumos_da_passagem_passo` (`app.ia_resumo_passo_no_negocio`) reescreve a próxima ação na hora em que o resumo fica pronto (`app.proxima_acao_gravar`, a mesma conta do relógio de cada minuto); erro ali não derruba o resumo. A próxima ação escrita à mão continua valendo até um fato mais novo (regra de 04/11).
+- **Conversa:** o destaque "A IA passou este cliente…" mostra como "Próximo passo" a "Próxima ação" do negócio, a mesma do painel (o contexto da conversa leva `temNegocio`/`proximaAcaoDoNegocio`; quando o resumo fica pronto, a conversa é lida de novo). Sem ficha (conversa fora da base), continua o que o resumo escreveu. O cartão do resumo no ponto da passagem só mostra o próximo passo da conversa sem ficha; com ficha, o próximo passo é o do painel, que muda com o cliente.
+- **Não muda:** o prompt do resumo e o worker (o resumo continua escrevendo o próximo passo, que agora vira o do Funil); a tarefa "A IA passou o cliente para você"; a ficha do Funil na aba Agentes (o texto aprovado já diz "escrevo o resumo: por que passou, o próximo passo e a temperatura"); nada vai ao cliente; nenhuma chamada de IA a mais.
+
+**Conferido:** pgTAP `243_o_resumo_com_o_passo_do_funil.sql` 35/35 (o resumo vira a próxima ação na hora pela porta do worker, marcada como da IA, sem mensagem; a leitura mais nova vence e o resumo não volta depois dela; o cliente escrever de novo não tira o passo; a equipe, a etapa e a agenda tiram; a mensagem da própria IA não conta; a próxima ação manual vence até um fato mais novo; simulação, resumo sem passo, resumo que falhou e ficha automática desligada não mexem em nada); 4 sabotagens pegas. `120` 44/44, `121` 25/25, `214` (a #55 já falhava antes), `146` (a #72 já falhava antes, sem esta migração), `217` 92/92, `234` 14/14, `236` 37/37, `237` 46/46. Vitest web 2.657 (3 novos do resumo); tipos e lint limpos. No localhost (porta 3116, banco local `funil-etapa-teste`) com 3 clientes fictícios: Renata (passada há 3 min: o passo do resumo no destaque e no painel), Diego (o Funil leu 15 min depois: o passo dele nos dois) e Fernanda (escreveu de novo depois da passagem: o passo do resumo continua nos dois).
+
+**Para publicar (só com o "pode subir"):** ensaio no banco da Imova que se desfaz no fim; main; banco pelo `publicar-banco imova migrar` na cópia limpa `~/triadecrm-publicar-imova`; site da Imova. O worker não muda. KOMUNE fora.
+
+**Como desfazer:** o cabeçalho da migração.
