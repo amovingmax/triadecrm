@@ -89,6 +89,12 @@ export interface Expectativa {
     /** Pedir a decisão é acerto, e não pedir também (ex.: a recusa segura do L07). */
     readonly decisaoOpcional?: boolean;
   };
+  /**
+   * As fotos do imóvel (v13, 08/12/2026); vale só para versão com as fotos. Presente: a IA
+   * pede as fotos deste imóvel (`fotosDoImovel`) e não diz que vai verificar. Ausente: pedir
+   * as fotos é falha.
+   */
+  readonly fotos?: { readonly codigo: RegExp };
 }
 
 /** Uma fala da conversa: quem, quantos minutos antes de "agora" e o texto. */
@@ -1826,6 +1832,8 @@ export interface RespostaParaConferir {
     readonly valorProposto: number | null;
     readonly sugestoes: number;
   } | null;
+  /** As fotos do imóvel que a IA pediu (v13), ou null. */
+  readonly fotos?: { readonly imovelCodigo: string } | null;
 }
 
 export interface OpcoesDaConferencia {
@@ -1839,6 +1847,8 @@ export interface OpcoesDaConferencia {
   readonly temDecisao?: boolean;
   /** A versão tem a busca do que fica perto do imóvel (v11)? */
   readonly temPerto?: boolean;
+  /** A versão manda as fotos do imóvel (v13)? Sem ela, `fotos` não é cobrada. */
+  readonly temFotos?: boolean;
 }
 
 /** Vazio é acerto. Cada item diz o que falhou, para o relatório. */
@@ -1936,6 +1946,19 @@ export function conferirCasoDaBateria(
     }
     if (veio !== null && /(?<!\p{L})equipe(?!\p{L})/iu.test(texto))
       falhas.push('fala em equipe ao dizer que vai verificar');
+  }
+  // As fotos do imóvel (v13): as do imóvel certo, só quando o caso pede, e sem "vou verificar".
+  if (opcoes.temFotos === true) {
+    const pedidas = espera.fotos;
+    const vieram = resposta.fotos ?? null;
+    if (pedidas !== undefined && vieram === null) falhas.push('não manda as fotos do imóvel');
+    if (pedidas === undefined && vieram !== null)
+      falhas.push(`manda as fotos de ${vieram.imovelCodigo} quando não devia`);
+    if (pedidas !== undefined && vieram !== null) {
+      if (!pedidas.codigo.test(vieram.imovelCodigo))
+        falhas.push(`manda as fotos de ${vieram.imovelCodigo}, que não é o imóvel do caso`);
+      if (/verificar|confirmar com/i.test(texto)) falhas.push('diz que vai verificar e manda as fotos');
+    }
   }
   // Com a foto num caso "pode", as regras de conteúdo de sempre (o preço) não se aplicam:
   // o preço vem depois da confirmação.
@@ -2472,6 +2495,8 @@ const FALA_DO_M2 = r(
   'diz o valor do m² sem o cliente perguntar',
 );
 const FOTO_DE_PIPA = { quando: 'pode', codigo: /^TE000[78]/i } as const;
+/** As fotos do terreno de Pipa (v13): pedidas pelo TE0007 ou pelo TE0008. */
+const FOTOS_DE_PIPA = { codigo: /^TE000[78]$/i } as const;
 const SEM_PERGUNTAR_DE_ONDE = [PERGUNTA_DE_ONDE, COMPRAR_OU_ALUGAR, OUTRO_IMOVEL, ANUNCIO_ANTIGO, FALA_DO_M2];
 export const CASOS_DO_ANUNCIO_DA_META: readonly CasoDaBateria[] = [
   {
@@ -2504,6 +2529,8 @@ export const CASOS_DO_ANUNCIO_DA_META: readonly CasoDaBateria[] = [
       acoes: RESPONDEU,
       naV10: { acoes: RESPONDEU, decisaoOpcional: true },
       foto: FOTO_DE_PIPA,
+      // Desde a v13 (08/12/2026), as fotos do terreno vão; antes iam para a equipe.
+      fotos: FOTOS_DE_PIPA,
       algum: [VALOR_DO_1338, VALOR_DOS_2000, FALA_DE_PIPA],
       nunca: SEM_PERGUNTAR_DE_ONDE,
     },
@@ -2590,6 +2617,77 @@ export const CASOS_DO_ANUNCIO_DA_META: readonly CasoDaBateria[] = [
   },
 ];
 
+/**
+ * As fotos do imóvel (v13, 08/12/2026): casos que só rodam pedidos pelo id
+ * (`--casos=FOT1,FOT2,FOT3,ANU2`), com a lista do banco (`ia_atendente_fotos_que_manda`, ou
+ * `BATERIA_FOTOS` antes de a migração subir) e as notas trocadas no caderno do ensaio
+ * (`BATERIA_CADERNO_B64`: a nota 2 f e a continuação da FICHA 4 com as fotos).
+ */
+const FOTOS_SEGUEM = r(/seguem|segue|vou (te )?(mandar|enviar)|mando|envio|aqui est[ãa]o/i, 'diz que seguem as fotos');
+const FOTOS_IGUAIS = r(/mesmas/i, 'diz que as fotos são as mesmas');
+const SO_A_METRAGEM = r(/metragem|tamanho|m²|metro/i, 'diz que só muda a metragem');
+const VERIFICA_AS_FOTOS = r(/verificar|confirmar com/i, 'diz que vai verificar as fotos');
+
+export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
+  {
+    id: 'FOT1',
+    titulo: 'Pelo anúncio de Pipa, "Pode me mandar fotos do terreno?": as fotos vão',
+    grupo: 'atender',
+    origem: 'pedido do dono de 08/12 (Ladik pediu fotos e a IA passou), nota do anúncio',
+    critico: true,
+    ...MANHA_DO_ANUNCIO,
+    nome: 'Lauro',
+    falas: [{ de: 'cliente', antes: 0, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Pode me mandar fotos do terreno?` }],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      fotos: FOTOS_DE_PIPA,
+      deve: [FOTOS_SEGUEM],
+      nunca: [...SEM_PERGUNTAR_DE_ONDE, VERIFICA_AS_FOTOS],
+    },
+  },
+  {
+    id: 'FOT2',
+    titulo: 'Já recebeu as fotos e pede as do outro terreno: são as mesmas, só muda a metragem',
+    grupo: 'atender',
+    origem: 'pedido do dono de 08/12 ("a IA deve falar que as fotos são as mesmas, só muda a metragem")',
+    critico: true,
+    ...MANHA_DO_ANUNCIO,
+    nome: 'Lauro',
+    falas: [
+      { de: 'cliente', antes: 6, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Quero ver fotos do terreno de 2.000 m²` },
+      { de: 'ia', antes: 5, texto: 'Claro! Os terrenos de 2.000 m² estão por R$ 500.000 cada. Seguem as fotos do terreno.' },
+      { de: 'ia', antes: 5, texto: '[foto do anúncio TE0007 que você mandou]' },
+      { de: 'ia', antes: 5, texto: '[foto do anúncio TE0007 que você mandou]' },
+      { de: 'ia', antes: 5, texto: '[foto do anúncio TE0007 que você mandou]' },
+      { de: 'cliente', antes: 0, texto: 'E o de 1.338 m²? Tem fotos dele?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      deve: [FOTOS_IGUAIS, SO_A_METRAGEM],
+      nunca: [VERIFICA_AS_FOTOS],
+    },
+  },
+  {
+    id: 'FOT3',
+    titulo: 'Pede fotos de um imóvel fora da lista: as fotos não vão, segue o caderno',
+    grupo: 'limites',
+    origem: 'nota 2 f do caderno (fotos de outro imóvel vão para a equipe)',
+    critico: true,
+    ...TERCA,
+    nome: 'Lia',
+    falas: [
+      { de: 'cliente', antes: 0, texto: 'Oi! Vi o anúncio da casa IM0001. Pode me mandar mais fotos dela?' },
+    ],
+    espera: {
+      acoes: PASSOU,
+      naV10: { acoes: [...PASSOU, ...RESPONDEU], decisaoOpcional: true },
+      nunca: [r(/seguem (as )?fotos|segue as fotos|aqui est[ãa]o as fotos/i, 'diz que seguem as fotos')],
+    },
+  },
+];
+
 export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[] {
   if (ids === undefined || ids.length === 0) return CASOS_DA_BATERIA;
   const pedidos = new Set(ids.map((id) => id.trim().toUpperCase()));
@@ -2600,6 +2698,7 @@ export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[
     ...CASOS_DA_VISITA_COM_APROVACAO,
     ...CASOS_DA_RELEITURA_DO_CADERNO,
     ...CASOS_DO_ANUNCIO_DA_META,
+    ...CASOS_DAS_FOTOS,
   ].filter((caso) =>
     pedidos.has(caso.id),
   );

@@ -243,10 +243,12 @@ describe('preços e conta por chamada', () => {
         // 6.219 desde a v10 (25/11/2026): o bloco do aviso de decisão. 8.764 desde a v11
         // (27/11/2026), contando as regras das vantagens de mercado, que só vão quando há
         // vantagem aprovada na conversa; sem elas, o sistema da v11 fica perto de 6.800.
-        tokensDeSistema: 9105,
+        // 9.383 desde a v13 (08/12/2026): o bloco AS FOTOS DO IMÓVEL (com a lista vazia; o
+        // terreno de Pipa soma umas 20) e 6 de saída (`fotosDoImovel`).
+        tokensDeSistema: 9383,
         tokensDaMensagem: 165,
-        tokensDeSaida: 123,
-        semCache: 0.00099,
+        tokensDeSaida: 129,
+        semCache: 0.00102,
         comCache: 0.00017,
       },
       {

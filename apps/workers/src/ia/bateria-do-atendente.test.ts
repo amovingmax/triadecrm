@@ -5,6 +5,7 @@ import type { SaidaDoAtendenteV6 } from '@komune/prompts';
 import {
   entradaDaJuiza,
   relatorioDaBateria,
+  fotosLiberadasDoAmbiente,
   rodarBateria,
   trocasDoCadernoDoAmbiente,
 } from './bateria-do-atendente';
@@ -173,6 +174,23 @@ describe('a bateria de ensaio no worker', () => {
     expect(trocasDoCadernoDoAmbiente(b64)).toEqual([{ id: 75, texto: 'nova' }]);
     expect(trocasDoCadernoDoAmbiente('não é base64 de json')).toEqual([]);
     expect(trocasDoCadernoDoAmbiente(undefined)).toEqual([]);
+  });
+
+  it('a lista das fotos do ensaio da v13 (BATERIA_FOTOS_B64): JSON em base64, limpa; sem ela, null', () => {
+    const b64 = Buffer.from(
+      JSON.stringify([
+        { codigo: 'TE0008', fotos_de: 'TE0007', quantas: 9 },
+        { codigo: 'TE0007', fotos_de: 'TE0007', quantas: 9 },
+        { codigo: 'TE0009', quantas: 2 },
+      ]),
+    ).toString('base64');
+    expect(fotosLiberadasDoAmbiente(b64)).toEqual([
+      { codigo: 'TE0007', fotos_de: 'TE0007', quantas: 9 },
+      { codigo: 'TE0008', fotos_de: 'TE0007', quantas: 9 },
+    ]);
+    expect(fotosLiberadasDoAmbiente(Buffer.from('{}').toString('base64'))).toBeNull();
+    expect(fotosLiberadasDoAmbiente('não é base64 de json')).toBeNull();
+    expect(fotosLiberadasDoAmbiente(undefined)).toBeNull();
   });
 
   it('só roda na Imova, e a v7 exige o mapa', async () => {

@@ -547,6 +547,15 @@ export {
   sistemaComAFicha,
 } from './fichas-dos-agentes';
 export { atendenteImovaV12, montarSistemaV12, sistemaComBaseV12 } from './prompts/atendente-imova/v12';
+export {
+  type FotosQueAIaManda,
+  type SaidaDoAtendenteV13,
+  atendenteImovaV13,
+  blocoDasFotos,
+  lerFotosQueAIaManda,
+  montarSistemaV13,
+  sistemaComBaseV13,
+} from './prompts/atendente-imova/v13';
 export { retomarConversaV4 } from './prompts/retomar-conversa/v4';
 export { retomarConversaV5 } from './prompts/retomar-conversa/v5';
 export { respostaDaDecisaoV2 } from './prompts/resposta-da-decisao/v2';

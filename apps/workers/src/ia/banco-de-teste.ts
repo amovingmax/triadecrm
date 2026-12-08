@@ -57,6 +57,8 @@ export interface BancoFalso {
   readonly downloads: { balde: string; caminho: string }[];
   /** Toda subida ao Storage, na ordem, com o tipo do arquivo. */
   readonly uploads: { balde: string; caminho: string; tipo: string | null }[];
+  /** Todo arquivo apagado do Storage, na ordem (as fotos que não saíram, 08/12/2026). */
+  readonly apagados: { balde: string; caminho: string }[];
 }
 
 /**
@@ -71,6 +73,15 @@ export interface BancoFalso {
 const PADRAO_DE_RPC = { enfileirado: true, msg_id: 1 };
 const PADROES_DE_RPC: Record<string, unknown> = {
   ia_pode_gastar: { pode: true, motivo: null },
+};
+/**
+ * Funções que o banco falso, por padrão, NÃO tem: respondem como o PostgREST responde a uma
+ * função que não existe. `ia_atendente_fotos_que_manda` (08/12/2026): sem ela o atendente usa
+ * a v12, como em produção antes da migração 20261208210000; o teste da v13 a passa em `rpcs`.
+ */
+const AUSENTES_POR_PADRAO: Record<string, string> = {
+  ia_atendente_fotos_que_manda:
+    'Could not find the function public.ia_atendente_fotos_que_manda without parameters in the schema cache',
 };
 
 let proximoId = 1;
@@ -199,6 +210,7 @@ export function bancoFalso(
   const acessos: string[] = [];
   const downloads: { balde: string; caminho: string }[] = [];
   const uploads: { balde: string; caminho: string; tipo: string | null }[] = [];
+  const apagados: { balde: string; caminho: string }[] = [];
   const banco: TabelasFalsas = { ...tabelas };
   const linhasDe = (tabela: string): LinhaFalsa[] => (banco[tabela] ??= []);
 
@@ -264,6 +276,10 @@ export function bancoFalso(
       if (resposta !== undefined) {
         return await Promise.resolve({ data: resposta(argumentos), error: null });
       }
+      const ausente = AUSENTES_POR_PADRAO[nome];
+      if (ausente !== undefined) {
+        return await Promise.resolve({ data: null, error: { message: ausente, code: 'PGRST202' } });
+      }
       return await Promise.resolve({ data: PADROES_DE_RPC[nome] ?? PADRAO_DE_RPC, error: null });
     },
     storage: {
@@ -286,6 +302,10 @@ export function bancoFalso(
             uploads.push({ balde, caminho, tipo: opcoesDaSubida?.contentType ?? null });
             return await Promise.resolve({ data: { path: caminho }, error: null });
           },
+          async remove(caminhos: string[]) {
+            for (const caminho of caminhos) apagados.push({ balde, caminho });
+            return await Promise.resolve({ data: caminhos.map((name) => ({ name })), error: null });
+          },
         };
       },
     },
@@ -298,5 +318,6 @@ export function bancoFalso(
     acessos,
     downloads,
     uploads,
+    apagados,
   };
 }

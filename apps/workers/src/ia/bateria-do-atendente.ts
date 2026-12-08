@@ -29,6 +29,8 @@ import {
   type SaidaDoAtendenteV8,
   type SaidaDoAtendenteV9,
   type SaidaDoAtendenteV10,
+  type SaidaDoAtendenteV13,
+  type FotosQueAIaManda,
   MAX_BUSCAS_NO_MAPA,
   MAX_BUSCAS_PERTO,
   MAX_VOLTAS_DO_ATENDENTE,
@@ -40,10 +42,12 @@ import {
   atendenteImovaV10,
   atendenteImovaV11,
   atendenteImovaV12,
+  atendenteImovaV13,
   avaliacaoDoAtendimentoV2,
   casosDaBateria,
   conferirCasoDaBateria,
   entradaDoCaso,
+  lerFotosQueAIaManda,
   lerVantagensDoBanco,
   quandoDaFala,
   reidratar,
@@ -54,11 +58,13 @@ import {
   sistemaComBaseV10,
   sistemaComBaseV11,
   sistemaComBaseV12,
+  sistemaComBaseV13,
 } from '@komune/prompts';
 
 import { ErroDaEsteira } from '../fila/esteira';
 import {
   baseDoBanco,
+  fotosQueAIaManda,
   limparTexto,
   modeloEscolhido,
   semOCalendlyNoTexto,
@@ -80,11 +86,12 @@ const AVISO_PADRAO = 'Vou verificar isso direitinho e já te retorno por aqui.';
 
 export interface OpcoesDaBateria {
   /**
-   * 12 (vigente desde o passo 2 das funções dos agentes: a v11 com a ficha do Corretor), 11
+   * 13 (vigente desde 08/12/2026: a v12 com AS FOTOS DO IMÓVEL), 12 (a v11 com a ficha do
+   * Corretor), 11
    * (o que o cliente busca, a valorização e as vantagens de mercado), 10 (o
    * aviso de decisão), 9 (pedido de visita), 8 (foto), 7 (mapa) ou 6 (sem mapa).
    */
-  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12;
+  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
   /** Quantas vezes cada caso roda (a IA não responde sempre igual). */
   readonly repeticoes: number;
   /** Teto da rodada inteira, em US$, conferido antes de cada caso. */
@@ -98,6 +105,11 @@ export interface OpcoesDaBateria {
    * existe, pelo id, para testar antes de gravar. Nada vai para o banco.
    */
   readonly trocasDoCaderno?: readonly { readonly id: number; readonly texto: string }[];
+  /**
+   * As fotos que a IA pode mandar (v13), só neste ensaio (`BATERIA_FOTOS_B64`), para testar
+   * antes de a lista existir no banco. Ausente: a lista do banco; sem a porta no banco, vazia.
+   */
+  readonly fotosLiberadas?: readonly FotosQueAIaManda[];
 }
 
 /** As trocas do caderno a partir do ambiente (JSON em base64); inválido, nenhuma. */
@@ -117,6 +129,20 @@ export function trocasDoCadernoDoAmbiente(
     );
   } catch {
     return [];
+  }
+}
+
+/**
+ * A lista das fotos liberadas do ensaio, a partir do ambiente (JSON em base64). Ausente ou
+ * inválida: null (a bateria lê a do banco).
+ */
+export function fotosLiberadasDoAmbiente(valor: string | undefined): FotosQueAIaManda[] | null {
+  if (valor === undefined || valor.trim() === '') return null;
+  try {
+    const lido: unknown = JSON.parse(Buffer.from(valor, 'base64').toString('utf8'));
+    return Array.isArray(lido) ? lerFotosQueAIaManda(lido) : null;
+  } catch {
+    return null;
   }
 }
 
@@ -159,6 +185,11 @@ export interface RespostaDaBateria {
     readonly pergunta: string;
     readonly sugestoes: readonly string[];
   } | null;
+  /**
+   * As fotos do imóvel que a IA pediu (v13). `de`: o anúncio cujas fotos iriam, pela lista
+   * da rodada; null quando o código não está na lista. A bateria nunca copia nem manda.
+   */
+  readonly fotos?: { readonly imovelCodigo: string; readonly de: string | null } | null;
   readonly motivo: string;
   readonly confianca: number | null;
   readonly falhas: readonly string[];
@@ -260,6 +291,7 @@ export async function rodarBateria(
   const comVisita = opcoes.versao >= 9;
   const comDecisao = opcoes.versao >= 10;
   const comPerto = opcoes.versao >= 11;
+  const comFotos = opcoes.versao >= 13;
   const mapa = contexto.mapa;
   if (
     comMapa &&
@@ -289,10 +321,20 @@ export async function rodarBateria(
     })),
   };
   const modelo = (await modeloEscolhido(contexto)) as typeof atendenteImovaV6.modelo;
+  // As fotos liberadas (v13): as do ensaio, senão as do banco, senão nenhuma.
+  const fotosLiberadas: readonly FotosQueAIaManda[] = !comFotos
+    ? []
+    : (opcoes.fotosLiberadas ?? (await fotosQueAIaManda(contexto)) ?? []);
   const prompt: PromptVersionado<
     EntradaDoAtendenteV6,
-    SaidaDoAtendenteV6 | SaidaDoAtendenteV8 | SaidaDoAtendenteV9 | SaidaDoAtendenteV10
-  > = opcoes.versao >= 12
+    | SaidaDoAtendenteV6
+    | SaidaDoAtendenteV8
+    | SaidaDoAtendenteV9
+    | SaidaDoAtendenteV10
+    | SaidaDoAtendenteV13
+  > = comFotos
+    ? { ...atendenteImovaV13, modelo, sistema: sistemaComBaseV13(base, fotosLiberadas) }
+    : opcoes.versao === 12
     ? { ...atendenteImovaV12, modelo, sistema: sistemaComBaseV12(base) }
     : opcoes.versao === 11
     ? { ...atendenteImovaV11, modelo, sistema: sistemaComBaseV11(base) }
@@ -328,11 +370,15 @@ export async function rodarBateria(
         opcoes.versao >= 11 && caso.vantagens !== undefined
           ? {
               ...prompt,
-              sistema: (opcoes.versao >= 12 ? sistemaComBaseV12 : sistemaComBaseV11)(
-                base,
-                lerVantagensDoBanco(caso.vantagens),
-                { hoje: caso.agora.slice(0, 10) },
-              ),
+              sistema: comFotos
+                ? sistemaComBaseV13(base, fotosLiberadas, lerVantagensDoBanco(caso.vantagens), {
+                    hoje: caso.agora.slice(0, 10),
+                  })
+                : (opcoes.versao >= 12 ? sistemaComBaseV12 : sistemaComBaseV11)(
+                    base,
+                    lerVantagensDoBanco(caso.vantagens),
+                    { hoje: caso.agora.slice(0, 10) },
+                  ),
             }
           : prompt;
       // "Já coloquei no caderno" (08/12/2026): a releitura no fim da mensagem, como o
@@ -417,6 +463,18 @@ export async function rodarBateria(
                 periodo: pedidoDeVisita.periodo,
                 comoDisse: limparTexto(reidratar(pedidoDeVisita.comoDisse, executada.mapa)),
               };
+        // As fotos do imóvel (v13): só registradas, com o anúncio cujas fotos iriam.
+        const pedidoDeFotos = 'fotosDoImovel' in saida ? saida.fotosDoImovel : null;
+        const fotos =
+          pedidoDeFotos === null
+            ? null
+            : {
+                imovelCodigo: pedidoDeFotos,
+                de:
+                  fotosLiberadas.find(
+                    (f) => f.codigo.toUpperCase() === pedidoDeFotos.trim().toUpperCase(),
+                  )?.fotos_de ?? null,
+              };
         // A decisão (v10): só registrada; a bateria nunca grava decisão.
         const pedidaDecisao = 'decisao' in saida ? saida.decisao : null;
         const decisao =
@@ -442,6 +500,7 @@ export async function rodarBateria(
             ],
             foto,
             visita,
+            fotos: fotos === null ? null : { imovelCodigo: fotos.imovelCodigo },
             decisao:
               decisao === null
                 ? null
@@ -457,8 +516,12 @@ export async function rodarBateria(
             temVisita: comVisita,
             temDecisao: comDecisao,
             temPerto: comPerto,
+            temFotos: comFotos,
           },
         );
+        if (fotos !== null && fotos.de === null) {
+          falhas.push(`as fotos pedidas (${fotos.imovelCodigo}) não estão na lista das liberadas`);
+        }
         if (foto !== null && foto.existe === false) {
           falhas.push(
             `a foto pedida (${foto.imovelCodigo}) não existe: código desconhecido ou anúncio sem foto`,
@@ -509,6 +572,7 @@ export async function rodarBateria(
           foto,
           visita,
           decisao,
+          ...(comFotos ? { fotos } : {}),
           motivo: limparTexto(reidratar(saida.motivo, executada.mapa)),
           confianca: saida.confianca,
           falhas,

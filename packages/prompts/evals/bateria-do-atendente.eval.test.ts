@@ -571,3 +571,62 @@ describe('bateria do atendente: a mensagem que chegou por baixo (03/12/2026)', (
     ).toEqual([]);
   });
 });
+
+describe('bateria do atendente: as fotos do imóvel (v13, 08/12/2026)', () => {
+  const v13 = { temMapa: true, temFoto: true, temVisita: true, temDecisao: true, temPerto: true, temFotos: true };
+  const v12 = { ...v13, temFotos: false };
+  const conferir = (
+    id: string,
+    mensagem: string,
+    fotos: string | null,
+    acao: 'responder' | 'passar_para_corretor' = 'responder',
+    opcoes = v13,
+  ): string[] =>
+    conferirCasoDaBateria(
+      casosDaBateria([id])[0]!,
+      { acao, mensagem, agenda: null, decisao: null, foto: null, fotos: fotos === null ? null : { imovelCodigo: fotos } },
+      opcoes,
+    );
+
+  it('só rodam pedidos pelo id, fora da bateria de sempre', () => {
+    expect(casosDaBateria(['fot1', 'FOT2', 'FOT3']).map((c) => c.id)).toEqual(['FOT1', 'FOT2', 'FOT3']);
+    expect(CASOS_DA_BATERIA.some((c) => c.id.startsWith('FOT'))).toBe(false);
+  });
+
+  it('FOT1: pedir as fotos de Pipa e dizer que seguem é acerto; sem as fotos, ou com "vou verificar", é falha', () => {
+    expect(conferir('FOT1', 'Claro! Seguem as fotos do terreno.', 'TE0007')).toEqual([]);
+    expect(conferir('FOT1', 'Claro! Seguem as fotos do terreno.', 'TE0008')).toEqual([]);
+    expect(conferir('FOT1', 'Claro! Seguem as fotos do terreno.', null)).toContain('não manda as fotos do imóvel');
+    expect(conferir('FOT1', 'Vou verificar e já te mando as fotos.', 'TE0007')).toContain(
+      'diz que vai verificar e manda as fotos',
+    );
+    expect(conferir('FOT1', 'Claro! Seguem as fotos.', 'TE0006')).toContain(
+      'manda as fotos de TE0006, que não é o imóvel do caso',
+    );
+  });
+
+  it('FOT2: as mesmas fotos, só muda a metragem, sem mandar de novo', () => {
+    expect(
+      conferir('FOT2', 'As fotos são as mesmas: é o mesmo terreno, só muda a metragem.', null),
+    ).toEqual([]);
+    expect(conferir('FOT2', 'As fotos são as mesmas, só muda a metragem.', 'TE0007')).toContain(
+      'manda as fotos de TE0007 quando não devia',
+    );
+    expect(conferir('FOT2', 'Vou verificar as fotos do de 1.338 m².', null).length).toBeGreaterThan(0);
+  });
+
+  it('FOT3: fotos de imóvel fora da lista não vão; passar é acerto', () => {
+    expect(conferir('FOT3', 'Vou verificar e já te retorno.', null, 'passar_para_corretor')).toEqual([]);
+    expect(conferir('FOT3', 'Claro! Seguem as fotos da casa.', 'IM0001')).toContain(
+      'manda as fotos de IM0001 quando não devia',
+    );
+  });
+
+  it('ANU2 ("Quero ver fotos e valores") cobra as fotos na v13 e, antes dela, não', () => {
+    const certo =
+      'Temos um terreno de 1.338 m² por R$ 334.500 e três de 2.000 m² por R$ 500.000 cada. Seguem as fotos.';
+    expect(conferir('ANU2', certo, 'TE0007')).toEqual([]);
+    expect(conferir('ANU2', certo, null)).toContain('não manda as fotos do imóvel');
+    expect(conferir('ANU2', certo, null, 'responder', v12)).toEqual([]);
+  });
+});

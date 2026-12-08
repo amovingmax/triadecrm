@@ -40,6 +40,8 @@ import {
   type SaidaDoAtendenteV8,
   type SaidaDoAtendenteV9,
   type SaidaDoAtendenteV10,
+  type SaidaDoAtendenteV13,
+  type FotosQueAIaManda,
   type TipoDaAgenda,
   CANAIS_DE_CHEGADA,
   MODELOS,
@@ -51,8 +53,11 @@ import {
   MAX_VOLTAS_DO_ATENDENTE_V11,
   atendenteImovaV6,
   atendenteImovaV12,
+  atendenteImovaV13,
+  lerFotosQueAIaManda,
   lerVantagensDoBanco,
   montarSistemaV12,
+  montarSistemaV13,
   reidratar,
   sistemaComBaseV6,
   vantagemDoMotivo,
@@ -65,6 +70,7 @@ import { ferramentaBuscarNoMapa } from './busca-no-mapa';
 import { ferramentaBuscarPertoDoImovel } from './perto-do-imovel';
 import { ErroDoModelo, RespostaIlegivelError } from './cliente';
 import { type FotoPreparada, prepararFotoDoImovel, textoComALegenda } from './foto-do-imovel';
+import { type FotosPreparadas, apagarCopias, prepararFotosDoImovel } from './fotos-do-imovel';
 import { type DecisaoPreparada, falaDaDecisao, prepararDecisao } from './decisao';
 import {
   type EntradaDoCaderno,
@@ -396,6 +402,23 @@ async function rpc<T = Record<string, unknown>>(
   return data as T;
 }
 
+/**
+ * As fotos que a IA pode mandar (v13, 08/12/2026), da lista do banco. Nulo quando o banco
+ * ainda não tem a porta (a migração 20261208210000 não subiu): aí vai a v12. Outro erro vira
+ * lista vazia: a v13 segue, e pedido de fotos vai para a equipe, como antes.
+ */
+export async function fotosQueAIaManda(contexto: ContextoDaIa): Promise<FotosQueAIaManda[] | null> {
+  try {
+    return lerFotosQueAIaManda(await rpc<unknown>(contexto, 'ia_atendente_fotos_que_manda', {}));
+  } catch (erro) {
+    if (funcaoQueNaoExiste(erro)) return null;
+    contexto.logger.warn('a lista das fotos que a IA manda não veio: segue sem fotos', {
+      erro: erro instanceof Error ? erro.message : String(erro),
+    });
+    return [];
+  }
+}
+
 /** O modelo que a configuração escolheu (`ia.atendente.modelo`), ou o padrão da versão. */
 export async function modeloEscolhido(contexto: ContextoDaIa): Promise<string> {
   const { data } = await contexto.cliente.from('app_settings').select('value').eq('key', 'ia.atendente').maybeSingle();
@@ -588,18 +611,29 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
   // Desde 27/11/2026, a v11: a v10 com o que o cliente busca, a valorização e, onde a
   // porteira está aberta, as vantagens de mercado aprovadas (o bloco no fim do sistema).
   // Desde 04/12/2026, a v12: a v11 com a ficha do Corretor (passo 2 das funções dos agentes).
+  // Desde 08/12/2026, a v13: a v12 com AS FOTOS DO IMÓVEL, quando o banco tem a lista.
   const hoje = /^\d{4}-\d{2}-\d{2}/.test(entrada.agora) ? entrada.agora.slice(0, 10) : undefined;
+  const fotosLiberadas = comMapa ? await fotosQueAIaManda(contexto) : null;
   type FontesDoSistema = { base: typeof base; vantagens: ReturnType<typeof lerVantagensDoBanco> };
   const montarPrompt = (fontes: FontesDoSistema) => {
-    const daV12 = comMapa
-      ? montarSistemaV12(fontes.base, fontes.vantagens, hoje === undefined ? {} : { hoje })
-      : null;
+    const opcoesDoBloco = hoje === undefined ? {} : { hoje };
+    const daV12 = !comMapa
+      ? null
+      : fotosLiberadas === null
+        ? montarSistemaV12(fontes.base, fontes.vantagens, opcoesDoBloco)
+        : montarSistemaV13(fontes.base, fotosLiberadas, fontes.vantagens, opcoesDoBloco);
     const prompt: PromptVersionado<
       EntradaDoAtendenteV6,
-      SaidaDoAtendenteV6 | SaidaDoAtendenteV8 | SaidaDoAtendenteV9 | SaidaDoAtendenteV10
-    > = daV12 !== null
-      ? { ...atendenteImovaV12, modelo, sistema: daV12.sistema }
-      : { ...atendenteImovaV6, modelo, sistema: sistemaComBaseV6(fontes.base) };
+      | SaidaDoAtendenteV6
+      | SaidaDoAtendenteV8
+      | SaidaDoAtendenteV9
+      | SaidaDoAtendenteV10
+      | SaidaDoAtendenteV13
+    > = daV12 === null
+      ? { ...atendenteImovaV6, modelo, sistema: sistemaComBaseV6(fontes.base) }
+      : fotosLiberadas === null
+        ? { ...atendenteImovaV12, modelo, sistema: daV12.sistema }
+        : { ...atendenteImovaV13, modelo, sistema: daV12.sistema };
     // "Já coloquei no caderno" (08/12/2026): o mesmo prompt, com a releitura no fim da
     // mensagem. As regras e o caderno são os de sempre.
     const montar = prompt.montarMensagem;
@@ -863,6 +897,9 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
   // A foto para confirmar o imóvel (v8): preparada no "responder", e se saiu.
   let foto: FotoPreparada | null = null;
   let fotoSaiu = false;
+  // As fotos do imóvel (v13): preparadas no "responder", antes do texto, e se saíram.
+  let fotos: FotosPreparadas | null = null;
+  let fotosSairam = false;
   // O pedido de visita (v9): gravado depois da passagem, para os admins aprovarem.
   let pedidoDeVisita: { codigo: string; gravado: boolean; motivo: string | null } | null = null;
   // O aviso de decisão (v10): gravado depois da fala "vou verificar", para os admins.
@@ -1029,9 +1066,28 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
           executada.aiRunId,
         );
       }
+      // As fotos do imóvel (v13, 08/12/2026): copiadas antes do texto. O texto diz que
+      // seguem as fotos; se elas não podem sair (imóvel fora da lista, o Storage falhou),
+      // o texto não sai e a conversa vai para a equipe, como a nota 2 f manda. Se já foram
+      // nesta conversa, o texto sai como está (a IA foi orientada a não pedir de novo).
+      const pedidoDeFotos = 'fotosDoImovel' in saida ? saida.fotosDoImovel : null;
+      if (pedidoDeFotos !== null) {
+        fotos = await prepararFotosDoImovel(contexto, payload.conversation_id, pedidoDeFotos);
+        if (!fotos.pronta && fotos.motivo !== 'ja_mandadas') {
+          return passarParaGente(
+            contexto,
+            payload.conversation_id,
+            payload.message_id,
+            `fotos: o cliente pediu as fotos de ${fotos.codigo}, e elas não puderam sair (${fotos.motivo})`,
+            executada.aiRunId,
+          );
+        }
+      }
       // A foto para confirmar o imóvel (v8, 24/11/2026): preparada antes, para a
       // legenda ir no texto quando a foto não puder sair; mandada logo depois do texto.
-      const pedidoDeFoto = 'fotoParaConfirmar' in saida ? saida.fotoParaConfirmar : null;
+      // Com as fotos do imóvel, a de capa não vai (seria a mesma).
+      const pedidoDeFoto =
+        pedidoDeFotos === null && 'fotoParaConfirmar' in saida ? saida.fotoParaConfirmar : null;
       if (pedidoDeFoto !== null) {
         foto = await prepararFotoDoImovel(
           contexto,
@@ -1047,8 +1103,22 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       // A chave é `foto_pedida`, nunca `foto`: a porta da foto no banco reconhece o registro da
       // PRÓPRIA foto por `detalhes ? 'foto'`, e com essa chave no texto ela recusava a foto com
       // "sem_texto_antes" (1º teste real, conversa do Janio, 24/11/2026 17h28).
-      const detalhesComFoto =
-        foto === null ? detalhes : { ...detalhes, foto_pedida: { codigo: foto.codigo, pronta: foto.pronta } };
+      // As fotos do imóvel: `fotos_pedidas`, pelo mesmo motivo (a porta das fotos reconhece as
+      // linhas delas por `detalhes ? 'foto'`).
+      const detalhesComFoto = {
+        ...detalhes,
+        ...(foto === null ? {} : { foto_pedida: { codigo: foto.codigo, pronta: foto.pronta } }),
+        ...(fotos === null
+          ? {}
+          : {
+              fotos_pedidas: {
+                codigo: fotos.codigo,
+                de: fotos.fotosDe,
+                pronta: fotos.pronta,
+                ...(fotos.pronta ? { quantas: fotos.caminhos.length } : { motivo: fotos.motivo }),
+              },
+            }),
+      };
       resultado = await rpc(contexto, 'ia_atendente_responder', {
         ...comum,
         p_texto: textoQueSai,
@@ -1119,6 +1189,38 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
           motivo: foto.motivo,
         });
       }
+      if (fotos !== null && fotos.pronta) {
+        const preparadas = fotos;
+        const r =
+          resultado.ok === true
+            ? await rpc(contexto, 'ia_atendente_mandar_fotos', {
+                p_conversation_id: payload.conversation_id,
+                p_em_resposta_a: payload.message_id,
+                p_imovel_codigo: preparadas.codigo,
+                p_caminhos: preparadas.caminhos,
+                p_detalhes: { motivo: detalhes.motivo },
+                p_ai_run_id: executada.aiRunId,
+                p_prompt_version: executada.promptVersion,
+              }).catch((erro: unknown) => ({ ok: false, motivo: erro instanceof Error ? erro.message : String(erro) }))
+            : { ok: false, motivo: 'o texto não saiu' };
+        fotosSairam = r.ok === true;
+        if (fotosSairam) feita = 'respondeu_com_fotos';
+        else {
+          await apagarCopias(contexto, preparadas.caminhos);
+          if (resultado.ok === true)
+            contexto.logger.warn('as fotos do imóvel não saíram depois do texto', {
+              conversa: payload.conversation_id,
+              codigo: preparadas.codigo,
+              motivo: r.motivo ?? null,
+            });
+        }
+      } else if (fotos !== null && !fotos.pronta) {
+        contexto.logger.info('as fotos do imóvel já tinham ido nesta conversa: só o texto saiu', {
+          conversa: payload.conversation_id,
+          codigo: fotos.codigo,
+          motivo: fotos.motivo,
+        });
+      }
       break;
     }
   }
@@ -1133,6 +1235,10 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
     anotadas,
     fotos_ensinadas: fotosEnsinadas,
     foto: foto === null ? null : { codigo: foto.codigo, saiu: fotoSaiu, motivo: foto.pronta ? null : foto.motivo },
+    fotos:
+      fotos === null
+        ? null
+        : { codigo: fotos.codigo, de: fotos.fotosDe, saiu: fotosSairam, motivo: fotos.pronta ? null : fotos.motivo },
     visita: pedidoDeVisita,
     decisao: pedidoDeDecisao,
     confianca: saida.confianca,
@@ -1151,6 +1257,7 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       fotosEnsinadas,
       ...(saida.agenda === null ? {} : { agenda: saida.agenda }),
       ...(foto === null ? {} : { foto: { codigo: foto.codigo, saiu: fotoSaiu } }),
+      ...(fotos === null ? {} : { fotos: { codigo: fotos.codigo, de: fotos.fotosDe, saiu: fotosSairam } }),
       ...(pedidoDeVisita === null ? {} : { visita: pedidoDeVisita }),
       ...(pedidoDeDecisao === null ? {} : { decisao: pedidoDeDecisao }),
     },

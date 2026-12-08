@@ -86,6 +86,8 @@ const decisao = z
 
 const saida = saidaDoAtendenteV9.extend({ decisao });
 export type SaidaDoAtendenteV10 = z.infer<typeof saida>;
+/** O schema da saída da v10, para a v13 estender (08/12/2026). */
+export const saidaDoAtendenteV10 = saida;
 export type DecisaoDoAtendente = NonNullable<SaidaDoAtendenteV10['decisao']>;
 
 const VISITA_NA_SAIDA =

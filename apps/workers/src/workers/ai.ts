@@ -48,6 +48,7 @@ import {
 import {
   relatorioDaBateria,
   rodarBateria,
+  fotosLiberadasDoAmbiente,
   trocasDoCadernoDoAmbiente,
 } from '../ia/bateria-do-atendente';
 import { ENSAIOS, eEnsaio, ensaiarAtendente, relatorioDoEnsaio } from '../ia/ensaio-do-atendente';
@@ -189,21 +190,12 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
         ? valor
         : padrao;
     };
-    const pedida = numero('versao', 12);
-    const versao =
-      pedida === 6
-        ? 6
-        : pedida === 7
-          ? 7
-          : pedida === 8
-            ? 8
-            : pedida === 9
-              ? 9
-              : pedida === 10
-                ? 10
-                : pedida === 11
-                  ? 11
-                  : 12;
+    const pedida = numero('versao', 13);
+    const versoes = [6, 7, 8, 9, 10, 11, 12, 13] as const;
+    const versao = versoes.find((v) => v === pedida) ?? 13;
+    // `BATERIA_FOTOS_B64` (08/12/2026): a lista das fotos liberadas SÓ no ensaio da v13
+    // ([{codigo, fotos_de, quantas}] em JSON, em base64), antes de ela existir no banco.
+    const fotosDoEnsaio = fotosLiberadasDoAmbiente(process.env.BATERIA_FOTOS_B64);
     const r = await rodarBateria(contexto, {
       versao,
       repeticoes: Math.min(5, Math.trunc(numero('repeticoes', 1))),
@@ -211,6 +203,7 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
       juiza: opcoes.juiza !== 'nao',
       casos: typeof opcoes.casos === 'string' ? opcoes.casos.split(',') : [],
       trocasDoCaderno: trocasDoCadernoDoAmbiente(process.env.BATERIA_CADERNO_B64),
+      ...(fotosDoEnsaio === null ? {} : { fotosLiberadas: fotosDoEnsaio }),
     });
     logger.info('bateria concluída', {
       prompt: r.promptVersion,

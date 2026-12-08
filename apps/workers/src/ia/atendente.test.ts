@@ -1188,3 +1188,208 @@ describe('a IA nunca para por causa de um número (27/11/2026: "ela sempre deve 
     expect(pedidos[0]?.sistema).not.toContain('[número tirado]');
   });
 });
+
+describe('as fotos do imóvel (v13, 08/12/2026)', () => {
+  // Pedido do dono: "Quando algum cliente pedir as fotos do terreno da pipa a IA deve mandar
+  // as fotos que estão cadastradas no CRM." TE0007 e TE0008 são o mesmo terreno: vão as do TE0007.
+  const uso = { entrada: 100, saida: 20, escritaDeCache: 0, leituraDeCache: 0 };
+  const TEXTO = 'Temos um de 1.338 m² por R$ 334.500 e três de 2.000 m² por R$ 500.000. Seguem as fotos do terreno.';
+  const LISTA = [
+    { codigo: 'TE0007', fotos_de: 'TE0007', quantas: 3 },
+    { codigo: 'TE0008', fotos_de: 'TE0007', quantas: 3 },
+  ];
+  const ORIGENS = ['te0007/1.jpg', 'te0007/2.jpg', 'te0007/3.jpg'];
+  const noBalde = Object.fromEntries(ORIGENS.map((c) => [`anuncios/${c}`, new Blob(['jpg'])]));
+  const doBanco = (extras: Record<string, unknown> = {}) => ({
+    codigo: 'TE0008',
+    fotos_de: 'TE0007',
+    anuncio_id: 'a7',
+    caminhos: ORIGENS,
+    ja_mandadas: false,
+    ...extras,
+  });
+  const saidaComFotos = (codigo: string | null = 'TE0008', mudanca: Record<string, unknown> = {}) => ({
+    ...saidaDoModelo({ acao: 'responder', mensagem: TEXTO, agenda: null }),
+    fotoParaConfirmar: null,
+    visita: null,
+    decisao: null,
+    fotosDoImovel: codigo,
+    ...mudanca,
+  });
+
+  function comV13(saida: Record<string, unknown>, opcoes: Parameters<typeof montar>[2] = {}) {
+    const montado = montar(saidaDoModelo(), undefined, {
+      ...opcoes,
+      rpcs: { ia_atendente_fotos_que_manda: () => LISTA, ...opcoes.rpcs },
+    });
+    const sistemas: string[] = [];
+    const contexto: ContextoDaIa = {
+      ...montado.contexto,
+      mapa: { buscar: () => Promise.resolve({ lugares: [], doCache: false }) },
+      modelo: {
+        ...montado.contexto.modelo,
+        conversarComFerramentas: (pedido) => {
+          sistemas.push(pedido.sistema);
+          return Promise.resolve({ tipo: 'final', json: saida, uso, modelo: 'claude-haiku-5-5', paradaPor: 'end_turn' });
+        },
+      },
+    };
+    return { ...montado, contexto, sistemas };
+  }
+
+  it('com a lista no banco: a v13, com AS FOTOS DO IMÓVEL e o TE0008 levando as fotos do TE0007', async () => {
+    const m = comV13(saidaComFotos(null));
+    const r = await atenderCliente(m.contexto, PAYLOAD);
+    expect(r).toMatchObject({ feito: true, motivo: 'responder' });
+    expect(m.sistemas[0]).toContain('AS FOTOS DO IMÓVEL (acao = responder)');
+    expect(m.sistemas[0]).toContain('- TE0007\n- TE0008 (vão as fotos do TE0007)');
+    const runs = m.banco.tabelas.ai_runs as Record<string, unknown>[];
+    expect(runs.map((x) => x.prompt_version)).toEqual(['atendente-imova@v13']);
+    // Sem fotos pedidas, ninguém pergunta ao banco pelas fotos.
+    expect(m.chamadas('ia_atendente_fotos_do_imovel')).toEqual([]);
+    expect(m.chamadas('ia_atendente_mandar_fotos')).toEqual([]);
+  });
+
+  it('a lista falhou por outro motivo: segue a v13 com a lista vazia (pedido de fotos vai para a equipe)', async () => {
+    const m = comV13(saidaComFotos(null), {
+      rpcs: {
+        ia_atendente_fotos_que_manda: () => {
+          throw new Error('rede caiu');
+        },
+      },
+    });
+    await atenderCliente(m.contexto, PAYLOAD);
+    expect(m.sistemas[0]).toContain('- nenhum por enquanto');
+  });
+
+  it('pediu as fotos: o texto sai, as 3 fotos são copiadas na ordem e a porta das fotos é chamada depois', async () => {
+    const m = comV13(saidaComFotos(), {
+      rpcs: {
+        ia_atendente_fotos_do_imovel: () => doBanco(),
+        ia_atendente_mandar_fotos: (a) => ({ ok: true, total: (a.p_caminhos as unknown[]).length }),
+      },
+      arquivos: noBalde,
+    });
+    const r = await atenderCliente(m.contexto, PAYLOAD);
+    expect(r).toMatchObject({
+      feito: true,
+      motivo: 'respondeu_com_fotos',
+      detalhes: { fotos: { codigo: 'TE0008', de: 'TE0007', saiu: true } },
+    });
+    expect(m.chamadas('ia_atendente_fotos_do_imovel')[0]).toEqual({ p_codigo: 'TE0008', p_conversation_id: CONVERSA });
+    expect(m.chamadas('ia_atendente_responder')[0]?.p_texto).toBe(TEXTO);
+    expect(m.banco.downloads).toEqual(ORIGENS.map((caminho) => ({ balde: 'anuncios', caminho })));
+    expect(m.banco.uploads).toHaveLength(3);
+    for (const u of m.banco.uploads) {
+      expect(u).toMatchObject({ balde: 'mensagens', tipo: 'image/jpeg' });
+      expect(u.caminho).toMatch(new RegExp(`^ia/${CONVERSA}/[0-9a-f-]{36}\\.jpg$`));
+    }
+    const nomes = m.banco.chamadasDeRpc.map((c) => c.nome);
+    expect(nomes.indexOf('ia_atendente_mandar_fotos')).toBeGreaterThan(nomes.indexOf('ia_atendente_responder'));
+    // As cópias já existiam antes de o texto sair.
+    expect(nomes.indexOf('ia_atendente_fotos_do_imovel')).toBeLessThan(nomes.indexOf('ia_atendente_responder'));
+    expect(m.chamadas('ia_atendente_mandar_fotos')[0]).toMatchObject({
+      p_conversation_id: CONVERSA,
+      p_em_resposta_a: ULTIMA,
+      p_imovel_codigo: 'TE0008',
+      p_caminhos: m.banco.uploads.map((u) => u.caminho),
+      p_prompt_version: 'atendente-imova@v13',
+    });
+    expect(m.banco.apagados).toEqual([]);
+  });
+
+  it('o registro do texto não leva "foto" nem "album": a porta das fotos no banco reconhece as fotos por elas', async () => {
+    const textos: Record<string, unknown>[] = [];
+    const m = comV13(saidaComFotos(), {
+      rpcs: {
+        ia_atendente_fotos_do_imovel: () => doBanco(),
+        ia_atendente_responder: (a) => {
+          textos.push((a.p_detalhes ?? {}) as Record<string, unknown>);
+          return { ok: true, message_id: 'r' };
+        },
+        ia_atendente_mandar_fotos: () => ({ ok: true }),
+      },
+      arquivos: noBalde,
+    });
+    await atenderCliente(m.contexto, PAYLOAD);
+    expect(textos).toHaveLength(1);
+    expect(textos[0]).not.toHaveProperty('foto');
+    expect(textos[0]).not.toHaveProperty('album');
+    expect(textos[0]).toMatchObject({ fotos_pedidas: { codigo: 'TE0008', de: 'TE0007', pronta: true, quantas: 3 } });
+  });
+
+  it('com as fotos do imóvel, a foto de capa não vai junto (seria a mesma)', async () => {
+    const m = comV13(saidaComFotos('TE0008', { fotoParaConfirmar: { imovelCodigo: 'TE0008', legenda: 'É este?' } }), {
+      rpcs: { ia_atendente_fotos_do_imovel: () => doBanco(), ia_atendente_mandar_fotos: () => ({ ok: true }) },
+      arquivos: noBalde,
+    });
+    await atenderCliente(m.contexto, PAYLOAD);
+    expect(m.chamadas('ia_atendente_capa_do_imovel')).toEqual([]);
+    expect(m.chamadas('ia_atendente_mostrar_foto')).toEqual([]);
+    expect(m.chamadas('ia_atendente_responder')[0]?.p_texto).toBe(TEXTO);
+  });
+
+  it('imóvel fora da lista: o texto ("seguem as fotos") não sai e a conversa vai para a equipe', async () => {
+    const m = comV13(saidaComFotos('IM0001'), {
+      rpcs: { ia_atendente_fotos_do_imovel: () => null },
+      arquivos: noBalde,
+    });
+    const r = await atenderCliente(m.contexto, PAYLOAD);
+    expect(r.motivo).toMatch(/^passou_para_pessoa: fotos: o cliente pediu as fotos de IM0001/);
+    expect(m.chamadas('ia_atendente_responder')).toEqual([]);
+    expect(m.chamadas('ia_atendente_passar')).toHaveLength(1);
+    expect(m.banco.downloads).toEqual([]);
+    expect(m.chamadas('ia_atendente_mandar_fotos')).toEqual([]);
+  });
+
+  it('as fotos já foram nesta conversa: só o texto sai, nada é copiado', async () => {
+    const m = comV13(saidaComFotos(), {
+      rpcs: { ia_atendente_fotos_do_imovel: () => doBanco({ ja_mandadas: true }) },
+      arquivos: noBalde,
+    });
+    const r = await atenderCliente(m.contexto, PAYLOAD);
+    expect(r).toMatchObject({ feito: true, motivo: 'responder', detalhes: { fotos: { codigo: 'TE0008', saiu: false } } });
+    expect(m.chamadas('ia_atendente_responder')[0]?.p_texto).toBe(TEXTO);
+    expect(m.banco.downloads).toEqual([]);
+    expect(m.chamadas('ia_atendente_mandar_fotos')).toEqual([]);
+  });
+
+  it('o Storage falhou na 2ª foto: a 1ª cópia é apagada, o texto não sai e a conversa vai para a equipe', async () => {
+    const m = comV13(saidaComFotos(), {
+      rpcs: { ia_atendente_fotos_do_imovel: () => doBanco() },
+      arquivos: { [`anuncios/${ORIGENS[0]}`]: new Blob(['jpg']) },
+    });
+    const r = await atenderCliente(m.contexto, PAYLOAD);
+    expect(r.motivo).toMatch(/^passou_para_pessoa: fotos: .*download: Object not found/);
+    expect(m.banco.uploads).toHaveLength(1);
+    expect(m.banco.apagados).toEqual([{ balde: 'mensagens', caminho: m.banco.uploads[0]?.caminho }]);
+    expect(m.chamadas('ia_atendente_responder')).toEqual([]);
+  });
+
+  it('a porta recusou as fotos depois do texto: as cópias são apagadas e a resposta conta como respondida', async () => {
+    const m = comV13(saidaComFotos(), {
+      rpcs: {
+        ia_atendente_fotos_do_imovel: () => doBanco(),
+        ia_atendente_mandar_fotos: () => ({ ok: false, motivo: 'chegou_mensagem_nova' }),
+      },
+      arquivos: noBalde,
+    });
+    const r = await atenderCliente(m.contexto, PAYLOAD);
+    expect(r).toMatchObject({ feito: true, motivo: 'responder', detalhes: { fotos: { saiu: false } } });
+    expect(m.banco.apagados.map((a) => a.caminho)).toEqual(m.banco.uploads.map((u) => u.caminho));
+  });
+
+  it('o texto foi recusado: as fotos nem são pedidas, e as cópias são apagadas', async () => {
+    const m = comV13(saidaComFotos(), {
+      rpcs: {
+        ia_atendente_fotos_do_imovel: () => doBanco(),
+        ia_atendente_responder: () => ({ ok: false, motivo: 'chegou_mensagem_nova' }),
+        ia_atendente_mandar_fotos: () => ({ ok: true }),
+      },
+      arquivos: noBalde,
+    });
+    await atenderCliente(m.contexto, PAYLOAD);
+    expect(m.chamadas('ia_atendente_mandar_fotos')).toEqual([]);
+    expect(m.banco.apagados).toHaveLength(3);
+  });
+});
