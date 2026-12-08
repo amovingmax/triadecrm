@@ -16,7 +16,8 @@ import { createClient } from '@/lib/supabase/client';
  *
  *   - "Anúncio Meta · Pipa · Natal": tocou no anúncio pago (o nome que a equipe deu na tela
  *     Anúncios da Meta, ou o título do anúncio);
- *   - "Vídeo do anúncio · Pipa": chamou pelo vídeo publicado, com o link dele.
+ *   - "Vídeo do anúncio · Pipa": chamou pelo vídeo publicado, com o link dele ou tocando na
+ *     publicação do vídeo (o referral do tipo "post", desde a migração 20261208190000).
  *
  * Não confundir com a `FaixaDoAnuncio` dos balões (o anúncio dentro da mensagem) nem com a
  * etiqueta dos portais (`OrigemNoPortal`).

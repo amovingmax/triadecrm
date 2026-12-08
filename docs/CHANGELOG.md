@@ -12410,3 +12410,18 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 **Pendente:** ver o 1º "Já coloquei no caderno" de verdade (a resposta da IA ou o aviso que volta).
 
 **Como desfazer:** o cabeçalho da migração.
+
+## 08/12/2026 · Quem toca na publicação do vídeo do anúncio da Meta vai para o cartão do vídeo (Imova, no localhost)
+
+**Pedido do dono** ("Pode", depois da explicação de como estão os Anúncios da Meta): quem toca em "Enviar mensagem" na publicação do vídeo, e não no anúncio pago, vai para o cartão "Pelo vídeo do anúncio", com a IA sabendo que é TE0007 e TE0008. Origem: o teste dele às 12h34, pela publicação, chegou com o referral do tipo `post` (id `1183513057441082`, o mesmo vídeo que o anúncio de Natal guarda); vindo de outro número, isso viraria um cartão sem nome "Um cantinho da Mata da Pipa", a etiqueta "Anúncio Meta · Um cantinho da Mata da Pipa" e a nota da IA só com o texto do anúncio, sem os imóveis.
+
+**O que muda:**
+- **Banco (migração `20261208190000`, só Imova):** `app.anuncio_da_meta_video_da_publicacao` (o vídeo de um anúncio da Imova que a publicação mostra: id do post, story_fbid do vídeo ou do link; publicação que a equipe já nomeou ou marcou fica como está). `app.anuncio_da_meta_registrar` grava essa publicação como linha de `anuncio_da_meta_links` (como o link do vídeo), e não como anúncio: o cartão do vídeo, a etiqueta "Vídeo do anúncio · Terreno Pipa" e a conversa no relatório vêm sozinhos. A publicação que chegou antes de o anúncio do vídeo ter o vídeo passa para o vídeo quando o clique no anúncio chega (`app.anuncio_da_meta_publicacoes_do_video`). `app.ia_nota_do_anuncio_da_meta`: "[o cliente chegou tocando na publicação com o vídeo do anúncio da Meta "Terreno Pipa" (título "Um cantinho da Mata da Pipa"), que é dos imóveis TE0007 e TE0008]", também na conversa do treino. Carga das publicações que já chegaram.
+- **Tela:** o texto do cartão do vídeo diz "com o link dele ou tocando na publicação, e não no anúncio pago".
+- **Ensaio da IA (`packages/prompts/.../bateria.ts`):** os casos do anúncio da Meta, `ANU1`–`ANU6` (só pelo id): a nota do anúncio, do link do vídeo e da publicação (agora com os imóveis); a regra `FALA_DO_M2` (o valor do m² só quando o cliente pergunta, pedido do dono de 08/12; FICHA 4 gravada às 14h27) e o `ANU6`, que pergunta o m². Rodados em 08/12 numa máquina temporária do Fly: `ANU1`–`ANU5` 8/10 (o `ANU2` conta como erro porque as fotos vão à equipe) e, com a FICHA 4 nova, `ANU1`, `ANU3` e `ANU6` 6/6.
+
+**Conferido:** pgTAP `242_a_publicacao_do_anuncio_da_meta.sql` 29/29, pelo caminho da produção (`wa_entrada_registrar`); com as funções da 20261208170000 ele falha em 15 (as do comportamento novo). `241` 50/50, `239` 16/16, `238` 33/33. tsc e lint limpos; Vitest 23 da tela e das etiquetas. Localhost 3118 no banco `conclui-teste`: uma pessoa de EXEMPLO ("Bia (exemplo)", +55 84 99992-0101) tocando na publicação ficou no cartão "Pelo vídeo do anúncio · Terreno Pipa", com a etiqueta na lista e no cabeçalho da conversa, e nenhum cartão sem nome; 1280 e 390 px sem erro. Em produção (só leitura), a carga mexeria em uma mensagem: a do teste das 12h34, na conversa do treino (que a tela deixa de fora); não há cartão de publicação para tirar.
+
+**Publicar (só com "pode subir"):** commit e push na main; `publicar-banco imova migrar` na cópia limpa; site na Vercel. O wa-webhook e o worker não mudam.
+
+**Como desfazer:** o cabeçalho da migração.

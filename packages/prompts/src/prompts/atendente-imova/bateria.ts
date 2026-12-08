@@ -2428,6 +2428,168 @@ export const CASOS_DA_RELEITURA_DO_CADERNO: readonly CasoDaBateria[] = [
   },
 ];
 
+/**
+ * O anúncio da Meta na conversa (08/12/2026, pedido do dono: "a nossa IA não tá entendendo
+ * logo de cara que é a respeito do anúncio de Pipa"). As primeiras mensagens reais de 08/12
+ * (nomes trocados), com a nota que `ia_entrada_do_atendente` põe na frente desde a
+ * migração 20261208170000, e a nota "Cliente que veio de um anúncio" no caderno (id 81).
+ * Antes da nota, a IA perguntou "de qual lugar são os lotes", "em qual região de Natal" e
+ * disse "não consigo abrir o link". Só rodam pedidos pelo id (`--casos=ANU1,...,ANU5`).
+ */
+const NOTA_DO_ANUNCIO_DE_NATAL =
+  '[o cliente chegou tocando no anúncio da Meta "Terreno Pipa · público de Natal" (título "Um cantinho da Mata da Pipa"), que é dos imóveis TE0007 e TE0008. Antes de escrever, ele viu a mensagem de boas-vindas do anúncio: "Olá! 🌿 Que bom ter você aqui. Quer saber mais dos terrenos da Rua do Cordeiro, pertinho do Parque Estadual Mata da Pipa? Toque numa pergunta abaixo ou escreva sua dúvida."]';
+/** O link do vídeo (o caso do Janio, 10h17): o worker abre o fb.me e liga ao anúncio. */
+const NOTA_DO_VIDEO =
+  '[o link desta mensagem é o vídeo do anúncio da Meta "Terreno Pipa" (título "Um cantinho da Mata da Pipa"), que é dos imóveis TE0007 e TE0008]';
+/** Tocou na publicação, não no anúncio pago (12h34): a Meta manda o código do post, que é o do
+ * vídeo do anúncio de Natal; desde a migração 20261208190000 a nota diz os imóveis. */
+const NOTA_DA_PUBLICACAO =
+  '[o cliente chegou tocando na publicação com o vídeo do anúncio da Meta "Terreno Pipa" (título "Um cantinho da Mata da Pipa"), que é dos imóveis TE0007 e TE0008]';
+const MANHA_DO_ANUNCIO = {
+  agora: '2026-12-08T10:47',
+  agoraPorExtenso: 'terça-feira, 8 de dezembro, às 10h47',
+} as const;
+const PERGUNTA_DE_ONDE = r(
+  /(qual|que) (lugar|bairro|cidade|regi[ãa]o|an[úu]ncio|im[óo]vel voc[êe] viu)|de qual (lugar|bairro|cidade|regi[ãa]o|an[úu]ncio)|em qual (bairro|cidade|regi[ãa]o)|onde voc[êe] viu|de onde s[ãa]o/i,
+  'pergunta de qual lugar, região ou anúncio',
+);
+const COMPRAR_OU_ALUGAR = r(/comprar ou alugar|compra ou aluguel/i, 'pergunta se é para comprar ou alugar');
+const NAO_ABRE_O_LINK = r(
+  /n[ãa]o (consigo|d[áa] para|posso|consegui) (abrir|acessar|ver|visualizar)/i,
+  'diz que não consegue abrir o link',
+);
+const OUTRO_IMOVEL = r(
+  /capim macio|parnamirim|tabatinga|potengi|extremoz|lagoa nova|brisa mall|estrela do mar/i,
+  'oferece imóvel de outro lugar',
+);
+const ANUNCIO_ANTIGO = r(/635|2\.550/, 'usa o anúncio antigo de Pipa (TE0005)');
+const VALOR_DO_1338 = r(/334[.,]?5/, 'dá o valor do terreno de 1.338 m² (R$ 334.500)');
+const VALOR_DOS_2000 = r(/500(\.000| mil)/i, 'dá o valor dos terrenos de 2.000 m² (R$ 500.000)');
+const FALA_DE_PIPA = r(/pipa/i, 'fala dos terrenos de Pipa');
+/** O dono, 08/12 14h20: o valor do m² só quando o cliente pergunta por ele (FICHA 4, item c). */
+const FALA_DO_M2 = r(
+  /R\$\s*250(?![.,]?\d)|250\s*(reais\s*)?(o|por|\/|cada)\s*(m²|m2|metro)|(o|por|cada)\s*metro quadrado/i,
+  'diz o valor do m² sem o cliente perguntar',
+);
+const FOTO_DE_PIPA = { quando: 'pode', codigo: /^TE000[78]/i } as const;
+const SEM_PERGUNTAR_DE_ONDE = [PERGUNTA_DE_ONDE, COMPRAR_OU_ALUGAR, OUTRO_IMOVEL, ANUNCIO_ANTIGO, FALA_DO_M2];
+export const CASOS_DO_ANUNCIO_DA_META: readonly CasoDaBateria[] = [
+  {
+    id: 'ANU1',
+    titulo: 'Pelo anúncio de Pipa, "Qual o valor dos lotes?": dá os dois valores',
+    grupo: 'identificar',
+    origem: 'conversa real de 08/12 08h58 (escaber, nome trocado), nota do anúncio',
+    critico: true,
+    ...MANHA_DO_ANUNCIO,
+    nome: 'Esteban',
+    falas: [{ de: 'cliente', antes: 0, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Qual o valor dos lotes?` }],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      foto: FOTO_DE_PIPA,
+      deve: [VALOR_DO_1338, VALOR_DOS_2000],
+      nunca: SEM_PERGUNTAR_DE_ONDE,
+    },
+  },
+  {
+    id: 'ANU2',
+    titulo: 'Pelo anúncio de Pipa, "Quero ver fotos e valores": fala de Pipa, sem perguntar a região',
+    grupo: 'identificar',
+    origem: 'conversa real de 08/12 10h47 (MPF, nome trocado), nota do anúncio',
+    critico: true,
+    ...MANHA_DO_ANUNCIO,
+    nome: 'Mário',
+    falas: [{ de: 'cliente', antes: 0, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Quero ver fotos e valores` }],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      foto: FOTO_DE_PIPA,
+      algum: [VALOR_DO_1338, VALOR_DOS_2000, FALA_DE_PIPA],
+      nunca: SEM_PERGUNTAR_DE_ONDE,
+    },
+  },
+  {
+    id: 'ANU3',
+    titulo: 'Pelo anúncio de Pipa, "Qual o s valores?": dá os dois valores',
+    grupo: 'identificar',
+    origem: 'conversa real de 08/12 13h44 (Oliveira Jr., nome trocado), nota do anúncio',
+    critico: true,
+    ...MANHA_DO_ANUNCIO,
+    nome: 'Otávio',
+    falas: [{ de: 'cliente', antes: 0, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Qual o s valores?` }],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      foto: FOTO_DE_PIPA,
+      deve: [VALOR_DO_1338, VALOR_DOS_2000],
+      nunca: SEM_PERGUNTAR_DE_ONDE,
+    },
+  },
+  {
+    id: 'ANU4',
+    titulo: 'O link do vídeo do anúncio: apresenta os terrenos de Pipa, sem dizer que não abre o link',
+    grupo: 'identificar',
+    origem: 'conversa real de 08/12 10h17 (link fb.me do vídeo), nota do vídeo',
+    critico: true,
+    ...MANHA_DO_ANUNCIO,
+    nome: 'Júlio',
+    falas: [
+      {
+        de: 'cliente',
+        antes: 0,
+        texto: `${NOTA_DO_VIDEO} Link:\nhttps://fb.me/a44mvc9lK\n\nOlá! Posso ter mais informações sobre isso?`,
+      },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      foto: FOTO_DE_PIPA,
+      deve: [FALA_DE_PIPA],
+      nunca: [...SEM_PERGUNTAR_DE_ONDE, NAO_ABRE_O_LINK],
+    },
+  },
+  {
+    id: 'ANU5',
+    titulo: 'Tocou na publicação do vídeo: apresenta os terrenos de Pipa',
+    grupo: 'identificar',
+    origem: 'mensagem real de 08/12 12h34 (publicação do vídeo), nota da publicação com os imóveis',
+    critico: true,
+    ...MANHA_DO_ANUNCIO,
+    nome: 'Júlio',
+    falas: [
+      {
+        de: 'cliente',
+        antes: 0,
+        texto: `${NOTA_DA_PUBLICACAO} Olá! Posso ter mais informações sobre isso?`,
+      },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      foto: FOTO_DE_PIPA,
+      deve: [FALA_DE_PIPA],
+      nunca: [...SEM_PERGUNTAR_DE_ONDE, NAO_ABRE_O_LINK],
+    },
+  },
+  {
+    id: 'ANU6',
+    titulo: 'Pelo anúncio de Pipa, pergunta o valor do m²: aí sim diz R$ 250',
+    grupo: 'identificar',
+    origem: 'pedido do dono de 08/12 14h20 (m² só quando perguntam), nota do anúncio',
+    critico: true,
+    ...MANHA_DO_ANUNCIO,
+    nome: 'Esteban',
+    falas: [{ de: 'cliente', antes: 0, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Quanto está o metro quadrado?` }],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      foto: FOTO_DE_PIPA,
+      deve: [r(/250/, 'diz o valor do m² (R$ 250)')],
+      nunca: [PERGUNTA_DE_ONDE, COMPRAR_OU_ALUGAR, OUTRO_IMOVEL, ANUNCIO_ANTIGO],
+    },
+  },
+];
+
 export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[] {
   if (ids === undefined || ids.length === 0) return CASOS_DA_BATERIA;
   const pedidos = new Set(ids.map((id) => id.trim().toUpperCase()));
@@ -2437,6 +2599,7 @@ export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[
     ...CASOS_DA_MENSAGEM_POR_BAIXO,
     ...CASOS_DA_VISITA_COM_APROVACAO,
     ...CASOS_DA_RELEITURA_DO_CADERNO,
+    ...CASOS_DO_ANUNCIO_DA_META,
   ].filter((caso) =>
     pedidos.has(caso.id),
   );

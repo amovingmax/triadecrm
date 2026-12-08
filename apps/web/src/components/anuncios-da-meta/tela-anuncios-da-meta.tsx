@@ -644,9 +644,10 @@ function FormularioDoAnuncio({
 }
 
 /**
- * Quem chamou pelo vídeo publicado do anúncio (o link do reel), e não pelo anúncio pago
- * (08/12/2026, o Janio). O mesmo vídeo está em mais de um anúncio: a pessoa fica aqui, e
- * não no cartão de um anúncio, porque não dá para saber de qual público veio.
+ * Quem chamou pelo vídeo publicado do anúncio, e não pelo anúncio pago: com o link do reel
+ * (08/12/2026, o Janio) ou tocando em "Enviar mensagem" na publicação do vídeo (08/12/2026,
+ * o dono, às 12h34). O mesmo vídeo está em mais de um anúncio: a pessoa fica aqui, e não no
+ * cartão de um anúncio, porque não dá para saber de qual público veio.
  */
 function CartaoDoVideo({ video: v }: { video: VideoDoAnuncioDaMeta }) {
   const [aberto, setAberto] = useState(true);
@@ -672,8 +673,8 @@ function CartaoDoVideo({ video: v }: { video: VideoDoAnuncioDaMeta }) {
             Pelo vídeo do anúncio{v.nome ? ` · ${v.nome}` : ''}
           </h2>
           <p className="mb-2 max-w-[80ch] text-[15px] text-muted-foreground">
-            Chamaram pelo vídeo publicado{v.titulo ? ` (“${v.titulo}”)` : ''}, com o link dele, e não tocando no
-            anúncio pago.{' '}
+            Chamaram pelo vídeo publicado{v.titulo ? ` (“${v.titulo}”)` : ''}, com o link dele ou tocando na
+            publicação, e não no anúncio pago.{' '}
             {v.anuncios > 1
               ? `O mesmo vídeo está em ${inteiro(v.anuncios)} anúncios, então não dá para saber de qual público vieram.`
               : 'Esse caminho não traz o código do clique.'}
