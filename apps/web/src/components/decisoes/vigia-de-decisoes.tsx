@@ -1,7 +1,15 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Gavel, MapPin, MessageSquare, Quote } from 'lucide-react';
+import {
+  BookCheck,
+  ChevronDown,
+  Gavel,
+  MapPin,
+  MessageSquare,
+  Quote,
+  RotateCcw,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -26,11 +34,13 @@ import {
   CHAVE_DAS_DECISOES,
   type DecisaoDaIa,
   type Escolha,
+  avisoDoCaderno,
   avisoDoResultado,
   chaveDoAviso,
   decidir,
   decisoesNaoVistas,
   diferencaDoAnunciado,
+  jaNoCaderno,
   lerDecisoesAbertas,
   lerValorDigitado,
   linhaDaDecisao,
@@ -286,7 +296,8 @@ type Modo =
   | { tipo: 'contraproposta' }
   | { tipo: 'consultar' }
   | { tipo: 'sugestao'; indice: number }
-  | { tipo: 'escrita' };
+  | { tipo: 'escrita' }
+  | { tipo: 'caderno' };
 
 function CartaoDaDecisao({
   decisao: d,
@@ -332,6 +343,27 @@ function CartaoDaDecisao({
     }
   };
 
+  // "Já coloquei no caderno" (08/12/2026): fecha o aviso e a IA relê o caderno.
+  const fecharPeloCaderno = async () => {
+    setEnviando(true);
+    setErro(null);
+    try {
+      const r = await jaNoCaderno(d.id);
+      const aviso = avisoDoCaderno(r, d.primeiroNome);
+      mostrar(aviso);
+      if (r.ok || r.motivo === 'ja_decidido' || r.motivo === 'nao_existe') {
+        setModo(null);
+        aoMudar();
+      } else setErro(aviso.descricao ?? aviso.titulo);
+    } catch (e) {
+      toast.error('Não deu para fechar o aviso', {
+        description: e instanceof Error ? e.message : 'Tente de novo.',
+      });
+    } finally {
+      setEnviando(false);
+    }
+  };
+
   const proposta = d.tipo === 'proposta' && d.valorProposto !== null;
   const valorCurtoProposto = d.valorProposto === null ? '' : valorCurto(d.valorProposto);
   const contra = lerValorDigitado(valorDigitado);
@@ -363,6 +395,20 @@ function CartaoDaDecisao({
             : haQuanto(d.criadoEm, agora)}
         </span>
       </div>
+
+      {d.voltouDoCaderno && (
+        <div className="rounded-xl bg-quente-fundo px-3 py-2 text-xs text-quente-texto">
+          <p className="flex items-center gap-1.5 font-semibold">
+            <RotateCcw className="size-3.5 shrink-0" aria-hidden />
+            Voltou: a resposta não está no caderno
+          </p>
+          <p className="mt-0.5">
+            {d.voltouComParte
+              ? 'A IA releu o caderno e já respondeu uma parte. Falta o que está abaixo.'
+              : 'A IA releu o caderno depois do “Já coloquei no caderno” e não achou a resposta.'}
+          </p>
+        </div>
+      )}
 
       <div>
         <p className="font-heading text-lg leading-tight font-semibold">{d.cliente}</p>
@@ -460,39 +506,70 @@ function CartaoDaDecisao({
           >
             Escrever outra resposta
           </Button>
+          <Button
+            size="sm"
+            variant={d.sugestoes.length === 0 ? 'outline' : 'default'}
+            className="w-full justify-start gap-2"
+            onClick={() => abrir({ tipo: 'caderno' })}
+          >
+            <BookCheck className="size-4" aria-hidden />
+            Já coloquei no caderno
+          </Button>
         </div>
       )}
 
-      {modo !== null && modo.tipo !== 'contraproposta' && modo.tipo !== 'escrita' && (
+      {modo?.tipo === 'caderno' && (
         <div className="space-y-3 rounded-xl bg-muted p-3">
-          {modo.tipo === 'sugestao' ? (
-            <Previa texto={d.sugestoes[modo.indice]?.resposta ?? ''} />
-          ) : (
-            <Previa texto={textoDaProposta(modo.tipo, d)} comLink={modo.tipo === 'aceitar'} />
-          )}
+          <p className="text-sm font-semibold">
+            A IA vai reler o caderno e responder {d.primeiroNome ?? 'o cliente'}.
+          </p>
           <p className="text-xs text-muted-foreground">
-            {modo.tipo === 'consultar'
-              ? 'O aviso continua aberto até vocês voltarem com a resposta do proprietário.'
-              : 'A IA manda esta mensagem e continua atendendo o cliente.'}
+            Ela responde só com o que estiver escrito no caderno. Se não achar a resposta, este
+            aviso volta para vocês. Se alguém da equipe já respondeu, o aviso só fecha.
           </p>
           {erro !== null && <Problema>{erro}</Problema>}
           <div className="flex flex-wrap gap-1.5">
-            <Button
-              size="sm"
-              variant={modo.tipo === 'recusar' ? 'destructive' : 'default'}
-              disabled={enviando}
-              onClick={() =>
-                void (modo.tipo === 'sugestao'
-                  ? responder('sugestao', { sugestao: modo.indice })
-                  : responder(modo.tipo))
-              }
-            >
-              Enviar ao cliente
+            <Button size="sm" disabled={enviando} onClick={() => void fecharPeloCaderno()}>
+              Confirmar
             </Button>
             {voltar}
           </div>
         </div>
       )}
+
+      {modo !== null &&
+        modo.tipo !== 'contraproposta' &&
+        modo.tipo !== 'escrita' &&
+        modo.tipo !== 'caderno' && (
+          <div className="space-y-3 rounded-xl bg-muted p-3">
+            {modo.tipo === 'sugestao' ? (
+              <Previa texto={d.sugestoes[modo.indice]?.resposta ?? ''} />
+            ) : (
+              <Previa texto={textoDaProposta(modo.tipo, d)} comLink={modo.tipo === 'aceitar'} />
+            )}
+            <p className="text-xs text-muted-foreground">
+              {modo.tipo === 'consultar'
+                ? 'O aviso continua aberto até vocês voltarem com a resposta do proprietário.'
+                : 'A IA manda esta mensagem e continua atendendo o cliente.'}
+            </p>
+            {erro !== null && <Problema>{erro}</Problema>}
+            <div className="flex flex-wrap gap-1.5">
+              <Button
+                size="sm"
+                variant={modo.tipo === 'recusar' ? 'destructive' : 'default'}
+                disabled={enviando}
+                onClick={() =>
+                  void (modo.tipo === 'sugestao'
+                    ? responder('sugestao', { sugestao: modo.indice })
+                    : responder(modo.tipo))
+                }
+              >
+                Enviar ao cliente
+              </Button>
+              {voltar}
+            </div>
+          </div>
+        )}
 
       {modo?.tipo === 'contraproposta' && (
         <div className="space-y-3 rounded-xl bg-muted p-3">

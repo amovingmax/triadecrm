@@ -66,6 +66,13 @@ import { ferramentaBuscarPertoDoImovel } from './perto-do-imovel';
 import { ErroDoModelo, RespostaIlegivelError } from './cliente';
 import { type FotoPreparada, prepararFotoDoImovel, textoComALegenda } from './foto-do-imovel';
 import { type DecisaoPreparada, falaDaDecisao, prepararDecisao } from './decisao';
+import {
+  type EntradaDoCaderno,
+  blocoDaReleitura,
+  dizAlgoAlemDeVerificar,
+  entradaDoCaderno,
+  travaDoCaderno,
+} from './do-caderno';
 import { horaDoQueDisse } from './hora-da-visita';
 import {
   aplicarReconhecimentos,
@@ -89,6 +96,9 @@ export const payloadDoAtendente = z.object({
   purpose: z.literal('draft_reply'),
   conversation_id: uuid,
   message_id: uuid,
+  // "Já coloquei no caderno" (08/12/2026): o aviso de decisão que o admin fechou dizendo
+  // que a resposta já está no caderno. A IA relê e responde a pergunta pendente.
+  do_caderno: uuid.optional(),
 });
 
 /** O que o banco devolve em `public.ia_entrada_do_atendente`. */
@@ -394,6 +404,56 @@ export async function modeloEscolhido(contexto: ContextoDaIa): Promise<string> {
     : atendenteImovaV6.modelo;
 }
 
+/**
+ * As recusas da resposta com o caderno em que a conversa já seguiu sem a IA (a equipe ou o
+ * cliente escreveram, ou o aviso já foi resolvido): o aviso não volta.
+ */
+const TRAVAS_DO_CADERNO = new Set([
+  'time_ja_respondeu',
+  'chegou_mensagem_nova',
+  'ja_resolvida',
+  'nao_e_do_caderno',
+  'nao_existe',
+]);
+
+/**
+ * "Já coloquei no caderno" (08/12/2026): o caderno não tinha a resposta (ou só parte, ou a
+ * IA não conseguiu ler). O aviso volta aos admins, com a pergunta que falta e as sugestões
+ * da IA quando ela pediu a decisão; o cliente não recebe nada.
+ */
+async function devolverOAviso(
+  contexto: ContextoDaIa,
+  decisaoId: string,
+  porque: string,
+  decisao: DecisaoPreparada | null,
+  parte: boolean,
+  aiRunId: number | null,
+  promptVersion: string | null,
+): Promise<ResultadoDoAtendente> {
+  const r = await rpc(contexto, 'ia_atendente_pedir_decisao_de_novo', {
+    p_decisao_id: decisaoId,
+    p_pergunta: decisao?.pergunta ?? null,
+    p_imovel_codigo: decisao?.imovelCodigo ?? null,
+    p_sugestoes: decisao?.sugestoes ?? [],
+    p_parte: parte,
+    p_ai_run_id: aiRunId,
+    p_prompt_version: promptVersion,
+  }).catch((erro: unknown) => ({ ok: false, motivo: erro instanceof Error ? erro.message : String(erro) }));
+  contexto.logger.info('o caderno não respondeu tudo: o aviso volta aos admins', {
+    decisao: decisaoId,
+    porque,
+    parte,
+    voltou: r.ok === true,
+    motivo: r.ok === true ? null : (r.motivo ?? null),
+  });
+  return {
+    feito: r.ok === true,
+    motivo: r.ok === true ? 'pediu_decisao' : String(r.motivo ?? 'recusado'),
+    ...(aiRunId === null ? {} : { aiRunId }),
+    detalhes: { do_caderno: decisaoId, voltou: r.ok === true, porque, parte },
+  };
+}
+
 /** Entrega a conversa a uma pessoa, com o aviso padrão e o motivo para a equipe. */
 async function passarParaGente(
   contexto: ContextoDaIa,
@@ -425,11 +485,25 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
     return { feito: false, motivo: 'so_na_imova' };
   }
 
+  // "Já coloquei no caderno" (08/12/2026): as travas do aviso vêm antes de tudo. Alguém da
+  // equipe ou o cliente já seguiram a conversa: a IA não volta à pergunta.
+  const doCaderno = payload.do_caderno ?? null;
+  let pendente: EntradaDoCaderno | null = null;
+  if (doCaderno !== null) {
+    pendente = entradaDoCaderno.parse(await rpc(contexto, 'ia_decisao_do_caderno_entrada', { p_id: doCaderno }));
+    const trava = travaDoCaderno(pendente);
+    if (trava !== null) return { feito: false, motivo: trava, detalhes: { do_caderno: doCaderno } };
+  }
+
   const e = entradaDoBanco.parse(
     await rpc(contexto, 'ia_entrada_do_atendente', { p_conversation_id: payload.conversation_id }),
   );
   if (!e.existe) return { feito: false, motivo: 'conversa_nao_existe' };
-  if (e.atende !== true) return { feito: false, motivo: 'ia_nao_atende' };
+  if (e.atende !== true) {
+    // A IA parou na conversa depois do clique: ninguém respondeu o cliente, o aviso volta.
+    if (doCaderno !== null) return devolverOAviso(contexto, doCaderno, 'ia_nao_atende', null, false, null, null);
+    return { feito: false, motivo: 'ia_nao_atende' };
+  }
   // Chegou mensagem depois: o trabalho dela é que responde (ela tem a própria chave).
   if (e.ultima_do_cliente !== payload.message_id) return { feito: false, motivo: 'chegou_mensagem_nova' };
   if ((e.mensagens ?? []).length === 0) return { feito: false, motivo: 'conversa_vazia' };
@@ -491,6 +565,12 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
     leadId,
     ficha.emails.length > 0,
   );
+  // A releitura do caderno vai no fim da mensagem, apontando a pergunta pelo rótulo.
+  const perguntaPendente = pendente?.em_resposta_a ?? null;
+  const releitura =
+    pendente === null
+      ? null
+      : blocoDaReleitura([...rotulos].find(([, id]) => id === perguntaPendente)?.[0] ?? null);
 
   // A busca no mapa (v7, 23/11/2026): com o mapa no worker (NOMINATIM_USER_AGENT), a IA
   // tem a ferramenta `buscar_no_mapa` e a chamada vira um laço; sem ele, a v6 de sempre.
@@ -515,7 +595,12 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
     > = daV12 !== null
       ? { ...atendenteImovaV12, modelo, sistema: daV12.sistema }
       : { ...atendenteImovaV6, modelo, sistema: sistemaComBaseV6(fontes.base) };
-    return { prompt, mercado: daV12 === null ? null : daV12.bloco };
+    // "Já coloquei no caderno" (08/12/2026): o mesmo prompt, com a releitura no fim da
+    // mensagem. As regras e o caderno são os de sempre.
+    const montar = prompt.montarMensagem;
+    const comReleitura: typeof prompt =
+      releitura === null ? prompt : { ...prompt, montarMensagem: (d) => `${montar(d)}\n\n${releitura}` };
+    return { prompt: comReleitura, mercado: daV12 === null ? null : daV12.bloco };
   };
   // Antes de gastar, a mesma conferência da chamada (sem modelo): se ela ainda acusar algo
   // (nas vantagens, na mensagem do cliente, entre duas mensagens), o trecho sai desta
@@ -569,6 +654,26 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
         )
       : await executar(contexto, prompt, entradaSegura, contato, vinculos);
   } catch (erro) {
+    // Na releitura do caderno, o que faria a IA passar a conversa devolve o aviso aos
+    // admins (o cliente já ouviu o "Vou verificar"). O erro passageiro tenta de novo.
+    if (
+      doCaderno !== null &&
+      (erro instanceof ChamadaBloqueadaError ||
+        erro instanceof OrcamentoEsgotadoError ||
+        erro instanceof RespostaIlegivelError ||
+        erro instanceof TetoDoLacoError ||
+        (erro instanceof ErroDoModelo && !erro.transitorio))
+    ) {
+      return devolverOAviso(
+        contexto,
+        doCaderno,
+        erro instanceof OrcamentoEsgotadoError ? 'sem_orcamento' : 'a_ia_nao_conseguiu_ler',
+        null,
+        false,
+        erro instanceof ChamadaBloqueadaError ? erro.aiRunId : null,
+        null,
+      );
+    }
     if (erro instanceof ChamadaBloqueadaError) {
       return passarParaGente(
         contexto,
@@ -636,6 +741,78 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
           },
         }),
   };
+
+  // "Já coloquei no caderno" (08/12/2026): a resposta vai pela porta do aviso, e só se
+  // disser alguma coisa além de "vou verificar". O que o caderno não respondeu volta
+  // aos admins, sem mensagem ao cliente.
+  if (doCaderno !== null) {
+    const pedida = saida.acao === 'responder' && 'decisao' in saida ? saida.decisao : null;
+    const decisao =
+      pedida === null || pedida === undefined
+        ? null
+        : prepararDecisao(pedida, {
+            limpar: (t) => limparTexto(reidratar(t, executada.mapa)),
+            falasDoCliente: (e.mensagens ?? []).filter((m) => m.de === 'cliente').map((m) => m.texto ?? ''),
+            contexto: (e.mensagens ?? []).map((m) => m.texto ?? ''),
+          });
+    const fala = saida.acao === 'responder' ? texto : '';
+    const diz = fala !== '' && !falaDaDecisao(fala, 'pergunta').trocada && dizAlgoAlemDeVerificar(fala);
+    let respondeu = false;
+    let recusa: string | null = null;
+    if (diz) {
+      const r = await rpc(contexto, 'ia_atendente_responder_do_caderno', {
+        p_decisao_id: doCaderno,
+        p_texto: fala,
+        p_parte: decisao !== null,
+        p_detalhes: detalhes,
+        p_ai_run_id: executada.aiRunId,
+        p_prompt_version: executada.promptVersion,
+      });
+      respondeu = r.ok === true;
+      recusa = respondeu ? null : String(r.motivo ?? 'recusada');
+      // A equipe ou o cliente seguiram a conversa enquanto a IA lia: nem resposta, nem aviso.
+      if (recusa !== null && TRAVAS_DO_CADERNO.has(recusa)) {
+        return {
+          feito: false,
+          motivo: recusa,
+          aiRunId: executada.aiRunId,
+          custoUsd: executada.custoUsd,
+          detalhes: { acao: saida.acao, do_caderno: doCaderno },
+        };
+      }
+    }
+    if (respondeu && decisao === null) {
+      contexto.logger.info('a IA respondeu com o caderno', {
+        conversation_id: payload.conversation_id,
+        do_caderno: doCaderno,
+        custo_usd: executada.custoUsd,
+      });
+      return {
+        feito: true,
+        motivo: 'respondeu',
+        aiRunId: executada.aiRunId,
+        custoUsd: executada.custoUsd,
+        detalhes: { acao: saida.acao, do_caderno: doCaderno, parte: false },
+      };
+    }
+    const porque = respondeu
+      ? 'so_parte_no_caderno'
+      : recusa !== null
+        ? `nao_saiu:${recusa}`
+        : saida.acao === 'responder'
+          ? 'sem_resposta_no_caderno'
+          : `a_ia_quis:${saida.acao}`;
+    const devolvido = await devolverOAviso(
+      contexto,
+      doCaderno,
+      porque,
+      decisao,
+      respondeu,
+      executada.aiRunId,
+      executada.promptVersion,
+    );
+    return { ...devolvido, custoUsd: executada.custoUsd };
+  }
 
   // A resposta ao convite de ofertas por e-mail (v6, 17/11/2026): fica registrada antes
   // da resposta, com a mensagem do cliente como prova. Falha aqui não derruba a resposta:

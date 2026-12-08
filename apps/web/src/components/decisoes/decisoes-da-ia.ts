@@ -10,6 +10,8 @@
  * - Proposta: Aceitar (a resposta leva o link da reunião online), Recusar, Negociar outro
  *   valor e Vou consultar o proprietário (o cliente é avisado, e o cartão continua aberto).
  * - Pergunta: as respostas que a IA sugeriu e Escrever outra resposta (a IA só ajusta o tom).
+ *   Desde 08/12/2026, também "Já coloquei no caderno": o aviso fecha e a IA relê o caderno
+ *   e responde; sem a resposta no caderno, o aviso volta (`public.ia_decisao_no_caderno`).
  *
  * O banco é quem decide quem vê e quem pode, e é quem escreve a mensagem
  * (`public.ia_decisao_decidir`, migração 20261125200000). Os textos daqui são a prévia:
@@ -55,6 +57,10 @@ export interface DecisaoDaIa {
   readonly criadoEm: string;
   /** Quantos lembretes já valem (30/11/2026); 0 = só o primeiro aviso. */
   readonly lembrete: number;
+  /** Voltou depois do "Já coloquei no caderno": o caderno não tinha a resposta (08/12/2026). */
+  readonly voltouDoCaderno: boolean;
+  /** E a IA já tinha respondido uma parte com o caderno. */
+  readonly voltouComParte: boolean;
 }
 
 export const CHAVE_DAS_DECISOES = ['ia-decisoes'] as const;
@@ -116,6 +122,8 @@ export function lerDecisao(valor: unknown): DecisaoDaIa | null {
     consultandoEm: texto(v.consultando_em),
     criadoEm,
     lembrete: inteiro(v.lembrete) ?? 0,
+    voltouDoCaderno: v.voltou_do_caderno === true,
+    voltouComParte: v.voltou_do_caderno === true && v.voltou_com_parte === true,
   };
 }
 
@@ -247,6 +255,83 @@ export async function decidir(
   });
   if (error) throw new Error(error.message);
   return lerResultado(data);
+}
+
+// ------------------------------------------------------------------ já coloquei no caderno
+
+export interface ResultadoDoCaderno {
+  readonly ok: boolean;
+  /** A IA vai reler o caderno e responder o cliente. */
+  readonly iaResponde: boolean;
+  /** Por que só fechou (time_ja_respondeu, ia_parada, sem_orcamento) ou não fechou. */
+  readonly motivo: string | null;
+  readonly por: string | null;
+}
+
+export function lerResultadoDoCaderno(valor: unknown): ResultadoDoCaderno {
+  const v = (valor ?? {}) as Record<string, unknown>;
+  return { ok: v.ok === true, iaResponde: v.ia_responde === true, motivo: texto(v.motivo), por: texto(v.por) };
+}
+
+/** "Já coloquei no caderno" (08/12/2026): fecha o aviso e manda a IA reler o caderno. */
+export async function jaNoCaderno(id: string): Promise<ResultadoDoCaderno> {
+  const { data, error } = await createClient().rpc('ia_decisao_no_caderno', { p_id: id });
+  if (error) throw new Error(error.message);
+  return lerResultadoDoCaderno(data);
+}
+
+/** O aviso depois do "Já coloquei no caderno", em palavras de quem usa. */
+export function avisoDoCaderno(r: ResultadoDoCaderno, nome: string | null): Aviso {
+  const cliente = nome ?? 'o cliente';
+  if (!r.ok) {
+    switch (r.motivo) {
+      case 'ja_decidido':
+        return {
+          titulo: 'Outro admin já respondeu',
+          descricao: r.por === null ? null : `Quem respondeu: ${r.por}.`,
+          tom: 'aviso',
+        };
+      case 'nao_existe':
+        return { titulo: 'Este aviso não existe mais', descricao: null, tom: 'aviso' };
+      case 'sem_permissao':
+        return { titulo: 'Só admin responde a IA', descricao: null, tom: 'erro' };
+      default:
+        return { titulo: 'Não deu para fechar o aviso', descricao: 'Tente de novo.', tom: 'erro' };
+    }
+  }
+  if (r.iaResponde) {
+    return {
+      titulo: `A IA vai reler o caderno e responder ${cliente}`,
+      descricao: 'Se a resposta não estiver no caderno, o aviso volta para vocês.',
+      tom: 'sucesso',
+    };
+  }
+  switch (r.motivo) {
+    case 'time_ja_respondeu':
+      return {
+        titulo: 'Aviso fechado',
+        descricao: `Alguém da equipe já respondeu ${cliente}, então a IA não manda nada de novo.`,
+        tom: 'sucesso',
+      };
+    case 'ia_parada':
+      return {
+        titulo: 'Aviso fechado, mas a IA está parada nessa conversa',
+        descricao: `Ninguém respondeu ${cliente} ainda. Responda pela conversa.`,
+        tom: 'aviso',
+      };
+    case 'sem_orcamento':
+      return {
+        titulo: 'Aviso fechado, mas a IA chegou ao limite de gasto do mês',
+        descricao: `Ninguém respondeu ${cliente} ainda. Responda pela conversa.`,
+        tom: 'aviso',
+      };
+    default:
+      return {
+        titulo: 'Aviso fechado',
+        descricao: `A IA não vai responder ${cliente}. Responda pela conversa.`,
+        tom: 'aviso',
+      };
+  }
 }
 
 export interface Aviso {

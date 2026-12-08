@@ -990,6 +990,164 @@ describe('o aviso de decisão (v10, 25/11/2026)', () => {
   });
 });
 
+describe('"Já coloquei no caderno" (08/12/2026)', () => {
+  const uso = { entrada: 100, saida: 20, escritaDeCache: 0, leituraDeCache: 0 };
+  const AVISO = 'dddddddd-0000-4000-8000-000000000001';
+  const DO_CADERNO = { ...PAYLOAD, do_caderno: AVISO };
+  const PERGUNTA = 'Teria uma base do valor do condomínio?';
+  const conversa = entradaNoBanco({
+    mensagens: [
+      { id: 'aaaaaaaa-0000-4000-8000-000000000001', de: 'cliente', quem: null, quando: '07/12 20:08', texto: 'Sala comercial no Brisa Mall' },
+      { id: 'aaaaaaaa-0000-4000-8000-000000000002', de: 'ia', quem: null, quando: '07/12 20:08', texto: 'O aluguel é R$ 1.600 por mês, com condomínio à parte.' },
+      { id: ULTIMA, de: 'cliente', quem: null, quando: '07/12 20:10', texto: PERGUNTA },
+      { id: 'aaaaaaaa-0000-4000-8000-000000000004', de: 'ia', quem: null, quando: '07/12 20:10', texto: 'Vou verificar e te retorno.' },
+    ],
+  });
+  const pendencia = (extras: Record<string, unknown> = {}) => ({
+    existe: true,
+    conversation_id: CONVERSA,
+    em_resposta_a: ULTIMA,
+    pergunta: PERGUNTA,
+    resposta_da_ia: 'Vou verificar e te retorno.',
+    imovel_codigo: 'SA0012_IMOVA',
+    escolha: 'caderno',
+    situacao: 'respondida',
+    caderno_resultado: null,
+    time_escreveu: false,
+    cliente_escreveu: false,
+    ...extras,
+  });
+  const saida = (mensagem: string, decisao: Record<string, unknown> | null = null) => ({
+    ...saidaDoModelo({ acao: 'responder', mensagem, agenda: null, motivo: 'O caderno responde.' }),
+    fotoParaConfirmar: null,
+    visita: null,
+    decisao,
+  });
+  const fotos = {
+    tipo: 'pergunta',
+    imovelCodigo: 'SA0012_IMOVA',
+    valorProposto: null,
+    pergunta: 'Teria imagens do local?',
+    sugestoes: [{ rotulo: 'Mandar as fotos', resposta: 'Vou te mandar as fotos da sala agora.' }],
+  };
+
+  function comCaderno(json: Record<string, unknown>, opcoes: Parameters<typeof montar>[2] = {}) {
+    const montado = montar(saidaDoModelo(), undefined, {
+      entrada: conversa,
+      ...opcoes,
+      rpcs: {
+        ia_decisao_do_caderno_entrada: () => pendencia(),
+        ia_atendente_responder_do_caderno: () => ({ ok: true, message_id: 'r1' }),
+        ia_atendente_pedir_decisao_de_novo: () => ({ ok: true, decisao_id: 'd2', voltou_de: AVISO }),
+        ...opcoes.rpcs,
+      },
+    });
+    const pedidos: string[] = [];
+    const contexto: ContextoDaIa = {
+      ...montado.contexto,
+      mapa: { buscar: () => Promise.resolve({ lugares: [], doCache: false }) },
+      modelo: {
+        ...montado.contexto.modelo,
+        conversarComFerramentas: (pedido) => {
+          pedidos.push(JSON.stringify(pedido));
+          return Promise.resolve({ tipo: 'final', json, uso, modelo: 'claude-haiku-5-5', paradaPor: 'end_turn' });
+        },
+      },
+    };
+    return { ...montado, contexto, pedidos };
+  }
+
+  it('o caderno responde: a resposta sai pela porta do aviso, e o modelo leu a releitura', async () => {
+    const TEXTO = 'O condomínio desta sala fica em média R$ 188 por mês, pago à parte do aluguel.';
+    const m = comCaderno(saida(TEXTO));
+    const r = await atenderCliente(m.contexto, DO_CADERNO);
+    expect(r).toMatchObject({ feito: true, motivo: 'respondeu', detalhes: { do_caderno: AVISO, parte: false } });
+    expect(m.chamadas('ia_atendente_responder_do_caderno')[0]).toMatchObject({
+      p_decisao_id: AVISO,
+      p_texto: TEXTO,
+      p_parte: false,
+      p_prompt_version: 'atendente-imova@v12',
+    });
+    expect(m.chamadas('ia_atendente_responder')).toEqual([]);
+    expect(m.chamadas('ia_atendente_pedir_decisao_de_novo')).toEqual([]);
+    expect(m.chamadas('ia_atendente_passar')).toEqual([]);
+    expect(m.pedidos[0]).toContain('RELEITURA DO CADERNO');
+    expect(m.pedidos[0]).toContain('[m3]');
+  });
+
+  it('o caderno não responde: o "vou verificar" não sai de novo, e o aviso volta com as sugestões', async () => {
+    const m = comCaderno(saida('Vou verificar e te retorno.', { ...fotos, pergunta: PERGUNTA }));
+    const r = await atenderCliente(m.contexto, DO_CADERNO);
+    expect(r).toMatchObject({ feito: true, motivo: 'pediu_decisao', detalhes: { voltou: true, porque: 'sem_resposta_no_caderno' } });
+    expect(m.chamadas('ia_atendente_responder_do_caderno')).toEqual([]);
+    expect(m.chamadas('ia_atendente_responder')).toEqual([]);
+    expect(m.chamadas('ia_atendente_pedir_decisao_de_novo')[0]).toMatchObject({
+      p_decisao_id: AVISO,
+      p_pergunta: PERGUNTA,
+      p_sugestoes: [{ rotulo: 'Mandar as fotos', resposta: 'Vou te mandar as fotos da sala agora.' }],
+      p_parte: false,
+    });
+  });
+
+  it('só parte no caderno: responde a parte e o aviso volta com o que falta', async () => {
+    const TEXTO = 'O condomínio fica em média R$ 188 por mês. Sobre as fotos, vou verificar e te retorno.';
+    const m = comCaderno(saida(TEXTO, fotos));
+    const r = await atenderCliente(m.contexto, DO_CADERNO);
+    expect(r).toMatchObject({ motivo: 'pediu_decisao', detalhes: { parte: true, porque: 'so_parte_no_caderno' } });
+    expect(m.chamadas('ia_atendente_responder_do_caderno')[0]).toMatchObject({ p_texto: TEXTO, p_parte: true });
+    expect(m.chamadas('ia_atendente_pedir_decisao_de_novo')[0]).toMatchObject({
+      p_pergunta: 'Teria imagens do local?',
+      p_parte: true,
+    });
+    const nomes = m.banco.chamadasDeRpc.map((c) => c.nome);
+    expect(nomes.indexOf('ia_atendente_pedir_decisao_de_novo')).toBeGreaterThan(
+      nomes.indexOf('ia_atendente_responder_do_caderno'),
+    );
+  });
+
+  it('a equipe já respondeu: nem o modelo é chamado', async () => {
+    const m = comCaderno(saida('Qualquer coisa.'), {
+      rpcs: { ia_decisao_do_caderno_entrada: () => pendencia({ time_escreveu: true }) },
+    });
+    const r = await atenderCliente(m.contexto, DO_CADERNO);
+    expect(r).toMatchObject({ feito: false, motivo: 'time_ja_respondeu' });
+    expect(m.pedidos).toEqual([]);
+    expect(m.chamadas('ia_atendente_pedir_decisao_de_novo')).toEqual([]);
+  });
+
+  it('o cliente escreveu enquanto a IA lia: a resposta não sai e o aviso não volta', async () => {
+    const m = comCaderno(saida('O condomínio fica em média R$ 188 por mês.'), {
+      rpcs: { ia_atendente_responder_do_caderno: () => ({ ok: false, motivo: 'chegou_mensagem_nova' }) },
+    });
+    const r = await atenderCliente(m.contexto, DO_CADERNO);
+    expect(r).toMatchObject({ feito: false, motivo: 'chegou_mensagem_nova' });
+    expect(m.chamadas('ia_atendente_pedir_decisao_de_novo')).toEqual([]);
+  });
+
+  it('a porteira não deixou sair: o aviso volta', async () => {
+    const m = comCaderno(saida('O condomínio fica em média R$ 188 por mês.'), {
+      rpcs: { ia_atendente_responder_do_caderno: () => ({ ok: false, motivo: 'porteira' }) },
+    });
+    const r = await atenderCliente(m.contexto, DO_CADERNO);
+    expect(r).toMatchObject({ motivo: 'pediu_decisao', detalhes: { porque: 'nao_saiu:porteira', parte: false } });
+  });
+
+  it('a IA parou na conversa depois do clique: o aviso volta sem chamar o modelo', async () => {
+    const m = comCaderno(saida('Qualquer coisa.'), { entrada: { ...conversa, atende: false } });
+    const r = await atenderCliente(m.contexto, DO_CADERNO);
+    expect(r).toMatchObject({ motivo: 'pediu_decisao', detalhes: { porque: 'ia_nao_atende' } });
+    expect(m.pedidos).toEqual([]);
+  });
+
+  it('sem o do_caderno, a resposta de sempre não leva a releitura', async () => {
+    const m = comCaderno(saida('O condomínio fica à parte.'));
+    await atenderCliente(m.contexto, PAYLOAD);
+    expect(m.pedidos[0]).not.toContain('RELEITURA DO CADERNO');
+    expect(m.chamadas('ia_decisao_do_caderno_entrada')).toEqual([]);
+    expect(m.chamadas('ia_atendente_responder')).toHaveLength(1);
+  });
+});
+
 describe('a IA nunca para por causa de um número (27/11/2026: "ela sempre deve responder")', () => {
   const resposta = saidaDoModelo({ acao: 'responder', agenda: null, mensagem: 'Tem sim, posso te contar mais.' });
 

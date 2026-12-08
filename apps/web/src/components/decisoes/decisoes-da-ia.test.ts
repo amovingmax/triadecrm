@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  avisoDoCaderno,
   avisoDoResultado,
   chaveDoAviso,
   decisoesNaoVistas,
   diferencaDoAnunciado,
   lerDecisao,
   lerResultado,
+  lerResultadoDoCaderno,
   lerValorDigitado,
   linhaDaDecisao,
   reais,
@@ -194,5 +196,60 @@ describe('o toque e a notificação', () => {
     expect(decisoesNaoVistas([lembrada], new Set(['d1', 'd1:1', 'd1:2']))).toEqual([]);
     // A equipe respondeu na conversa: o lembrete volta a zero, e não toca de novo.
     expect(decisoesNaoVistas([d], new Set(['d1', 'd1:1', 'd1:2']))).toEqual([]);
+  });
+});
+
+describe('"Já coloquei no caderno" (08/12/2026)', () => {
+  it('o aviso que voltou do caderno vem marcado, com ou sem a parte já respondida', () => {
+    const pergunta = { ...DO_BANCO, tipo: 'pergunta', valor_proposto: null };
+    expect(lerDecisao(pergunta)).toMatchObject({ voltouDoCaderno: false, voltouComParte: false });
+    expect(lerDecisao({ ...pergunta, voltou_do_caderno: true })).toMatchObject({
+      voltouDoCaderno: true,
+      voltouComParte: false,
+    });
+    expect(
+      lerDecisao({ ...pergunta, voltou_do_caderno: true, voltou_com_parte: true }),
+    ).toMatchObject({ voltouDoCaderno: true, voltouComParte: true });
+    // A parte sozinha, sem ter voltado, não diz nada.
+    expect(lerDecisao({ ...pergunta, voltou_com_parte: true })).toMatchObject({
+      voltouComParte: false,
+    });
+  });
+
+  it('a IA vai responder: o admin sabe que o aviso pode voltar', () => {
+    const r = lerResultadoDoCaderno({
+      ok: true,
+      escolha: 'caderno',
+      ia_responde: true,
+      motivo: null,
+    });
+    expect(avisoDoCaderno(r, 'Keliane')).toEqual({
+      titulo: 'A IA vai reler o caderno e responder Keliane',
+      descricao: 'Se a resposta não estiver no caderno, o aviso volta para vocês.',
+      tom: 'sucesso',
+    });
+  });
+
+  it('a equipe já respondeu: só fecha, sem mensagem nova', () => {
+    const r = lerResultadoDoCaderno({ ok: true, ia_responde: false, motivo: 'time_ja_respondeu' });
+    expect(avisoDoCaderno(r, 'Keliane')).toMatchObject({ titulo: 'Aviso fechado', tom: 'sucesso' });
+    expect(avisoDoCaderno(r, null).descricao).toContain('já respondeu o cliente');
+  });
+
+  it('a IA parada ou sem orçamento: avisa que ninguém respondeu', () => {
+    for (const motivo of ['ia_parada', 'sem_orcamento']) {
+      const aviso = avisoDoCaderno(lerResultadoDoCaderno({ ok: true, motivo }), 'Keliane');
+      expect(aviso.tom).toBe('aviso');
+      expect(aviso.descricao).toBe('Ninguém respondeu Keliane ainda. Responda pela conversa.');
+    }
+  });
+
+  it('outro admin chegou antes', () => {
+    const r = lerResultadoDoCaderno({ ok: false, motivo: 'ja_decidido', por: 'Janio Ramalho' });
+    expect(avisoDoCaderno(r, 'Keliane')).toEqual({
+      titulo: 'Outro admin já respondeu',
+      descricao: 'Quem respondeu: Janio Ramalho.',
+      tom: 'aviso',
+    });
   });
 });
