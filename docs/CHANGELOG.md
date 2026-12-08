@@ -12362,7 +12362,7 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 
 **Como desfazer:** o cabeçalho da migração.
 
-## 08/12/2026 · "Já coloquei no caderno" no aviso de decisão (Imova, sem publicar)
+## 08/12/2026 · "Já coloquei no caderno" no aviso de decisão (Imova, NO AR)
 
 **Pedido do dono** (vendo o aviso da Keliane, sala do Brisa Mall): "quero que tenha uma opção de 'já coloquei no caderno' [...] Clicando nessa opção o aviso deve fechar e a IA deve ler as novas instruções e responder [...] se a informação que o cliente pediu não tiver no caderno o aviso deverá aparecer novamente". Protótipo aprovado ("Pode construir e subir no localhost").
 
@@ -12373,6 +12373,10 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 
 **Conferido:** pgTAP `240_ja_coloquei_no_caderno.sql` 37/37; 207, 210, 212, 215, 217, 219, 229, 234, 236 e 237 sem falha (213 e 214 falham no banco local por dados e pelo Funil, sem relação). Vitest workers 1.018 (8 casos novos no atendente, `do-caderno.test.ts`), web 2.659; tsc e lint limpos nos arquivos tocados. Localhost 3119 no banco `conclui-teste` com 3 avisos fictícios (Keliane responde, Marcos volta, Bruna só fecha) e um laço local no lugar do worker; passeio no Playwright em 1280 e 390.
 
-**Pendente:** ensaio com o modelo de verdade (a releitura com o caderno de produção) antes de subir; "pode subir"; ordem: worker de IA primeiro (o antigo ignoraria `do_caderno` e responderia a mensagem como nova), depois o banco, depois o site.
+**Ensaio com o modelo de verdade (08/12, depois do "Testei e gostei, pode subir"):** bateria v12 com o caderno de produção (FICHA 9 da sala do Brisa Mall), casos novos `CAD1` (fotos e condomínio: responde o condomínio e pede a decisão das fotos), `CAD2` (só o condomínio: responde tudo) e `CAD3` (IPTU: o caderno não responde), que só rodam pelo id; o runner põe o bloco de releitura (`releitura` no caso). 1ª rodada 6/6 pela régua, mas no CAD3 a IA dizia "ainda não temos esse valor escrito" e falava do condomínio sem ser perguntada: a releitura passou a pedir "só o que o cliente perguntou", "nunca diga que algo não está escrito" e, sem nada no caderno, só "Vou verificar e te retorno." (que o worker não manda); a régua do CAD3 ficou mais dura. 2ª rodada 6/6, CAD3 só "Vou verificar e te retorno.". Custo US$ 0,26 nas duas. Máquinas temporárias do imova-worker-ai criadas com `--entrypoint "sleep 1800"` e apagadas.
+
+**NO AR na Imova em 08/12/2026 ~11h32 ("pode subir"):** main `53e2b8a` (avanço direto de `d6d0598`). Worker: `imova-worker-ai` **v34** = imagem `caderno-53e2b8a` (a mesma do ensaio), subido ANTES do banco (volta: v33, `fichas-07d7c3b`). Banco: ensaio em produção desfeito antes (no aviso real da Keliane, o clique daria `time_ja_respondeu`, porque a equipe respondeu às 10h41), depois `20261208150000` pelo `publicar-banco imova migrar`; conferido: as 4 funções, a migração e o aviso da Keliane ainda aberto. Site `imova-6z2rs0wkd` em imova-crm.vercel.app (volta: `imova-o9imml6rg`); de `46b7402` até a main só mudaram os arquivos do cartão e a bateria; de fora: `data-empresa="imova"`, `/login` 200, `/auth/dev` 404. KOMUNE não tocada. Localhost desligado; no `conclui-teste` a demo saiu e o gestor.teste voltou a gestor (a migração fica aplicada lá).
+
+**Pendente:** ver o 1º "Já coloquei no caderno" de verdade (a resposta da IA ou o aviso que volta).
 
 **Como desfazer:** o cabeçalho da migração.
