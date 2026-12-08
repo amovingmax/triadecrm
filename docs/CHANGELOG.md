@@ -12428,7 +12428,7 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 
 **Como desfazer:** o cabeçalho da migração.
 
-## 08/12/2026 · O resumo da passagem com o próximo passo do Funil (Imova, sem publicar)
+## 08/12/2026 · O resumo da passagem com o próximo passo do Funil (Imova, NO AR)
 
 **Pedido do dono:** passo 4 das funções dos agentes (decisão 4 da entrevista de 04/12): o resumo para a equipe na passagem é do Funil e usa o próximo passo DELE, para acabar com dois "próximos passos" para o mesmo cliente. "Sim, comece o passo 4".
 
@@ -12441,6 +12441,6 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 
 **Conferido:** pgTAP `243_o_resumo_com_o_passo_do_funil.sql` 35/35 (o resumo vira a próxima ação na hora pela porta do worker, marcada como da IA, sem mensagem; a leitura mais nova vence e o resumo não volta depois dela; o cliente escrever de novo não tira o passo; a equipe, a etapa e a agenda tiram; a mensagem da própria IA não conta; a próxima ação manual vence até um fato mais novo; simulação, resumo sem passo, resumo que falhou e ficha automática desligada não mexem em nada); 4 sabotagens pegas. `120` 44/44, `121` 25/25, `214` (a #55 já falhava antes), `146` (a #72 já falhava antes, sem esta migração), `217` 92/92, `234` 14/14, `236` 37/37, `237` 46/46. Vitest web 2.657 (3 novos do resumo); tipos e lint limpos. No localhost (porta 3116, banco local `funil-etapa-teste`) com 3 clientes fictícios: Renata (passada há 3 min: o passo do resumo no destaque e no painel), Diego (o Funil leu 15 min depois: o passo dele nos dois) e Fernanda (escreveu de novo depois da passagem: o passo do resumo continua nos dois).
 
-**Para publicar (só com o "pode subir"):** ensaio no banco da Imova que se desfaz no fim; main; banco pelo `publicar-banco imova migrar` na cópia limpa `~/triadecrm-publicar-imova`; site da Imova. O worker não muda. KOMUNE fora.
+**Publicado em 08/12/2026 ~15h45 (Imova), com o "pode subir":** ensaio no banco da Imova que se desfez no fim (gatilho criado; para os 6 clientes passados nos últimos 9 dias a próxima ação não mudou, porque todos já tinham leitura nova do Funil ou resposta da equipe; nada ficou); main `dc2d13d` (a migração foi renumerada de `20261208150000` para `20261208200000` e o teste de 240 para 243, porque a main ganhou nesse meio-tempo `20261208150000_ja_coloquei_no_caderno` e o teste 240 dela); banco pelo `publicar-banco imova migrar` às 15h43 (só esta pendente); site `imova-25xjnvhw7` (volta: o anterior da Imova). Conferido: `data-empresa="imova"`, `/login` 200, `/conversas` e `/agentes` 307, `/auth/dev` 404, gatilho `ia_resumos_da_passagem_passo` ativo. O worker não mudou. KOMUNE fora. **Falta:** ver a 1ª passagem real com o passo do resumo na próxima ação e a leitura do Funil tomando o lugar dele.
 
 **Como desfazer:** o cabeçalho da migração.
