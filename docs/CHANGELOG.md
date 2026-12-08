@@ -12346,7 +12346,7 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 
 **Pendente:** ver a equipe usar o "Desfazer" ou deixar a etapa mudada; ver a 1ª "Visita realizada" e a 1ª "Proposta" mudadas pelo Funil.
 
-## 08/12/2026 · O anúncio de Pipa não aparecia nos Anúncios da Meta: o anúncio chega na 2ª etapa da mensagem (Imova, sem publicar)
+## 08/12/2026 · O anúncio de Pipa não aparecia nos Anúncios da Meta: o anúncio chega na 2ª etapa da mensagem (Imova, NO AR)
 
 **Pedido do dono:** "Ainda não foi criado a tela do anúncio do terreno lá na aba de Anúncios da Meta com o nome e número do pessoal que veio até a gente pelo anúncio. Corrija esse problema!"
 
@@ -12358,6 +12358,6 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 
 **Conferido:** pgTAP `239_o_anuncio_da_meta_que_chega_depois.sql` 16/16, pelo mesmo caminho da produção (`wa_entrada_registrar`, `wa_entrada_evento`); sem a migração ele falha como a produção. `238` 33/33 com a migração nova. Banco local `conclui-teste`: uma mensagem perdida (como a de 8h58) foi recuperada pela migração com o código do clique, e nenhuma pessoa ficou com cliques diferentes das mensagens com anúncio. Vitest da tela 15 (novos: a 2ª etapa); tipos e lint limpos. Localhost (porta 3118, Playwright 1280 px) com a tela aberta: uma mensagem pelo caminho real com o anúncio de Pipa fez o cartão "Um cantinho da Mata da Pipa" aparecer sozinho em 1,4 s, com o nome e o número inteiro.
 
-**Para publicar (só com o "pode subir"):** main; banco pelo `publicar-banco imova migrar` na cópia limpa `~/triadecrm-publicar-imova`; site da Imova (volta: `imova-6iiip59ev`). O wa-webhook e o worker não mudam. KOMUNE fora.
+**NO AR na Imova em 08/12/2026 ~10h37 (o dono viu o localhost e respondeu "pode subir"):** main `46b7402` (avanço direto de `dfcbb09`). Banco: `20261208110000` pelo `publicar-banco imova migrar` na cópia limpa `~/triadecrm-publicar-imova` (a 1ª tentativa pegou o api.supabase.com fora, 502, sem gravar nada; repetida 70 s depois). Conferido em produção: os dois gatilhos ligados, e o anúncio "Um cantinho da Mata da Pipa" (`52601390294491`) com a pessoa de 8h58, 1 clique e o código do clique, recuperada pela migração. Site `imova-o9imml6rg` em imova-crm.vercel.app (volta: `imova-6iiip59ev`; a 1ª chamada da Vercel voltou "Not authorized" e a 2ª passou); conferido de fora: `data-empresa="imova"`, `/login` 200, `/anuncios-da-meta` pede login, `/auth/dev` 404. O wa-webhook, o worker e a KOMUNE não mudaram. No banco local `conclui-teste` o exemplo inventado "Terrenos na Mata da Pipa" saiu, e o caso de 8h58 foi repetido lá pelo caminho real.
 
 **Como desfazer:** o cabeçalho da migração.
