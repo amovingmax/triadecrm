@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { mexeNaTela } from './ao-vivo';
+import { chegouPorAnuncio, mexeNaTela } from './ao-vivo';
 
 const naTela = new Set(['c-na-tela']);
+
+describe('a segunda etapa da mensagem (o anúncio chega num UPDATE)', () => {
+  it('acorda quando o anúncio aparece na mensagem que chegou', () => {
+    expect(chegouPorAnuncio({ direction: 'in', conteudo: { anuncio: { id: '52601390294491' } } })).toBe(true);
+  });
+  it('o INSERT do WhatsApp vem sem o anúncio, e o resto das mudanças não acorda', () => {
+    expect(chegouPorAnuncio({ direction: 'in', conteudo: null })).toBe(false);
+    expect(chegouPorAnuncio({ direction: 'in', conteudo: { localizacao: {} } })).toBe(false);
+    expect(chegouPorAnuncio({ direction: 'out', conteudo: { anuncio: {} } })).toBe(false);
+    expect(chegouPorAnuncio({ direction: 'in', conteudo: [] })).toBe(false);
+    expect(chegouPorAnuncio(null)).toBe(false);
+  });
+});
 
 describe('o que faz a tela dos anúncios buscar de novo', () => {
   it('mensagem que chega por um anúncio, de gente nova ou de quem já está na tela', () => {
