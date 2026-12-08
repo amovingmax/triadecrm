@@ -12346,7 +12346,7 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 
 **Pendente:** ver a equipe usar o "Desfazer" ou deixar a etapa mudada; ver a 1ª "Visita realizada" e a 1ª "Proposta" mudadas pelo Funil.
 
-## 08/12/2026 · O anúncio da Meta na conversa: nome, imóvel, etiqueta, e a IA sabendo de qual anúncio o cliente veio (Imova, no localhost)
+## 08/12/2026 · O anúncio da Meta na conversa: nome, imóvel, etiqueta, e a IA sabendo de qual anúncio o cliente veio (Imova, NO AR)
 
 **Pedido do dono (com o print da conversa do Janio):** "quando um lead chegar de um anúncio específico (nesse caso o da Pipa) a gente consiga conversar com ele de forma humanizada e conseguindo identificar de qual anúncio aquele lead veio [...] Você deve cumprimentar o lead e responder o que ele perguntou a respeito do terreno [...] se ele não enviar nenhuma dúvida devemos seguir com a apresentação do terreno do jeito que já seguimos." E: "O lead já deve ter uma tag de qual anúncio ele veio, isso serve tanto para a IA reconhecer de forma mais fácil quanto para a equipe também." Proposta aprovada ("Pode enviar o link do localhost").
 
@@ -12373,6 +12373,8 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 **Publicar (só com "pode subir"):** push na main; `publicar-banco imova migrar` na cópia limpa; `supabase functions deploy wa-webhook` na Imova; gravar a nota do caderno; `fly deploy` do imova-worker-ai (leva junto `soNaAba` das fichas, que não muda as instruções); site Vercel.
 
 **Como desfazer:** o cabeçalho da migração; wa-webhook e worker pelo deploy anterior.
+
+**NO AR na Imova em 08/12/2026 ~12h30** (o dono disse "Pode subir"): main `7eebd39` (a branch foi posta em cima do "Já coloquei no caderno"; o atendente ficou com as travas do caderno antes da leitura do link da Meta; o pgTAP virou 241, porque o 240 é do caderno; 240 37/37, 241 50/50, 238 33/33, 239 16/16, worker 1.028, site 2.667, tipos limpos). Banco `20261208170000` pelo `publicar-banco` (a carga deu ao anúncio de Natal o vídeo e as boas-vindas). wa-webhook v14 (volta: v13). Caderno: a nota "Cliente que veio de um anúncio" gravada com o texto aprovado (id 81, md5 `a5740d17…`; varredura da trava limpa; cópia das 38 ativas de antes em `~/Documents/imova-caderno-ia-2026-12-08-anuncio/`). Worker `imova-worker-ai` v35 `anuncio-7eebd39` (volta: v34). Site `imova-ql700sk1a` (volta: `imova-6z2rs0wkd`). Os três anúncios ficaram com nome e imóveis (TE0007 e TE0008), em nome do Rafael (admin), como ponte até a leitura automática do Gerenciador: 52601390294491 "Terreno Pipa · público de Natal" (escaber e MPF), 52601363643891 "Terreno Pipa · público de João Pessoa" e 52601390376291 "Terreno Pipa · público de Pipa" (os dois esperando a 1ª pessoa); SQL em `~/Documents/imova-anuncios-meta-2026-12-08/`. Conferido no banco: etiqueta "Anúncio Meta · Terreno Pipa · público de Natal" no escaber e no MPF; a nota da IA dos dois diz o anúncio, TE0007 e TE0008 e as boas-vindas; a Beats segue de fora, sem etiqueta. **Falta:** ver a tela com login; a 1ª resposta real da IA a quem chegar pelo anúncio (ou o teste pela conversa do treino com o link do vídeo); o cartão "Pelo vídeo do anúncio" só ganha o Janio quando a IA ler a conversa dele.
 
 ## 08/12/2026 · O anúncio de Pipa não aparecia nos Anúncios da Meta: o anúncio chega na 2ª etapa da mensagem (Imova, NO AR)
 
