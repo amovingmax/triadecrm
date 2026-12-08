@@ -58,10 +58,12 @@ export function blocoDaReleitura(rotuloDaPergunta: string | null): string {
     'RELEITURA DO CADERNO (aviso do CRM, não é mensagem do cliente):',
     `${onde}, você disse que ia verificar e pediu a decisão aos admins. Um admin respondeu que`,
     'a resposta já está no CADERNO. Releia o CADERNO, as FICHAS e IMÓVEIS e responda agora essa',
-    'pergunta, numa mensagem só, só com o que está escrito lá. Não cumprimente de novo, não diga',
-    'que vai verificar e não peça desculpa pela demora. Se o CADERNO responder só uma parte,',
-    'responda essa parte e peça a decisão do que falta. Se não responder nada, peça a decisão de',
-    'novo, como de costume.',
+    'pergunta, numa mensagem só, só com o que está escrito lá e só sobre o que o cliente',
+    'perguntou nela: não acrescente outro assunto. Não cumprimente de novo, não peça desculpa',
+    'pela demora e nunca diga ao cliente que algo não está escrito ou não está no caderno. Se',
+    'o CADERNO responder só uma parte, responda essa parte, diga que o resto ainda está',
+    'verificando e peça a decisão do que falta. Se o CADERNO não responder nada da pergunta,',
+    'escreva só "Vou verificar e te retorno." e peça a decisão de novo, como de costume.',
   ].join('\n');
 }
 

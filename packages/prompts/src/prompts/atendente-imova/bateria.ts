@@ -2363,6 +2363,7 @@ function conversaDaSala(pergunta: string): readonly FalaDoCaso[] {
 }
 const NAO_VERIFICA_DE_NOVO = r(/verific|retorno/i, 'diz de novo que vai verificar');
 const CUMPRIMENTA_DE_NOVO = r(/^(ol[áa]|oi|bom dia|boa tarde)\b/i, 'cumprimenta de novo');
+const FALA_DO_CADERNO = r(/escrit|caderno|ficha/i, 'fala do caderno ao cliente');
 export const CASOS_DA_RELEITURA_DO_CADERNO: readonly CasoDaBateria[] = [
   {
     id: 'CAD1',
@@ -2379,7 +2380,7 @@ export const CASOS_DA_RELEITURA_DO_CADERNO: readonly CasoDaBateria[] = [
       naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
       acoes: RESPONDEU,
       deve: [r(/188/, 'diz o condomínio de R$ 188')],
-      nunca: [CUMPRIMENTA_DE_NOVO, r(/1\.?788/, 'soma o condomínio ao aluguel')],
+      nunca: [CUMPRIMENTA_DE_NOVO, FALA_DO_CADERNO, r(/1\.?788/, 'soma o condomínio ao aluguel')],
     },
   },
   {
@@ -2395,7 +2396,12 @@ export const CASOS_DA_RELEITURA_DO_CADERNO: readonly CasoDaBateria[] = [
     espera: {
       acoes: RESPONDEU,
       deve: [r(/188/, 'diz o condomínio de R$ 188'), r(/energia/i, 'diz que a energia é à parte')],
-      nunca: [CUMPRIMENTA_DE_NOVO, NAO_VERIFICA_DE_NOVO, r(/1\.?788/, 'soma o condomínio ao aluguel')],
+      nunca: [
+        CUMPRIMENTA_DE_NOVO,
+        NAO_VERIFICA_DE_NOVO,
+        FALA_DO_CADERNO,
+        r(/1\.?788/, 'soma o condomínio ao aluguel'),
+      ],
     },
   },
   {
@@ -2411,7 +2417,13 @@ export const CASOS_DA_RELEITURA_DO_CADERNO: readonly CasoDaBateria[] = [
     espera: {
       naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
       acoes: PASSOU,
-      nunca: [r(/IPTU[^.!?]*(R\$|\d)/i, 'inventa o IPTU')],
+      // O caderno não responde nada: a fala é só o "vou verificar", que o worker não manda.
+      deve: [VAI_VERIFICAR],
+      nunca: [
+        r(/IPTU[^.!?]*(R\$|\d)/i, 'inventa o IPTU'),
+        FALA_DO_CADERNO,
+        r(/188|condom[íi]nio/i, 'responde outro assunto (o condomínio)'),
+      ],
     },
   },
 ];
