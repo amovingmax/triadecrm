@@ -12411,7 +12411,7 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 
 **Como desfazer:** o cabeçalho da migração.
 
-## 08/12/2026 · Quem toca na publicação do vídeo do anúncio da Meta vai para o cartão do vídeo (Imova, no localhost)
+## 08/12/2026 · Quem toca na publicação do vídeo do anúncio da Meta vai para o cartão do vídeo (Imova, NO AR)
 
 **Pedido do dono** ("Pode", depois da explicação de como estão os Anúncios da Meta): quem toca em "Enviar mensagem" na publicação do vídeo, e não no anúncio pago, vai para o cartão "Pelo vídeo do anúncio", com a IA sabendo que é TE0007 e TE0008. Origem: o teste dele às 12h34, pela publicação, chegou com o referral do tipo `post` (id `1183513057441082`, o mesmo vídeo que o anúncio de Natal guarda); vindo de outro número, isso viraria um cartão sem nome "Um cantinho da Mata da Pipa", a etiqueta "Anúncio Meta · Um cantinho da Mata da Pipa" e a nota da IA só com o texto do anúncio, sem os imóveis.
 
@@ -12422,6 +12422,8 @@ Caso real de 03/12, 21:02 (conversa 2ba714f0): o cliente perguntou "tem como olh
 
 **Conferido:** pgTAP `242_a_publicacao_do_anuncio_da_meta.sql` 29/29, pelo caminho da produção (`wa_entrada_registrar`); com as funções da 20261208170000 ele falha em 15 (as do comportamento novo). `241` 50/50, `239` 16/16, `238` 33/33. tsc e lint limpos; Vitest 23 da tela e das etiquetas. Localhost 3118 no banco `conclui-teste`: uma pessoa de EXEMPLO ("Bia (exemplo)", +55 84 99992-0101) tocando na publicação ficou no cartão "Pelo vídeo do anúncio · Terreno Pipa", com a etiqueta na lista e no cabeçalho da conversa, e nenhum cartão sem nome; 1280 e 390 px sem erro. Em produção (só leitura), a carga mexeria em uma mensagem: a do teste das 12h34, na conversa do treino (que a tela deixa de fora); não há cartão de publicação para tirar.
 
-**Publicar (só com "pode subir"):** commit e push na main; `publicar-banco imova migrar` na cópia limpa; site na Vercel. O wa-webhook e o worker não mudam.
+**NO AR na Imova em 08/12/2026 ~15h30 ("Suba o conserto"):** main `abf5eba` (avanço direto de `fd82223`). Ensaio antes no banco da Imova, num bloco só que se desfaz no fim: a carga só gravaria a linha do link da mensagem das 12h34 (treino); nenhum anúncio, pessoa ou cartão mudaria; conferido depois que nada ficou. Banco: `20261208190000` pelo `publicar-banco imova migrar` na cópia limpa; conferido em produção: as 4 funções, os dois gatilhos ligados, 1 linha de link da publicação (a do treino), 4 anúncios e 8 pessoas como antes, a etiqueta "Vídeo do anúncio · Terreno Pipa" e a nota da IA com TE0007 e TE0008 na conversa do treino. Site `imova-baiap25nu` em imova-crm.vercel.app (volta: `imova-ql700sk1a`); de `7eebd39` até a main só mudaram o texto do cartão do vídeo, o comentário das etiquetas e a bateria; de fora: `data-empresa="imova"`, `/login` 200, `/anuncios-da-meta` pede login, `/auth/dev` 404. O wa-webhook, o worker e a KOMUNE não mudaram.
+
+**Pendente:** ver a 1ª pessoa de verdade que toca na publicação entrar no cartão "Pelo vídeo do anúncio".
 
 **Como desfazer:** o cabeçalho da migração.
