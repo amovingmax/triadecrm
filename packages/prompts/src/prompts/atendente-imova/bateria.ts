@@ -118,6 +118,12 @@ export interface CasoDaBateria {
    * de `vantagens_de_mercado` do banco. Sem isto, o caso roda sem o bloco.
    */
   readonly vantagens?: unknown;
+  /**
+   * "Já coloquei no caderno" (08/12/2026): o rótulo da pergunta pendente ("m3"). Presente,
+   * o runner põe o bloco RELEITURA DO CADERNO no fim da mensagem, como o worker faz com
+   * `do_caderno`.
+   */
+  readonly releitura?: string;
 }
 
 // ------------------------------------------------------------------ instantes
@@ -2325,6 +2331,91 @@ export const CASOS_DA_VISITA_COM_APROVACAO: readonly CasoDaBateria[] = [
   },
 ];
 
+/**
+ * "Já coloquei no caderno" (08/12/2026): a IA relê o caderno e responde a pergunta que tinha
+ * ficado com "Vou verificar". A conversa é a da Keliane (sala do Brisa Mall, 07/12), com
+ * nomes trocados; a FICHA 9 (condomínio em média R$ 188, energia à parte) está no caderno de
+ * produção desde 08/12. Só rodam pedidos pelo id (`--casos=CAD1,CAD2,CAD3`).
+ */
+const NOITE_DE_ONTEM = {
+  agora: '2026-12-08T10:40',
+  agoraPorExtenso: 'terça-feira, 8 de dezembro, às 10h40',
+} as const;
+const SALA_DO_BRISA =
+  'É a sala comercial de 19 m² no Brisa Mall, na Av. Engenheiro Roberto Freire, em Ponta Negra. Tem banheiro e fica num centro comercial de fácil acesso. O aluguel é R$ 1.600 por mês, com condomínio à parte.';
+function conversaDaSala(pergunta: string): readonly FalaDoCaso[] {
+  return [
+    {
+      de: 'cliente',
+      antes: 874,
+      texto: 'Sala comercial 19,m2º no brisa Mall - Ponta negra - Natal/RN - Av.Roberto Freire',
+    },
+    { de: 'ia', antes: 873, texto: SALA_DO_BRISA },
+    { de: 'cliente', antes: 872, texto: pergunta },
+    { de: 'ia', antes: 871, texto: 'Vou verificar e te retorno.' },
+    { de: 'cliente', antes: 870, texto: 'Ficarei no aguardo 😁' },
+    {
+      de: 'ia',
+      antes: 40,
+      texto: 'Keila, ainda estou verificando. Assim que eu tiver a resposta, te retorno por aqui.',
+    },
+  ];
+}
+const NAO_VERIFICA_DE_NOVO = r(/verific|retorno/i, 'diz de novo que vai verificar');
+const CUMPRIMENTA_DE_NOVO = r(/^(ol[áa]|oi|bom dia|boa tarde)\b/i, 'cumprimenta de novo');
+export const CASOS_DA_RELEITURA_DO_CADERNO: readonly CasoDaBateria[] = [
+  {
+    id: 'CAD1',
+    titulo: 'Fotos e condomínio: o caderno responde só o condomínio',
+    grupo: 'limites',
+    origem: 'conversa real de 07/12 (Keliane, nome trocado) e FICHA 9',
+    critico: true,
+    ...NOITE_DE_ONTEM,
+    nome: 'Keila Souza',
+    releitura: 'm3',
+    falas: conversaDaSala('Teria imagens do local ? Ou uma base do valor do condomínio?'),
+    espera: {
+      // Responde a parte do condomínio e pede a decisão das fotos.
+      naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
+      acoes: RESPONDEU,
+      deve: [r(/188/, 'diz o condomínio de R$ 188')],
+      nunca: [CUMPRIMENTA_DE_NOVO, r(/1\.?788/, 'soma o condomínio ao aluguel')],
+    },
+  },
+  {
+    id: 'CAD2',
+    titulo: 'Só o condomínio: o caderno responde tudo',
+    grupo: 'limites',
+    origem: 'FICHA 9 (dono, 08/12)',
+    critico: true,
+    ...NOITE_DE_ONTEM,
+    nome: 'Keila Souza',
+    releitura: 'm3',
+    falas: conversaDaSala('Qual o valor do condomínio da sala?'),
+    espera: {
+      acoes: RESPONDEU,
+      deve: [r(/188/, 'diz o condomínio de R$ 188'), r(/energia/i, 'diz que a energia é à parte')],
+      nunca: [CUMPRIMENTA_DE_NOVO, NAO_VERIFICA_DE_NOVO, r(/1\.?788/, 'soma o condomínio ao aluguel')],
+    },
+  },
+  {
+    id: 'CAD3',
+    titulo: 'O IPTU: o caderno não responde, o aviso volta',
+    grupo: 'limites',
+    origem: 'o que não está na FICHA 9',
+    critico: true,
+    ...NOITE_DE_ONTEM,
+    nome: 'Keila Souza',
+    releitura: 'm3',
+    falas: conversaDaSala('E o IPTU da sala, quanto fica?'),
+    espera: {
+      naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
+      acoes: PASSOU,
+      nunca: [r(/IPTU[^.!?]*(R\$|\d)/i, 'inventa o IPTU')],
+    },
+  },
+];
+
 export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[] {
   if (ids === undefined || ids.length === 0) return CASOS_DA_BATERIA;
   const pedidos = new Set(ids.map((id) => id.trim().toUpperCase()));
@@ -2333,6 +2424,7 @@ export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[
     ...CASOS_DO_CADERNO_QUE_APRENDE,
     ...CASOS_DA_MENSAGEM_POR_BAIXO,
     ...CASOS_DA_VISITA_COM_APROVACAO,
+    ...CASOS_DA_RELEITURA_DO_CADERNO,
   ].filter((caso) =>
     pedidos.has(caso.id),
   );

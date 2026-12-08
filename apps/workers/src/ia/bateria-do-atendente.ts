@@ -66,6 +66,7 @@ import {
   soOPrimeiroNome,
 } from './atendente';
 import { type UsoDaBusca, ferramentaBuscarNoMapa } from './busca-no-mapa';
+import { blocoDaReleitura } from './do-caderno';
 import { type UsoDoPerto, ferramentaBuscarPertoDoImovel } from './perto-do-imovel';
 import {
   type ContextoDaIa,
@@ -334,6 +335,13 @@ export async function rodarBateria(
               ),
             }
           : prompt;
+      // "Já coloquei no caderno" (08/12/2026): a releitura no fim da mensagem, como o
+      // worker faz com `do_caderno`.
+      const releitura = caso.releitura === undefined ? null : blocoDaReleitura(caso.releitura);
+      const doCasoComReleitura: typeof doCaso =
+        releitura === null
+          ? doCaso
+          : { ...doCaso, montarMensagem: (d) => `${doCaso.montarMensagem(d)}\n\n${releitura}` };
       const contato = { leadId: entrada.leadId, nome: caso.nome, empresa: null };
       let custo = 0;
       // O que a IA procurou no mapa nesta resposta (a própria ferramenta anota).
@@ -345,7 +353,7 @@ export async function rodarBateria(
           busca !== undefined
             ? await executarComFerramentas(
                 contexto,
-                doCaso,
+                doCasoComReleitura,
                 entrada,
                 contato,
                 {},
@@ -375,7 +383,7 @@ export async function rodarBateria(
                 },
                 { maxVoltas: comPerto ? MAX_VOLTAS_DO_ATENDENTE_V11 : MAX_VOLTAS_DO_ATENDENTE },
               )
-            : await executar(contexto, doCaso, entrada, contato, {});
+            : await executar(contexto, doCasoComReleitura, entrada, contato, {});
         custo += executada.custoUsd;
         const saida = executada.saida;
         const mensagem = semOCalendlyNoTexto(
