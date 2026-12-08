@@ -588,6 +588,14 @@ export const carregarPainelOrigem = (periodo: Periodo) =>
 export const marcarAnuncioDaMeta = (anuncioId: string, daImova: boolean) =>
   rpc<null>('anuncio_da_meta_marcar', { p_anuncio_id: anuncioId, p_da_imova: daImova });
 
+/**
+ * Admin e gestor: o anúncio aparece ou não na aba Anúncios da Meta, e só isso: a conversa,
+ * o lead, a etiqueta e a IA não mudam (08/12/2026). Nulo devolve para "Para decidir": é o
+ * Desfazer de quem escolheu ali.
+ */
+export const escolherNaAbaDaMeta = (anuncioId: string, naAba: boolean | null) =>
+  rpc<null>('anuncio_da_meta_na_aba', { p_anuncio_id: anuncioId, p_na_aba: naAba });
+
 // ---------------------------------------------------------------------------
 // Anúncios da Meta com quem veio (07/12/2026)
 // ---------------------------------------------------------------------------
@@ -634,6 +642,22 @@ export type AnuncioDaMetaComPessoas = {
   tipo: string | null;
   /** O que admin ou gestor disse: nulo = ninguém disse. */
   da_imova: boolean | null;
+  /**
+   * Se aparece na aba Anúncios da Meta (08/12/2026): a chave da aba; sem ela, a marca "é
+   * da Imova". Nulo = "Para decidir". Só mexe na aba.
+   */
+  na_aba?: boolean | null;
+  /** Quando a chave foi mexida (o "fora desta aba desde"). */
+  na_aba_em?: string | null;
+  /**
+   * Lidos da conta da Meta (08/12/2026): nulos enquanto a leitura (chave ads_read) não
+   * existe. A campanha traz o código do imóvel no nome; a região é a do público.
+   */
+  campanha?: string | null;
+  conjunto?: string | null;
+  regiao?: string | null;
+  na_meta?: 'ativo' | 'pausado' | 'desativado' | 'rascunho' | null;
+  lido_da_meta_em?: string | null;
   /** Nulos no anúncio posto à mão pelo código, antes da 1ª pessoa. */
   primeira_em: string | null;
   ultima_em: string | null;
@@ -664,7 +688,17 @@ export type AnunciosDaMeta = {
   pode_marcar: boolean;
   /** A primeira mensagem que chegou por anúncio: desde quando o CRM guarda. */
   desde: string | null;
-  kpis: { anuncios: number; pessoas: number; da_imova: number };
+  kpis: {
+    anuncios: number;
+    pessoas: number;
+    da_imova: number;
+    /** A tela de escolher (08/12/2026). */
+    na_aba?: number;
+    pessoas_na_aba?: number;
+    para_decidir?: number;
+  };
+  /** A última leitura da conta da Meta; nulo enquanto a leitura não existe. */
+  lido_da_meta_em?: string | null;
   anuncios: AnuncioDaMetaComPessoas[];
   /** Só para quem pode dar nome (admin e gestor); vazio para o resto. */
   imoveis_do_crm?: ImovelParaEscolher[];

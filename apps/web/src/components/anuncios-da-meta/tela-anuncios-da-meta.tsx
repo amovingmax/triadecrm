@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { Copy } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
@@ -9,14 +10,15 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ChipTemperatura, definicaoTemperatura } from '@/components/temperatura';
+import { Chave } from '@/components/admin/chave';
+import { ChipTemperatura } from '@/components/temperatura';
 import { DialogoExcluir } from '@/components/exclusao/dialogo-excluir';
 import { mensagemDoErro } from '@/components/relatorios/dados';
 import { linkDaConversa } from '@/components/relatorios/dados-imova';
 import {
   adicionarAnuncioDaMeta,
   carregarAnunciosDaMeta,
-  marcarAnuncioDaMeta,
+  escolherNaAbaDaMeta,
   nomearAnuncioDaMeta,
   tirarAnuncioDaMeta,
   type AnuncioDaMetaComPessoas,
@@ -25,37 +27,51 @@ import {
   type PessoaDoAnuncioDaMeta,
   type VideoDoAnuncioDaMeta,
 } from '@/components/relatorios/dados-vende';
-import { contar, diaMes, diaMesAno, horaEmNatal, inteiro, plural } from '@/components/relatorios/formatos-vende';
+import { contar, diaMes, diaMesAno, haQuantoCurto, horaEmNatal, inteiro, plural } from '@/components/relatorios/formatos-vende';
 
 import { useAnunciosAoVivo, type EstadoAoVivo } from './ao-vivo';
 import {
+  avisoDaCampanha,
   codigoDoAnuncio,
-  etiquetaDoAnuncio,
   etiquetaDoVideo,
   imoveisParaEscolher,
-  legendaDasTemperaturas,
   motivoDaTemperatura,
+  naAbaDoAnuncio,
+  nomeDoAnuncio,
   numerosParaCopiar,
+  porqueDecidir,
   quantosNumeros,
   quemAtende,
+  quemTrouxe,
+  separarAnuncios,
   situacaoDaPessoa,
+  situacaoNaMeta,
   telefoneDaPessoa,
-  temperaturasDoAnuncio,
+  textoDaEscolha,
+  todosOsNumeros,
 } from './formatos';
 
 /**
- * Anúncios da Meta (07/12/2026), o "pixel" da Imova, numa tela só dela (pedido do dono:
- * "uma tela dedicada", no desenho do protótipo aprovado). Cada anúncio patrocinado que
- * trouxe gente pelo WhatsApp vira um cartão, com quem veio por ele: nome, número inteiro
- * (para levar a outra campanha), quando chegou, temperatura do Funil, situação e quem
- * atende. O anúncio entra sozinho na primeira pessoa (gatilho no banco), ou antes, pelo
- * botão "Adicionar anúncio" (admin e gestor, 08/12/2026), com o "ID do anúncio" do
- * Gerenciador, o nome com a região e o imóvel: a Meta não manda o nome nem o público, e
- * os anúncios de Natal, João Pessoa e Pipa chegam com o mesmo título.
+ * Anúncios da Meta (07/12/2026), o "pixel" da Imova, numa tela só dela. Desde 08/12/2026
+ * no desenho da proposta D ("Gostei do D"): a equipe escolhe quais anúncios aparecem
+ * nesta aba. A escolha só mexe na aba (pedido do dono, 08/12/2026): a conversa, o lead, a
+ * etiqueta, a IA e os Relatórios não mudam.
  *
- * Lê `relatorio_imova_anuncios_da_meta()`: todos desde o começo, sem período, porque é a
- * lista de quem veio e não uma conta do período. A chave fica sob `relatorios`: marcar o
- * anúncio na aba Origem e interesse também atualiza esta tela, e o contrário.
+ *   - "Para decidir": anúncio que ninguém escolheu ainda (chegou alguém por ele, ou a
+ *     leitura da conta da Meta o trouxe), com o que o CRM sabe dele e os botões "Deixar
+ *     nesta aba" e "Tirar desta aba".
+ *   - Nesta aba: um cartão por anúncio, com a chave "Nesta aba" (desligar manda para
+ *     "Fora desta aba", com Desfazer), o que a Meta diz dele (campanha, conjunto, código,
+ *     imóveis) e quem veio por ele, com o número inteiro e um botão de copiar em cada um.
+ *   - "Fora desta aba": os desligados, cada um com "Voltar para a aba", e numa linha os
+ *     desativados e rascunhos da conta.
+ *
+ * Campanha, conjunto, região e situação na Meta vêm da leitura da conta (chave ads_read,
+ * adiada pelo dono): enquanto ela não existe, ficam nulos e a tela não os mostra.
+ *
+ * Lê `relatorio_imova_anuncios_da_meta()`: todos desde o começo, sem período. A chave
+ * fica sob `relatorios`: marcar o anúncio na aba Origem e interesse também atualiza esta
+ * tela, e o contrário.
  */
 
 export const CHAVE_DOS_ANUNCIOS_DA_META = ['relatorios', 'anuncios-da-meta'] as const;
@@ -66,7 +82,9 @@ export function TelaAnunciosDaMeta() {
   const anuncios = useMemo(() => dados?.anuncios ?? [], [dados]);
   const videos = useMemo(() => dados?.pelo_video ?? [], [dados]);
   const imoveisDoCrm = useMemo(() => dados?.imoveis_do_crm ?? [], [dados]);
+  const partes = useMemo(() => separarAnuncios(anuncios), [anuncios]);
   const podeMarcar = Boolean(dados?.pode_marcar);
+  const lidoEm = dados?.lido_da_meta_em ?? null;
   const [adicionando, setAdicionando] = useState(false);
   const conversasNaTela = useMemo(
     () =>
@@ -78,21 +96,39 @@ export function TelaAnunciosDaMeta() {
   );
   const aoVivo = useAnunciosAoVivo(CHAVE_DOS_ANUNCIOS_DA_META, conversasNaTela);
 
+  const todos = todosOsNumeros(partes.naAba, videos);
+  const nTodos = todos ? todos.split('\n').length : 0;
+  const copiarTodos = () =>
+    copiarTexto(todos).then(
+      () =>
+        toast.success(
+          `${contar(nTodos, 'número copiado', 'números copiados')}, um por linha, de todos os anúncios desta aba.`,
+        ),
+      () => toast.error(NAO_COPIOU),
+    );
+
+  const nNaAba = dados?.kpis.na_aba ?? partes.naAba.length;
+  const nPessoas = dados?.kpis.pessoas_na_aba ?? dados?.kpis.pessoas ?? 0;
+  const nDecidir = dados?.kpis.para_decidir ?? partes.paraDecidir.length;
+
   return (
     <div className="flex w-full max-w-6xl flex-col">
-      <header className="mb-5">
-        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <h1 className="font-heading text-[30px] leading-[1.05] font-bold tracking-[-0.02em] text-balance md:text-[42px]">
-            Anúncios da Meta
-          </h1>
-          <SeloAoVivo estado={aoVivo} />
+      <header className="mb-5 flex flex-wrap items-end gap-x-5 gap-y-3">
+        <div className="min-w-0 flex-[1_1_420px]">
+          <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <h1 className="font-heading text-[30px] leading-[1.05] font-bold tracking-[-0.02em] text-balance md:text-[42px]">
+              Anúncios da Meta
+            </h1>
+            <SeloAoVivo estado={aoVivo} lidoEm={lidoEm} />
+          </div>
+          <p className="max-w-[70ch] text-base leading-relaxed text-muted-foreground">
+            Os anúncios patrocinados da Meta e quem chamou no WhatsApp por cada um, com nome e número. Tirar um
+            anúncio desta aba não muda nada no resto do CRM: as conversas, os leads e os anúncios dos imóveis
+            continuam iguais.
+          </p>
         </div>
-        <p className="max-w-[68ch] text-base leading-relaxed text-muted-foreground">
-          Quem chamou no WhatsApp tocando em cada anúncio patrocinado, com nome e número. Cada anúncio novo entra aqui
-          sozinho quando a primeira pessoa chega por ele{podeMarcar ? ', ou antes, pelo botão “Adicionar anúncio”' : ''}.
-        </p>
-        {podeMarcar ? (
-          <div className="mt-3">
+        <div className="flex flex-wrap gap-2.5">
+          {podeMarcar ? (
             <Button
               variant="outline"
               className={BOTAO}
@@ -101,10 +137,16 @@ export function TelaAnunciosDaMeta() {
             >
               Adicionar anúncio
             </Button>
-          </div>
-        ) : null}
+          ) : null}
+          <Button className={BOTAO} disabled={nTodos === 0} onClick={() => void copiarTodos()}>
+            <Copy aria-hidden="true" className="size-4" />
+            Copiar todos os números ({inteiro(nTodos)})
+          </Button>
+        </div>
         {adicionando ? (
-          <FormularioDoAnuncio anuncio={null} imoveisDoCrm={imoveisDoCrm} aoFechar={() => setAdicionando(false)} />
+          <div className="basis-full">
+            <FormularioDoAnuncio anuncio={null} imoveisDoCrm={imoveisDoCrm} aoFechar={() => setAdicionando(false)} />
+          </div>
         ) : null}
       </header>
 
@@ -112,41 +154,44 @@ export function TelaAnunciosDaMeta() {
         <Carregando />
       ) : consulta.isError ? (
         <Aviso>{mensagemDoErro(consulta.error)}</Aviso>
-      ) : anuncios.length === 0 ? (
+      ) : anuncios.length === 0 && videos.length === 0 ? (
         <Aviso>
           Nenhum anúncio da Meta trouxe gente ainda. Quando a primeira pessoa chamar no WhatsApp por um anúncio, ele
           aparece aqui sozinho, com o nome e o número dela.
         </Aviso>
       ) : (
         <>
-          <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(10em,1fr))] gap-2.5">
+          <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(11em,1fr))] gap-2.5">
+            <Numero n={nNaAba} texto={plural(nNaAba, 'anúncio nesta aba', 'anúncios nesta aba')} />
+            <Numero n={nPessoas} texto={plural(nPessoas, 'pessoa chegou por eles', 'pessoas chegaram por eles')} />
             <Numero
-              n={dados?.kpis.anuncios ?? 0}
-              texto={plural(dados?.kpis.anuncios ?? 0, 'anúncio trouxe gente', 'anúncios trouxeram gente')}
-            />
-            <Numero
-              n={dados?.kpis.pessoas ?? 0}
-              texto={plural(dados?.kpis.pessoas ?? 0, 'pessoa chegou por anúncio', 'pessoas chegaram por anúncio')}
-            />
-            <Numero
-              n={dados?.kpis.da_imova ?? 0}
-              texto={plural(dados?.kpis.da_imova ?? 0, 'anúncio é da Imova', 'anúncios são da Imova')}
+              n={nDecidir}
+              texto={plural(nDecidir, 'anúncio para decidir', 'anúncios para decidir')}
+              destaque={nDecidir > 0}
             />
           </div>
 
+          {partes.paraDecidir.length > 0 ? (
+            <ParaDecidir anuncios={partes.paraDecidir} podeMarcar={podeMarcar} />
+          ) : null}
+
           <div className="flex flex-col gap-4">
-            {anuncios.map((a) => (
-              <CartaoDoAnuncio
-                key={a.id}
-                anuncio={a}
-                podeMarcar={podeMarcar}
-                imoveisDoCrm={imoveisDoCrm}
-              />
+            {partes.naAba.map((a) => (
+              <CartaoDoAnuncio key={a.id} anuncio={a} podeMarcar={podeMarcar} imoveisDoCrm={imoveisDoCrm} />
             ))}
             {videos.map((v) => (
               <CartaoDoVideo key={v.video} video={v} />
             ))}
+            {partes.naAba.length === 0 && videos.length === 0 ? (
+              <Aviso>
+                Nenhum anúncio nesta aba agora. Escolha em “Para decidir” ou volte um anúncio de “Fora desta aba”.
+              </Aviso>
+            ) : null}
           </div>
+
+          {partes.fora.length > 0 || partes.parados.length > 0 ? (
+            <ForaDaAba fora={partes.fora} parados={partes.parados} podeMarcar={podeMarcar} lidoEm={lidoEm} />
+          ) : null}
 
           <p className="mt-5 max-w-[80ch] text-[13px] text-muted-foreground">
             {dados?.desde ? `Todos os anúncios desde ${diaMesAno(dados.desde)}. ` : null}
@@ -159,12 +204,19 @@ export function TelaAnunciosDaMeta() {
 }
 
 const CARTAO = 'rounded-[18px] border border-border bg-card';
+/** Os botões da tela, no tamanho do protótipo: 44px, fácil de tocar no celular. */
+const BOTAO = 'h-11 px-[18px] text-[15px] font-semibold';
+const NAO_COPIOU = 'Não deu para copiar. Confira se o navegador deixa o CRM usar a área de transferência.';
+/** O laranja da Imova: o que pede uma decisão. */
+const LARANJA_FUNDO = 'bg-[var(--komune-100)]';
+const LARANJA_TEXTO = 'text-[var(--komune-700)]';
 
 /**
- * Se a tela está ao vivo. `ligando` não mostra nada (seria uma piscada em toda abertura);
- * sem o socket, diz que confere a cada 20 s. O desenho é o do "ao vivo" de Conversas.
+ * Se a tela está ao vivo, e quando a conta da Meta foi lida. `ligando` não mostra nada
+ * (seria uma piscada em toda abertura); sem o socket, diz que confere a cada 20 s.
  */
-function SeloAoVivo({ estado }: { estado: EstadoAoVivo }) {
+function SeloAoVivo({ estado, lidoEm }: { estado: EstadoAoVivo; lidoEm: string | null }) {
+  const lido = lidoEm ? ` · lido da Meta ${haQuantoCurto(lidoEm)}` : '';
   if (estado === 'ligando') return null;
   if (estado === 'sem_eco') {
     return (
@@ -172,7 +224,7 @@ function SeloAoVivo({ estado }: { estado: EstadoAoVivo }) {
         className="text-[13px] text-muted-foreground"
         title="A conexão ao vivo com o banco não subiu (rede ou proxy). A tela confere sozinha a cada 20 segundos."
       >
-        atualiza a cada 20 s
+        atualiza a cada 20 s{lido}
       </span>
     );
   }
@@ -185,18 +237,18 @@ function SeloAoVivo({ estado }: { estado: EstadoAoVivo }) {
         aria-hidden="true"
         className="size-[7px] shrink-0 rounded-full bg-cliente-texto shadow-[0_0_0_3px_var(--cliente-fundo)] motion-safe:animate-pulse"
       />
-      ao vivo
+      ao vivo{lido}
     </span>
   );
 }
 
-function Numero({ n, texto }: { n: number; texto: string }) {
+function Numero({ n, texto, destaque = false }: { n: number; texto: string; destaque?: boolean }) {
   return (
-    <div className={cn(CARTAO, 'px-[18px] py-3.5')}>
+    <div className={cn(CARTAO, 'px-[18px] py-3.5', destaque && LARANJA_FUNDO)}>
       <strong className="numerico block font-heading text-[26px] leading-[1.1] font-bold md:text-[34px]">
         {inteiro(n)}
       </strong>
-      <span className="text-sm text-muted-foreground">{texto}</span>
+      <span className={cn('text-sm', destaque ? LARANJA_TEXTO : 'text-muted-foreground')}>{texto}</span>
     </div>
   );
 }
@@ -208,7 +260,7 @@ function Aviso({ children }: { children: ReactNode }) {
 function Carregando() {
   return (
     <div className="flex flex-col gap-4" aria-busy="true" aria-label="Carregando os anúncios">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(10em,1fr))] gap-2.5">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(11em,1fr))] gap-2.5">
         {[0, 1, 2].map((i) => (
           <Skeleton key={i} className="h-[86px] rounded-[18px]" />
         ))}
@@ -217,6 +269,261 @@ function Carregando() {
     </div>
   );
 }
+
+/**
+ * Escolher se o anúncio aparece nesta aba, fica fora dela, ou volta para "Para decidir"
+ * (o Desfazer). Só esta tela muda: conversas, leads, etiqueta e Relatórios ficam como
+ * estão. O aviso diz o que mudou e traz o Desfazer, que devolve a escolha de antes.
+ */
+function useEscolha(a: AnuncioDaMetaComPessoas) {
+  const cliente = useQueryClient();
+  const nome = nomeDoAnuncio(a);
+  const atualizar = () => void cliente.invalidateQueries({ queryKey: CHAVE_DOS_ANUNCIOS_DA_META });
+  return useMutation({
+    mutationFn: (para: boolean) => escolherNaAbaDaMeta(a.id, para),
+    onSuccess: (_, para) => {
+      const antes = naAbaDoAnuncio(a);
+      atualizar();
+      toast.success(textoDaEscolha(nome, para, antes), {
+        action: {
+          label: 'Desfazer',
+          onClick: () =>
+            void escolherNaAbaDaMeta(a.id, antes).then(
+              () => {
+                atualizar();
+                toast.success('Desfeito.');
+              },
+              (erro: unknown) => toast.error(mensagemDoErro(erro)),
+            ),
+        },
+      });
+    },
+    onError: (erro) => toast.error(mensagemDoErro(erro)),
+  });
+}
+
+/** O que a Meta diz do anúncio, em pares rótulo e valor. Os que faltam não aparecem. */
+function Ficha({ itens }: { itens: ReadonlyArray<{ rotulo: string; valor: ReactNode } | null | false> }) {
+  const visiveis = itens.filter((i): i is { rotulo: string; valor: ReactNode } => Boolean(i));
+  return (
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-4 gap-y-2 rounded-[10px] bg-muted/50 px-3 py-2.5 text-[15px]">
+      {visiveis.map((i) => (
+        <div key={i.rotulo} className="min-w-0">
+          <dt className="text-[11.5px] font-semibold tracking-[0.05em] text-muted-foreground uppercase">{i.rotulo}</dt>
+          <dd className="mt-0.5 [overflow-wrap:anywhere]">{i.valor}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A região do público e a situação na Meta, quando a leitura da conta disse. */
+function Selos({ a }: { a: AnuncioDaMetaComPessoas }) {
+  const situacao = situacaoNaMeta(a.na_meta);
+  if (!a.regiao && !situacao) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {a.regiao ? (
+        <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[12px] font-semibold text-primary">
+          {a.regiao}
+        </span>
+      ) : null}
+      {situacao ? (
+        <span
+          className={cn(
+            'rounded-full px-2.5 py-0.5 text-[12px] font-semibold',
+            a.na_meta === 'ativo' ? 'bg-cliente-fundo text-cliente-texto' : 'bg-muted text-muted-foreground',
+          )}
+        >
+          {situacao}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Os códigos dos imóveis do CRM, cada um com o link para a ficha. */
+function CodigosDosImoveis({ imoveis }: { imoveis: readonly ImovelDoAnuncioDaMeta[] }) {
+  if (imoveis.length === 0) return <span className="text-muted-foreground">Nenhum</span>;
+  return (
+    <span className="flex flex-wrap items-baseline gap-x-1.5 font-semibold">
+      {imoveis.map((i, n) => (
+        <span key={i.codigo}>
+          {i.id ? (
+            <Link
+              href={`/anuncios/${i.id}`}
+              title={i.titulo ?? undefined}
+              className="rounded-sm text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {i.codigo}
+            </Link>
+          ) : (
+            <span title={i.titulo ?? undefined}>{i.codigo}</span>
+          )}
+          {n < imoveis.length - 1 ? (
+            <span aria-hidden="true" className="ml-1.5 font-normal text-muted-foreground">
+              ·
+            </span>
+          ) : null}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * O que a tela diz do imóvel: lido do nome da campanha (verde), falta o código no nome
+ * (amarelo, com o nome sugerido) ou, sem a leitura da Meta, falta o imóvel.
+ */
+function AvisoDoImovel({ a }: { a: AnuncioDaMetaComPessoas }) {
+  const aviso = avisoDaCampanha(a);
+  if (aviso?.tipo === 'lido') {
+    const naIa = aviso.codigos.every((c) => a.imoveis.some((i) => i.codigo === c));
+    return (
+      <p className="rounded-[10px] bg-cliente-fundo px-3 py-2 text-[13px] text-cliente-texto">
+        Imóvel lido do nome da campanha: <b>{aviso.codigos.join(' · ')}</b>.
+        {naIa ? ' A IA já sabe de qual imóvel se trata.' : ''}
+      </p>
+    );
+  }
+  if (aviso?.tipo === 'sem_codigo') {
+    return (
+      <p className="rounded-[10px] bg-wpp-janela px-3 py-2 text-[13px] text-wpp-janela-texto">
+        {aviso.sugestao
+          ? `O nome da campanha não tem o código do imóvel. Renomeie na Meta para “${aviso.sugestao}”; até lá, valem os imóveis dados à mão.`
+          : `O nome da campanha não tem o código do imóvel: a IA não sabe de qual imóvel se trata. Renomeie na Meta com o código (ex.: “${a.campanha?.trim()} · SA0012”) ou dê o imóvel à mão.`}
+      </p>
+    );
+  }
+  if (a.imoveis.length === 0) {
+    return (
+      <p className="rounded-[10px] bg-wpp-janela px-3 py-2 text-[13px] text-wpp-janela-texto">
+        Sem imóvel do CRM: a IA lê só o título e o texto do anúncio para saber do que o cliente fala.
+      </p>
+    );
+  }
+  return null;
+}
+
+/** O número grande de pessoas do cartão. */
+function Pessoas({ n }: { n: number }) {
+  return (
+    <div className="text-right">
+      <strong className="numerico block font-heading text-[34px] leading-none font-extrabold md:text-[40px]">
+        {inteiro(n)}
+      </strong>
+      <span className="text-sm text-muted-foreground">{plural(n, 'pessoa', 'pessoas')}</span>
+    </div>
+  );
+}
+
+function copiarNumeros(pessoas: readonly PessoaDoAnuncioDaMeta[]) {
+  const numeros = quantosNumeros(pessoas);
+  return copiarTexto(numerosParaCopiar(pessoas)).then(
+    () =>
+      toast.success(
+        numeros === 1
+          ? `Número copiado: ${telefoneDaPessoa(pessoas.find((p) => p.telefone)?.telefone)}`
+          : `${contar(numeros, 'número copiado', 'números copiados')}, um por linha. É só colar na outra campanha.`,
+      ),
+    () => toast.error(NAO_COPIOU),
+  );
+}
+
+function BotaoCopiarNumeros({ pessoas }: { pessoas: readonly PessoaDoAnuncioDaMeta[] }) {
+  const numeros = quantosNumeros(pessoas);
+  return (
+    <Button variant="outline" className={BOTAO} disabled={numeros === 0} onClick={() => void copiarNumeros(pessoas)}>
+      <Copy aria-hidden="true" className="size-4" />
+      {numeros === 1 ? 'Copiar o número' : `Copiar os ${inteiro(numeros)} números`}
+    </Button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Para decidir
+// ---------------------------------------------------------------------------
+
+function ParaDecidir({ anuncios, podeMarcar }: { anuncios: AnuncioDaMetaComPessoas[]; podeMarcar: boolean }) {
+  return (
+    <section
+      aria-labelledby="anuncios-para-decidir"
+      className={cn('mb-5 flex flex-col gap-2.5 rounded-[18px] p-3.5 md:p-4', LARANJA_FUNDO)}
+    >
+      <h2 id="anuncios-para-decidir" className={cn('text-base font-bold', LARANJA_TEXTO)}>
+        Para decidir ({inteiro(anuncios.length)}) · ninguém escolheu ainda se aparecem nesta aba
+      </h2>
+      {podeMarcar ? null : (
+        <p className="text-[13px] text-muted-foreground">Admin ou gestor escolhe se cada um aparece nesta aba.</p>
+      )}
+      {anuncios.map((a) => (
+        <CartaoParaDecidir key={a.id} anuncio={a} podeMarcar={podeMarcar} />
+      ))}
+    </section>
+  );
+}
+
+function CartaoParaDecidir({ anuncio: a, podeMarcar }: { anuncio: AnuncioDaMetaComPessoas; podeMarcar: boolean }) {
+  const escolha = useEscolha(a);
+  const nome = nomeDoAnuncio(a);
+  const aviso = avisoDaCampanha(a);
+  const idTitulo = `decidir-${a.id}`;
+  const imovel =
+    aviso?.tipo === 'lido' ? (
+      `${aviso.codigos.join(' · ')} (lido do nome)`
+    ) : a.imoveis.length > 0 ? (
+      <CodigosDosImoveis imoveis={a.imoveis} />
+    ) : a.campanha ? (
+      'Sem código no nome da campanha'
+    ) : (
+      'Nenhum'
+    );
+
+  return (
+    <article
+      aria-labelledby={idTitulo}
+      className="flex flex-col gap-2.5 rounded-[14px] border-[1.5px] border-dashed border-[var(--komune-300)] bg-card p-3.5"
+    >
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+        <div className="min-w-0 flex-[1_1_300px]">
+          <h3 id={idTitulo} className="text-base font-bold [overflow-wrap:anywhere]">
+            {nome}
+          </h3>
+          <p className={cn('text-[13.5px] font-semibold', LARANJA_TEXTO)}>{porqueDecidir(a)}</p>
+        </div>
+        {podeMarcar ? (
+          <div className="flex flex-wrap gap-2">
+            <Button className={BOTAO} disabled={escolha.isPending} onClick={() => escolha.mutate(true)}>
+              Deixar nesta aba
+            </Button>
+            <Button
+              variant="outline"
+              className={BOTAO}
+              disabled={escolha.isPending}
+              onClick={() => escolha.mutate(false)}
+            >
+              Tirar desta aba
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      <Ficha
+        itens={[
+          a.regiao ? { rotulo: 'Região', valor: a.regiao } : null,
+          a.campanha ? { rotulo: 'Campanha', valor: a.campanha } : null,
+          !a.campanha && a.titulo && a.titulo !== nome ? { rotulo: 'Título', valor: `“${a.titulo}”` } : null,
+          { rotulo: 'Código', valor: <span className="numerico">{a.id}</span> },
+          { rotulo: 'Imóvel', valor: imovel },
+          { rotulo: 'Trouxe', valor: quemTrouxe(a.pessoas) },
+        ]}
+      />
+    </article>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Nesta aba
+// ---------------------------------------------------------------------------
 
 function CartaoDoAnuncio({
   anuncio: a,
@@ -227,136 +534,96 @@ function CartaoDoAnuncio({
   podeMarcar: boolean;
   imoveisDoCrm: readonly ImovelParaEscolher[];
 }) {
-  const [aberto, setAberto] = useState(true);
   const [nomeando, setNomeando] = useState(false);
   const [tirando, setTirando] = useState(false);
   const cliente = useQueryClient();
+  const escolha = useEscolha(a);
   const tirar = useMutation({
     mutationFn: () => tirarAnuncioDaMeta(a.id),
     onSuccess: () => {
-      toast.success('Anúncio tirado da tela.');
+      toast.success('Cartão apagado.');
       setTirando(false);
       void cliente.invalidateQueries({ queryKey: CHAVE_DOS_ANUNCIOS_DA_META });
       void cliente.invalidateQueries({ queryKey: ['relatorios', 'origem'] });
     },
     onError: (erro) => toast.error(mensagemDoErro(erro)),
   });
-  const marcar = useMutation({
-    mutationFn: (daImova: boolean) => marcarAnuncioDaMeta(a.id, daImova),
-    onSuccess: (_, daImova) => {
-      toast.success(daImova ? 'Anúncio marcado como da Imova' : 'Anúncio marcado como de fora');
-      void cliente.invalidateQueries({ queryKey: CHAVE_DOS_ANUNCIOS_DA_META });
-      void cliente.invalidateQueries({ queryKey: ['relatorios', 'origem'] });
-    },
-    onError: (erro) => toast.error(mensagemDoErro(erro)),
-  });
 
+  const nome = nomeDoAnuncio(a);
   const n = a.pessoas.length;
-  const numeros = quantosNumeros(a.pessoas);
-  const fatias = temperaturasDoAnuncio(a);
-  const listaId = `anuncio-da-meta-${a.id}`;
-  const primeira = diaMes(a.primeira_em);
-  const ultima = diaMes(a.ultima_em);
-
-  const copiar = () =>
-    copiarTexto(numerosParaCopiar(a.pessoas)).then(
-      () =>
-        toast.success(
-          `${contar(numeros, 'número copiado', 'números copiados')}, um por linha. É só colar na outra campanha.`,
-        ),
-      () => toast.error('Não deu para copiar. Confira se o navegador deixa o CRM usar a área de transferência.'),
-    );
+  const idTitulo = `anuncio-da-meta-${a.id}`;
+  const idChave = `na-aba-${a.id}`;
 
   return (
-    <article className={cn(CARTAO, 'px-4 py-5 md:px-[26px]')}>
-      <div className="grid items-start gap-x-6 gap-y-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="min-w-0">
-          <h2 className="mb-1.5 font-heading text-[21px] leading-[1.2] font-bold">
-            {a.nome ?? `“${a.titulo ?? 'Anúncio sem título'}”`}
-            <SeloDoAnuncio daImova={a.da_imova} />
+    <article aria-labelledby={idTitulo} className={cn(CARTAO, 'flex flex-col gap-3 px-4 py-5 md:px-[22px]')}>
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-1">
+          <Selos a={a} />
+          <h2 id={idTitulo} className="font-heading text-[21px] leading-[1.2] font-bold [overflow-wrap:anywhere]">
+            {nome}
           </h2>
-          {a.nome && a.titulo ? <p className="mb-1 text-[15px] font-semibold">“{a.titulo}”</p> : null}
-          {a.corpo ? (
-            <p className="mb-2 line-clamp-2 max-w-[80ch] text-[15px] text-muted-foreground">{a.corpo}</p>
+          {(a.titulo && a.titulo !== nome) || a.link ? (
+            <p className="flex flex-wrap items-baseline gap-x-3 text-[15px]">
+              {a.titulo && a.titulo !== nome ? <span className="font-semibold">“{a.titulo}”</span> : null}
+              {a.link ? (
+                <a
+                  href={a.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-sm text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  Ver o anúncio
+                </a>
+              ) : null}
+            </p>
           ) : null}
-          <div className="flex flex-wrap items-center gap-x-[18px] gap-y-1 text-sm text-muted-foreground">
-            <span>
-              Código <span className="numerico [overflow-wrap:anywhere]">{a.id}</span>
-            </span>
-            {n === 0 ? (
-              <span>Ninguém chegou ainda</span>
-            ) : (
-              <span>
-                1ª pessoa em {primeira}
-                {ultima !== primeira ? ` · última em ${ultima}` : ''}
-              </span>
-            )}
-            {a.da_imova !== false ? (
-              <span title="Como a conversa de quem veio por este anúncio aparece em Conversas.">
-                Etiqueta: <span className="font-semibold text-foreground">{etiquetaDoAnuncio(a)}</span>
-              </span>
-            ) : null}
-            {a.link ? (
-              <a
-                href={a.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                Ver o anúncio
-              </a>
-            ) : null}
-          </div>
-          {a.da_imova !== false ? <LinhaDosImoveis imoveis={a.imoveis} /> : null}
         </div>
-
-        <div className="sm:text-right">
-          <strong className="numerico block font-heading text-[34px] leading-none font-extrabold md:text-[46px]">
-            {inteiro(n)}
-          </strong>
-          <span className="text-sm text-muted-foreground">{plural(n, 'pessoa', 'pessoas')}</span>
-          {n === 0 ? (
-            <span className="mt-1 block text-[13px] whitespace-nowrap text-muted-foreground">esperando a 1ª pessoa</span>
-          ) : (
-            <>
-              <div
-                className="mt-2.5 mb-1 flex h-2 min-w-[150px] overflow-hidden rounded-full bg-muted"
-                aria-hidden="true"
-              >
-                {fatias.map((f) => (
-                  <i
-                    key={f.temperatura}
-                    className="block h-full"
-                    style={{ width: `${(f.n / n) * 100}%`, backgroundColor: definicaoTemperatura(f.temperatura).cor }}
-                  />
-                ))}
-              </div>
-              <span className="text-[13px] whitespace-nowrap text-muted-foreground">
-                {legendaDasTemperaturas(fatias)}
-              </span>
-            </>
-          )}
+        <div className="flex items-center gap-4">
+          <Pessoas n={n} />
+          {podeMarcar ? (
+            <div className="flex items-center">
+              <label htmlFor={idChave} className="cursor-pointer text-[13px] font-semibold text-primary">
+                Nesta aba
+              </label>
+              <Chave
+                id={idChave}
+                ligada
+                desabilitada={escolha.isPending}
+                aoMudar={(v) => {
+                  if (!v) escolha.mutate(false);
+                }}
+              />
+            </div>
+          ) : null}
         </div>
       </div>
 
-      <div className="mt-4 mb-1 flex flex-wrap items-center gap-2.5">
-        {n > 0 ? (
-          <>
-            <Button className={BOTAO} disabled={numeros === 0} onClick={() => void copiar()}>
-              {numeros === 1 ? 'Copiar o número' : `Copiar os ${inteiro(numeros)} números`}
-            </Button>
-            <Button
-              variant="outline"
-              className={BOTAO}
-              aria-expanded={aberto}
-              aria-controls={listaId}
-              onClick={() => setAberto((v) => !v)}
-            >
-              {aberto ? 'Esconder as pessoas' : n === 1 ? 'Ver a pessoa' : `Ver as ${inteiro(n)} pessoas`}
-            </Button>
-          </>
-        ) : null}
-        {podeMarcar && a.da_imova !== false ? (
+      <Ficha
+        itens={[
+          a.campanha ? { rotulo: 'Campanha', valor: a.campanha } : null,
+          a.conjunto ? { rotulo: 'Conjunto', valor: a.conjunto } : null,
+          { rotulo: 'Código', valor: <span className="numerico">{a.id}</span> },
+          { rotulo: 'Imóveis do CRM', valor: <CodigosDosImoveis imoveis={a.imoveis} /> },
+        ]}
+      />
+      <AvisoDoImovel a={a} />
+
+      {n === 0 ? (
+        <p className="rounded-xl bg-muted/50 px-3.5 py-3 text-[15px] text-muted-foreground">
+          {a.na_meta === 'ativo'
+            ? 'Ninguém chegou ainda por este anúncio. Vale ver no Gerenciador se ele está sendo entregue.'
+            : 'Ninguém chegou ainda. A 1ª pessoa entra aqui sozinha, com nome e número.'}
+        </p>
+      ) : (
+        <div>
+          <TabelaDasPessoas pessoas={a.pessoas} />
+          <ListaDasPessoas pessoas={a.pessoas} />
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        {n > 0 ? <BotaoCopiarNumeros pessoas={a.pessoas} /> : null}
+        {podeMarcar ? (
           <Button
             variant="outline"
             className={BOTAO}
@@ -366,49 +633,27 @@ function CartaoDoAnuncio({
             {a.nome || a.imoveis.length > 0 ? 'Mudar nome e imóvel' : 'Dar nome e imóvel'}
           </Button>
         ) : null}
-        {/* Posto à mão e sem ninguém: em vez de "Não é da Imova", desfazer o código errado. */}
-        {podeMarcar && n === 0 ? (
+        {/* Posto à mão e sem ninguém: desfazer o código digitado errado. */}
+        {podeMarcar && n === 0 && !a.lido_da_meta_em ? (
           <Button variant="outline" className={BOTAO} onClick={() => setTirando(true)}>
-            Tirar da tela
+            Apagar o cartão
           </Button>
         ) : null}
-        {podeMarcar && n > 0
-          ? [true, false]
-              .filter((daImova) => a.da_imova !== daImova)
-              .map((daImova) => (
-                <Button
-                  key={String(daImova)}
-                  variant="outline"
-                  className={BOTAO}
-                  disabled={marcar.isPending}
-                  onClick={() => marcar.mutate(daImova)}
-                >
-                  {daImova ? 'É da Imova' : 'Não é da Imova'}
-                </Button>
-              ))
-          : null}
       </div>
 
       {nomeando ? (
         <FormularioDoAnuncio anuncio={a} imoveisDoCrm={imoveisDoCrm} aoFechar={() => setNomeando(false)} />
       ) : null}
 
-      {n > 0 ? (
-        <div id={listaId} hidden={!aberto}>
-          <TabelaDasPessoas pessoas={a.pessoas} />
-          <ListaDasPessoas pessoas={a.pessoas} />
-        </div>
-      ) : null}
-
       <DialogoExcluir
         aberto={tirando}
         aoFechar={() => setTirando(false)}
-        titulo="Tirar o anúncio da tela"
+        titulo="Apagar o cartão do anúncio"
         descricao={
           <>
             <p>
-              O cartão “{a.nome ?? a.titulo ?? a.id}” (código {a.id}) sai da tela, com o nome e o imóvel que vocês
-              deram. Ninguém chegou por ele, então nenhuma conversa muda.
+              O cartão “{nome}” (código {a.id}) sai da tela, com o nome e o imóvel que vocês deram. Ninguém chegou por
+              ele, então nenhuma conversa muda.
             </p>
             <p>
               Serve para o código digitado errado. Se alguém tocar nesse anúncio depois, o cartão volta sozinho, sem o
@@ -416,7 +661,7 @@ function CartaoDoAnuncio({
             </p>
           </>
         }
-        rotuloConfirmar="Tirar da tela"
+        rotuloConfirmar="Apagar o cartão"
         ocupado={tirar.isPending}
         aoConfirmar={() => tirar.mutate()}
       />
@@ -424,38 +669,95 @@ function CartaoDoAnuncio({
   );
 }
 
-/**
- * Os imóveis do CRM do anúncio, com link para cada um. Sem imóvel, o aviso: é o que a IA
- * lê para saber de qual imóvel o cliente fala.
- */
-function LinhaDosImoveis({ imoveis }: { imoveis: readonly ImovelDoAnuncioDaMeta[] }) {
-  if (imoveis.length === 0) {
-    return (
-      <p className="mt-2 text-sm text-quente-texto">
-        Sem imóvel do CRM: a IA lê só o título e o texto do anúncio para saber do que o cliente fala.
-      </p>
-    );
-  }
+// ---------------------------------------------------------------------------
+// Fora desta aba
+// ---------------------------------------------------------------------------
+
+function ForaDaAba({
+  fora,
+  parados,
+  podeMarcar,
+  lidoEm,
+}: {
+  fora: AnuncioDaMetaComPessoas[];
+  parados: AnuncioDaMetaComPessoas[];
+  podeMarcar: boolean;
+  lidoEm: string | null;
+}) {
+  const desativados = parados.filter((a) => a.na_meta === 'desativado');
+  const rascunhos = parados.filter((a) => a.na_meta === 'rascunho');
+  const nomeParado = (a: AnuncioDaMetaComPessoas) => a.conjunto?.trim() || nomeDoAnuncio(a);
   return (
-    <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-      <span className="text-muted-foreground">{imoveis.length === 1 ? 'Imóvel do CRM:' : 'Imóveis do CRM:'}</span>
-      {imoveis.map((i, n) => (
-        <span key={i.codigo} className="min-w-0">
-          {i.id ? (
-            <Link
-              href={`/anuncios/${i.id}`}
-              className="rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              {i.codigo}
-            </Link>
-          ) : (
-            <span className="font-semibold">{i.codigo}</span>
-          )}
-          {i.titulo ? <span className="text-muted-foreground"> · {i.titulo}</span> : null}
-          {n < imoveis.length - 1 ? <span aria-hidden="true">;</span> : null}
-        </span>
+    <section aria-labelledby="anuncios-fora-da-aba" className={cn(CARTAO, 'mt-5 flex flex-col gap-2.5 px-4 py-4 md:px-[18px]')}>
+      <h2 id="anuncios-fora-da-aba" className="text-base font-bold">
+        Fora desta aba ({inteiro(fora.length)})
+      </h2>
+      <p className="text-[13px] text-muted-foreground">
+        Estes só não aparecem aqui. As conversas e os leads de quem chegou por eles continuam no CRM.
+      </p>
+      {fora.map((a) => (
+        <LinhaForaDaAba key={a.id} anuncio={a} podeMarcar={podeMarcar} lidoEm={lidoEm} />
       ))}
-    </p>
+      {parados.length > 0 ? (
+        <p className="text-[13px] text-muted-foreground">
+          {desativados.length > 0 ? (
+            <>
+              <b className="text-foreground">Desativados na Meta ({inteiro(desativados.length)}):</b>{' '}
+              {desativados.map(nomeParado).join('; ')}.{' '}
+            </>
+          ) : null}
+          {rascunhos.length > 0 ? (
+            <>
+              <b className="text-foreground">{rascunhos.length === 1 ? 'Rascunho:' : `Rascunhos (${rascunhos.length}):`}</b>{' '}
+              {rascunhos.map(nomeParado).join('; ')}, {rascunhos.length === 1 ? 'entra' : 'entram'} quando for publicado.
+            </>
+          ) : null}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function LinhaForaDaAba({
+  anuncio: a,
+  podeMarcar,
+  lidoEm,
+}: {
+  anuncio: AnuncioDaMetaComPessoas;
+  podeMarcar: boolean;
+  lidoEm: string | null;
+}) {
+  const escolha = useEscolha(a);
+  const n = a.pessoas.length;
+  const partes = [
+    a.regiao,
+    n === 0 ? 'ninguém chegou' : contar(n, 'pessoa', 'pessoas'),
+    // Fora sem ninguém mexer na chave: a marca "não é da Imova" dos Relatórios.
+    a.da_imova === false
+      ? 'marcado como “não é da Imova” em Relatórios'
+      : a.na_aba_em
+        ? `fora desta aba desde ${diaMes(a.na_aba_em)}`
+        : null,
+    // Com a leitura da Meta ligada, o anúncio que ela não viu é de outra conta.
+    lidoEm && !a.lido_da_meta_em ? 'não está na conta da Imova na Meta' : null,
+  ].filter(Boolean);
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-muted/50 px-3 py-2.5">
+      <div className="min-w-0 flex-[1_1_280px]">
+        <div className="font-semibold [overflow-wrap:anywhere]">{nomeDoAnuncio(a)}</div>
+        <div className="text-[13px] text-muted-foreground">{partes.join(' · ')}</div>
+      </div>
+      {podeMarcar ? (
+        <Button
+          variant="outline"
+          className={cn(BOTAO, 'border-primary text-primary')}
+          disabled={escolha.isPending}
+          onClick={() => escolha.mutate(true)}
+        >
+          Voltar para a aba
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -650,102 +952,85 @@ function FormularioDoAnuncio({
  * cartão de um anúncio, porque não dá para saber de qual público veio.
  */
 function CartaoDoVideo({ video: v }: { video: VideoDoAnuncioDaMeta }) {
-  const [aberto, setAberto] = useState(true);
   const n = v.pessoas.length;
-  const numeros = quantosNumeros(v.pessoas);
-  const listaId = `video-da-meta-${v.video}`;
+  const idTitulo = `video-da-meta-${v.video}`;
   const primeira = diaMes(v.primeira_em);
   const ultima = diaMes(v.ultima_em);
-  const copiar = () =>
-    copiarTexto(numerosParaCopiar(v.pessoas)).then(
-      () =>
-        toast.success(
-          `${contar(numeros, 'número copiado', 'números copiados')}, um por linha. É só colar na outra campanha.`,
-        ),
-      () => toast.error('Não deu para copiar. Confira se o navegador deixa o CRM usar a área de transferência.'),
-    );
 
   return (
-    <article className={cn(CARTAO, 'border-dashed px-4 py-5 md:px-[26px]')}>
-      <div className="grid items-start gap-x-6 gap-y-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="min-w-0">
-          <h2 className="mb-1.5 font-heading text-[21px] leading-[1.2] font-bold">
+    <article
+      aria-labelledby={idTitulo}
+      className={cn(CARTAO, 'flex flex-col gap-3 border-[1.5px] border-dashed px-4 py-5 md:px-[22px]')}
+    >
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-1">
+          <h2 id={idTitulo} className="font-heading text-[21px] leading-[1.2] font-bold">
             Pelo vídeo do anúncio{v.nome ? ` · ${v.nome}` : ''}
           </h2>
-          <p className="mb-2 max-w-[80ch] text-[15px] text-muted-foreground">
+          <p className="max-w-[80ch] text-[15px] text-muted-foreground">
             Chamaram pelo vídeo publicado{v.titulo ? ` (“${v.titulo}”)` : ''}, com o link dele ou tocando na
             publicação, e não no anúncio pago.{' '}
             {v.anuncios > 1
               ? `O mesmo vídeo está em ${inteiro(v.anuncios)} anúncios, então não dá para saber de qual público vieram.`
               : 'Esse caminho não traz o código do clique.'}
           </p>
-          <div className="flex flex-wrap items-center gap-x-[18px] gap-y-1 text-sm text-muted-foreground">
-            <span>
-              1ª pessoa em {primeira}
-              {ultima !== primeira ? ` · última em ${ultima}` : ''}
-            </span>
-            <span>
-              Etiqueta: <span className="font-semibold text-foreground">{etiquetaDoVideo(v)}</span>
-            </span>
-          </div>
-          <LinhaDosImoveis imoveis={v.imoveis} />
         </div>
-        <div className="sm:text-right">
-          <strong className="numerico block font-heading text-[34px] leading-none font-extrabold md:text-[46px]">
-            {inteiro(n)}
-          </strong>
-          <span className="text-sm text-muted-foreground">{plural(n, 'pessoa', 'pessoas')}</span>
-        </div>
+        <Pessoas n={n} />
       </div>
 
-      <div className="mt-4 mb-1 flex flex-wrap items-center gap-2.5">
-        <Button className={BOTAO} disabled={numeros === 0} onClick={() => void copiar()}>
-          {numeros === 1 ? 'Copiar o número' : `Copiar os ${inteiro(numeros)} números`}
-        </Button>
-        <Button
-          variant="outline"
-          className={BOTAO}
-          aria-expanded={aberto}
-          aria-controls={listaId}
-          onClick={() => setAberto((x) => !x)}
-        >
-          {aberto ? 'Esconder as pessoas' : n === 1 ? 'Ver a pessoa' : `Ver as ${inteiro(n)} pessoas`}
-        </Button>
-      </div>
+      <Ficha
+        itens={[
+          { rotulo: 'Etiqueta na conversa', valor: etiquetaDoVideo(v) },
+          { rotulo: 'Chegaram', valor: primeira === ultima ? `em ${primeira}` : `de ${primeira} a ${ultima}` },
+          { rotulo: 'Imóveis do CRM', valor: <CodigosDosImoveis imoveis={v.imoveis} /> },
+        ]}
+      />
 
-      <div id={listaId} hidden={!aberto}>
+      <div>
         <TabelaDasPessoas pessoas={v.pessoas} />
         <ListaDasPessoas pessoas={v.pessoas} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <BotaoCopiarNumeros pessoas={v.pessoas} />
       </div>
     </article>
   );
 }
 
-/** Os botões do cartão, no tamanho do protótipo: pílula de 44px, fácil de tocar no celular. */
-const BOTAO = 'h-11 px-[18px] text-[15px] font-semibold';
+const TH = 'border-b border-border px-2.5 py-2 text-left text-[13px] font-semibold whitespace-nowrap text-muted-foreground';
+const TD = 'border-b border-border px-2.5 py-2 align-middle';
 
-function SeloDoAnuncio({ daImova }: { daImova: boolean | null }) {
-  if (daImova === null) return null;
+/** O número inteiro, com o botão de copiar só ele. */
+function NumeroDoWhatsApp({ p }: { p: PessoaDoAnuncioDaMeta }) {
+  const numero = telefoneDaPessoa(p.telefone);
+  if (!p.telefone) return <span className="text-muted-foreground">{numero}</span>;
+  const copiar = () =>
+    copiarTexto(p.telefone ?? '').then(
+      () => toast.success(`Número copiado: ${numero}`),
+      () => toast.error(NAO_COPIOU),
+    );
   return (
-    <span
-      className={cn(
-        'ml-1.5 inline-block rounded-full px-2.5 py-0.5 align-[2px] font-sans text-[13px] font-semibold whitespace-nowrap',
-        daImova ? 'bg-primary/15 text-primary' : 'bg-quente-fundo text-quente-texto',
-      )}
-    >
-      {daImova ? 'da Imova' : 'não é da Imova'}
+    <span className="inline-flex items-center gap-0.5">
+      <span className="numerico whitespace-nowrap">{numero}</span>
+      <button
+        type="button"
+        aria-label={`Copiar o número de ${p.nome ?? 'quem não tem nome'}`}
+        title="Copiar o número"
+        onClick={() => void copiar()}
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-primary transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <Copy aria-hidden="true" className="size-4" />
+      </button>
     </span>
   );
 }
-
-const TH = 'border-b border-border px-2.5 py-2 text-left text-[13px] font-semibold whitespace-nowrap text-muted-foreground';
-const TD = 'border-b border-border px-2.5 py-2.5 align-middle';
 
 /** No computador: uma linha por pessoa. */
 function TabelaDasPessoas({ pessoas }: { pessoas: readonly PessoaDoAnuncioDaMeta[] }) {
   return (
     <div className="hidden overflow-x-auto sm:block">
-      <table className="mt-2 w-full border-collapse text-[15px]">
+      <table className="w-full border-collapse text-[15px]">
         <thead>
           <tr>
             <th scope="col" className={TH}>Nome</th>
@@ -765,7 +1050,9 @@ function TabelaDasPessoas({ pessoas }: { pessoas: readonly PessoaDoAnuncioDaMeta
               <th scope="row" className={cn(TD, 'text-left font-semibold')}>
                 {p.nome ?? 'Sem nome'}
               </th>
-              <td className={cn(TD, 'numerico whitespace-nowrap')}>{telefoneDaPessoa(p.telefone)}</td>
+              <td className={TD}>
+                <NumeroDoWhatsApp p={p} />
+              </td>
               <td className={cn(TD, 'numerico whitespace-nowrap')}>
                 <Chegada p={p} />
               </td>
@@ -788,14 +1075,14 @@ function TabelaDasPessoas({ pessoas }: { pessoas: readonly PessoaDoAnuncioDaMeta
 /** No celular: a tabela vira uma ficha por pessoa, com o rótulo de cada dado. */
 function ListaDasPessoas({ pessoas }: { pessoas: readonly PessoaDoAnuncioDaMeta[] }) {
   return (
-    <ul className="mt-2 flex flex-col text-[15px] sm:hidden">
+    <ul className="flex flex-col text-[15px] sm:hidden">
       {pessoas.map((p) => (
         <li key={p.conversation_id} className="grid border-b border-border py-2.5 last:border-b-0">
           <Rotulado rotulo="Nome">
             <span className="font-semibold [overflow-wrap:anywhere]">{p.nome ?? 'Sem nome'}</span>
           </Rotulado>
           <Rotulado rotulo="WhatsApp">
-            <span className="numerico whitespace-nowrap">{telefoneDaPessoa(p.telefone)}</span>
+            <NumeroDoWhatsApp p={p} />
           </Rotulado>
           <Rotulado rotulo="Chegou em">
             <span className="numerico">
@@ -818,7 +1105,7 @@ function ListaDasPessoas({ pessoas }: { pessoas: readonly PessoaDoAnuncioDaMeta[
 
 function Rotulado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-[3px]">
+    <div className="flex min-h-9 items-center justify-between gap-3 py-[3px]">
       <span className="shrink-0 text-[13px] text-muted-foreground">{rotulo}</span>
       <span className="min-w-0 text-right">{children}</span>
     </div>

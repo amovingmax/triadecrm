@@ -125,3 +125,141 @@ export function imoveisParaEscolher(
     .sort((a, b) => Number(b.no_ar) - Number(a.no_ar) || a.codigo.localeCompare(b.codigo, 'pt-BR'));
   return [...primeiro, ...resto];
 }
+
+// ---------------------------------------------------------------------------
+// Escolher os anúncios que aparecem nesta aba (08/12/2026, proposta D). A escolha só
+// mexe na aba: a conversa, o lead, a etiqueta e a IA não mudam.
+// ---------------------------------------------------------------------------
+
+/** A situação na Meta que não pede decisão: o anúncio não traz ninguém agora. */
+const PARADOS_NA_META = new Set(['desativado', 'rascunho']);
+
+export type AnunciosSeparados = {
+  /** Os que aparecem nesta aba, cada um no seu cartão. */
+  naAba: AnuncioDaMetaComPessoas[];
+  /** Ninguém decidiu ainda, e o anúncio está vivo na Meta (ou não se sabe). */
+  paraDecidir: AnuncioDaMetaComPessoas[];
+  /** Fora desta aba: só uma linha no fim, com "Voltar para a aba". */
+  fora: AnuncioDaMetaComPessoas[];
+  /** Desativados e rascunhos da conta que ninguém decidiu: só uma linha no fim. */
+  parados: AnuncioDaMetaComPessoas[];
+};
+
+/** Em qual parte da tela cada anúncio fica. */
+export function separarAnuncios(anuncios: readonly AnuncioDaMetaComPessoas[]): AnunciosSeparados {
+  const r: AnunciosSeparados = { naAba: [], paraDecidir: [], fora: [], parados: [] };
+  for (const a of anuncios) {
+    const naAba = naAbaDoAnuncio(a);
+    if (naAba === true) r.naAba.push(a);
+    else if (naAba === false) r.fora.push(a);
+    else if (a.na_meta && PARADOS_NA_META.has(a.na_meta) && a.pessoas.length === 0) r.parados.push(a);
+    else r.paraDecidir.push(a);
+  }
+  return r;
+}
+
+/** A chave da aba; sem ela (ou sem a migração de 08/12/2026), a marca "é da Imova". */
+export function naAbaDoAnuncio(a: Pick<AnuncioDaMetaComPessoas, 'na_aba' | 'da_imova'>): boolean | null {
+  return a.na_aba ?? a.da_imova;
+}
+
+/** "Natal" de "Natal (RN)" e "João Pessoa" de "João Pessoa (PB) + 17 km". */
+export function cidadeDaRegiao(regiao: string | null | undefined): string | null {
+  const cidade = regiao?.split(/[(+]/)[0]?.trim();
+  return cidade || null;
+}
+
+/**
+ * O nome do cartão: o que a equipe deu; sem ele, a campanha com o público (como a
+ * leitura da Meta vai nomear: "Terreno PIPA · público de Natal"); sem campanha, o título.
+ */
+export function nomeDoAnuncio(
+  a: Pick<AnuncioDaMetaComPessoas, 'nome' | 'titulo' | 'campanha' | 'regiao' | 'conjunto'>,
+): string {
+  const nome = a.nome?.trim();
+  if (nome) return nome;
+  const campanha = a.campanha?.trim();
+  if (campanha) {
+    const cidade = cidadeDaRegiao(a.regiao);
+    return cidade ? `${campanha} · público de ${cidade}` : campanha;
+  }
+  return a.titulo?.trim() || a.conjunto?.trim() || 'Anúncio sem título';
+}
+
+/** Os códigos de imóvel no nome da campanha ("Terreno PIPA · TE0007 TE0008"). */
+export function codigosNaCampanha(campanha: string | null | undefined): string[] {
+  const achados = campanha?.toUpperCase().match(/\b[A-Z]{2}\d{4}\b/g) ?? [];
+  return [...new Set(achados)];
+}
+
+export type AvisoDaCampanha =
+  | { tipo: 'lido'; codigos: string[] }
+  | { tipo: 'sem_codigo'; sugestao: string | null };
+
+/**
+ * O que a tela diz do nome da campanha: o imóvel foi lido dele, ou falta o código (com
+ * o nome sugerido, quando a equipe já deu os imóveis à mão). Sem campanha: nada.
+ */
+export function avisoDaCampanha(
+  a: Pick<AnuncioDaMetaComPessoas, 'campanha' | 'imoveis'>,
+): AvisoDaCampanha | null {
+  const campanha = a.campanha?.trim();
+  if (!campanha) return null;
+  const codigos = codigosNaCampanha(campanha);
+  if (codigos.length > 0) return { tipo: 'lido', codigos };
+  const dados = a.imoveis.map((i) => i.codigo);
+  return { tipo: 'sem_codigo', sugestao: dados.length > 0 ? `${campanha} · ${dados.join(' ')}` : null };
+}
+
+/** Por que o anúncio pede decisão. */
+export function porqueDecidir(a: Pick<AnuncioDaMetaComPessoas, 'pessoas' | 'lido_da_meta_em'>): string {
+  const n = a.pessoas.length;
+  if (n === 1) return '1 pessoa já chegou por ele, e ninguém escolheu se ele fica nesta aba.';
+  if (n > 1) return `${n} pessoas já chegaram por ele, e ninguém escolheu se ele fica nesta aba.`;
+  return a.lido_da_meta_em ? 'Novo na conta da Imova na Meta.' : 'Ninguém escolheu ainda.';
+}
+
+/** "Ninguém ainda", "1 pessoa: Carla" ou "3 pessoas: Ana, Bia e Caio". */
+export function quemTrouxe(pessoas: readonly Pick<PessoaDoAnuncioDaMeta, 'nome'>[]): string {
+  if (pessoas.length === 0) return 'Ninguém ainda';
+  const nomes = pessoas.map((p) => p.nome?.trim() || 'sem nome');
+  const lista = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`;
+  return `${nomes.length === 1 ? '1 pessoa' : `${nomes.length} pessoas`}: ${lista}`;
+}
+
+/** "Ativo na Meta", "Pausado na Meta"...; nulo quando a leitura não disse. */
+export function situacaoNaMeta(naMeta: AnuncioDaMetaComPessoas['na_meta']): string | null {
+  switch (naMeta) {
+    case 'ativo':
+      return 'Ativo na Meta';
+    case 'pausado':
+      return 'Pausado na Meta';
+    case 'desativado':
+      return 'Desativado na Meta';
+    case 'rascunho':
+      return 'Rascunho na Meta';
+    default:
+      return null;
+  }
+}
+
+/**
+ * Todos os números da tela para outra campanha: os dos anúncios desta aba e os de quem
+ * veio pelo vídeo deles, um por linha, sem repetir.
+ */
+export function todosOsNumeros(
+  anuncios: readonly Pick<AnuncioDaMetaComPessoas, 'pessoas'>[],
+  videos: readonly Pick<VideoDoAnuncioDaMeta, 'pessoas'>[],
+): string {
+  return numerosParaCopiar([...anuncios.flatMap((a) => a.pessoas), ...videos.flatMap((v) => v.pessoas)]);
+}
+
+/** O aviso depois de escolher, para o Desfazer dizer o que muda (e que o resto do CRM não muda). */
+export function textoDaEscolha(nome: string, para: boolean | null, antes: boolean | null): string {
+  if (para === true) return antes === false ? `“${nome}” voltou para esta aba.` : `“${nome}” fica nesta aba.`;
+  if (para === false) {
+    const onde = antes === true ? `“${nome}” saiu desta aba.` : `“${nome}” ficou fora desta aba.`;
+    return `${onde} As conversas e os leads continuam no CRM.`;
+  }
+  return `“${nome}” voltou para “Para decidir”.`;
+}
