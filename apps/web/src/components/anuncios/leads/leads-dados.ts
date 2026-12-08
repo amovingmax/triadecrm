@@ -13,6 +13,7 @@ import { createClient } from '@/lib/supabase/client';
 
 import type { Resultado } from '../dados';
 import { ORIGEM_WHATSAPP, type LeadDoPortal, type SituacaoDoLead } from './leads-rotulos';
+import { agruparPorPessoa } from './pessoas-dos-leads';
 
 export const CHAVE_DOS_LEADS = ['anuncios', 'leads'] as const;
 export const CHAVE_DA_LISTA_DE_LEADS = [...CHAVE_DOS_LEADS, 'lista'] as const;
@@ -25,7 +26,7 @@ export const CHAVE_DOS_LEADS_NOVOS = [...CHAVE_DOS_LEADS, 'novos'] as const;
 export const TETO_DOS_LEADS = 1000;
 
 const COLUNAS =
-  'id, origem, origin_lead_id, origem_no_portal, client_listing_id, origin_listing_id, anuncio_id, anuncio_no_canal_pro_id, organization_id, tipos, temperatura, transacao, lead_certo, mcmv, mensagem, link_historico, recebido_no_portal_em, recebido_em, situacao, situacao_registrada, responsavel_id, responsavel_nome, motivo_descarte, situacao_em, situacao_por, suprimido, ficha_nome, nome_no_portal, phone_e164, email, phone_is_masked, anuncio_codigo, anuncio_titulo, conversation_id, grupo, chegou_por, chegou_em, primeira_mensagem, primeira_mensagem_tipo, respondido_em, respondido_por_nome, contato_apagado_em, portal';
+  'id, origem, origin_lead_id, origem_no_portal, client_listing_id, origin_listing_id, anuncio_id, anuncio_no_canal_pro_id, organization_id, tipos, temperatura, transacao, lead_certo, mcmv, mensagem, link_historico, recebido_no_portal_em, recebido_em, situacao, situacao_registrada, responsavel_id, responsavel_nome, motivo_descarte, situacao_em, situacao_por, suprimido, ficha_nome, nome_no_portal, phone_e164, email, phone_is_masked, anuncio_codigo, anuncio_titulo, conversation_id, grupo, chegou_por, chegou_em, primeira_mensagem, primeira_mensagem_tipo, respondido_em, respondido_por_nome, contato_apagado_em, portal, telefone_no_portal';
 
 /** Os mais recentes primeiro, pela hora em que chegaram (a mensagem, ou o clique). */
 export async function carregarLeads(): Promise<LeadDoPortal[]> {
@@ -40,17 +41,15 @@ export async function carregarLeads(): Promise<LeadDoPortal[]> {
 }
 
 /**
- * Quantos mandaram mensagem e estão sem resposta: o número ao lado de "Leads"
- * no alto de Anúncios. Quem só clicou não conta: não escreveu nada.
+ * Quantas PESSOAS mandaram mensagem e estão sem resposta: o número ao lado de
+ * "Leads" no alto de Anúncios. Quem só clicou não conta: não escreveu nada.
+ * Desde 08/12/2026 conta pessoas, como o chip "Sem resposta" da aba (a Bia, com
+ * quatro avisos, conta uma vez): a lista inteira é pequena e a conta é a mesma
+ * de `pessoas-dos-leads.ts`.
  */
 export async function contarLeadsNovos(): Promise<number> {
-  const { count, error } = await createClient()
-    .from('portal_leads_na_lista')
-    .select('id', { count: 'exact', head: true })
-    .eq('grupo', 'mensagem')
-    .eq('situacao', 'novo');
-  if (error) throw new Error(error.message);
-  return count ?? 0;
+  const pessoas = agruparPorPessoa(await carregarLeads());
+  return pessoas.filter((p) => p.grupo === 'mensagem' && p.situacao === 'novo').length;
 }
 
 /** Um lead que escreveu pelo portal, para o aviso de lead novo (`vigia-de-leads.tsx`). */

@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/sheet';
 import { useEhCelular } from '@/components/parceiros/usar-eh-celular';
 import { copiar } from '@/components/conversas/partes-do-balao';
+import { formatarTelefone } from '@/components/parceiros/formatos';
 
 import { CHAVE_DOS_ANUNCIOS } from '../dados';
 import { fraseDaRecusa } from '../tipos';
@@ -50,7 +51,10 @@ import {
   ehLeadDoWhatsapp,
   escreveuNoPortal,
   historicoDoLead,
+  horaDoContato,
+  jeitoDeChegar,
   marcaRespondidoAMao,
+  mensagemDaLinha,
   mensagemSemOHistorico,
   nomeDoLead,
   nomeNoPortalDiferente,
@@ -63,6 +67,7 @@ import {
   rotuloDoPortal,
   rotuloDoTipo,
   SITUACOES_DO_LEAD,
+  textoDaPessoaNoPortal,
   tiposDoLead,
   type HistoricoDoLead,
   type LeadDoPortal,
@@ -74,7 +79,10 @@ import {
   IconeDoTipo,
   SeloDaSituacao,
   TelefoneDoLead,
+  TelefoneDoPortal,
 } from './partes-do-lead';
+import { MarcaDoPortal } from './marca-do-portal';
+import { agruparPorPessoa } from './pessoas-dos-leads';
 
 /**
  * A ficha do lead (05/11/2026): a folha que abre ao tocar numa linha — à
@@ -95,12 +103,21 @@ import {
  */
 export function FichaDoLead({
   lead,
+  contatos = [],
   aoFechar,
+  aoTrocar,
   euId,
   agora,
 }: {
   lead: LeadDoPortal | null;
+  /**
+   * 08/12/2026: todos os contatos da mesma pessoa (`pessoas-dos-leads.ts`), com
+   * o aberto. A ficha mostra cada um e deixa abrir; descartar e assumir valem
+   * para todos.
+   */
+  contatos?: readonly LeadDoPortal[];
   aoFechar: () => void;
+  aoTrocar?: (id: string) => void;
   euId: string;
   agora: Date;
 }) {
@@ -111,7 +128,16 @@ export function FichaDoLead({
         side={ehCelular ? 'bottom' : 'right'}
         className="sombra-base-forte max-h-[92dvh] gap-0 overflow-y-auto pb-[calc(1rem+var(--area-segura-inferior))] max-md:rounded-t-xl sm:max-w-md md:max-h-none"
       >
-        {lead ? <Corpo key={lead.id} lead={lead} euId={euId} agora={agora} /> : null}
+        {lead ? (
+          <Corpo
+            key={lead.id}
+            lead={lead}
+            contatos={contatos}
+            aoTrocar={aoTrocar}
+            euId={euId}
+            agora={agora}
+          />
+        ) : null}
       </SheetContent>
     </Sheet>
   );
@@ -131,8 +157,25 @@ export function enderecoDaConversa(
     : `/conversas?cliente=${encodeURIComponent(lead.conversation_id)}`;
 }
 
-function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora: Date }) {
+function Corpo({
+  lead,
+  contatos,
+  aoTrocar,
+  euId,
+  agora,
+}: {
+  lead: LeadDoPortal;
+  contatos: readonly LeadDoPortal[];
+  aoTrocar?: (id: string) => void;
+  euId: string;
+  agora: Date;
+}) {
   const cliente = useQueryClient();
+  // Os outros contatos da mesma pessoa que ainda não foram descartados.
+  const outros = contatos.filter((c) => c.id !== lead.id);
+  const outrosAbertos = outros.filter((c) => c.situacao !== 'descartado');
+  // A pessoa inteira, quando ela falou mais de uma vez (`pessoas-dos-leads.ts`).
+  const pessoa = outros.length > 0 ? (agruparPorPessoa(contatos)[0] ?? null) : null;
   const [ocupado, setOcupado] = useState<'assumir' | 'respondido' | 'voltar' | null>(null);
 
   const { nome, semNome } = nomeDoLead(lead);
@@ -156,7 +199,10 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
   const conversa = enderecoDaConversa(lead);
   // Pela conversa só quando há conversa ligada: o lead do WhatsApp de quem pediu
   // para não ser contatado chega sem ela.
-  const pelaConversa = mandou && lead.chegou_por === 'whatsapp' && Boolean(lead.conversation_id);
+  // 08/12/2026: quem escreveu pelo portal mostra o que escreveu lá, mesmo com a
+  // conversa de WhatsApp ligada (a Bia escreveu nos dois no mesmo minuto).
+  const respondeSozinho = mandou && lead.chegou_por === 'whatsapp' && Boolean(lead.conversation_id);
+  const pelaConversa = respondeSozinho && jeitoDeChegar(lead) === 'whatsapp';
   // 01/12/2026: o lead de antes de a IA chamar sozinha não tem o botão (decisão do dono).
   const corte = useQuery({
     queryKey: [...CHAVE_DOS_LEADS, 'chamar-desde'],
@@ -169,8 +215,11 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
   // A mensagem do portal, inteira (a da lista vem cortada em 280 letras), só
   // quando a pessoa escreveu nele: no clique, o portal manda um texto pronto.
   // 01/12/2026: sem a frase do histórico do chat, que vai logo abaixo, à parte.
+  // 08/12/2026: no chat, só o que a pessoa escreveu (sem o texto pronto do portal).
   const mensagemNoPortal =
-    (escreveuNoPortal(lead.tipos) && mensagemSemOHistorico(lead.mensagem)) || null;
+    (escreveuNoPortal(lead.tipos) &&
+      (textoDaPessoaNoPortal(lead.mensagem) ?? mensagemSemOHistorico(lead.mensagem))) ||
+    null;
   // 01/12/2026: o histórico do chat no portal, com o código que a página pede.
   const historico = historicoDoLead(lead);
 
@@ -187,6 +236,12 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
   async function assumir() {
     setOcupado('assumir');
     const r = await assumirLead(lead.id);
+    // 08/12/2026: quem assume a pessoa assume todos os contatos dela.
+    if (r.ok) {
+      await Promise.all(
+        outrosAbertos.filter((c) => c.responsavel_id !== euId).map((c) => assumirLead(c.id)),
+      );
+    }
     setOcupado(null);
     atualizar();
     if (!r.ok) {
@@ -225,17 +280,32 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
         <SheetTitle className={cn('text-lg leading-tight', semNome && 'text-muted-foreground')}>
           {nome}
         </SheetTitle>
-        {noPortal ? (
+        {pessoa ? (
+          // 08/12/2026: os outros nomes que a pessoa deu, em todos os contatos.
+          pessoa.outrosNomes.map((n) => (
+            <p key={`${n.onde}:${n.nome}`} className="text-sm text-muted-foreground">
+              {n.onde}: <span className="text-foreground">{n.nome}</span>
+            </p>
+          ))
+        ) : noPortal ? (
           <p className="text-sm text-muted-foreground">
             {doWhatsapp ? 'No WhatsApp' : 'No portal'}:{' '}
             <span className="text-foreground">{noPortal}</span>
           </p>
         ) : null}
         <SheetDescription>
-          <span title={dataHoraDoLead(chegou)}>
-            {mandou ? `${como ?? 'Mandou mensagem'} · ${recebidoHa(chegou, agora)}` : null}
-            {mandou ? null : `Clicou ${recebidoHa(chegou, agora)}`}
-          </span>
+          {pessoa && pessoa.canais.length > 0 ? (
+            // A pessoa inteira: por onde falou e desde quando.
+            <span title={dataHoraDoLead(pessoa.chegouEm)}>
+              {fraseDosCanais(pessoa.canais.map((c) => c.rotulo))} · desde{' '}
+              {recebidoHa(pessoa.chegouEm, agora)}
+            </span>
+          ) : (
+            <span title={dataHoraDoLead(chegou)}>
+              {mandou ? `${como ?? 'Mandou mensagem'} · ${recebidoHa(chegou, agora)}` : null}
+              {mandou ? null : `Clicou ${recebidoHa(chegou, agora)}`}
+            </span>
+          )}
           {transacao ? ` · ${transacao}` : ''}
         </SheetDescription>
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -317,13 +387,14 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
           ) : (
             <BotaoDescartar
               lead={lead}
+              junto={outrosAbertos}
               nome={semNome ? null : nome}
               disabled={ocupado !== null}
               className="toque h-11 text-muted-foreground md:h-9"
             />
           )}
         </Acoes>
-        {pelaConversa && !descartado && lead.situacao !== 'respondido' ? (
+        {respondeSozinho && !descartado && lead.situacao !== 'respondido' ? (
           <p className="-mt-3 text-xs text-muted-foreground">
             Quando alguém do time responder na conversa, o lead fica como respondido sozinho.
           </p>
@@ -358,8 +429,15 @@ function Corpo({ lead, euId, agora }: { lead: LeadDoPortal; euId: string; agora:
           </p>
         ) : null}
 
+        {outros.length > 0 ? (
+          <Bloco titulo={`Por onde falou com a gente · ${contatos.length} contatos`}>
+            <ContatosDaPessoa contatos={contatos} abertoId={lead.id} aoTrocar={aoTrocar} />
+          </Bloco>
+        ) : null}
+
         <Bloco titulo="Contato">
           <ContatoDoLead lead={lead} />
+          <NumerosDoPortal lead={lead} contatos={contatos} />
         </Bloco>
 
         <Bloco titulo={origem.tipo === 'parecido' ? 'Parecido com o anúncio' : 'Anúncio'}>
@@ -578,6 +656,172 @@ function ContatoDoLead({ lead }: { lead: LeadDoPortal }) {
   );
 }
 
+/** "Chegou pelo WhatsApp e pelo chat da OLX": os caminhos numa frase só. */
+function fraseDosCanais(rotulos: readonly string[]): string {
+  const partes = rotulos.map((r, i) => (i === 0 ? r : r.replace(/^Chegou /, '')));
+  if (partes.length <= 1) return partes[0] ?? '';
+  return `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
+}
+
+/** O que a pessoa fez em cada contato: "Chat da OLX", "Mensagem no WhatsApp", "Viu o telefone"... */
+function rotuloDoContato(c: LeadDoPortal): string {
+  if (ehLeadDoWhatsapp(c)) return 'Mensagem no WhatsApp';
+  const tipos = tiposDoLead(c.tipos);
+  if (tipos.includes('CONTACT_CHAT')) return `Chat ${doPortal(c.portal ?? 'olx')}`;
+  if (tipos.includes('CONTACT_FORM')) return `Formulário ${doPortal(c.portal)}`;
+  if (tipos.includes('VISIT_REQUEST')) return 'Pediu visita pelo portal';
+  const toques: Record<string, string> = {
+    CLICK_WHATSAPP: 'Tocou no WhatsApp',
+    PHONE_VIEW: 'Viu o telefone',
+    CLICK_SCHEDULE: 'Agendou visita',
+  };
+  const lista = tipos.map((t) => toques[t] ?? rotuloDoTipo(t));
+  return lista.length > 0 ? lista.join(' e ') : 'Contato pelo portal';
+}
+
+/**
+ * Todos os contatos da mesma pessoa (08/12/2026), do mais antigo ao mais novo:
+ * por onde foi, quando, de qual anúncio, o que escreveu, e o nome e o número que
+ * deu ali. Tocar num deles abre a ficha dele (assumir e marcar valem por
+ * contato; descartar e assumir levam todos).
+ */
+function ContatosDaPessoa({
+  contatos,
+  abertoId,
+  aoTrocar,
+}: {
+  contatos: readonly LeadDoPortal[];
+  abertoId: string;
+  aoTrocar?: (id: string) => void;
+}) {
+  const ordem = [...contatos].sort((a, b) => horaDoContato(a).localeCompare(horaDoContato(b)));
+  return (
+    <ul className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline">
+      {ordem.map((c) => {
+        const aberto = c.id === abertoId;
+        // O toque (WhatsApp, ver telefone) não é mensagem: o que vem da conversa
+        // pode ser de outro dia (a resposta ao chamado da IA), e diz quando.
+        const tocou = !ehLeadDoWhatsapp(c) && !escreveuNoPortal(c.tipos);
+        const msg = mensagemDaLinha(c);
+        const depois = tocou && msg && c.chegou_em ? dataHoraDoLead(c.chegou_em) : null;
+        const codigo = c.anuncio_codigo ?? c.client_listing_id;
+        const quem = [
+          c.nome_no_portal,
+          c.telefone_no_portal ? numeroDoContato(c.telefone_no_portal) : null,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const corpo = (
+          <>
+            <span className="flex items-start gap-2">
+              <MarcaDoPortal
+                portal={c.portal ?? (tiposDoLead(c.tipos).includes('CONTACT_CHAT') ? 'olx' : null)}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="font-medium">{rotuloDoContato(c)}</span>
+                <span className="text-muted-foreground">
+                  {' · '}
+                  {dataHoraDoLead(horaDoContato(c))}
+                  {codigo ? (
+                    <>
+                      {' · '}
+                      <span className="numerico">{codigo}</span>
+                    </>
+                  ) : null}
+                </span>
+                {depois ? (
+                  <span className="block text-xs text-muted-foreground">
+                    Escreveu no WhatsApp em {depois}:
+                  </span>
+                ) : null}
+                {msg ? (
+                  <span
+                    className={cn(
+                      'block text-muted-foreground',
+                      msg.midia ? 'italic' : 'text-foreground',
+                    )}
+                  >
+                    {msg.midia
+                      ? msg.texto
+                      : `“${msg.texto.length > 140 ? `${msg.texto.slice(0, 139)}…` : msg.texto}”`}
+                  </span>
+                ) : null}
+                {quem ? <span className="block text-xs text-muted-foreground">{quem}</span> : null}
+              </span>
+              {aberto ? (
+                <span className="shrink-0 text-xs text-muted-foreground">aberto</span>
+              ) : null}
+            </span>
+          </>
+        );
+        return (
+          <li key={c.id}>
+            {aberto || !aoTrocar ? (
+              <div className={cn('px-3 py-2.5 text-sm', aberto && 'bg-muted/50')}>{corpo}</div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => aoTrocar(c.id)}
+                className="toque block w-full px-3 py-2.5 text-left text-sm outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+              >
+                {corpo}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** O número formatado; o mascarado do SDR fica como veio. */
+function numeroDoContato(numero: string): string {
+  return numero.includes('*') ? numero : formatarTelefone(numero);
+}
+
+/**
+ * Os números que a pessoa deu no portal e que não são o da ficha (08/12/2026):
+ * a Bia deu um no chat e outro no "ver telefone", e a ficha ficou com um
+ * terceiro. Cada um se revela pelo contato de onde veio, com registro.
+ */
+function NumerosDoPortal({
+  lead,
+  contatos,
+}: {
+  lead: LeadDoPortal;
+  contatos: readonly LeadDoPortal[];
+}) {
+  const daFicha = (lead.phone_e164 ?? '').replace(/[^\d*]/g, '');
+  const vistos = new Set([daFicha]);
+  const numeros: LeadDoPortal[] = [];
+  for (const c of [lead, ...contatos]) {
+    const n = (c.telefone_no_portal ?? '').replace(/[^\d*]/g, '');
+    if (!n || vistos.has(n)) continue;
+    vistos.add(n);
+    numeros.push(c);
+  }
+  if (numeros.length === 0) return null;
+  return (
+    <dl className="flex flex-col gap-2 text-sm">
+      {numeros.map((c) => (
+        <div key={c.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <dt className="w-24 shrink-0 text-xs text-muted-foreground">
+            {ehLeadDoWhatsapp(c) ? 'No WhatsApp' : c.portal === 'olx' ? 'Na OLX' : 'No portal'}
+          </dt>
+          <dd className="min-w-0 flex-1">
+            <TelefoneDoPortal
+              leadId={c.id}
+              telefone={c.telefone_no_portal!}
+              mascarado={Boolean(c.phone_is_masked)}
+              compacto={false}
+            />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /**
  * No celular, um botão por linha, de dedo; na folha do computador, cada um com a
  * largura do próprio nome ("Marcar como respondido" não cabe em meia folha).
@@ -661,6 +905,7 @@ function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode
  */
 export function BotaoDescartar({
   lead,
+  junto = [],
   nome,
   disabled = false,
   className,
@@ -670,6 +915,11 @@ export function BotaoDescartar({
     LeadDoPortal,
     'id' | 'situacao' | 'situacao_registrada' | 'organization_id' | 'conversation_id'
   >;
+  /**
+   * 08/12/2026: os outros contatos da mesma pessoa, descartados junto (com o
+   * mesmo motivo) e trazidos de volta junto pelo desfazer.
+   */
+  junto?: readonly Pick<LeadDoPortal, 'id' | 'situacao' | 'situacao_registrada'>[];
   nome: string | null;
   disabled?: boolean;
   className?: string;
@@ -679,16 +929,22 @@ export function BotaoDescartar({
   const [aberto, setAberto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
-  async function voltarPara(situacao: SituacaoDoLead) {
-    const r = await mudarLead(lead.id, situacao);
+  async function voltarPara(antes: readonly { id: string; situacao: SituacaoDoLead }[]) {
+    const rs = await Promise.all(antes.map((a) => mudarLead(a.id, a.situacao)));
     void cliente.invalidateQueries({ queryKey: CHAVE_DOS_ANUNCIOS });
-    if (!r.ok) toast.error('Não deu para desfazer.', { description: fraseDaRecusa(r.motivo) });
+    const falhou = rs.find((r) => !r.ok);
+    if (falhou && !falhou.ok) {
+      toast.error('Não deu para desfazer.', { description: fraseDaRecusa(falhou.motivo) });
+    }
   }
 
   async function confirmar(motivo: string) {
-    const antes = lead.situacao_registrada ?? lead.situacao;
+    const todos = [lead, ...junto.filter((j) => j.id !== lead.id)];
+    const antes = todos.map((t) => ({ id: t.id, situacao: t.situacao_registrada ?? t.situacao }));
     setOcupado(true);
     const r = await mudarLead(lead.id, 'descartado', motivo);
+    // 08/12/2026: a pessoa sai da lista com todos os contatos dela.
+    if (r.ok) await Promise.all(todos.slice(1).map((t) => mudarLead(t.id, 'descartado', motivo)));
     setOcupado(false);
     if (!r.ok) {
       toast.error('Não deu para descartar.', { description: fraseDaRecusa(r.motivo) });
@@ -696,10 +952,13 @@ export function BotaoDescartar({
     }
     setAberto(false);
     void cliente.invalidateQueries({ queryKey: CHAVE_DOS_ANUNCIOS });
-    toast.success('Lead descartado.', {
-      description: 'Ele continua na lista de Descartados, com o motivo.',
-      action: { label: 'Desfazer', onClick: () => void voltarPara(antes) },
-    });
+    toast.success(
+      todos.length > 1 ? `Lead descartado, com os ${todos.length} contatos.` : 'Lead descartado.',
+      {
+        description: 'Ele continua na lista de Descartados, com o motivo.',
+        action: { label: 'Desfazer', onClick: () => void voltarPara(antes) },
+      },
+    );
   }
 
   return (

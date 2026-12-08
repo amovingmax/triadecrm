@@ -25,21 +25,16 @@ import { SecoesDosAnuncios } from '../secoes';
 import { BotaoDescartar, FichaDoLead } from './ficha-do-lead';
 import { CHAVE_DA_LISTA_DE_LEADS, carregarLeads, TETO_DOS_LEADS } from './leads-dados';
 import {
-  chegouEm,
   codigoDoAnuncioDoLead,
   comoChegou,
-  comoChegouOLead,
-  contagemPorSituacao,
   cortarMensagem,
   dataHoraDoLead,
   duracao,
   ehJeitoDeChegar,
-  filtrarLeads,
   FILTROS_INICIAIS,
   JEITOS_DE_CHEGAR,
   nomeDoLead,
   origemDoLead,
-  primeiraMensagemDoLead,
   recebidoHa,
   respostaDoLead,
   resumoDosLeads,
@@ -54,6 +49,14 @@ import {
   type LeadDoPortal,
   type ResumoDoAnuncio,
 } from './leads-rotulos';
+import {
+  agruparPorPessoa,
+  contagemDePessoas,
+  filtrarPessoas,
+  pessoaParaOResumo,
+  pessoasPorAnuncio,
+  type PessoaDosLeads,
+} from './pessoas-dos-leads';
 import {
   ChipDaTemperatura,
   ComoChegou,
@@ -128,22 +131,31 @@ export function TelaLeads({
     refetchInterval: 60_000,
   });
   const leads = useMemo(() => consulta.data ?? [], [consulta.data]);
-  const resumo = useMemo(() => resumoDosLeads(leads, agora), [leads, agora]);
-  const porAnuncio = useMemo(() => resumoPorAnuncio(leads, agora), [leads, agora]);
+  // 08/12/2026: uma linha por pessoa, com todos os caminhos por onde ela falou
+  // (`pessoas-dos-leads.ts`). Os números do alto contam pessoas, não avisos.
+  const pessoas = useMemo(() => agruparPorPessoa(leads), [leads]);
+  const resumo = useMemo(
+    () => resumoDosLeads(pessoas.map(pessoaParaOResumo), agora),
+    [pessoas, agora],
+  );
+  const porAnuncio = useMemo(
+    () => resumoPorAnuncio(pessoasPorAnuncio(pessoas), agora),
+    [pessoas, agora],
+  );
   // O número de cada lista respeita o anúncio e a busca, que valem para as duas.
   const porGrupo = useMemo(() => {
     const base = { ...filtros, recorte: 'todos' as const, tipo: null, chegouPor: null };
     return {
-      mensagem: filtrarLeads(leads, { ...base, grupo: 'mensagem' }).length,
-      clicou: filtrarLeads(leads, { ...base, grupo: 'clicou' }).length,
+      mensagem: filtrarPessoas(pessoas, { ...base, grupo: 'mensagem' }).length,
+      clicou: filtrarPessoas(pessoas, { ...base, grupo: 'clicou' }).length,
     };
-  }, [leads, filtros]);
+  }, [pessoas, filtros]);
   // Os chips contam dentro dos outros filtros: "3 sem resposta" deste anúncio.
   const contagem = useMemo(
-    () => contagemPorSituacao(filtrarLeads(leads, filtros, { semRecorte: true })),
-    [leads, filtros],
+    () => contagemDePessoas(filtrarPessoas(pessoas, filtros, { semRecorte: true })),
+    [pessoas, filtros],
   );
-  const linhas = useMemo(() => filtrarLeads(leads, filtros), [leads, filtros]);
+  const linhas = useMemo(() => filtrarPessoas(pessoas, filtros), [pessoas, filtros]);
   const anuncios = useMemo(() => {
     const codigos = new Set<string>();
     for (const l of leads) {
@@ -153,6 +165,10 @@ export function TelaLeads({
     return [...codigos].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }, [leads]);
   const aberto = abertoId ? (leads.find((l) => l.id === abertoId) ?? null) : null;
+  // Os outros contatos da mesma pessoa, que a ficha mostra e deixa abrir.
+  const contatosDoAberto = aberto
+    ? (pessoas.find((p) => p.leads.some((l) => l.id === aberto.id))?.leads ?? [aberto])
+    : [];
   const mandaram = filtros.grupo === 'mensagem';
 
   function mudar(parcial: Partial<FiltrosDosLeads>) {
@@ -189,8 +205,8 @@ export function TelaLeads({
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
             Quem mandou mensagem depois de ver um anúncio da Imova no ZAP Imóveis, no Viva Real ou
-            na OLX, pelo WhatsApp ou pelo próprio portal. Quem só clicou fica à parte, para a equipe
-            ligar.
+            na OLX, pelo WhatsApp ou pelo próprio portal. Cada pessoa aparece uma vez, com todos os
+            caminhos por onde falou. Quem só clicou fica à parte, para a equipe ligar.
           </p>
         </div>
 
@@ -475,7 +491,14 @@ export function TelaLeads({
         </>
       )}
 
-      <FichaDoLead lead={aberto} euId={euId} agora={agora} aoFechar={() => setAbertoId(null)} />
+      <FichaDoLead
+        lead={aberto}
+        contatos={contatosDoAberto}
+        euId={euId}
+        agora={agora}
+        aoFechar={() => setAbertoId(null)}
+        aoTrocar={setAbertoId}
+      />
     </div>
   );
 }
@@ -686,10 +709,6 @@ function quemResponde(lead: LeadDoPortal, euId: string): string | null {
   return `com ${lead.responsavel_nome ?? 'alguém da equipe'}`;
 }
 
-function telefoneDaLinha(lead: LeadDoPortal): string | null {
-  return lead.phone_e164 ? formatarTelefone(lead.phone_e164) : null;
-}
-
 /** O código do anúncio em mono, o título curto e, no Lead Certo, o "parecido com". */
 function AnuncioDaLinha({ lead, comLink }: { lead: LeadDoPortal; comLink: boolean }) {
   const origem = origemDoLead(lead);
@@ -723,15 +742,93 @@ function AnuncioDaLinha({ lead, comLink }: { lead: LeadDoPortal; comLink: boolea
   );
 }
 
-/** A primeira mensagem numa linha; mídia sem texto vira "Foto", "Áudio"... */
-function PrimeiraMensagem({ lead, limite }: { lead: LeadDoPortal; limite: number }) {
-  const primeira = primeiraMensagemDoLead(lead);
+/**
+ * A primeira coisa que a pessoa escreveu, por qualquer caminho; mídia sem texto
+ * vira "Foto", "Áudio"... Quem falou por mais de um caminho ganha embaixo por
+ * onde foi ("no chat da OLX").
+ */
+function PrimeiraMensagem({ pessoa, limite }: { pessoa: PessoaDosLeads; limite: number }) {
+  const primeira = pessoa.primeiraMensagem;
   if (!primeira) return <span className="text-muted-foreground">—</span>;
   return (
-    <span className={cn('line-clamp-2 text-muted-foreground', primeira.midia && 'italic')}>
-      {primeira.midia ? primeira.texto : `“${cortarMensagem(primeira.texto, limite)}”`}
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <span className={cn('line-clamp-2 text-muted-foreground', primeira.midia && 'italic')}>
+        {primeira.midia ? primeira.texto : `“${cortarMensagem(primeira.texto, limite)}”`}
+      </span>
+      {pessoa.canais.length > 1 && primeira.canal ? (
+        <span className="text-xs text-muted-foreground">{primeira.canal}</span>
+      ) : null}
     </span>
   );
+}
+
+/** O número formatado; o mascarado do SDR fica como veio. */
+function numeroDaLinha(numero: string): string {
+  return numero.includes('*') ? numero : formatarTelefone(numero);
+}
+
+/**
+ * Os outros nomes que a pessoa deu ("Na OLX: Bia", "No WhatsApp: Beatriz") e
+ * os números dela, um por linha (08/12/2026): o da ficha e o do portal, quando
+ * são outros. É por eles que a equipe acha quem escreveu no portal.
+ */
+function OutrosDadosDaPessoa({ pessoa, maximo = 3 }: { pessoa: PessoaDosLeads; maximo?: number }) {
+  const nomes = pessoa.outrosNomes.slice(0, maximo);
+  const telefones = pessoa.telefones.slice(0, maximo);
+  return (
+    <>
+      {nomes.map((n) => (
+        <span key={`${n.onde}:${n.nome}`} className="block truncate text-xs text-muted-foreground">
+          {n.onde}: <span className="text-foreground">{n.nome}</span>
+        </span>
+      ))}
+      {telefones.map((t) => (
+        <span
+          key={t.numero}
+          className="numerico block truncate text-xs text-muted-foreground"
+          title={t.onde}
+        >
+          {numeroDaLinha(t.numero)}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Por onde a pessoa escreveu, um caminho por linha, com a marca do portal
+ * (08/12/2026): [OLX] "Chegou pelo chat da OLX", [OLX] "Chegou pelo WhatsApp".
+ */
+function CanaisDaPessoa({ pessoa, className }: { pessoa: PessoaDosLeads; className?: string }) {
+  if (pessoa.canais.length === 0) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+  return (
+    <span className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+      {pessoa.canais.map((c) => (
+        <span key={c.jeito} className="inline-flex min-w-0 items-start gap-2">
+          <MarcaDoPortal portal={c.portal} />
+          <span className="min-w-0 pt-px">{c.rotulo}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** O contato que tem o anúncio (o WhatsApp pelo link da OLX não traz o código). */
+function leadDoAnuncio(pessoa: PessoaDosLeads): LeadDoPortal {
+  return (
+    (codigoDoAnuncioDoLead(pessoa.principal) ? pessoa.principal : null) ??
+    pessoa.leads.find((l) => codigoDoAnuncioDoLead(l)) ??
+    pessoa.principal
+  );
+}
+
+/** "4 contatos", embaixo da hora, quando a pessoa falou mais de uma vez. */
+function QuantosContatos({ pessoa }: { pessoa: PessoaDosLeads }) {
+  const n = pessoa.leads.length;
+  if (n < 2) return null;
+  return <span className="block text-xs text-muted-foreground">{n} contatos</span>;
 }
 
 /**
@@ -778,7 +875,7 @@ function TabelaDeLeads({
   agora,
   aoAbrir,
 }: {
-  linhas: LeadDoPortal[];
+  linhas: PessoaDosLeads[];
   euId: string;
   agora: Date;
   aoAbrir: (id: string) => void;
@@ -813,18 +910,20 @@ function TabelaDeLeads({
           </tr>
         </thead>
         <tbody className="divide-y divide-hairline">
-          {linhas.map((lead) => {
-            const chegou = chegouEm(lead);
+          {linhas.map((pessoa) => {
+            const lead = pessoa.principal;
             const { nome, semNome } = nomeDoLead(lead);
-            const telefone = telefoneDaLinha(lead);
             return (
               <tr
-                key={lead.id}
+                key={pessoa.chave}
                 onClick={() => aoAbrir(lead.id)}
                 className="cursor-pointer align-top transition-colors hover:bg-muted/40"
               >
                 <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
-                  <span title={dataHoraDoLead(chegou)}>{recebidoHa(chegou, agora)}</span>
+                  <span title={dataHoraDoLead(pessoa.chegouEm)}>
+                    {recebidoHa(pessoa.chegouEm, agora)}
+                  </span>
+                  <QuantosContatos pessoa={pessoa} />
                 </td>
                 <td className="px-3 py-3">
                   <button
@@ -840,23 +939,28 @@ function TabelaDeLeads({
                   >
                     {nome}
                   </button>
-                  {telefone ? (
-                    <span className="numerico block truncate text-xs text-muted-foreground">
-                      {telefone}
+                  <OutrosDadosDaPessoa pessoa={pessoa} />
+                </td>
+                <td className="px-3 py-3">
+                  {pessoa.canais.length > 0 ? (
+                    <CanaisDaPessoa pessoa={pessoa} />
+                  ) : (
+                    <ComoChegou lead={lead} />
+                  )}
+                </td>
+                <td className="px-3 py-3">
+                  <AnuncioDaLinha lead={leadDoAnuncio(pessoa)} comLink />
+                  {pessoa.codigos.length > 1 ? (
+                    <span className="block text-xs text-muted-foreground">
+                      e mais {pessoa.codigos.length - 1}
                     </span>
                   ) : null}
                 </td>
                 <td className="px-3 py-3">
-                  <ComoChegou lead={lead} />
+                  <PrimeiraMensagem pessoa={pessoa} limite={120} />
                 </td>
                 <td className="px-3 py-3">
-                  <AnuncioDaLinha lead={lead} comLink />
-                </td>
-                <td className="px-3 py-3">
-                  <PrimeiraMensagem lead={lead} limite={120} />
-                </td>
-                <td className="px-3 py-3">
-                  <ChipDaTemperatura valor={lead.temperatura} />
+                  <ChipDaTemperatura valor={pessoa.temperatura} />
                 </td>
                 <td className="px-4 py-3">
                   <SituacaoDaLinha lead={lead} euId={euId} agora={agora} />
@@ -881,20 +985,22 @@ function CartoesDeLeads({
   agora,
   aoAbrir,
 }: {
-  linhas: LeadDoPortal[];
+  linhas: PessoaDosLeads[];
   euId: string;
   agora: Date;
   aoAbrir: (id: string) => void;
 }) {
   return (
     <ul className="sombra-base flex flex-col divide-y divide-hairline overflow-hidden rounded-xl bg-card md:hidden">
-      {linhas.map((lead) => {
-        const chegou = chegouEm(lead);
+      {linhas.map((pessoa) => {
+        const lead = pessoa.principal;
+        const chegou = pessoa.chegouEm;
         const { nome, semNome } = nomeDoLead(lead);
-        const telefone = telefoneDaLinha(lead);
-        const titulo = tituloCurto(lead.anuncio_titulo, 40);
+        const comAnuncio = leadDoAnuncio(pessoa);
+        const titulo = tituloCurto(comAnuncio.anuncio_titulo, 40);
+        const codigo = codigoDoAnuncioDoLead(comAnuncio);
         return (
-          <li key={lead.id}>
+          <li key={pessoa.chave}>
             <button
               type="button"
               onClick={() => aoAbrir(lead.id)}
@@ -916,30 +1022,29 @@ function CartoesDeLeads({
                   {recebidoHa(chegou, agora)}
                 </span>
               </span>
-              {/* Como chegou e de qual anúncio, em até duas linhas (17/11/2026): numa
-                  só, em 375, o anúncio virava "TE0002_IMOVA Terreno C…". */}
-              <span className="flex w-full min-w-0 items-start gap-2 text-sm">
-                {/* 23/11/2026: a marca do portal no lugar do ícone do canal. */}
-                <MarcaDoPortal portal={lead.portal} />
-                <span className="line-clamp-2 min-w-0 pt-px">
-                  {comoChegouOLead(lead) ?? 'Mensagem'}
-                  <span className="text-muted-foreground">
-                    {' · '}
-                    {origemDoLead(lead).tipo === 'parecido' ? 'parecido com ' : ''}
-                    <span className="numerico">{codigoDoAnuncioDoLead(lead) ?? 'sem anúncio'}</span>
-                    {titulo ? ` ${titulo}` : ''}
-                  </span>
-                </span>
+              {/* 08/12/2026: cada caminho por onde a pessoa escreveu, com a marca do portal. */}
+              {pessoa.canais.length > 0 ? (
+                <CanaisDaPessoa pessoa={pessoa} className="text-sm" />
+              ) : (
+                <ComoChegou lead={lead} className="text-sm" />
+              )}
+              {/* O anúncio numa linha à parte, em até duas (17/11/2026): numa só, em
+                  375, virava "TE0002_IMOVA Terreno C…". */}
+              <span className="line-clamp-2 text-sm text-muted-foreground">
+                {origemDoLead(comAnuncio).tipo === 'parecido' ? 'parecido com ' : ''}
+                <span className="numerico">{codigo ?? 'sem anúncio'}</span>
+                {titulo ? ` ${titulo}` : ''}
+                {pessoa.codigos.length > 1 ? ` e mais ${pessoa.codigos.length - 1}` : ''}
               </span>
-              {telefone ? (
-                <span className="numerico text-xs text-muted-foreground">{telefone}</span>
-              ) : null}
+              <span className="flex flex-col">
+                <OutrosDadosDaPessoa pessoa={pessoa} maximo={2} />
+              </span>
               <span className="text-sm">
-                <PrimeiraMensagem lead={lead} limite={90} />
+                <PrimeiraMensagem pessoa={pessoa} limite={90} />
               </span>
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <SeloDaSituacao situacao={lead.situacao} />
-                <ChipDaTemperatura valor={lead.temperatura} completo />
+                <ChipDaTemperatura valor={pessoa.temperatura} completo />
                 <DetalheDaResposta lead={lead} euId={euId} agora={agora} />
               </span>
             </button>
@@ -976,9 +1081,19 @@ function DetalheDaResposta({
   );
 }
 
+/** Tudo o que a pessoa tocou nos anúncios, sem repetir, na ordem do mais quente. */
+function toquesDaPessoa(pessoa: PessoaDosLeads): string[] {
+  return tiposDoLead(pessoa.leads.flatMap((l) => l.tipos ?? []));
+}
+
+/** Os outros contatos da pessoa que ainda não foram descartados (descartar leva todos). */
+function outrosParaDescartar(pessoa: PessoaDosLeads): LeadDoPortal[] {
+  return pessoa.leads.filter((l) => l.id !== pessoa.principal.id && l.situacao !== 'descartado');
+}
+
 /** O que a pessoa tocou no anúncio, um por linha, com o ícone. */
-function ToquesDoLead({ lead }: { lead: LeadDoPortal }) {
-  const tipos = tiposDoLead(lead.tipos);
+function ToquesDoLead({ pessoa }: { pessoa: PessoaDosLeads }) {
+  const tipos = toquesDaPessoa(pessoa);
   if (tipos.length === 0) return <span className="text-muted-foreground">—</span>;
   return (
     <span className="flex min-w-0 flex-col gap-1">
@@ -1013,7 +1128,7 @@ function TabelaDeCliques({
   agora,
   aoAbrir,
 }: {
-  linhas: LeadDoPortal[];
+  linhas: PessoaDosLeads[];
   euId: string;
   agora: Date;
   aoAbrir: (id: string) => void;
@@ -1044,14 +1159,15 @@ function TabelaDeCliques({
           </tr>
         </thead>
         <tbody className="divide-y divide-hairline">
-          {linhas.map((lead) => {
-            const chegou = chegouEm(lead);
+          {linhas.map((pessoa) => {
+            const lead = pessoa.principal;
+            const chegou = pessoa.chegouEm;
             const { nome, semNome } = nomeDoLead(lead);
-            const descartado = lead.situacao === 'descartado';
+            const descartado = pessoa.situacao === 'descartado';
             const com = quemResponde(lead, euId);
             return (
               <tr
-                key={lead.id}
+                key={pessoa.chave}
                 onClick={() => aoAbrir(lead.id)}
                 className="cursor-pointer align-top transition-colors hover:bg-muted/40"
               >
@@ -1072,21 +1188,30 @@ function TabelaDeCliques({
                   >
                     {nome}
                   </button>
+                  {pessoa.outrosNomes.map((n) => (
+                    <span
+                      key={`${n.onde}:${n.nome}`}
+                      className="block truncate text-xs text-muted-foreground"
+                    >
+                      {n.onde}: <span className="text-foreground">{n.nome}</span>
+                    </span>
+                  ))}
                   {lead.email ? (
                     <span className="block truncate text-xs text-muted-foreground">
                       {lead.email}
                     </span>
                   ) : null}
                   {com ? <span className="block text-xs text-muted-foreground">{com}</span> : null}
+                  <QuantosContatos pessoa={pessoa} />
                 </td>
                 <td className="px-3 py-3">
                   <TelefoneDaLinhaDeClique lead={lead} />
                 </td>
                 <td className="px-3 py-3">
-                  <ToquesDoLead lead={lead} />
+                  <ToquesDoLead pessoa={pessoa} />
                 </td>
                 <td className="px-3 py-3">
-                  <AnuncioDaLinha lead={lead} comLink />
+                  <AnuncioDaLinha lead={leadDoAnuncio(pessoa)} comLink />
                 </td>
                 <td className="px-4 py-3">
                   {descartado ? (
@@ -1094,6 +1219,7 @@ function TabelaDeCliques({
                   ) : (
                     <BotaoDescartar
                       lead={lead}
+                      junto={outrosParaDescartar(pessoa)}
                       nome={semNome ? null : nome}
                       className="toque -ml-2 h-8 px-2 text-muted-foreground"
                     />
@@ -1118,22 +1244,24 @@ function CartoesDeCliques({
   agora,
   aoAbrir,
 }: {
-  linhas: LeadDoPortal[];
+  linhas: PessoaDosLeads[];
   euId: string;
   agora: Date;
   aoAbrir: (id: string) => void;
 }) {
   return (
     <ul className="sombra-base flex flex-col divide-y divide-hairline overflow-hidden rounded-xl bg-card md:hidden">
-      {linhas.map((lead) => {
-        const chegou = chegouEm(lead);
+      {linhas.map((pessoa) => {
+        const lead = pessoa.principal;
+        const chegou = pessoa.chegouEm;
         const { nome, semNome } = nomeDoLead(lead);
-        const tipos = tiposDoLead(lead.tipos);
-        const titulo = tituloCurto(lead.anuncio_titulo, 40);
-        const descartado = lead.situacao === 'descartado';
+        const tipos = toquesDaPessoa(pessoa);
+        const comAnuncio = leadDoAnuncio(pessoa);
+        const titulo = tituloCurto(comAnuncio.anuncio_titulo, 40);
+        const descartado = pessoa.situacao === 'descartado';
         const com = quemResponde(lead, euId);
         return (
-          <li key={lead.id} className="flex flex-col">
+          <li key={pessoa.chave} className="flex flex-col">
             <button
               type="button"
               onClick={() => aoAbrir(lead.id)}
@@ -1161,12 +1289,22 @@ function CartoesDeCliques({
                   {tipos.length > 0 ? tipos.map((t) => rotuloDoTipo(t)).join(' e ') : 'Clicou'}
                   <span className="text-muted-foreground">
                     {' · '}
-                    {origemDoLead(lead).tipo === 'parecido' ? 'parecido com ' : ''}
-                    <span className="numerico">{codigoDoAnuncioDoLead(lead) ?? 'sem anúncio'}</span>
+                    {origemDoLead(comAnuncio).tipo === 'parecido' ? 'parecido com ' : ''}
+                    <span className="numerico">
+                      {codigoDoAnuncioDoLead(comAnuncio) ?? 'sem anúncio'}
+                    </span>
                     {titulo ? ` ${titulo}` : ''}
                   </span>
                 </span>
               </span>
+              {pessoa.outrosNomes.map((n) => (
+                <span
+                  key={`${n.onde}:${n.nome}`}
+                  className="truncate text-xs text-muted-foreground"
+                >
+                  {n.onde}: <span className="text-foreground">{n.nome}</span>
+                </span>
+              ))}
               {lead.email ? (
                 <span className="truncate text-xs text-muted-foreground">{lead.email}</span>
               ) : null}
@@ -1183,6 +1321,7 @@ function CartoesDeCliques({
               ) : (
                 <BotaoDescartar
                   lead={lead}
+                  junto={outrosParaDescartar(pessoa)}
                   nome={semNome ? null : nome}
                   className="toque ml-auto h-11 text-muted-foreground"
                 />

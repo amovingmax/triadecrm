@@ -126,7 +126,7 @@ export function TelefoneDoLead({
   );
 }
 
-function TelefoneDoPortal({
+export function TelefoneDoPortal({
   leadId,
   telefone,
   mascarado,

@@ -83,6 +83,7 @@ function lead(parcial: Partial<LeadDoPortal> = {}): LeadDoPortal {
     respondido_por_nome: null,
     contato_apagado_em: null,
     portal: null,
+    telefone_no_portal: null,
     ...parcial,
   };
 }

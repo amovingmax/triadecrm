@@ -12685,6 +12685,7 @@ export type Database = {
           situacao_por: string | null
           situacao_registrada: string | null
           suprimido: boolean | null
+          telefone_no_portal: string | null
           temperatura: string | null
           tipos: string[] | null
           transacao: string | null

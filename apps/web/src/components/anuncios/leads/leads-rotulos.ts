@@ -118,6 +118,12 @@ export type LeadDoPortal = {
    * quando a lista mostra o aviso do Grupo OLX da mesma pessoa. null = não se sabe.
    */
   portal: Portal | null;
+  /**
+   * 08/12/2026 (migração 20261208210000): o número que a pessoa deu no portal
+   * (ou o do WhatsApp, no lead que nasceu da conversa), mesmo quando a ficha tem
+   * outro. Mascarado como `phone_e164` para quem não lê o número inteiro.
+   */
+  telefone_no_portal: string | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -285,6 +291,14 @@ export function jeitoDeChegar(
   lead: Pick<LeadDoPortal, 'chegou_por' | 'origem' | 'tipos'>,
 ): ChegouPor | null {
   if (ehLeadDoWhatsapp(lead)) return 'whatsapp_do_portal';
+  // 08/12/2026: quem escreveu pelo portal chegou por ele, mesmo quando a lista
+  // achou uma conversa de WhatsApp do mesmo número (aí o banco diz 'whatsapp').
+  // A Bia escreveu no chat da OLX e no WhatsApp no mesmo minuto, e a linha do
+  // chat dizia "Chegou pelo WhatsApp", com a mensagem do WhatsApp.
+  const tipos = tiposDoLead(lead.tipos);
+  if (tipos.includes('CONTACT_CHAT')) return 'chat';
+  if (tipos.includes('CONTACT_FORM')) return 'formulario';
+  if (tipos.includes('VISIT_REQUEST')) return 'visita';
   return ehJeitoDeChegar(lead.chegou_por) ? lead.chegou_por : null;
 }
 
@@ -351,6 +365,46 @@ export function primeiraMensagemDoLead(
   if (texto) return { texto, midia: false };
   if (midia) return { texto: midia, midia: true };
   return null;
+}
+
+/** A marca que o Grupo OLX põe antes do que a pessoa escreveu no chat. */
+const MARCA_DO_CHAT = /\[MENSAGEM DO CHAT\]\s*/i;
+
+/** As frases do Grupo OLX no fim do aviso: a avaliação do lead e o histórico. */
+const FIM_DO_AVISO =
+  /\s*(?:Sua opini[aã]o [eé] muito importante para n[oó]s|Visualize o hist[oó]rico)/i;
+
+/**
+ * O que a pessoa escreveu pelo portal, sem o que o Grupo OLX põe em volta
+ * (08/12/2026). No chat, o aviso vem assim: "Olá, gostaria de ter mais
+ * informações para alugar: Sala comercial... [MENSAGEM DO CHAT] Ainda está
+ * disponível? Sua opinião é muito importante para nós... Visualize o histórico...":
+ * fica "Ainda está disponível?". Sem a marca do chat (o formulário), a mensagem
+ * sem as duas frases do fim. null quando não sobra nada.
+ */
+export function textoDaPessoaNoPortal(mensagem: string | null | undefined): string | null {
+  let texto = mensagem ?? '';
+  const marca = MARCA_DO_CHAT.exec(texto);
+  if (marca) texto = texto.slice(marca.index + marca[0].length);
+  const fim = FIM_DO_AVISO.exec(texto);
+  if (fim) texto = texto.slice(0, fim.index);
+  const limpo = mensagemSemOHistorico(texto).replace(/\s+/g, ' ').trim();
+  return limpo || null;
+}
+
+/**
+ * A mensagem que a linha mostra (08/12/2026): quem escreveu pelo portal (chat,
+ * formulário, pedido de visita), o que escreveu lá; os outros, a primeira
+ * mensagem do WhatsApp, como sempre.
+ */
+export function mensagemDaLinha(
+  lead: Pick<LeadDoPortal, 'tipos' | 'mensagem' | 'primeira_mensagem' | 'primeira_mensagem_tipo'>,
+): { texto: string; midia: boolean } | null {
+  if (escreveuNoPortal(lead.tipos)) {
+    const texto = textoDaPessoaNoPortal(lead.mensagem);
+    return texto ? { texto, midia: false } : null;
+  }
+  return primeiraMensagemDoLead(lead);
 }
 
 // ---------------------------------------------------------------------------
@@ -579,6 +633,22 @@ export function chegouEm(
   lead: Pick<LeadDoPortal, 'chegou_em' | 'recebido_no_portal_em' | 'recebido_em'>,
 ): string {
   return lead.chegou_em ?? quandoChegou(lead);
+}
+
+/**
+ * A hora do contato em si (08/12/2026), para juntar os contatos da mesma
+ * pessoa: o toque ou a mensagem no portal, pela hora do portal; a mensagem do
+ * WhatsApp, pela primeira mensagem. Diferente de `chegouEm`, que, num clique
+ * com conversa, é a primeira mensagem do WhatsApp depois dele (às vezes a
+ * resposta ao chamado da IA, no dia seguinte).
+ */
+export function horaDoContato(
+  lead: Pick<
+    LeadDoPortal,
+    'origem' | 'tipos' | 'chegou_em' | 'recebido_no_portal_em' | 'recebido_em'
+  >,
+): string {
+  return ehLeadDoWhatsapp(lead) ? chegouEm(lead) : quandoChegou(lead);
 }
 
 const DIA = new Intl.DateTimeFormat('en-CA', {
