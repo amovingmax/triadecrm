@@ -8,7 +8,12 @@
 import { motivoDoCodigo, ordenarMotivos } from '@/components/conversas/funil-regra';
 import { formatarTelefone } from '@/components/parceiros/formatos';
 
-import type { AnuncioDaMetaComPessoas, PessoaDoAnuncioDaMeta } from '@/components/relatorios/dados-vende';
+import type {
+  AnuncioDaMetaComPessoas,
+  ImovelParaEscolher,
+  PessoaDoAnuncioDaMeta,
+  VideoDoAnuncioDaMeta,
+} from '@/components/relatorios/dados-vende';
 
 /** "+55 84 99929-0074", como no resto do CRM; número de fora do Brasil no formato do país. */
 export function telefoneDaPessoa(e164: string | null | undefined): string {
@@ -72,4 +77,51 @@ export function legendaDasTemperaturas(fatias: readonly FatiaDeTemperatura[]): s
     frio: ['frio', 'frios'],
   };
   return fatias.map((f) => `${f.n} ${palavra[f.temperatura][f.n === 1 ? 0 : 1]}`).join(' · ');
+}
+
+/**
+ * A etiqueta da conversa de quem veio pelo anúncio, igual à do banco
+ * (`app.anuncio_da_meta_da_conversa`): o nome que a equipe deu, ou o título.
+ */
+export function etiquetaDoAnuncio(a: Pick<AnuncioDaMetaComPessoas, 'nome' | 'titulo'>): string {
+  return `Anúncio Meta · ${a.nome?.trim() || a.titulo?.trim() || 'sem título'}`;
+}
+
+/** A etiqueta de quem veio pelo vídeo do anúncio: a parte comum dos nomes, ou o título. */
+export function etiquetaDoVideo(v: Pick<VideoDoAnuncioDaMeta, 'nome' | 'titulo'>): string {
+  return `Vídeo do anúncio · ${v.nome?.trim() || v.titulo?.trim() || 'sem título'}`;
+}
+
+/**
+ * O "ID do anúncio" do Gerenciador da Meta como o banco aceita: só números (5 a 30), sem
+ * os espaços de quem colou. Qualquer outra coisa: null.
+ */
+export function codigoDoAnuncio(texto: string): string | null {
+  const codigo = texto.replace(/\s+/g, '');
+  return /^[0-9]{5,30}$/.test(codigo) ? codigo : null;
+}
+
+/** Minúsculo e sem acento, para a busca. */
+function chaveDeBusca(t: string): string {
+  return t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+/**
+ * A lista para escolher o imóvel do anúncio: os já escolhidos primeiro (sempre à vista),
+ * depois os que batem com a busca (código ou título), os que estão no ar antes.
+ */
+export function imoveisParaEscolher(
+  todos: readonly ImovelParaEscolher[],
+  escolhidos: readonly string[],
+  busca: string,
+): ImovelParaEscolher[] {
+  const termo = chaveDeBusca(busca.trim());
+  const marcados = new Set(escolhidos);
+  const bate = (i: ImovelParaEscolher) =>
+    termo === '' || chaveDeBusca(`${i.codigo} ${i.titulo ?? ''}`).includes(termo);
+  const primeiro = todos.filter((i) => marcados.has(i.codigo));
+  const resto = todos
+    .filter((i) => !marcados.has(i.codigo) && bate(i))
+    .sort((a, b) => Number(b.no_ar) - Number(a.no_ar) || a.codigo.localeCompare(b.codigo, 'pt-BR'));
+  return [...primeiro, ...resto];
 }

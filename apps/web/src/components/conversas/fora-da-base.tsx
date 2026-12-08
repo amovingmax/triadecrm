@@ -97,6 +97,8 @@ import { CanalNoTopo, ComoChegou } from './canal-de-chegada';
 import type { BaseDosCanais } from './canal-de-chegada-dados';
 import type { CatalogosConversas } from './montagem';
 import { OrigemNoPortal } from './origem-no-portal';
+import { AnuncioDaMetaNaConversa } from './anuncio-da-meta';
+import { useAnuncioDaMetaDaConversa } from './anuncio-da-meta-dados';
 import { origemCurta, useOrigemNoPortal } from './origem-no-portal-dados';
 import { TextoLivre } from './responder';
 import { useRolagemNoFim } from './rolagem-no-fim';
@@ -270,6 +272,8 @@ export function ConversaForaDaBase({
   // pessoa mandou mensagem aqui depois de tocar num anúncio, e a ficha automática
   // ainda não rodou. Só lido e mostrado: nada disso toca no WhatsApp.
   const origemNoPortal = useOrigemNoPortal({ conversaId: fio.id, organizacaoId: null });
+  // O anúncio da Meta de onde veio (08/12/2026, só na Imova): a etiqueta.
+  const anuncioDaMeta = useAnuncioDaMetaDaConversa(fio.id);
 
   // O que a folha do celular e a coluna "Dados do contato" mostram: a atitude, o
   // canal de chegada, as ações e o telefone.
@@ -281,6 +285,11 @@ export function ConversaForaDaBase({
       {origemNoPortal ? (
         <div className="flex flex-wrap">
           <OrigemNoPortal conversaId={fio.id} organizacaoId={null} naFolha={naFolha} />
+        </div>
+      ) : null}
+      {anuncioDaMeta ? (
+        <div className="flex flex-wrap">
+          <AnuncioDaMetaNaConversa anuncio={anuncioDaMeta} naFolha={naFolha} />
         </div>
       ) : null}
       <ComoChegou conversaId={fio.id} podeEscrever={Boolean(eu?.podeEscrever)} />
@@ -381,7 +390,7 @@ export function ConversaForaDaBase({
                 <span className="truncate text-base leading-tight font-semibold">{rotulo}</span>
                 <span className="truncate text-[12.5px] text-wpp-suave">
                   {nome ? `${formatarTelefone(fio.peer_phone_e164)} · ` : ''}
-                  {origemCurta(origemNoPortal) ?? 'não é parceiro'}
+                  {origemCurta(origemNoPortal) ?? anuncioDaMeta?.rotulo ?? 'não é parceiro'}
                 </span>
               </span>
               <span className="sr-only">: ver o telefone e as ações</span>

@@ -74,6 +74,7 @@ import {
   travaDoCaderno,
 } from './do-caderno';
 import { horaDoQueDisse } from './hora-da-visita';
+import { lerLinksDaMeta } from './link-da-meta';
 import {
   aplicarReconhecimentos,
   ensinarFotos,
@@ -494,6 +495,10 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
     const trava = travaDoCaderno(pendente);
     if (trava !== null) return { feito: false, motivo: trava, detalhes: { do_caderno: doCaderno } };
   }
+
+  // O link do vídeo de um anúncio da Meta (08/12/2026): aberto antes de ler a conversa,
+  // para a nota do anúncio já vir na mensagem. Falha aqui não derruba a resposta.
+  await lerLinksDaMeta(contexto.cliente, contexto.logger, payload.conversation_id);
 
   const e = entradaDoBanco.parse(
     await rpc(contexto, 'ia_entrada_do_atendente', { p_conversation_id: payload.conversation_id }),

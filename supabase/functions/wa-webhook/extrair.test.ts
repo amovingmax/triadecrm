@@ -585,6 +585,32 @@ Deno.test('botão escolhido, documento com nome, anúncio e não suportado', () 
   assertEquals(c.extra.conteudo, {
     anuncio: { titulo: 'Terrenos na Mata da Pipa', tipo: 'ad', id: '120209876543210000', clique: 'ARAkLmN0pQ' },
   });
+  // O vídeo e as boas-vindas do anúncio (08/12/2026), como chegaram no 1º clique de Pipa.
+  const v = so(
+    uma({
+      id: 'wamid.V',
+      type: 'text',
+      text: { body: 'Qual o valor dos lotes?' },
+      referral: {
+        headline: 'Um cantinho da Mata da Pipa',
+        source_type: 'ad',
+        source_id: '52601390294491',
+        media_type: 'video',
+        video_url: 'https://www.facebook.com/story.php?story_fbid=1183513057441082&id=61594707957197',
+        welcome_message: { text: 'Olá! Quer saber mais dos terrenos?' },
+      },
+    }),
+    'mensagem',
+  )[0];
+  assertEquals(v.extra.conteudo, {
+    anuncio: {
+      titulo: 'Um cantinho da Mata da Pipa',
+      tipo: 'ad',
+      id: '52601390294491',
+      video: 'https://www.facebook.com/story.php?story_fbid=1183513057441082&id=61594707957197',
+      boas_vindas: 'Olá! Quer saber mais dos terrenos?',
+    },
+  });
   const u = so(uma({ id: 'wamid.U', type: 'unsupported', unsupported: { type: 'edit' } }), 'mensagem')[0];
   assertEquals(u.extra.conteudo, { nao_suportado: { tipo: 'edit' } });
 });

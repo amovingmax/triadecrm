@@ -22,6 +22,8 @@ import { AtitudeNaLista } from './atitude';
 import type { BaseDasAtitudes } from './atitude-dados';
 import type { AtitudeDaConversa, Objecao } from './atitude-regra';
 import { CanalNaLista } from './canal-de-chegada';
+import { AnuncioDaMetaNaLista } from './anuncio-da-meta';
+import { useAnunciosDaMetaNasConversas, type AnuncioDaMetaNaConversa } from './anuncio-da-meta-dados';
 import type { BaseDosCanais } from './canal-de-chegada-dados';
 import { canalNaLista } from './canal-de-chegada-regra';
 import { SeloDeConcluida } from './concluir-conversa';
@@ -114,6 +116,10 @@ export function ListaConversas({
   // mapa dos canais é refeito a cada minuto.
   const canalDe = (fioId: string | null | undefined): CanalDeChegada | null =>
     !fioId || !canais?.ligada ? null : canalNaLista(canais.porConversa.get(fioId));
+  // O anúncio da Meta de onde a conversa veio (Imova, 08/12/2026): uma consulta só.
+  const anunciosDaMeta = useAnunciosDaMetaNasConversas();
+  const anuncioDe = (fioId: string | null | undefined): AnuncioDaMetaNaConversa | null =>
+    fioId ? (anunciosDaMeta.get(fioId) ?? null) : null;
   const digitados = useTextosDigitados();
   // O texto que a pessoa digitou e não enviou, no lugar da prévia — menos na
   // conversa aberta, onde ele já está na caixa.
@@ -146,6 +152,7 @@ export function ListaConversas({
               atitude={atitudeDe(linha.item.fio?.id)}
               objecoes={objecoes}
               canal={canalDe(linha.item.fio?.id)}
+              anuncio={anuncioDe(linha.item.fio?.id)}
               perdida={linha.item.fio ? perdidas.get(linha.item.fio.id) : undefined}
               segurada={segurada !== null && segurada.fioId === linha.item.fio?.id}
               aoSegurar={segurar}
@@ -163,6 +170,7 @@ export function ListaConversas({
               atitude={atitudeDe(linha.fio.id)}
               objecoes={objecoes}
               canal={canalDe(linha.fio.id)}
+              anuncio={anuncioDe(linha.fio.id)}
               perdida={perdidas.get(linha.fio.id)}
               segurada={segurada !== null && segurada.fioId === linha.fio.id}
               aoSegurar={segurar}
@@ -426,6 +434,7 @@ function LinhaDeCliente({
   atitude,
   objecoes,
   canal,
+  anuncio,
   perdida,
   segurada,
   aoSegurar,
@@ -443,6 +452,8 @@ function LinhaDeCliente({
   objecoes: readonly Objecao[];
   /** O canal de chegada (Imova), só quando há o que dizer. */
   canal: CanalDeChegada | null;
+  /** O anúncio da Meta de onde veio (Imova, 08/12/2026): no lugar do canal. */
+  anuncio: AnuncioDaMetaNaConversa | null;
   /** Ligou e ninguém atendeu (03/11/2026). */
   perdida: LigacaoPerdida | undefined;
   segurada: boolean;
@@ -505,10 +516,10 @@ function LinhaDeCliente({
         </>
       }
       terceira={
-        atitude || canal ? (
+        atitude || canal || anuncio ? (
           <span className="flex min-w-0 items-center gap-1 overflow-hidden text-[11px] text-wpp-suave">
             <AtitudeNaLista atitude={atitude} objecoes={objecoes} />
-            <CanalNaLista canal={canal} />
+            {anuncio ? <AnuncioDaMetaNaLista anuncio={anuncio} /> : <CanalNaLista canal={canal} />}
           </span>
         ) : null
       }
@@ -526,6 +537,7 @@ function Linha({
   atitude,
   objecoes,
   canal,
+  anuncio,
   perdida,
   segurada,
   aoSegurar,
@@ -543,6 +555,8 @@ function Linha({
   objecoes: readonly Objecao[];
   /** O canal de chegada (Imova), só quando há o que dizer. */
   canal: CanalDeChegada | null;
+  /** O anúncio da Meta de onde veio (Imova, 08/12/2026): no lugar do canal. */
+  anuncio: AnuncioDaMetaNaConversa | null;
   /** Ligou e ninguém atendeu (03/11/2026). */
   perdida: LigacaoPerdida | undefined;
   segurada: boolean;
@@ -589,6 +603,7 @@ function Linha({
     // saem: são da venda, e quem está ali já fechou.
     (!parceiro && atitude !== undefined) ||
     (!parceiro && canal !== null) ||
+    (!parceiro && anuncio !== null) ||
     (!parceiro && Boolean(item.leituraDaIa?.proximaAcao));
 
   return (
@@ -651,7 +666,7 @@ function Linha({
             {item.parceiro ? <ParceriaNaLista parceiro={item.parceiro} /> : null}
             {item.ganhou && item.parceiro === null ? <GanhoNaLista /> : null}
             {parceiro ? null : <AtitudeNaLista atitude={atitude} objecoes={objecoes} />}
-            {parceiro ? null : <CanalNaLista canal={canal} />}
+            {parceiro ? null : anuncio ? <AnuncioDaMetaNaLista anuncio={anuncio} /> : <CanalNaLista canal={canal} />}
             {item.etiquetas.slice(0, 2).map((e) => (
               <Etiqueta
                 key={e.id}

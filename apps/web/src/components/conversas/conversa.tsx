@@ -48,6 +48,8 @@ import { AtitudeDaConversaNoTopo } from './atitude';
 import { CanalNoTopo, ComoChegou } from './canal-de-chegada';
 import { EtiquetasDoParceiro } from './etiquetas-do-parceiro';
 import { OrigemNoPortal } from './origem-no-portal';
+import { AnuncioDaMetaNaConversa } from './anuncio-da-meta';
+import { useAnuncioDaMetaDaConversa } from './anuncio-da-meta-dados';
 import { origemCurta, useOrigemNoPortal } from './origem-no-portal-dados';
 import { AvisoWhatsapp } from './aviso-whatsapp';
 import { ProvedorDoFio } from './contexto-do-fio';
@@ -283,6 +285,8 @@ export function Conversa({
   // KOMUNE não há consulta): o lead de quem mandou mensagem, achado pela conversa
   // em foco e, sem ela, pela ficha. Só lido e mostrado: nada disso toca no WhatsApp.
   const origemNoPortal = useOrigemNoPortal({ conversaId: fio?.id ?? null, organizacaoId: item.id });
+  // De qual anúncio da Meta a conversa veio (08/12/2026, só na Imova): a etiqueta.
+  const anuncioDaMeta = useAnuncioDaMetaDaConversa(fio?.id ?? null);
 
   // O que o cabeçalho de UMA LINHA diz embaixo do nome: a etapa, o anúncio de
   // onde o cliente veio (é o que decide a primeira resposta) e só as exceções.
@@ -291,6 +295,7 @@ export function Conversa({
     [
       item.etapa,
       origemCurta(origemNoPortal),
+      anuncioDaMeta?.rotulo,
       item.naoContatar ? 'não contatar' : null,
       fio?.roboPausado ? 'robô pausado' : null,
       fio ? ROTULO_ESTADO_DO_FIO[fio.estado] : null,
@@ -350,6 +355,8 @@ export function Conversa({
       <EtiquetasDoParceiro organizacaoId={item.id} podeEditar={Boolean(eu?.podeEscrever)} />
       {/* O lead dos portais (05/11/2026, só na Imova), só leitura. */}
       <OrigemNoPortal conversaId={fio?.id ?? null} organizacaoId={item.id} naFolha={naFolha} />
+      {/* O anúncio da Meta de onde veio (08/12/2026, só na Imova), só leitura. */}
+      <AnuncioDaMetaNaConversa anuncio={anuncioDaMeta} naFolha={naFolha} />
     </>
   );
 

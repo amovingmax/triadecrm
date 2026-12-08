@@ -612,18 +612,53 @@ export type PessoaDoAnuncioDaMeta = {
   responsavel: string | null;
 };
 
+/** Um imóvel do CRM ligado a um anúncio da Meta (08/12/2026). */
+export type ImovelDoAnuncioDaMeta = {
+  codigo: string;
+  titulo: string | null;
+  /** O anúncio do CRM, para o link; null quando o código não é de `anuncios`. */
+  id: string | null;
+};
+
 export type AnuncioDaMetaComPessoas = {
   id: string;
+  /** O nome que a equipe deu (ex.: "Pipa · Natal"); a Meta não manda o do Gerenciador. */
+  nome: string | null;
+  /** Os imóveis do CRM a que o anúncio se refere: é o que a IA lê. */
+  imoveis: ImovelDoAnuncioDaMeta[];
+  /** O id do vídeo do anúncio; liga quem chamou pelo vídeo publicado. */
+  video: string | null;
   titulo: string | null;
   corpo: string | null;
   link: string | null;
   tipo: string | null;
   /** O que admin ou gestor disse: nulo = ninguém disse. */
   da_imova: boolean | null;
+  /** Nulos no anúncio posto à mão pelo código, antes da 1ª pessoa. */
+  primeira_em: string | null;
+  ultima_em: string | null;
+  pessoas: PessoaDoAnuncioDaMeta[];
+};
+
+/**
+ * Quem chamou pelo vídeo publicado de um anúncio (o link do reel), sem o código do clique
+ * (08/12/2026). O mesmo vídeo pode estar em vários anúncios: não dá para saber de qual.
+ */
+export type VideoDoAnuncioDaMeta = {
+  video: string;
+  /** Quantos anúncios da Imova usam este vídeo. */
+  anuncios: number;
+  titulo: string | null;
+  /** A parte comum dos nomes dos anúncios ("Pipa"), quando todos têm nome. */
+  nome: string | null;
+  imoveis: ImovelDoAnuncioDaMeta[];
   primeira_em: string;
   ultima_em: string;
   pessoas: PessoaDoAnuncioDaMeta[];
 };
+
+/** Um imóvel que pode ser escolhido para o anúncio (a lista que a IA conhece). */
+export type ImovelParaEscolher = { codigo: string; titulo: string | null; no_ar: boolean };
 
 export type AnunciosDaMeta = {
   pode_marcar: boolean;
@@ -631,7 +666,32 @@ export type AnunciosDaMeta = {
   desde: string | null;
   kpis: { anuncios: number; pessoas: number; da_imova: number };
   anuncios: AnuncioDaMetaComPessoas[];
+  /** Só para quem pode dar nome (admin e gestor); vazio para o resto. */
+  imoveis_do_crm?: ImovelParaEscolher[];
+  pelo_video?: VideoDoAnuncioDaMeta[];
 };
 
-/** Todos os anúncios da Meta que trouxeram gente, desde o começo (sem o período da aba). */
+/**
+ * Todos os anúncios da Meta que trouxeram gente, desde o começo (sem o período da aba), e
+ * os da Imova postos à mão pelo código, mesmo sem ninguém.
+ */
 export const carregarAnunciosDaMeta = () => rpc<AnunciosDaMeta>('relatorio_imova_anuncios_da_meta', {});
+
+/** Admin e gestor dão nome e imóveis ao anúncio (08/12/2026). Dar nome diz que é da Imova. */
+export const nomearAnuncioDaMeta = (anuncioId: string, nome: string, imoveis: readonly string[]) =>
+  rpc<{ ok: boolean }>('anuncio_da_meta_nomear', { p_anuncio_id: anuncioId, p_nome: nome, p_imoveis: [...imoveis] });
+
+/**
+ * Admin e gestor põem na tela, pelo "ID do anúncio" do Gerenciador, um anúncio que ainda
+ * não trouxe ninguém, com nome e imóveis (08/12/2026). Código que já está na tela: só
+ * troca o nome e os imóveis (`ja_existia`).
+ */
+export const adicionarAnuncioDaMeta = (codigo: string, nome: string, imoveis: readonly string[]) =>
+  rpc<{ ok: boolean; id: string; ja_existia: boolean }>('anuncio_da_meta_adicionar', {
+    p_anuncio_id: codigo,
+    p_nome: nome,
+    p_imoveis: [...imoveis],
+  });
+
+/** Tira da tela o anúncio posto à mão por onde ninguém chegou (código digitado errado). */
+export const tirarAnuncioDaMeta = (anuncioId: string) => rpc<null>('anuncio_da_meta_tirar', { p_anuncio_id: anuncioId });

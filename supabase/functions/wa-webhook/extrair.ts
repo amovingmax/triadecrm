@@ -389,6 +389,10 @@ function conteudo(m: Record<string, unknown>): {
       id: texto(anuncio.source_id),
       // O código do clique: o que a Meta pede para ligar uma visita ou venda a ele.
       clique: texto(anuncio.ctwa_clid),
+      // O vídeo do anúncio (08/12/2026): liga ao anúncio quem chama pelo vídeo
+      // publicado, que chega só com o link. E as boas-vindas que a pessoa viu.
+      video: texto(anuncio.video_url),
+      boas_vindas: texto(objeto(anuncio.welcome_message)?.text),
     });
   }
 
