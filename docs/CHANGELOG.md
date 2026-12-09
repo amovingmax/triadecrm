@@ -12500,3 +12500,21 @@ Pedido do dono, depois de ver os protótipos A, B, C e D: "Gostei do D, aplica e
 **Publicado em 09/12/2026 ~12h57 (Imova), com o "pode subir":** ensaio no banco da Imova que se desfez no fim (19 a avisar, 2 que voltaram, TE0007 e TE0008; aviso para as 4 contas de admin; o texto acima; nada ficou); main `3774e67`; site `imova-h65q2lp1m` publicado antes do banco, para o aviso já levar à tela nova (volta `imova-cywn6nmku`); banco pelo `publicar-banco imova migrar` às 12h56 (só esta pendente; a 1ª tentativa às 12h55 deu 502 no api.supabase.com e não fez nada). Conferido: `data-empresa="imova"`, `/login` 200, `/conversas`, `/agentes` e `/anuncios/vantagens` 307, `/auth/dev` 404. Na 1ª rodada do Diretor, 12h57: passagem `cientista`/`avisar_vantagens` com 19, as 19 marcadas `avisado_em`, 4 avisos, 2 entregues no celular (Rafael Abreu e Janio Ramalho) e 2 `sem_aparelho` (as outras duas contas Rafael Abreu), sem erro em `diretor_marcas`. Texto: "2 vantagens que já estavam aprovadas voltaram para aprovação (TE0007 e TE0008), e a IA parou de usar. Ao todo, 19 vantagens de 15 imóveis esperam a sua aprovação." O worker não mudou. KOMUNE fora. **Falta:** ver o dono aprovar pela tela nova e o 1º aviso depois de uma coleta (segunda ou quinta).
 
 **Como desfazer:** o cabeçalho da migração.
+
+## 09/12/2026 · Os admins veem e alteram na Agenda as reuniões e visitas de toda a equipe (Imova)
+
+**Pedido do dono:** "Quando acontecer algum agendamento de visita presencial ou de reunião online deve ser mostrado para todos os admin lá na aba de agenda. Ou seja, se Janio agendar uma reunião o Rafael também deve ver essa reunião na agenda dele." Depois de ver no localhost: "Os admins não devem somente ver a agenda e detalhes daquela reunião, mas também devem fazer alterações dela."
+
+**Antes:** a Agenda lia só as tarefas com `assignee_id` de quem estava olhando, e o seletor de pessoas do admin lista gestor, SDR e embaixador, não outro admin. Em produção havia uma visita aberta do Janio que o Rafael não via.
+
+**O que mudou (só a tela, `components/agenda`):**
+- Na agenda do próprio admin entram as reuniões e visitas de toda a equipe (`buscarCompromissos({ comAEquipe })`). O cartão de outra pessoa ganha o selo "Agenda de <nome>" (`daAgendaDe`, de `team_directory`); na visão da semana aparece o primeiro nome. O cabeçalho diz "N compromissos abertos nesta semana, seus e da equipe". Escolhendo uma pessoa no seletor, volta a ser só a agenda dela.
+- O admin tem as mesmas ações no compromisso de qualquer pessoa: registrar como foi, remarcar (com os horários livres de quem tem o compromisso, que continua na agenda dela), cancelar, excluir e definir o imóvel. Vale também na agenda aberta pelo seletor. O gestor continua só vendo a agenda dos outros.
+- O selo "Horário em conflito" do Calendly conta só dentro da agenda da mesma pessoa, como o banco (`app.agenda_ocupada`).
+- A Rota, o "Meu dia" e a agenda do gestor e do SDR não mudaram.
+
+**Sem migração:** a RLS já deixa o admin ler tudo (`tasks_select` por `sees_all()`, `reunioes_select` por `org_is_visible`) e as funções já deixam o admin mexer (`is_manager()` em `tarefa_excluir`, `visita_definir_imovel`, `reuniao_livres` e `tasks_update`; `app.reuniao_pode_mexer` em remarcar, cancelar, confirmar e desfecho).
+
+**Verificado:** Vitest web 2681 (1 teste novo do conflito por pessoa), typecheck e lint da Agenda. No banco local, com dois admins de teste, o admin remarcou (a reunião nova ficou com o dono), cancelou, registrou "realizada", definiu o imóvel e excluiu a visita do outro admin, tudo numa transação desfeita. Fotos no localhost: o cartão do outro admin com o selo e os botões, e o Remarcar com os horários livres dele.
+
+**Como desfazer:** voltar o site para a versão anterior (não há banco nem worker).
