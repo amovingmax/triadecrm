@@ -72,7 +72,8 @@ import { VisaoDaSemana } from './visao-semana';
  *
  * Marcar pela Agenda ("Novo compromisso") e as ações dos cartões são da PRÓPRIA
  * agenda: na de outra pessoa — a visão da equipe, só para admin e gestor, pela
- * hierarquia — a tela é só leitura.
+ * hierarquia — a tela é só leitura para o gestor. O admin vê na própria agenda os
+ * compromissos de toda a equipe e mexe em qualquer um (09/12/2026).
  */
 const SEM_ITENS: Compromisso[] = [];
 
@@ -121,7 +122,11 @@ export function TelaAgenda({
   // (09/12/2026): "se o Janio agendar uma reunião, o Rafael também deve ver".
   // Escolhendo uma pessoa no seletor, volta a ser só a agenda dela.
   const comAEquipe = ehAdmin && daPropriaPessoa;
-  const acompanhados = new Set(contexto.pessoas.map((p) => p.id));
+  // E o admin MEXE no compromisso de qualquer pessoa (09/12/2026): registra como
+  // foi, remarca, cancela, exclui. O banco já deixava (`is_manager()` e
+  // `app.reuniao_pode_mexer`); era só a tela que travava. O gestor continua com a
+  // agenda dos outros só para ver.
+  const soLeitura = !daPropriaPessoa && !ehAdmin;
   const [marcando, setMarcando] = useState(false);
   const [pedido, setPedido] = useState<PedidoDeDesfecho | null>(null);
   const [pendente, setPendente] = useState<{
@@ -279,7 +284,8 @@ export function TelaAgenda({
             </Select>
           ) : null}
           {/* Na própria agenda, ou na de quem se acompanha: aí a folha já abre com
-              "Para quem" nessa pessoa. Os cartões dela continuam só leitura. */}
+              "Para quem" nessa pessoa. Os cartões dela continuam só leitura
+              para o gestor; o admin mexe neles. */}
           {podeMarcar && (daPropriaPessoa || comEquipe) ? (
             <BotaoNovoCompromisso aoClicar={() => setMarcando(true)} />
           ) : null}
@@ -312,8 +318,8 @@ export function TelaAgenda({
         <p className="sombra-base flex items-center gap-2 rounded-xl bg-card px-4 py-3 text-sm">
           <Eye className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span>
-            Agenda de <span className="font-medium">{nomeDaPessoa ?? 'outra pessoa'}</span> · só
-            leitura
+            Agenda de <span className="font-medium">{nomeDaPessoa ?? 'outra pessoa'}</span>
+            {soLeitura ? ' · só leitura' : ''}
           </span>
         </p>
       )}
@@ -369,9 +375,8 @@ export function TelaAgenda({
             aoIrParaDia={irParaDia}
             destaque={destaque}
             pessoaId={pessoa}
-            somenteLeitura={!daPropriaPessoa}
+            somenteLeitura={soLeitura}
             podeMexerNaReuniao={podeMarcar && (daPropriaPessoa || comEquipe)}
-            podeMexerNoDe={(id) => podeMarcar && comEquipe && acompanhados.has(id)}
           />
         )}
       </section>

@@ -45,7 +45,6 @@ export function ListaDoDia({
   pessoaId,
   somenteLeitura = false,
   podeMexerNaReuniao = !somenteLeitura,
-  podeMexerNoDe = () => false,
   destaque = null,
 }: {
   dia: Dia;
@@ -65,33 +64,27 @@ export function ListaDoDia({
   somenteLeitura?: boolean;
   /** Remarcar e cancelar a reunião, mesmo na agenda de outra pessoa (quem a acompanha). */
   podeMexerNaReuniao?: boolean;
-  /**
-   * Na agenda do admin, que traz a equipe junto: o cartão de outra pessoa
-   * (`daAgendaDe`) vem só leitura, e remarca e cancela só quando quem olha
-   * acompanha essa pessoa — a mesma régua da visão da equipe.
-   */
-  podeMexerNoDe?: (responsavelId: string) => boolean;
   /** A reunião ou a tarefa que o aviso do topo apontou: o cartão aparece contornado. */
   destaque?: string | null;
 }) {
   const destacado = (c: Compromisso) =>
     destaque !== null && (c.taskId === destaque || c.reuniaoId === destaque);
   const { marcados, visitas, aMarcar, concluidos } = blocosDoDia(itens);
-  const cartao = (c: Compromisso) => {
-    const deOutra = Boolean(c.daAgendaDe);
-    return (
-      <CartaoCompromisso
-        key={chaveDoCompromisso(c)}
-        compromisso={c}
-        catalogo={catalogo}
-        aoPedirDesfecho={aoPedirDesfecho}
-        aoMudarReuniao={aoMudarReuniao}
-        somenteLeitura={somenteLeitura || deOutra}
-        podeMexerNaReuniao={deOutra ? podeMexerNoDe(c.responsavelId) : podeMexerNaReuniao}
-        destacado={destacado(c)}
-      />
-    );
-  };
+  // Na agenda do admin, que traz a equipe junto, o cartão de outra pessoa
+  // (`daAgendaDe`) tem as mesmas ações do dele (09/12/2026): o banco já deixa o
+  // admin mexer em qualquer compromisso (`app.reuniao_pode_mexer`, `is_manager()`).
+  const cartao = (c: Compromisso) => (
+    <CartaoCompromisso
+      key={chaveDoCompromisso(c)}
+      compromisso={c}
+      catalogo={catalogo}
+      aoPedirDesfecho={aoPedirDesfecho}
+      aoMudarReuniao={aoMudarReuniao}
+      somenteLeitura={somenteLeitura}
+      podeMexerNaReuniao={podeMexerNaReuniao}
+      destacado={destacado(c)}
+    />
+  );
 
   if (marcados.length + visitas.length + aMarcar.length + concluidos.length === 0) {
     return (

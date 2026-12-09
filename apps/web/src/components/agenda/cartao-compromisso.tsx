@@ -67,8 +67,9 @@ import { ExcluirCompromisso } from './excluir-compromisso';
  * quando o parceiro autorizou), vermelho não deu, âmbar mudou de data. É a única
  * cor da linha, e é a que responde à pergunta de quem olha a semana que passou.
  *
- * `somenteLeitura` é a agenda de outra pessoa (visão da equipe, admin e gestor):
- * sem desfecho — o resultado é de quem estava lá. Com `podeMexerNaReuniao`, quem
+ * `somenteLeitura` é a agenda de outra pessoa na visão da equipe do gestor (e do
+ * SDR): sem desfecho — o resultado é de quem estava lá. O admin não tem essa
+ * trava desde 09/12/2026. Com `podeMexerNaReuniao`, quem
  * acompanha essa pessoa ainda remarca e cancela a reunião: é assim que o gestor
  * desfaz o engano de ter marcado no horário errado para a SDR.
  *
@@ -83,8 +84,9 @@ import { ExcluirCompromisso } from './excluir-compromisso';
  * "Definir imóvel", com a mesma régua de quem mexe. A reunião fica com o `local`.
  *
  * DE QUEM É (09/12/2026): na agenda do admin, que traz a equipe junto, o cartão
- * de outra pessoa ganha o selo "Agenda de Janio Ramalho" e vem só leitura — a
- * mesma régua da visão da equipe.
+ * de outra pessoa ganha o selo "Agenda de Janio Ramalho", com as mesmas ações:
+ * o admin registra, remarca, cancela e exclui o compromisso de qualquer pessoa
+ * (pedido do dono, "os admins também devem fazer alterações").
  */
 export function CartaoCompromisso({
   compromisso,
