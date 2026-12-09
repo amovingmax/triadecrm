@@ -24,6 +24,7 @@ import { resumoDoCabecalho, ROTULO_DO_PERIODO } from './formatos';
 import { CartaoDaIa, ImoveisEmAlta, PrecisaDeVoce } from './lateral';
 import { LeadsNovos } from './leads';
 import { NumerosDoTopo } from './numeros';
+import { ParaDecidir } from './para-decidir';
 
 /**
  * O PAINEL DO DIA (17/11/2026): a aba inicial nova da Imova.
@@ -173,12 +174,13 @@ export function PainelDoDia({
             <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
               <AgendaDeHoje agenda={dados.agenda} agora={agora} deOutraPessoa={!doProprio} />
               {/* No celular, o que precisa da pessoa sobe para logo depois da agenda. */}
-              <div className="lg:hidden">
+              <div className="flex flex-col gap-4 sm:gap-5 lg:hidden">
                 <PrecisaDeVoce
                   total={dados.precisa.total}
                   itens={dados.precisa.itens}
                   agora={agora}
                 />
+                <ParaDecidir ligado={doProprio} />
               </div>
               {dados.leads && dados.numeros ? (
                 <LeadsNovos
@@ -191,12 +193,13 @@ export function PainelDoDia({
             </div>
             <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
               {dados.ia ? <CartaoDaIa ia={dados.ia} periodo={periodo} agora={agora} /> : null}
-              <div className="hidden lg:block">
+              <div className="hidden lg:flex lg:flex-col lg:gap-5">
                 <PrecisaDeVoce
                   total={dados.precisa.total}
                   itens={dados.precisa.itens}
                   agora={agora}
                 />
+                <ParaDecidir ligado={doProprio} />
               </div>
               {dados.imoveis ? <ImoveisEmAlta imoveis={dados.imoveis} /> : null}
             </div>

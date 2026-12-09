@@ -12766,3 +12766,19 @@ Fechar a janela não conclui. A etapa muda por `public.move_deal` e a conclusão
 **Ensaio em produção (desfeito):** 30 conversas abertas perguntariam e 9 não. Ciclo inteiro na conversa do Oliveira Jr.: "Desistiu · Fora do orçamento" levou o negócio a Perdido, com o motivo e o histórico "Conversa concluída: desistiu (Fora do orçamento)", e concluiu; o Desfazer voltou a Respondeu e reabriu. 189 ms. Nada ficou.
 
 **No ar:** 09/12 ~17h23 (main f5879be). Banco pelo publicar-banco (migração 20261209260000), depois o site `imova-i52rf27jt` (volta: `imova-iz4t2s2ov`); o worker não mudou. Conferido: a tabela e as 3 funções no banco, sem acesso para quem não entrou, 30 conversas abertas com a pergunta; o site responde. **Falta:** ver a 1ª resposta real em `conversa_desfechos`. **Para voltar:** o site para `imova-iz4t2s2ov` (o Concluir para de perguntar); o banco pelo cabeçalho da migração.
+
+## 09/12/2026 · Para decidir, num lugar só (Imova, sem publicar)
+
+Pedido do dono: "pode começar pelo 4" (item 4 da varredura de 09/12: o que os agentes preparam e ninguém decide).
+
+**O que a varredura achou (produção, 09/12):** decisões prontas espalhadas em cinco telas e quase nada decidido: 94 oportunidades de captação abertas (16 entre "as melhores"), 0 decididas por pessoa; 16 vantagens dos imóveis esperando desde 27/11; 8 etapas sugeridas pelo Funil (só dentro de cada conversa), nenhuma decidida; 5 lotes prontos pela Prospecção, 0 mensagens; 4 terrenos grandes com construtoras para ligar. O resumo por agente existe na aba Agentes ("Esperando vocês", até 5 por agente), mas a tela que a equipe abre é o Meu dia.
+
+**O que muda:** bloco "Para decidir" no Meu dia, logo abaixo do "Precisa de você" (no computador e no celular), um grupo por linha: quantos, de quem (até 3 nomes) e desde quando, com o botão para onde se decide. Ordem: pergunta da IA aos admins, pedido de visita, etapa sugerida pelo Funil, vantagens para aprovar, melhores oportunidades, lotes prontos sem envio, construtoras para ligar, ajuste da régua do Funil, notas sugeridas para o caderno. Só no dia da própria pessoa e só para quem decide (admin, gestor e SDR); sem nada para decidir, o bloco não aparece. O banco junta tudo em `public.para_decidir()` (teste e treino não contam, a mesma régua da aba Agentes).
+
+**Fica como está:** cada tela onde a decisão é tomada, a aba Agentes, os avisos no celular, a IA, o worker e a KOMUNE (a migração não faz nada lá; o painel do dia é só da Imova).
+
+**Arquivos:** migração `20261209270000_para_decidir_num_lugar_so.sql` (só Imova); pgTAP `253` (14/14; sem a trava de quem vê e sem o filtro do decidido, 4 falham); `components/meu-dia/painel/para-decidir.tsx` e o teste; `painel-do-dia.tsx`.
+
+**Ensaio em produção (desfeito):** 49 decisões em 5 grupos: 8 etapas sugeridas (Evandro, Thiago, Katia…), 16 vantagens, 16 melhores oportunidades, 5 lotes prontos, 4 terrenos com construtoras; 98 ms. Visto no localhost com exemplos inventados, no computador e no celular.
+
+**Falta:** o "pode subir" (banco pelo publicar-banco, depois o site; o worker não muda).
