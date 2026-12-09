@@ -12601,7 +12601,7 @@ Segunda rodada: banco 8,5, tela 7 (o que ela ainda apontou foi corrigido depois)
 
 Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tarefas de IA, e a conferência (regra do banco) não entra lá.
 
-## 09/12/2026 · Revisão do que foi ao ar hoje, e a conferência da temperatura corrigida (Imova, sem publicar)
+## 09/12/2026 · Revisão do que foi ao ar hoje, e a conferência da temperatura corrigida (Imova, NO AR)
 
 **Pedido do dono:** "Analise se está tudo certo e funcionando, use agentes para isso". Três revisores independentes:
 - **banco de produção, só leitura:** nota 8,5. Nenhuma falha nas 26 mil execuções dos crons de hoje; o Funil calcula igual (0 diferenças em 43 conversas); os 5 lotes batem; as 39 conferências batem recalculadas uma a uma; o aviso das vantagens saiu às 12h57, sem repetir;
@@ -12615,5 +12615,7 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 
 **Visto e não mexido (já existia antes de hoje):** a margem da janela "Mensagem ao lote" no computador; o "voltar" do celular na tela de vantagens; o botão de fechar lido como "Close"; os rótulos técnicos em "Ver a conta e de onde veio"; o cartão da Avaliadora conta "ações" só pelas tarefas de IA.
 
-**Falta:** o "pode subir" para publicar a correção (banco e depois site; worker não).
+**Publicado em 09/12/2026 às 15h37 (Imova), com o "pode subir":** main `e6c6bb0`; banco pelo publicar-banco (20261209200000, só esta pendente). Ficaram 6 conferências: 2 quentes, nenhum certo; 4 frios, os 4 certos; nenhuma sugestão. Site `imova-czm4zac8x` (volta `imova-ce9e0n76t`). Conferido: `data-empresa="imova"`, `/login` 200, `/anuncios/vantagens`, `/agentes/temperatura` e `/ligar` 307, `/auth/dev` 404. Worker não mudou. **Falta:** o dono abrir as duas telas no celular.
+
+**Como desfazer:** voltar o site para `imova-ce9e0n76t` e seguir o "COMO DESFAZER" do cabeçalho da migração.
 
