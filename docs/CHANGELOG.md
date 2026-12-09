@@ -12620,7 +12620,7 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 **Como desfazer:** voltar o site para `imova-ce9e0n76t` e seguir o "COMO DESFAZER" do cabeçalho da migração.
 
 
-## 09/12/2026 · Três ajustes da conferência da temperatura (Imova, sem publicar)
+## 09/12/2026 · Três ajustes da conferência da temperatura (Imova, NO AR)
 
 **Pedido do dono:** "Sim, corrija os três", depois da revisão das correções de 15h37 (banco 8, telas 9).
 - `20261209210000_a_passagem_da_conferencia_com_o_numero_certo.sql`: a passagem do Diretor das 14h59 (`conferir_temperatura`) dizia 39 no fluxo da aba Agentes, mas restaram 6 conferências; agora conta as que existem daquela rodada (e sai se não sobrar nenhuma). Mexe só em 09/12. Ensaio desfeito em produção: a passagem 28 vira 6.
@@ -12629,4 +12629,4 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 
 **Verificado:** Vitest de agentes (49), typecheck e lint; no localhost, a confirmação do recusar aparece e "Voltar" desfaz, sem erro no console.
 
-**Falta:** o "pode subir" (banco, depois site; worker não).
+**Publicado em 09/12/2026 (Imova), com o "pode subir":** main `04ef237`. O banco foi pelo publicar-banco: a 1ª tentativa aplicou a migração e a conferência final deu 502 no api.supabase.com; a conferência depois de 75 s mostrou 0 pendentes e a passagem 28 em 6. Site `imova-qxg4n6ir8` às 16h12 (volta `imova-czm4zac8x`). Conferido: `data-empresa="imova"`, `/login` 200, `/agentes` e `/agentes/temperatura` 307, `/auth/dev` 404. Worker não mudou.
