@@ -12572,7 +12572,7 @@ Segunda rodada: banco 8,5, tela 7 (o que ela ainda apontou foi corrigido depois)
 
 **Como desfazer:** voltar o site para `imova-8cxpjns92` e seguir o "COMO DESFAZER" do cabeçalho da migração (tirar os gatilhos e as funções `app.prospeccao_*`, marcar os lotes da Prospecção como excluídos e reaplicar as três funções antigas).
 
-## 09/12/2026 · Passo 7 das funções dos agentes: a Avaliadora confere a temperatura do Funil (Imova, sem publicar)
+## 09/12/2026 · Passo 7 das funções dos agentes: a Avaliadora confere a temperatura do Funil (Imova, NO AR)
 
 **Pedido do dono:** "Sim, comece o passo 7". Decisão 6 da entrevista de 04/12 e a ficha aprovada da Avaliadora: "Confiro se a temperatura do Funil acertou: o cliente quente pediu visita? O frio sumiu mesmo?". A temperatura é regra de pontos (não IA), então o retorno vira sugestão de ajuste que o dono aprova (combinado em 04/12).
 
@@ -12595,4 +12595,8 @@ Segunda rodada: banco 8,5, tela 7 (o que ela ainda apontou foi corrigido depois)
 
 **Verificado:** pgTAP 248 (25/25) novo; com a migração, 214, 215, 217, 220, 229, 234, 237 e 243 passam como antes. Em 213 e 230, as mesmas falhas com e sem a migração, por causa dos dados do banco de prévia. Vitest: web inteiro 2698, prompts 667. Typecheck e lint ok. Ensaio desfeito em produção: 39 conferências na primeira rodada (2 quentes pelos pontos, nenhum pediu visita em 7 dias; 37 frios, 34 certos e 3 que pediram visita); nenhuma sugestão, porque são menos de 5 quentes; a régua continua 6; nada ficou. Prévia no localhost:3116 com 8 clientes inventados: a sugestão de 6 para 7 abre, e a tela e o cartão funcionam no computador e no celular, sem erro no console.
 
-**Falta:** o dono olhar no localhost e dizer "pode subir". Para publicar: main, depois o banco e depois o site (a tela nova lê funções novas); o worker não muda. Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tarefas de IA, e a conferência (regra do banco) não entra lá.
+**Publicado em 09/12/2026 ~15h40 (Imova), com o "pode subir":** main `abe26d2`; banco pelo publicar-banco (20261209190000, só esta pendente). A primeira rodada fez 39 conferências: 2 quentes, nenhum certo; 37 frios, 34 certos. Nenhuma sugestão; a régua continua 6. O cron `avaliadora_temperatura` (15 10 * * *) está ativo e a passagem do Diretor foi gravada (39). Site `imova-ce9e0n76t` (volta `imova-b5yzoo97q`) pela cópia `~/triadecrm-publicar-imova`, depois do banco. Conferido: `data-empresa="imova"`, `/login` 200, `/agentes`, `/agentes/temperatura`, `/ligar` e `/conversas` 307, `/auth/dev` 404. Worker não mudou. KOMUNE fora. **Falta:** o dono abrir a tela e a primeira sugestão real (precisa de 5 quentes conferidos).
+
+**Como desfazer:** voltar o site para `imova-b5yzoo97q` e seguir o "COMO DESFAZER" do cabeçalho da migração.
+
+Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tarefas de IA, e a conferência (regra do banco) não entra lá.
