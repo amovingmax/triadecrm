@@ -21,6 +21,7 @@ import {
   motivosDaVolta,
   numerosNaTela,
   oQueMudou,
+  ordemParaAprovar,
   porImovel,
   propostasTravadas,
   quandoAIaRecebe,
@@ -476,6 +477,34 @@ describe('por imóvel', () => {
       ),
     ).toBe('Repasse da loja de plantas na Av. Praia…');
     expect(tituloCurto('  Casa  de 2 quartos ')).toBe('Casa de 2 quartos');
+  });
+});
+
+describe('a lista curta para aprovar (09/12/2026)', () => {
+  it('só quem tem proposta; a que voltou para aprovação vem primeiro', () => {
+    const imoveis = porImovel(
+      [
+        vantagem({ id: 'a', imovel_codigo: 'IM0001', chave: 'C2.construcao' }),
+        vantagem({
+          id: 'b',
+          imovel_codigo: 'TE0008',
+          chave: 'P1.m2',
+          aprovado_em: '2026-11-27T15:00:00Z',
+        }),
+        vantagem({ id: 'c', imovel_codigo: 'TE0001', chave: 'T1.area' }),
+        vantagem({
+          id: 'd',
+          imovel_codigo: 'CA0002',
+          chave: 'R1.raro',
+          status: 'aprovado',
+          aprovado_em: '2026-11-27T15:00:00Z',
+        }),
+      ],
+      [],
+      [],
+      HOJE,
+    );
+    expect(ordemParaAprovar(imoveis).map((i) => i.codigo)).toEqual(['TE0008', 'IM0001', 'TE0001']);
   });
 });
 

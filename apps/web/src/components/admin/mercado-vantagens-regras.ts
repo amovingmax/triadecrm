@@ -647,6 +647,19 @@ export function resumoDoImovel(im: ImovelComVantagens): string {
   return partes.join(' · ');
 }
 
+/**
+ * A ordem da lista curta (09/12/2026): primeiro o imóvel com vantagem que já foi aprovada
+ * e voltou para aprovação (a IA parou de usar: é o mais urgente), depois os outros, pelo
+ * código, como em `porImovel`.
+ */
+export function ordemParaAprovar(imoveis: readonly ImovelComVantagens[]): ImovelComVantagens[] {
+  const voltou = (im: ImovelComVantagens) =>
+    im.propostas.some((x) => x.v.aprovado_em !== null) ? 0 : 1;
+  return [...imoveis]
+    .filter((im) => im.propostas.length > 0)
+    .sort((a, b) => voltou(a) - voltou(b) || a.codigo.localeCompare(b.codigo, 'pt-BR'));
+}
+
 /** Quantas propostas esperam no total, para o cabeçalho. */
 export function totalParaAprovar(imoveis: readonly ImovelComVantagens[]): number {
   return imoveis.reduce((soma, im) => soma + im.propostas.length, 0);
@@ -802,6 +815,10 @@ export const CONSEQUENCIA_DE_VOLTAR =
   'Ela volta para as propostas deste imóvel. A IA só usa depois que alguém aprovar de novo.';
 
 export const MOTIVO_SUGERIDO_DE_VOLTAR = 'Quero rever esta vantagem.';
+
+/** A lista curta de `/anuncios/vantagens` vazia (09/12/2026). */
+export const TEXTO_SEM_NADA_PARA_APROVAR =
+  'Quando o Cientista propuser uma vantagem nova, ou uma aprovada voltar para aprovação, os admins recebem um aviso no celular, e ela aparece aqui.';
 
 // ---------------------------------------------------------------------------
 // As respostas e recusas do banco

@@ -64,6 +64,7 @@ import {
 } from './regras-do-cartao';
 import { ativoNoCanalPro } from './relatorio-canal-pro';
 import { SecoesDosAnuncios } from './secoes';
+import { AtalhoDasVantagens } from './vantagens/atalho-das-vantagens';
 
 /** As abas com as palavras do Canal Pro (05/11/2026). */
 type Recorte = 'todos' | 'publicados' | 'nao_publicados' | 'rascunhos' | 'excluidos';
@@ -310,6 +311,9 @@ export function TelaAnuncios({ podePublicar }: { podePublicar: boolean }) {
           </div>
         </div>
       </header>
+
+      {/* 09/12/2026: o atalho para as vantagens que esperam aprovação (quem aprova). */}
+      {podePublicar ? <AtalhoDasVantagens /> : null}
 
       <Numeros
         carregando={canalPro.isPending}

@@ -188,7 +188,8 @@ export const FICHAS_DOS_AGENTES: Readonly<Record<AgenteDaEquipe, FichaDoAgente>>
       },
       {
         texto: 'Aviso o dono no celular quando há vantagem nova esperando aprovação.',
-        emBreve: true,
+        // No ar com o passo 5, em 09/12/2026: quem avisa é `app.vantagens_avisar`, pelo Diretor.
+        soNaAba: true,
       },
     ],
     naoFaco: [

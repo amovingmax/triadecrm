@@ -31,6 +31,7 @@ import {
   MOTIVO_SUGERIDO_DE_REPROVAR,
   MOTIVO_SUGERIDO_DE_VOLTAR,
   ROTULO_DA_SITUACAO,
+  TEXTO_SEM_NADA_PARA_APROVAR,
   avisoDePortalNoTexto,
   baseDaConta,
   consequenciaDeAprovar,
@@ -49,6 +50,7 @@ import {
   paraQuemServe,
   numerosNaTela,
   oQueMudou,
+  ordemParaAprovar,
   pedeConferencia,
   porImovel,
   propostasTravadas,
@@ -85,18 +87,28 @@ import { diaEMes, problemaDoMotivo, type DadosDoMercado } from './mercado-regras
  *
  * O bloco busca os próprios dados: se a leitura das vantagens falhar, a coleta e as
  * fontes, acima e abaixo, continuam de pé.
+ *
+ * `modo="para_aprovar"` (09/12/2026, passo 5 das funções dos agentes): a lista curta de
+ * `/anuncios/vantagens`, aonde leva o aviso "Vantagem para aprovar" no celular. Só os
+ * imóveis com vantagem esperando, só as que esperam, e a conta e a prova recolhidas
+ * atrás de um toque. Aprovar e reprovar são os MESMOS desta tela, com as mesmas travas.
  */
 type Decisao = { tipo: 'reprovar' | 'voltar'; item: VantagemNaTela };
+
+export type ModoDasVantagens = 'tudo' | 'para_aprovar';
 
 export function BlocoDasVantagens({
   dados,
   ligada,
   nomeDe,
+  modo = 'tudo',
 }: {
   dados: DadosDoMercado;
   ligada: boolean;
   nomeDe: (id: string) => string | null;
+  modo?: ModoDasVantagens;
 }) {
+  const paraAprovar = modo === 'para_aprovar';
   const cliente = useQueryClient();
   const consulta = useQuery({
     queryKey: CHAVE_DAS_VANTAGENS,
@@ -194,17 +206,25 @@ export function BlocoDasVantagens({
   });
 
   const hoje = hojeEmNatal(new Date());
-  const imoveis = consulta.data
+  const todos = consulta.data
     ? porImovel(consulta.data.vantagens, consulta.data.execucoes, consulta.data.carteira, hoje)
     : [];
+  const imoveis = paraAprovar ? ordemParaAprovar(todos) : todos;
   const total = totalParaAprovar(imoveis);
-  const titulos = new Map(imoveis.map((im) => [im.codigo, im.titulo]));
+  const titulos = new Map(todos.map((im) => [im.codigo, im.titulo]));
 
   return (
-    <section className="flex flex-col gap-5" aria-label="Vantagens para a IA">
+    <section
+      className="flex flex-col gap-5"
+      aria-label={paraAprovar ? 'Vantagens para aprovar' : 'Vantagens para a IA'}
+    >
       <CabecalhoDeSecao
-        titulo="Vantagens para a IA"
-        descricao="O que a IA pode contar aos clientes sobre cada imóvel nosso: a frase, o número, de onde veio e até quando vale. Nada vai para a IA sem aprovação de admin ou gestor."
+        titulo={paraAprovar ? 'Esperando a sua aprovação' : 'Vantagens para a IA'}
+        descricao={
+          paraAprovar
+            ? 'Cada imóvel com a frase que a IA pode contar aos clientes. Aprovar vale para todas as do imóvel; reprovar, só para aquela. Em "Ver a conta e de onde veio", cada número.'
+            : 'O que a IA pode contar aos clientes sobre cada imóvel nosso: a frase, o número, de onde veio e até quando vale. Nada vai para a IA sem aprovação de admin ou gestor.'
+        }
         contagem={
           imoveis.length > 0 ? (
             <>
@@ -215,15 +235,17 @@ export function BlocoDasVantagens({
           ) : undefined
         }
       />
-      <QuandoAIaRecebe
-        ligada={ligada}
-        iaClientes={iaClientes}
-        quemMudou={quemMudouAChaveDaIa(dados.chave, nomeDe)}
-        aoDecidir={() => {
-          setRecusa(null);
-          setMudarIa(!iaClientes);
-        }}
-      />
+      {paraAprovar ? null : (
+        <QuandoAIaRecebe
+          ligada={ligada}
+          iaClientes={iaClientes}
+          quemMudou={quemMudouAChaveDaIa(dados.chave, nomeDe)}
+          aoDecidir={() => {
+            setRecusa(null);
+            setMudarIa(!iaClientes);
+          }}
+        />
+      )}
 
       {consulta.isPending ? (
         <EsqueletoLista linhas={4} colunas={2} />
@@ -233,10 +255,18 @@ export function BlocoDasVantagens({
           aoTentar={() => void consulta.refetch()}
         />
       ) : imoveis.length === 0 ? (
-        <Vazio
-          titulo="Nenhuma vantagem ainda"
-          texto={textoDoVazio({ coletaLigada: ligada, coletas: dados.coletas, agora: new Date() })}
-        />
+        paraAprovar ? (
+          <Vazio titulo="Nada esperando a sua aprovação" texto={TEXTO_SEM_NADA_PARA_APROVAR} />
+        ) : (
+          <Vazio
+            titulo="Nenhuma vantagem ainda"
+            texto={textoDoVazio({
+              coletaLigada: ligada,
+              coletas: dados.coletas,
+              agora: new Date(),
+            })}
+          />
+        )
       ) : (
         <div className="flex flex-col gap-4">
           {imoveis.map((im) => (
@@ -246,6 +276,7 @@ export function BlocoDasVantagens({
               hoje={hoje}
               dados={dados}
               nomeDe={nomeDe}
+              soPropostas={paraAprovar}
               aoAprovar={() => {
                 setRecusa(null);
                 setResultado(null);
@@ -260,7 +291,7 @@ export function BlocoDasVantagens({
         </div>
       )}
 
-      {consulta.data ? (
+      {consulta.data && !paraAprovar ? (
         <OQueAIaRecebe
           paraIa={consulta.data.paraIa}
           titulos={titulos}
@@ -425,6 +456,7 @@ function CartaoDoImovel({
   hoje,
   dados,
   nomeDe,
+  soPropostas = false,
   aoAprovar,
   aoDecidir,
 }: {
@@ -432,10 +464,14 @@ function CartaoDoImovel({
   hoje: string;
   dados: DadosDoMercado;
   nomeDe: (id: string) => string | null;
+  /** A lista curta: só as que esperam, sem as vencidas e sem o "não diga". */
+  soPropostas?: boolean;
   aoAprovar: () => void;
   aoDecidir: (d: Decisao) => void;
 }) {
-  const ativas = [...im.propostas, ...im.emUso];
+  const ativas = soPropostas ? im.propostas : [...im.propostas, ...im.emUso];
+  const fora = soPropostas ? [] : im.fora;
+  const naoDiga = soPropostas ? [] : im.naoDiga;
   const idTitulo = `imovel-${im.codigo}`;
   return (
     <article className="sombra-base rounded-xl bg-card" aria-labelledby={idTitulo}>
@@ -458,7 +494,7 @@ function CartaoDoImovel({
         ) : null}
       </header>
 
-      {ativas.length === 0 && im.fora.length === 0 ? (
+      {ativas.length === 0 && fora.length === 0 ? (
         <p className="px-4 py-4 text-sm text-muted-foreground md:px-5">
           Sem vantagem verdadeira agora: com este imóvel, a IA segue a conversa normal.
         </p>
@@ -473,25 +509,24 @@ function CartaoDoImovel({
               hoje={hoje}
               dados={dados}
               nomeDe={nomeDe}
+              compacto={soPropostas}
               aoDecidir={aoDecidir}
             />
           ))}
         </ol>
       ) : null}
 
-      {im.fora.length > 0 ? (
+      {fora.length > 0 ? (
         <details className="group border-t border-hairline">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 px-4 text-sm text-muted-foreground transition-colors hover:text-foreground md:min-h-10 md:px-5">
             <ChevronRight
               className="size-3.5 shrink-0 transition-transform group-open:rotate-90"
               aria-hidden="true"
             />
-            {im.fora.length === 1
-              ? '1 vencida ou reprovada'
-              : `${im.fora.length} vencidas ou reprovadas`}
+            {fora.length === 1 ? '1 vencida ou reprovada' : `${fora.length} vencidas ou reprovadas`}
           </summary>
           <ol className="divide-y divide-hairline border-t border-hairline">
-            {im.fora.map((item) => (
+            {fora.map((item) => (
               <ItemDaVantagem
                 key={item.v.id}
                 item={item}
@@ -505,11 +540,11 @@ function CartaoDoImovel({
         </details>
       ) : null}
 
-      {im.naoDiga.length > 0 ? (
+      {naoDiga.length > 0 ? (
         <footer className="border-t border-hairline px-4 py-3 md:px-5">
           <p className="text-xs font-medium">A IA não diz sobre este imóvel</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-muted-foreground">
-            {im.naoDiga.map((t) => (
+            {naoDiga.map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>
@@ -547,12 +582,15 @@ function ItemDaVantagem({
   hoje,
   dados,
   nomeDe,
+  compacto = false,
   aoDecidir,
 }: {
   item: VantagemNaTela;
   hoje: string;
   dados: DadosDoMercado;
   nomeDe: (id: string) => string | null;
+  /** A lista curta: uma coluna, com "quando a IA usa" e a prova recolhidos. */
+  compacto?: boolean;
   aoDecidir: (d: Decisao) => void;
 }) {
   const { v, situacao } = item;
@@ -564,8 +602,81 @@ function ItemDaVantagem({
   const portal = avisoDePortalNoTexto(v);
   const pode = situacao === 'proposta' || emUso(situacao);
 
+  const quando = (
+    <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 text-sm md:grid-cols-[7.5rem_1fr]">
+      <dt className="text-xs leading-5 text-muted-foreground">Cita de leve</dt>
+      <dd className="min-w-0">{v.fonte_texto}</dd>
+      <dt className="text-xs leading-5 text-muted-foreground">Quando a IA usa</dt>
+      <dd className="min-w-0">
+        <ul className="flex flex-wrap gap-x-1.5 gap-y-0.5" aria-label="Quando a IA usa">
+          {momentosNaTela(v).map((m, i, todos) => (
+            <li key={m}>
+              {m}
+              {i < todos.length - 1 ? (
+                <span aria-hidden="true" className="ml-1.5 text-muted-foreground">
+                  ·
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </dd>
+      {paraQuemServe(v).length > 0 ? (
+        <>
+          <dt className="text-xs leading-5 text-muted-foreground">Serve para</dt>
+          <dd className="min-w-0">{paraQuemServe(v).join(' · ')}</dd>
+        </>
+      ) : null}
+      {v.aviso ? (
+        <>
+          <dt className="text-xs leading-5 text-muted-foreground">Junto, a IA diz</dt>
+          <dd className="min-w-0">{v.aviso}</dd>
+        </>
+      ) : null}
+    </dl>
+  );
+
+  const prova = (
+    <div className="rounded-lg bg-muted/40 p-3 text-sm">
+      <p className="text-xs font-medium">A prova</p>
+      {numeros.length > 0 ? (
+        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Os números da conta">
+          {numeros.map((n) => (
+            <li
+              key={n.chave}
+              className="rounded-md bg-card px-2 py-1 text-xs ring-1 ring-foreground/10"
+            >
+              <span className="text-muted-foreground">{n.rotulo}:</span>{' '}
+              <span className="numerico">{n.valor}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <dl className="mt-2 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1">
+        <dt className="text-xs leading-5 text-muted-foreground">De onde veio</dt>
+        <dd className="min-w-0">{deOndeVeio(v, dados.fontes)}</dd>
+        {base ? (
+          <>
+            <dt className="text-xs leading-5 text-muted-foreground">Base</dt>
+            <dd className="min-w-0 [overflow-wrap:anywhere]">{base}</dd>
+          </>
+        ) : null}
+        <dt className="text-xs leading-5 text-muted-foreground">Data do dado</dt>
+        <dd className="min-w-0">
+          {dataCurta(v.data_dado, hoje)}
+          <span className="text-muted-foreground"> · lido em {diaEMes(v.coletado_em)}</span>
+        </dd>
+      </dl>
+    </div>
+  );
+
   return (
-    <li className="grid gap-4 px-4 py-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-6 md:px-5">
+    <li
+      className={cn(
+        'grid gap-4 px-4 py-4 md:px-5',
+        !compacto && 'md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-6',
+      )}
+    >
       <div className="flex min-w-0 flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <SeloDaSituacao situacao={situacao} />
@@ -588,37 +699,7 @@ function ItemDaVantagem({
           {v.texto}
         </blockquote>
 
-        <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 text-sm md:grid-cols-[7.5rem_1fr]">
-          <dt className="text-xs leading-5 text-muted-foreground">Cita de leve</dt>
-          <dd className="min-w-0">{v.fonte_texto}</dd>
-          <dt className="text-xs leading-5 text-muted-foreground">Quando a IA usa</dt>
-          <dd className="min-w-0">
-            <ul className="flex flex-wrap gap-x-1.5 gap-y-0.5" aria-label="Quando a IA usa">
-              {momentosNaTela(v).map((m, i, todos) => (
-                <li key={m}>
-                  {m}
-                  {i < todos.length - 1 ? (
-                    <span aria-hidden="true" className="ml-1.5 text-muted-foreground">
-                      ·
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </dd>
-          {paraQuemServe(v).length > 0 ? (
-            <>
-              <dt className="text-xs leading-5 text-muted-foreground">Serve para</dt>
-              <dd className="min-w-0">{paraQuemServe(v).join(' · ')}</dd>
-            </>
-          ) : null}
-          {v.aviso ? (
-            <>
-              <dt className="text-xs leading-5 text-muted-foreground">Junto, a IA diz</dt>
-              <dd className="min-w-0">{v.aviso}</dd>
-            </>
-          ) : null}
-        </dl>
+        {compacto ? null : quando}
 
         <p className="text-xs leading-relaxed text-muted-foreground">
           {detalheDaSituacao(v, situacao, hoje, nomeDe)}
@@ -680,37 +761,23 @@ function ItemDaVantagem({
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
-        <div className="rounded-lg bg-muted/40 p-3 text-sm">
-          <p className="text-xs font-medium">A prova</p>
-          {numeros.length > 0 ? (
-            <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Os números da conta">
-              {numeros.map((n) => (
-                <li
-                  key={n.chave}
-                  className="rounded-md bg-card px-2 py-1 text-xs ring-1 ring-foreground/10"
-                >
-                  <span className="text-muted-foreground">{n.rotulo}:</span>{' '}
-                  <span className="numerico">{n.valor}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <dl className="mt-2 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1">
-            <dt className="text-xs leading-5 text-muted-foreground">De onde veio</dt>
-            <dd className="min-w-0">{deOndeVeio(v, dados.fontes)}</dd>
-            {base ? (
-              <>
-                <dt className="text-xs leading-5 text-muted-foreground">Base</dt>
-                <dd className="min-w-0 [overflow-wrap:anywhere]">{base}</dd>
-              </>
-            ) : null}
-            <dt className="text-xs leading-5 text-muted-foreground">Data do dado</dt>
-            <dd className="min-w-0">
-              {dataCurta(v.data_dado, hoje)}
-              <span className="text-muted-foreground"> · lido em {diaEMes(v.coletado_em)}</span>
-            </dd>
-          </dl>
-        </div>
+        {compacto ? (
+          <details className="group rounded-lg bg-muted/40 text-sm">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 px-3 text-muted-foreground transition-colors hover:text-foreground md:min-h-9">
+              <ChevronRight
+                className="size-3.5 shrink-0 transition-transform group-open:rotate-90"
+                aria-hidden="true"
+              />
+              Ver a conta e de onde veio
+            </summary>
+            <div className="flex flex-col gap-3 px-3 pb-3">
+              {quando}
+              {prova}
+            </div>
+          </details>
+        ) : (
+          prova
+        )}
 
         {pode ? (
           <Button

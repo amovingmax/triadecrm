@@ -412,9 +412,10 @@ select results_eq(
   'o catálogo da Imova ganha "Cliente esperando resposta" (13) e "Cliente esperando há 1 hora" (14)');
 -- 24/11/2026: e o "Pedido de visita" (migração 20261124190000). 25/11: a "Decisão
 -- para a IA" (20261125200000). 30/11: o "Cliente quente" (20261130200000). 01/12: a
--- "Oportunidade de captação" (20261201230000).
-select is((select count(*) from app.avisos_catalogo()), 15::bigint,
-          'a Imova tem os 6 comuns, ligando, ligação perdida, lead novo, os dois da espera, o pedido de visita, a decisão, o cliente quente e a oportunidade');
+-- "Oportunidade de captação" (20261201230000). 09/12: a "Vantagem para aprovar"
+-- (20261209100000).
+select is((select count(*) from app.avisos_catalogo()), 16::bigint,
+          'a Imova tem os 6 comuns, ligando, ligação perdida, lead novo, os dois da espera, o pedido de visita, a decisão, o cliente quente, a oportunidade e a vantagem');
 select lives_ok($$select app.avisos_push_rodar()$$, 'na Imova a rodada chama a varredura da espera sem erro');
 select ok(exists (select 1 from pg_constraint
                    where conname = 'push_fila_tipo_check'

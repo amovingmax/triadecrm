@@ -287,6 +287,20 @@ describe('as passagens do Diretor (Etapa 2)', () => {
     expect(lerTarefasDoFluxo([{ ...linha, numeros: { para: 'robo' } }])).toEqual([]);
   });
 
+  it('o aviso das vantagens para aprovar (09/12) é passado ao Cientista', () => {
+    const [p] = lerTarefasDoFluxo([
+      {
+        ...linha,
+        id: 'passagem:8',
+        tarefa: 'avisar_vantagens',
+        motivo: 'vantagens_para_aprovar',
+        numeros: { para: 'cientista', quantos: 19 },
+      },
+    ]);
+    expect(p).toMatchObject({ agente: 'cientista' });
+    expect(seta(p!)).toEqual(['Diretor → Cientista: 19 vantagens para aprovar: avisar no celular']);
+  });
+
   it('a passagem que chega ao vivo entra antes de o diário ser relido, e o diário manda depois', () => {
     const vivo = lerPassagemAoVivo({
       id: 9,
