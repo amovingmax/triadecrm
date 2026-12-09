@@ -12783,7 +12783,7 @@ Pedido do dono: "pode começar pelo 4" (item 4 da varredura de 09/12: o que os a
 
 **NO AR em 09/12 ~17h40** depois do "pode subir": main a325568, banco 20261209270000 (conferido: 49 decisões em 5 grupos, igual ao ensaio), site imova-qi9sox09z; volta do site imova-i52rf27jt (o banco não precisa voltar: a função só lê). **Falta:** ver a equipe usar o bloco.
 
-## 09/12/2026 · Para decidir: o conserto da revisão (Imova, sem publicar)
+## 09/12/2026 · Para decidir: o conserto da revisão (Imova, NO AR)
 
 Pedido do dono: "A qualidade ficou boa? Use agentes para verificar e analisar a qualidade", e depois "pode montar". Três revisões independentes (função do banco, tela, números reais de produção, só leitura), cada ponto conferido de novo nos dados.
 
@@ -12799,4 +12799,4 @@ Pedido do dono: "A qualidade ficou boa? Use agentes para verificar e analisar a 
 
 **Testes:** pgTAP 254 (novo) 16/16, e com a função antiga 14 falham. pgTAP 253 passou para admin, porque o gestor não vê mais a pergunta da IA, e a régua usa a aberta que já houver: 14/14. Vitest meu-dia 183, tsc e lint ok. Ensaio em produção desfeito no fim: 49 decisões (etapa 9 com itens e "para Nutrição / dormente", vantagens 16 de 13 imóveis, oportunidades 16, lotes 5, construtoras 3), 101 ms. Prévia local 3126: lista aberta no computador e no celular, e "Decidir" abre a conversa de cliente com ficha. Fotos em ~/Documents/imova-para-decidir-conserto-2026-12-09.
 
-**Falta:** o "pode subir" (banco pelo publicar-banco, depois o site; volta do site imova-qi9sox09z, volta do banco é rodar o corpo de 20261209270000).
+**NO AR em 09/12 ~18h08** depois do "pode subir": main ed9d2eb, banco 20261209280000 (conferido: 49, etapa 9 com endereço `?org=`, construtoras 3), site imova-dppv1mwvj; volta do site imova-qi9sox09z, volta do banco é rodar o corpo de 20261209270000. **Falta:** ver a equipe usar a lista; o painel da aba Agentes tem o mesmo endereço errado (não mexido).
