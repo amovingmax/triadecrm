@@ -12478,7 +12478,7 @@ Pedido do dono, depois de ver os protótipos A, B, C e D: "Gostei do D, aplica e
 - **NO AR na Imova em 08/12/2026 ~18h25** ("Pode subir e publicar essa alteração"): main 586ce0b; migração 20261208220000 ensaiada em produção (transação desfeita: a aba com os 3 de Pipa, a Beats fora, 0 para decidir; desligar "Natal" manteve as 3 etiquetas e `da_imova`) e aplicada; site imova-cywn6nmku (volta imova-25xjnvhw7). wa-webhook e worker não mudaram. Nenhuma escolha feita em produção (`na_aba` nulo em todos).
 - **Pendente:** A parte que vem da Meta (região, campanha, conjunto, situação, desativados, rascunhos, anúncio novo antes da 1ª pessoa) só aparece de verdade com a leitura automática da conta (ads_read).
 
-## 09/12/2026 · O Cientista avisa no celular quando há vantagem para aprovar (Imova, sem publicar)
+## 09/12/2026 · O Cientista avisa no celular quando há vantagem para aprovar (Imova, NO AR)
 
 **Pedido do dono:** passo 5 das funções dos agentes (decisão 10 da entrevista de 04/12): as vantagens continuam precisando da aprovação do dono, com aviso no celular quando há nova e uma lista para aprovar rápido. Linha da ficha do Cientista, aprovada em 04/12: "Aviso o dono no celular quando há vantagem nova esperando aprovação." "Quero" (comece o passo 5). Branch `aviso-das-vantagens` (de origin/main 1afaa17), sem commit.
 
@@ -12496,5 +12496,7 @@ Pedido do dono, depois de ver os protótipos A, B, C e D: "Gostei do D, aplica e
 **Ao publicar:** as 19 que esperam desde 27/11 nunca foram avisadas, então o primeiro aviso sai na primeira rodada do Diretor entre 8h e 20h, com todas elas.
 
 **Fica para depois (outra mudança):** a causa de as aprovadas voltarem sozinhas (a troca do nome do mês na frase e a amostra semanal sem conferência).
+
+**Publicado em 09/12/2026 ~12h57 (Imova), com o "pode subir":** ensaio no banco da Imova que se desfez no fim (19 a avisar, 2 que voltaram, TE0007 e TE0008; aviso para as 4 contas de admin; o texto acima; nada ficou); main `3774e67`; site `imova-h65q2lp1m` publicado antes do banco, para o aviso já levar à tela nova (volta `imova-cywn6nmku`); banco pelo `publicar-banco imova migrar` às 12h56 (só esta pendente; a 1ª tentativa às 12h55 deu 502 no api.supabase.com e não fez nada). Conferido: `data-empresa="imova"`, `/login` 200, `/conversas`, `/agentes` e `/anuncios/vantagens` 307, `/auth/dev` 404. Na 1ª rodada do Diretor, 12h57: passagem `cientista`/`avisar_vantagens` com 19, as 19 marcadas `avisado_em`, 4 avisos, 2 entregues no celular (Rafael Abreu e Janio Ramalho) e 2 `sem_aparelho` (as outras duas contas Rafael Abreu), sem erro em `diretor_marcas`. Texto: "2 vantagens que já estavam aprovadas voltaram para aprovação (TE0007 e TE0008), e a IA parou de usar. Ao todo, 19 vantagens de 15 imóveis esperam a sua aprovação." O worker não mudou. KOMUNE fora. **Falta:** ver o dono aprovar pela tela nova e o 1º aviso depois de uma coleta (segunda ou quinta).
 
 **Como desfazer:** o cabeçalho da migração.
