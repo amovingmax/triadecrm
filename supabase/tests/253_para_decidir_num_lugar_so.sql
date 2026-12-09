@@ -43,7 +43,7 @@ end $$;
 create function pg_temp.n(p_tipo text) returns int language plpgsql as $$
 declare v int;
 begin
-  perform pg_temp.entrar('gestor');
+  perform pg_temp.entrar('admin');
   select coalesce((select (g ->> 'n')::int from jsonb_array_elements(public.para_decidir() -> 'grupos') g
                     where g ->> 'tipo' = p_tipo), 0) into v;
   perform pg_temp.sair();
@@ -52,7 +52,7 @@ end $$;
 create function pg_temp.grupo(p_tipo text) returns jsonb language plpgsql as $$
 declare v jsonb;
 begin
-  perform pg_temp.entrar('gestor');
+  perform pg_temp.entrar('admin');
   select g into v from jsonb_array_elements(public.para_decidir() -> 'grupos') g where g ->> 'tipo' = p_tipo;
   perform pg_temp.sair();
   return v;
@@ -92,7 +92,9 @@ select 'd0000000-0000-4000-8000-000000025301', 'c0000000-0000-4000-8000-00000002
        (select s.id from public.stages s join public.pipelines p on p.id = s.pipeline_id where p.slug = 'produtor' and s.slug = 'respondeu'),
        (select s.id from public.stages s join public.pipelines p on p.id = s.pipeline_id where p.slug = 'produtor' and s.slug = 'nutricao'),
        'parou_de_escrever', 'Parou de escrever', now(), now(), 'aberta';
-insert into public.funil_regua_sugestoes (de, para, quentes, certos, situacao) values (6, 7, 5, 1, 'aberta');
+-- Só uma régua aberta por vez (índice único): se o banco de prévia já tem uma, ela serve.
+insert into public.funil_regua_sugestoes (de, para, quentes, certos, situacao)
+select 6, 7, 5, 1, 'aberta' where not exists (select 1 from public.funil_regua_sugestoes where situacao = 'aberta');
 insert into public.ia_notas_sugeridas (decisao_id, origem, pergunta, resposta, escopo_sugerido, texto_geral, situacao)
 values ('e0000000-0000-4000-8000-000000025301', 'resposta', 'Aceita permuta?', 'Não aceitamos permuta.', 'geral',
         'A Imova não aceita permuta nos imóveis.', 'sugerida');
@@ -112,7 +114,7 @@ select pg_temp.sair();
 select is(pg_temp.mais('pergunta_ia'), 1, 'a pergunta aberta da IA entra; a respondida, não');
 select is(pg_temp.mais('visita'), 1, 'o pedido de visita pendente entra; o recusado, não');
 select is(pg_temp.mais('etapa'), 1, 'a etapa sugerida pelo Funil entra');
-select is(pg_temp.mais('regua'), 1, 'o ajuste da régua entra');
+select is(pg_temp.n('regua'), 1, 'o ajuste da régua entra (uma aberta por vez)');
 select is(pg_temp.mais('notas'), 1, 'a nota sugerida para o caderno entra');
 select ok(pg_temp.grupo('pergunta_ia') -> 'nomes' ? 'Ana', 'com o primeiro nome do cliente');
 select ok(jsonb_array_length(pg_temp.grupo('etapa') -> 'nomes') <= 3, 'no máximo 3 nomes por grupo');
@@ -127,7 +129,7 @@ select is(pg_temp.mais('visita'), 0, 'decidido, sai da lista');
 -- ---------------------------------------------------------------------
 -- 3. Ordem e total
 -- ---------------------------------------------------------------------
-select pg_temp.entrar('gestor');
+select pg_temp.entrar('admin');
 select ok((select min(o) filter (where g ->> 'tipo' = 'pergunta_ia') < min(o) filter (where g ->> 'tipo' = 'etapa')
              from jsonb_array_elements(public.para_decidir() -> 'grupos') with ordinality x(g, o)),
           'a pergunta da IA vem antes da etapa sugerida');

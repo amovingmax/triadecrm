@@ -1,9 +1,11 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
   CalendarCheck,
+  ChevronDown,
   Gem,
   HardHat,
   MessageCircleQuestion,
@@ -16,6 +18,7 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
+import { linkSeguro } from '@/components/agentes/agentes-dados';
 import { codigoCurto } from './formatos';
 import { Bloco } from './pecas';
 
@@ -31,6 +34,11 @@ import { Bloco } from './pecas';
  *
  * O banco junta tudo (`public.para_decidir`, migração 20261209270000) e só responde a
  * quem decide (admin, gestor e SDR). Sem nada para decidir, o bloco não aparece.
+ *
+ * Conserto da revisão (09/12/2026, migração 20261209280000): cada conversa, lote ou
+ * terreno vem com o seu endereço (`itens`); com mais de um, a linha abre a lista em vez
+ * de levar só ao mais antigo. Cada pessoa vê só o que pode decidir, e o bloco se
+ * atualiza ao voltar para o Meu dia.
  */
 
 export type TipoDeDecisao =
@@ -44,13 +52,38 @@ export type TipoDeDecisao =
   | 'regua'
   | 'notas';
 
+/** Um lugar onde se decide: uma conversa, um lote ou um terreno. */
+export type ItemParaDecidir = {
+  nome: string | null;
+  detalhe: string | null;
+  desde: string | null;
+  link: string;
+};
+
 export type GrupoParaDecidir = {
   tipo: TipoDeDecisao;
   n: number;
+  /** Conversas, lotes, terrenos ou imóveis diferentes (o banco antigo não manda). */
+  pessoas?: number;
   desde: string | null;
   nomes: string[];
   link: string;
+  /** Até 10, do mais antigo; vazio nos grupos que se decidem numa tela só. */
+  itens?: ItemParaDecidir[];
 };
+
+const texto = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
+
+function lerItens(v: unknown): ItemParaDecidir[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((i): ItemParaDecidir[] => {
+    if (i === null || typeof i !== 'object') return [];
+    const x = i as Record<string, unknown>;
+    const link = linkSeguro(x.link);
+    if (!link) return [];
+    return [{ nome: texto(x.nome), detalhe: texto(x.detalhe), desde: texto(x.desde), link }];
+  });
+}
 
 const TIPOS: readonly TipoDeDecisao[] = [
   'pergunta_ia',
@@ -73,16 +106,20 @@ export function lerParaDecidir(cru: unknown): { total: number; grupos: GrupoPara
     const x = g as Record<string, unknown>;
     const tipo = TIPOS.find((t) => t === x.tipo);
     const n = typeof x.n === 'number' ? x.n : Number(x.n);
-    if (!tipo || !Number.isFinite(n) || n <= 0 || typeof x.link !== 'string') return [];
+    const link = linkSeguro(x.link);
+    if (!tipo || !Number.isFinite(n) || n <= 0 || !link) return [];
+    const pessoas = typeof x.pessoas === 'number' ? x.pessoas : Number(x.pessoas);
     return [
       {
         tipo,
         n,
-        desde: typeof x.desde === 'string' ? x.desde : null,
+        ...(Number.isFinite(pessoas) && pessoas > 0 ? { pessoas } : {}),
+        desde: texto(x.desde),
         nomes: Array.isArray(x.nomes)
           ? x.nomes.filter((s): s is string => typeof s === 'string' && s.trim() !== '')
           : [],
-        link: x.link,
+        link,
+        itens: lerItens(x.itens),
       },
     ];
   });
@@ -116,8 +153,11 @@ export function tituloDaDecisao(g: GrupoParaDecidir): string {
   }
 }
 
-function dataCurta(iso: string): string {
-  return new Date(iso).toLocaleDateString('pt-BR', {
+/** "30/11", ou nada quando o banco manda algo que não é data. */
+function dataCurta(iso: string): string | null {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString('pt-BR', {
     day: '2-digit',
     month: '2-digit',
     timeZone: 'America/Fortaleza',
@@ -129,13 +169,27 @@ export function detalheDaDecisao(g: GrupoParaDecidir): string {
   const nomes = g.nomes.map(codigoCurto);
   const partes: string[] = [];
   if (nomes.length > 0) {
-    // Os grupos de imóvel contam vantagens ou lotes, não imóveis: "e mais" só nos de cliente.
+    // "e mais N" conta pessoas, lotes, terrenos ou imóveis (`pessoas`), não itens. O banco
+    // antigo não mandava `pessoas`: aí, só nos de cliente (uma pendência por conversa).
     const deCliente = g.tipo === 'pergunta_ia' || g.tipo === 'visita' || g.tipo === 'etapa';
-    const resto = deCliente ? g.n - nomes.length : 0;
+    const quantos = g.pessoas ?? (deCliente ? g.n : nomes.length);
+    const resto = quantos - nomes.length;
     partes.push(resto > 0 ? `${nomes.join(', ')} e mais ${resto}` : nomes.join(', '));
   }
-  if (g.desde) partes.push(`esperando desde ${dataCurta(g.desde)}`);
+  const desde = g.desde ? dataCurta(g.desde) : null;
+  if (desde) partes.push(`esperando desde ${desde}`);
   return partes.join(' · ');
+}
+
+/** A linha de cada item da lista aberta: o detalhe e desde quando. */
+export function detalheDoItem(i: ItemParaDecidir): string {
+  const desde = i.desde ? dataCurta(i.desde) : null;
+  return [i.detalhe, desde ? `desde ${desde}` : null].filter(Boolean).join(' · ');
+}
+
+/** Com mais de um lugar, a linha abre a lista; com um, o botão leva direto a ele. */
+export function abreLista(g: GrupoParaDecidir): boolean {
+  return (g.itens?.length ?? 0) > 1;
 }
 
 const MARCA: Record<TipoDeDecisao, { icone: typeof Gem; botao: string }> = {
@@ -166,8 +220,11 @@ export function ParaDecidir({ ligado }: { ligado: boolean }) {
     queryKey: ['meu-dia', 'para-decidir'],
     queryFn: buscarParaDecidir,
     enabled: ligado,
-    refetchInterval: 120_000,
-    staleTime: 60_000,
+    // Decidido em outra tela, some ao voltar ao Meu dia (nenhuma tela de decisão avisa
+    // este bloco): sem tempo de "fresco", busca de novo ao montar e ao voltar à aba.
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
   });
   const dados = consulta.data;
   if (!ligado || !dados || dados.grupos.length === 0) return null;
@@ -178,38 +235,96 @@ export function ParaDecidir({ ligado }: { ligado: boolean }) {
         O que os agentes deixaram pronto e espera alguém da equipe.
       </p>
       <ul className="px-2 pb-2 sm:px-3">
-        {dados.grupos.map((g) => {
-          const { icone: Icone, botao } = MARCA[g.tipo];
-          return (
-            <li
-              key={g.tipo}
-              className="flex items-center gap-3 border-t border-border/60 px-2 py-2.5 first:border-t-0"
-            >
-              <span
-                aria-hidden="true"
-                className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary/12 text-primary"
-              >
-                <Icone className="size-4.5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{tituloDaDecisao(g)}</p>
-                <p className="line-clamp-2 text-[12.5px] text-muted-foreground">
-                  {detalheDaDecisao(g)}
-                </p>
-              </div>
-              <Link
-                href={g.link}
-                className={cn(
-                  buttonVariants({ variant: g.tipo === 'pergunta_ia' ? 'default' : 'outline' }),
-                  'shrink-0',
-                )}
-              >
-                {botao}
-              </Link>
-            </li>
-          );
-        })}
+        {dados.grupos.map((g) => (
+          <LinhaParaDecidir key={g.tipo} grupo={g} />
+        ))}
       </ul>
     </Bloco>
+  );
+}
+
+function LinhaParaDecidir({ grupo: g }: { grupo: GrupoParaDecidir }) {
+  const [aberta, setAberta] = useState(false);
+  const { icone: Icone, botao } = MARCA[g.tipo];
+  const titulo = tituloDaDecisao(g);
+  const lista = abreLista(g);
+  const itens = g.itens ?? [];
+  const destino = itens.length === 1 ? itens[0]!.link : g.link;
+  // Até 10 vêm na lista; o resto aparece quando estes forem decididos.
+  const faltam = (g.pessoas ?? g.n) > itens.length;
+  const idLista = `painel-decidir-${g.tipo}`;
+  const estilo = cn(
+    buttonVariants({ variant: g.tipo === 'pergunta_ia' ? 'default' : 'outline' }),
+    'shrink-0',
+  );
+
+  return (
+    <li className="border-t border-border/60 px-2 py-2.5 first:border-t-0">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary/12 text-primary"
+        >
+          <Icone className="size-4.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">{titulo}</p>
+          <p className="line-clamp-2 text-[12.5px] text-muted-foreground">{detalheDaDecisao(g)}</p>
+        </div>
+        {lista ? (
+          <button
+            type="button"
+            className={estilo}
+            aria-expanded={aberta}
+            aria-controls={idLista}
+            aria-label={`${aberta ? 'Fechar' : 'Ver'} a lista: ${titulo}`}
+            onClick={() => setAberta((v) => !v)}
+          >
+            {aberta ? 'Fechar' : `Ver ${faltam ? 'os primeiros' : 'os'} ${itens.length}`}
+            <ChevronDown
+              aria-hidden="true"
+              className={cn('size-4 transition-transform', aberta && 'rotate-180')}
+            />
+          </button>
+        ) : (
+          <Link href={destino} className={estilo} aria-label={`${botao}: ${titulo}`}>
+            {botao}
+          </Link>
+        )}
+      </div>
+      {lista && aberta ? (
+        <ul id={idLista} className="mt-2 ml-12 space-y-1">
+          {itens.map((i) => {
+            const nome = i.nome ? codigoCurto(i.nome) : 'Sem nome';
+            const detalhe = detalheDoItem(i);
+            return (
+              <li
+                key={i.link}
+                className="flex items-center gap-3 rounded-[10px] bg-muted/50 px-3 py-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-medium">{nome}</p>
+                  {detalhe ? (
+                    <p className="line-clamp-2 text-[12px] text-muted-foreground">{detalhe}</p>
+                  ) : null}
+                </div>
+                <Link
+                  href={i.link}
+                  className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0')}
+                  aria-label={`${botao}: ${nome}`}
+                >
+                  {botao}
+                </Link>
+              </li>
+            );
+          })}
+          {faltam ? (
+            <li className="px-3 pt-1 text-[12px] text-muted-foreground">
+              Os {itens.length} que esperam há mais tempo. Decididos estes, aparecem os próximos.
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
+    </li>
   );
 }

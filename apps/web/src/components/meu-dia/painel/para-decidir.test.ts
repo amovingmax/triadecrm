@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { detalheDaDecisao, lerParaDecidir, tituloDaDecisao } from './para-decidir';
+import {
+  abreLista,
+  detalheDaDecisao,
+  detalheDoItem,
+  lerParaDecidir,
+  tituloDaDecisao,
+} from './para-decidir';
 
 describe('para decidir', () => {
   it('lê o que o banco devolve e deixa de fora o que não reconhece', () => {
@@ -58,5 +64,51 @@ describe('para decidir', () => {
         link: '/',
       }),
     ).toBe('TE0001, IM0001');
+  });
+
+  it('cada lugar com o seu endereço; endereço de fora fica de fora', () => {
+    const r = lerParaDecidir({
+      grupos: [
+        {
+          tipo: 'etapa',
+          n: 2,
+          pessoas: 2,
+          desde: '2026-11-30T17:59:41-03:00',
+          nomes: ['Evandro', 'Thiago'],
+          link: '/conversas?org=a',
+          itens: [
+            {
+              nome: 'Evandro',
+              detalhe: 'para Perdido',
+              desde: '2026-11-30T17:59:41-03:00',
+              link: '/conversas?org=a',
+            },
+            { nome: 'Thiago', detalhe: null, desde: 'não é data', link: '/conversas?cliente=b' },
+            { nome: 'Fora', link: 'https://exemplo.com' },
+          ],
+        },
+        { tipo: 'regua', n: 1, link: '//exemplo.com' },
+      ],
+    });
+    expect(r.grupos.map((g) => g.tipo)).toEqual(['etapa']);
+    const g = r.grupos[0]!;
+    expect(g.itens!.map((i) => i.nome)).toEqual(['Evandro', 'Thiago']);
+    expect(abreLista(g)).toBe(true);
+    expect(detalheDoItem(g.itens![0]!)).toBe('para Perdido · desde 30/11');
+    expect(detalheDoItem(g.itens![1]!)).toBe('');
+    expect(abreLista({ ...g, itens: g.itens!.slice(0, 1) })).toBe(false);
+  });
+
+  it('"e mais" conta lugares, e data que não é data não aparece', () => {
+    expect(
+      detalheDaDecisao({
+        tipo: 'vantagens',
+        n: 16,
+        pessoas: 14,
+        desde: 'lixo',
+        nomes: ['TE0001_IMOVA', 'IM0001', 'SA0012'],
+        link: '/',
+      }),
+    ).toBe('TE0001, IM0001, SA0012 e mais 11');
   });
 });

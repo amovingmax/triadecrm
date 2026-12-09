@@ -12782,3 +12782,21 @@ Pedido do dono: "pode começar pelo 4" (item 4 da varredura de 09/12: o que os a
 **Ensaio em produção (desfeito):** 49 decisões em 5 grupos: 8 etapas sugeridas (Evandro, Thiago, Katia…), 16 vantagens, 16 melhores oportunidades, 5 lotes prontos, 4 terrenos com construtoras; 98 ms. Visto no localhost com exemplos inventados, no computador e no celular.
 
 **NO AR em 09/12 ~17h40** depois do "pode subir": main a325568, banco 20261209270000 (conferido: 49 decisões em 5 grupos, igual ao ensaio), site imova-qi9sox09z; volta do site imova-i52rf27jt (o banco não precisa voltar: a função só lê). **Falta:** ver a equipe usar o bloco.
+
+## 09/12/2026 · Para decidir: o conserto da revisão (Imova, sem publicar)
+
+Pedido do dono: "A qualidade ficou boa? Use agentes para verificar e analisar a qualidade", e depois "pode montar". Três revisões independentes (função do banco, tela, números reais de produção, só leitura), cada ponto conferido de novo nos dados.
+
+**O que a revisão achou:**
+- **Bug no ar:** o endereço era sempre `/conversas?cliente=`, que só acha conversa sem ficha. As 9 etapas sugeridas de hoje são todas de clientes com ficha: o botão "Decidir" abria Conversas vazia. O mesmo endereço errado está no painel da aba Agentes (`app.agentes_painel_esperando`), que não foi mexido aqui.
+- O número prometia uma lista e o botão abria um item só (etapas e construtoras).
+- A linha das construtoras nunca esvaziava (só uma ficha criada tirava o terreno; `terreno_compradoras` tem 0 linhas) e contava o TE0006, que é rascunho.
+- Ainda sem efeito hoje: o SDR veria vantagens e régua (telas de admin e gestor; hoje não há SDR), o gestor veria perguntas da IA que só admin responde, vantagens vencidas, lotes de imóvel fora do ar e notas com mais de 30 dias contariam, e o bloco levava até 2 min para sair depois de decidir em outra tela.
+
+**O que muda:**
+- Banco: migração `20261209280000_para_decidir_conserto.sql` (só Imova) reescreve `public.para_decidir()`. Endereço por `app.caminho_da_conversa` (`?org=` com ficha); cada grupo traz `itens` (até 10, um por conversa, lote ou terreno, com endereço, nome, `detalhe` e desde quando) e `pessoas`; pergunta da IA e visita só para admin, vantagens e régua para admin e gestor; vantagem só dentro da validade; lote só de anúncio no ar (`/ligar?lote=`); terreno só no ar e sai quando a equipe marca qualquer construtora; nota só dos últimos 30 dias. O formato antigo continua (a tela de antes segue funcionando até o site subir).
+- Tela: `para-decidir.tsx`, com mais de um lugar, a linha mostra "Ver os N" e abre a lista, cada item com o seu botão e, na etapa, para qual etapa vai. "e mais N" conta lugares; data inválida não aparece; endereços passam por `linkSeguro`; botões com `aria-label`; busca de novo ao voltar ao Meu dia (`staleTime: 0`, foco da aba, a cada 60 s).
+
+**Testes:** pgTAP 254 (novo) 16/16, e com a função antiga 14 falham. pgTAP 253 passou para admin, porque o gestor não vê mais a pergunta da IA, e a régua usa a aberta que já houver: 14/14. Vitest meu-dia 183, tsc e lint ok. Ensaio em produção desfeito no fim: 49 decisões (etapa 9 com itens e "para Nutrição / dormente", vantagens 16 de 13 imóveis, oportunidades 16, lotes 5, construtoras 3), 101 ms. Prévia local 3126: lista aberta no computador e no celular, e "Decidir" abre a conversa de cliente com ficha. Fotos em ~/Documents/imova-para-decidir-conserto-2026-12-09.
+
+**Falta:** o "pode subir" (banco pelo publicar-banco, depois o site; volta do site imova-qi9sox09z, volta do banco é rodar o corpo de 20261209270000).
