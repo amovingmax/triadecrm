@@ -51,6 +51,7 @@ import { OrigemNoPortal } from './origem-no-portal';
 import { AnuncioDaMetaNaConversa } from './anuncio-da-meta';
 import { useAnuncioDaMetaDaConversa } from './anuncio-da-meta-dados';
 import { origemCurta, useOrigemNoPortal } from './origem-no-portal-dados';
+import { rotuloDaEspera, useEsperandoDesde } from './espera-da-conversa';
 import { AvisoWhatsapp } from './aviso-whatsapp';
 import { ProvedorDoFio } from './contexto-do-fio';
 import { carregarLinhaDoParceiro, chaveDaLinha, CHAVE_CONVERSAS, mensagemDoErro } from './dados';
@@ -86,7 +87,6 @@ import { BotaoDoLinkDaAgenda } from './enviar-link-da-agenda';
 import { CaixaDeResposta } from './responder';
 import { useRolagemNoFim } from './rolagem-no-fim';
 import {
-  ROTULO_ESTADO_DO_FIO,
   type DependenciasDaMeta,
   type FioDaConversa,
   type ItemConversa,
@@ -270,6 +270,8 @@ export function Conversa({
   const clientes = useQueryClient();
   const aoMudarEtapa = () => void clientes.invalidateQueries({ queryKey: ['conversas'] });
 
+  // Se o cliente espera resposta nossa, pela regra do banco (09/12/2026, só na Imova).
+  const esperandoDesde = useEsperandoDesde(fio?.id ?? null);
   // A frase de contexto do cabeçalho do computador e do topo da folha.
   const contexto = [
     // A temperatura saiu desta linha em 28/09/2026 (ADR-16): a etapa, que já
@@ -277,7 +279,7 @@ export function Conversa({
     mudaEtapa ? null : item.etapa,
     item.funil,
     setorDoFio,
-    fio ? ROTULO_ESTADO_DO_FIO[fio.estado] : null,
+    fio ? rotuloDaEspera(fio.estado, esperandoDesde) : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -298,7 +300,7 @@ export function Conversa({
       anuncioDaMeta?.rotulo,
       item.naoContatar ? 'não contatar' : null,
       fio?.roboPausado ? 'robô pausado' : null,
-      fio ? ROTULO_ESTADO_DO_FIO[fio.estado] : null,
+      fio ? rotuloDaEspera(fio.estado, esperandoDesde) : null,
     ]
       .filter(Boolean)
       .join(' · ') || item.funil;
@@ -761,7 +763,7 @@ export function Conversa({
               <div className="min-w-0">
                 <SheetTitle className="font-heading text-lg leading-tight">{item.nome}</SheetTitle>
                 <SheetDescription className="text-[13px]">
-                  {[item.funil, setorDoFio, fio ? ROTULO_ESTADO_DO_FIO[fio.estado] : null]
+                  {[item.funil, setorDoFio, fio ? rotuloDaEspera(fio.estado, esperandoDesde) : null]
                     .filter(Boolean)
                     .join(' · ')}
                 </SheetDescription>

@@ -149,11 +149,13 @@ select is(
 -- =====================================================================
 insert into public.ia_respostas (conversation_id, corpo, acao, detalhes, criada_em)
 values (pg_temp.id('a.conv'), 'Vou chamar alguém da equipe.', 'passou_para_pessoa',
-        '{"motivo": "quer negociar o valor"}'::jsonb, now() - interval '10 minutes');
+        -- Na mesma hora da mensagem do cliente (a passagem vem depois dela; desde
+        -- 09/12/2026 o motivo é o da passagem desta espera).
+        '{"motivo": "quer negociar o valor"}'::jsonb, now());
 select ok((select exists (select 1 from jsonb_array_elements(pg_temp.painel() #> '{precisa,itens}') x
-                           where x ->> 'tipo' = 'ia' and x ->> 'titulo' = 'Cliente 182 a'
+                           where x ->> 'tipo' = 'espera' and x ->> 'titulo' = 'Cliente 182 a'
                              and x ->> 'detalhe' = 'quer negociar o valor')),
-  'PRECISA DE VOCÊ: a passagem da IA sem resposta entra, com o motivo');
+  'PRECISA DE VOCÊ: o cliente que espera entra, com o motivo da passagem (09/12/2026: tipo espera)');
 
 insert into public.tasks (title, kind, due_at, assignee_id, organization_id, origin, created_by)
 values ('Retornar 182', 'follow_up', now() - interval '1 day', pg_temp.g(), pg_temp.id('a.org'),

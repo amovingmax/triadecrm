@@ -12643,3 +12643,43 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 **Visto e não mexido:** a linha "Sem resposta há X min" do cartão só conta resposta de pessoa da equipe; a da IA não conta. Continua assim nos dois avisos.
 
 **Publicar:** push na main e `publicar-banco imova migrar` (1 migração). Site e worker não mudam.
+
+
+## 09/12/2026 · Ninguém fica sem volta (Imova, sem publicar)
+
+**Pedido do dono:** "pode, começa pelo 1", depois da varredura do CRM ("tem cliente ficando sem resposta").
+
+**O que a varredura achou (produção, 09/12):**
+- a Ana Maria perguntou as medidas do TE0006 em 01/12, às 9h. A IA respondeu "Vou verificar as medidas do terreno e já te retorno", passou a conversa, e ninguém respondeu em 8 dias;
+- o aviso no celular saía aos 15 e aos 60 minutos, e nunca mais;
+- o "Precisa de você" mostrava a passagem só por 7 dias;
+- a lista do Meu dia contava a fala da passagem como resposta;
+- a tarefa "A IA passou o cliente para você" nunca fechava: 11 abertas, 9 de clientes já respondidos;
+- o cabeçalho dizia "esperando a gente" em 26 conversas (pela coluna `status`, que não é mantida), e só 4 esperavam.
+
+**O que mudou:** uma regra só para "quem espera", a de `app.esperas_de_resposta`: o cliente escreveu e ninguém respondeu depois (nem a equipe, nem a IA); a fala da IA ao passar a conversa não conta como resposta.
+- Banco (`20261209230000_ninguem_fica_sem_volta.sql`, só Imova):
+  - `app.conversas_esperando_gente` deixa de contar a fala da passagem;
+  - `public.meu_dia_painel`: o "Precisa de você" lista primeiro todo cliente que espera, sem o corte de 7 dias, o mais antigo primeiro, com o motivo da passagem (item `espera`);
+  - o aviso repete a cada 4 horas de expediente depois da primeira hora (`primeira_resposta.repetir_min` = 240), para admin e gestor, no celular (`app.avisos_push_varrer_espera`, chave `…:rN`) e no computador (`app.esperas_da_pessoa` e `public.esperas_para_avisar` ganham `rodada`). A repetição diz desde quando ("ainda espera resposta, desde 01/12 às 09h00");
+  - `app.passagens_respondidas_fechar()` roda a cada 5 minutos (cron `passagens_respondidas_fechar`) e uma vez na migração. Ela fecha a tarefa da passagem quando alguém responde na conversa da passagem. A tarefa é ligada à passagem pela hora em que nasceu, porque 4 das 11 nasceram sem ficha;
+  - `public.conversa_esperando_desde(conversa)` para o cabeçalho.
+- Site:
+  - o "Precisa de você" mostra "Espera resposta desde 01/12 · motivo" (`meu-dia/painel`);
+  - o aviso do computador anuncia de novo a cada rodada (`avisos/aviso-de-espera`);
+  - na Imova, o cabeçalho da conversa diz "esperando a gente" só quando o banco confirma (`conversas/espera-da-conversa`). A KOMUNE continua como antes.
+- O WhatsApp, a IA e o worker não mudam.
+
+**Verificado:**
+- pgTAP 250 (33/33) novo. Com as funções antigas, 13 dos 30 primeiros casos falham;
+- o 182 foi ajustado ao item novo (o tipo `espera`, e a passagem com a mesma hora da mensagem). Passam como antes: 133, 146, 147, 150, 14, 181, 213, 212, 233, 236, 23, 243 e 90;
+- 87 (casos 11 e 12) e 122 (texto fixo do robô) falham igual com e sem a migração;
+- Vitest web inteiro: 2.708. Typecheck e lint ok.
+
+**Ensaio em produção, desfeito:**
+- fecham 9 tarefas de passagem (Kívia, Monaisa Monara, Alinne, Na, Diogo, Barbie ×2, Silvana, Ladik), e ficam as 2 de quem espera: Ana Maria e Keliane (Turismar);
+- a lista do Meu dia e o cabeçalho passam a mostrar Macedo, Ana Maria, Turismar e Janio (conversa de teste dele). As outras 22 conversas perdem o "esperando a gente";
+- no "Precisa de você" do Rafael, as esperas vêm primeiro;
+- na hora do ensaio sairia 1 lembrete (Macedo, para as 5 contas da equipe), e nenhuma rajada.
+
+**Falta:** o "pode subir" (banco pelo publicar-banco e depois o site; o worker não muda). Depois de publicar, conferir o primeiro lembrete repetido e o Meu dia de cada pessoa.

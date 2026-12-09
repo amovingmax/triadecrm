@@ -117,6 +117,18 @@ export function haQuanto(iso: string, agora: number = Date.now()): string {
   return DIA.format(t);
 }
 
+/**
+ * Desde quando o cliente espera resposta (09/12/2026): "Espera resposta há 20 min",
+ * "Espera resposta desde ontem, 15:38", "Espera resposta desde 01/12".
+ */
+export function esperaDesde(iso: string | null, agora: number = Date.now()): string {
+  if (!iso) return 'Espera resposta';
+  const quando = haQuanto(iso, agora);
+  if (!quando) return 'Espera resposta';
+  if (quando === 'agora') return 'Acabou de escrever';
+  return quando.startsWith('há') ? `Espera resposta ${quando}` : `Espera resposta desde ${quando}`;
+}
+
 /** Para a visita de hoje: "em 1 h 20", "em 15 min", "agora" ou "já passou". */
 export function faltaPara(iso: string, agora: number = Date.now()): string {
   const t = Date.parse(iso);

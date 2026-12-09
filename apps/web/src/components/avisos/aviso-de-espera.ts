@@ -25,6 +25,11 @@ export interface EsperaParaAvisar {
   readonly minutos: number;
   /** No degrau da gestão: o primeiro nome de quem atende, ou `null` (sem responsável). */
   readonly responsavel: string | null;
+  /**
+   * 0 no degrau; 1, 2, 3... a cada repetição (09/12/2026: a cada 4 h de expediente
+   * depois da 1ª hora, enquanto ninguém responde). Cada rodada é um aviso novo.
+   */
+  readonly rodada: number;
 }
 
 function texto(valor: unknown): string | null {
@@ -50,7 +55,14 @@ export function lerEspera(linha: unknown): EsperaParaAvisar | null {
     degrau,
     minutos,
     responsavel: texto(l.responsavel)?.trim() ?? null,
+    rodada: rodadaDe(l.rodada),
   };
+}
+
+/** A rodada que o banco mandou; ausente ou estranha é 0 (o degrau, como antes). */
+function rodadaDe(valor: unknown): number {
+  const n = typeof valor === 'number' ? valor : Number(valor);
+  return Number.isInteger(n) && n > 0 ? n : 0;
 }
 
 /**
@@ -59,9 +71,26 @@ export function lerEspera(linha: unknown): EsperaParaAvisar | null {
  * com o começo em milissegundos.
  */
 export function chaveDaEspera(
-  e: Pick<EsperaParaAvisar, 'conversaId' | 'degrau' | 'desde'>,
+  e: Pick<EsperaParaAvisar, 'conversaId' | 'degrau' | 'desde'> & { readonly rodada?: number },
 ): string {
-  return `${e.conversaId}:${e.degrau}:${Date.parse(e.desde)}`;
+  const base = `${e.conversaId}:${e.degrau}:${Date.parse(e.desde)}`;
+  return e.rodada && e.rodada > 0 ? `${base}:r${e.rodada}` : base;
+}
+
+const DESDE_FMT = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Fortaleza',
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** "01/12 às 09h00", no fuso de Fortaleza. */
+function desdeQuando(iso: string): string {
+  const partes = Object.fromEntries(
+    DESDE_FMT.formatToParts(Date.parse(iso)).map((p) => [p.type, p.value]),
+  );
+  return `${partes.day}/${partes.month} às ${partes.hour}h${partes.minute}`;
 }
 
 /** "15 min", "1 h", "1 h 30 min". */
@@ -75,7 +104,11 @@ export function duracaoDaEspera(minutos: number): string {
 
 /** "Maria Souza espera resposta há 15 min"; na gestão, "… há 1 h · com João". */
 export function linhaDaEspera(e: EsperaParaAvisar): string {
-  const base = `${e.nome} espera resposta há ${duracaoDaEspera(e.minutos)}`;
+  // A repetição diz desde quando: "há 66 h" de expediente não diz nada a quem lê.
+  const base =
+    e.rodada > 0
+      ? `${e.nome} ainda espera resposta, desde ${desdeQuando(e.desde)}`
+      : `${e.nome} espera resposta há ${duracaoDaEspera(e.minutos)}`;
   if (e.degrau !== 'espera_gestao') return base;
   return `${base} · ${e.responsavel ? `com ${e.responsavel}` : 'sem responsável'}`;
 }

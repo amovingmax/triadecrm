@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { lerPainel, type IaDoPainel, type VisitaDeHoje } from './dados';
 import {
   codigoCurto,
+  esperaDesde,
   faltaPara,
   fraseDaIa,
   haQuanto,
@@ -42,6 +43,14 @@ describe('tempo', () => {
     expect(haQuanto('2026-11-17T12:00:00-03:00', AGORA)).toBe('há 3 h');
     expect(haQuanto('2026-11-16T19:40:00-03:00', AGORA)).toBe('ontem, 19:40');
     expect(haQuanto('2026-11-12T10:00:00-03:00', AGORA)).toBe('12/11');
+  });
+
+  it('desde quando o cliente espera resposta (09/12/2026)', () => {
+    expect(esperaDesde('2026-11-17T14:35:00-03:00', AGORA)).toBe('Espera resposta há 25 min');
+    expect(esperaDesde('2026-11-16T19:40:00-03:00', AGORA)).toBe('Espera resposta desde ontem, 19:40');
+    expect(esperaDesde('2026-11-09T09:00:00-03:00', AGORA)).toBe('Espera resposta desde 09/11');
+    expect(esperaDesde('2026-11-17T14:59:50-03:00', AGORA)).toBe('Acabou de escrever');
+    expect(esperaDesde(null, AGORA)).toBe('Espera resposta');
   });
 
   it('quanto falta para a visita', () => {
@@ -209,7 +218,17 @@ describe('lerPainel', () => {
       ],
       precisa: {
         total: 8,
-        itens: [{ tipo: 'ia', titulo: 'Lucas', acao: 'responder' }, { tipo: 'outro' }],
+        itens: [
+          { tipo: 'ia', titulo: 'Lucas', acao: 'responder' },
+          { tipo: 'outro' },
+          {
+            tipo: 'espera',
+            titulo: 'Ana Maria',
+            detalhe: 'Pergunta as medidas',
+            quando: '2026-12-01T09:00:19-03:00',
+            acao: 'responder',
+          },
+        ],
       },
     });
     expect(painel.periodo.nome).toBe('semana');
@@ -228,6 +247,14 @@ describe('lerPainel', () => {
           titulo: 'Lucas',
           detalhe: null,
           quando: null,
+          caminho: null,
+          acao: 'responder',
+        },
+        {
+          tipo: 'espera',
+          titulo: 'Ana Maria',
+          detalhe: 'Pergunta as medidas',
+          quando: '2026-12-01T09:00:19-03:00',
           caminho: null,
           acao: 'responder',
         },

@@ -100,7 +100,13 @@ export type VisitaDeHoje = {
   marcadaPor: 'ia' | 'calendly' | null;
 };
 
-export type TipoDePendencia = 'ia' | 'venceu' | 'hoje';
+/**
+ * `espera` (09/12/2026, só na Imova): o cliente escreveu e ninguém respondeu, a
+ * mesma regra do aviso de espera; `quando` é desde quando, `detalhe` o motivo da
+ * passagem da IA, se houve. `ia` é o item antigo (a passagem dos últimos 7 dias),
+ * que a KOMUNE ainda manda.
+ */
+export type TipoDePendencia = 'espera' | 'ia' | 'venceu' | 'hoje';
 
 export type Pendencia = {
   tipo: TipoDePendencia;
@@ -304,7 +310,7 @@ function lerPrecisa(v: unknown): PainelDoDia['precisa'] {
     total: numero(o.total),
     itens: lista(o.itens).flatMap((p): Pendencia[] => {
       const x = objeto(p);
-      const tipo = x ? umDe(x.tipo, ['ia', 'venceu', 'hoje'] as const) : null;
+      const tipo = x ? umDe(x.tipo, ['espera', 'ia', 'venceu', 'hoje'] as const) : null;
       if (!x || !tipo) return [];
       return [
         {

@@ -30,6 +30,7 @@ function espera(campos: Partial<EsperaParaAvisar> = {}): EsperaParaAvisar {
     degrau: 'espera',
     minutos: 15.2,
     responsavel: null,
+    rodada: 0,
     ...campos,
   };
 }
@@ -54,6 +55,7 @@ describe('lerEspera', () => {
       degrau: 'espera_gestao',
       minutos: 60,
       responsavel: 'João',
+      rodada: 0,
     });
   });
   it('deixa de lado a linha que não faz sentido', () => {
@@ -81,6 +83,32 @@ describe('duracaoDaEspera', () => {
     expect(duracaoDaEspera(60.4)).toBe('1 h');
     expect(duracaoDaEspera(90)).toBe('1 h 30 min');
     expect(duracaoDaEspera(-3)).toBe('0 min');
+  });
+});
+
+describe('a repetição (09/12/2026)', () => {
+  it('lê a rodada do banco; sem ela, ou estranha, é 0', () => {
+    const linha = { conversa_id: MARIA, desde: DESDE, degrau: 'espera_gestao', minutos: 305 };
+    expect(lerEspera({ ...linha, rodada: 2 })?.rodada).toBe(2);
+    expect(lerEspera(linha)?.rodada).toBe(0);
+    expect(lerEspera({ ...linha, rodada: -1 })?.rodada).toBe(0);
+    expect(lerEspera({ ...linha, rodada: 'x' })?.rodada).toBe(0);
+  });
+  it('cada rodada é outra chave; a rodada 0 guarda a chave de antes', () => {
+    const g = espera({ degrau: 'espera_gestao', minutos: 60 });
+    expect(chaveDaEspera(g)).toBe(`${MARIA}:espera_gestao:${Date.parse(DESDE)}`);
+    expect(chaveDaEspera({ ...g, rodada: 1 })).toBe(`${MARIA}:espera_gestao:${Date.parse(DESDE)}:r1`);
+    expect(chaveDaEspera({ ...g, rodada: 1 })).not.toBe(chaveDaEspera({ ...g, rodada: 2 }));
+  });
+  it('a repetição diz desde quando, no fuso de Fortaleza', () => {
+    const g = espera({ degrau: 'espera_gestao', minutos: 305, responsavel: 'Rafael', rodada: 1 });
+    expect(linhaDaEspera(g)).toBe('Maria Souza ainda espera resposta, desde 09/11 às 10h00 · com Rafael');
+  });
+  it('a vigia anuncia a rodada nova mesmo com a anterior já anunciada', () => {
+    const r1 = espera({ degrau: 'espera_gestao', minutos: 305, rodada: 1 });
+    const r2 = { ...r1, minutos: 545, rodada: 2 };
+    expect(esperasNovas([r2], { [chaveDaEspera(r1)]: 1 })).toEqual([r2]);
+    expect(esperasNovas([r1], { [chaveDaEspera(r1)]: 1 })).toEqual([]);
   });
 });
 

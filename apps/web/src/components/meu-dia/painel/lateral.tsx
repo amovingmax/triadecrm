@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import { ArrowRight, CircleCheck, Clock, Flame, Hand, Phone, Sparkles } from 'lucide-react';
+import { ArrowRight, CircleCheck, Clock, Flame, Hand, Hourglass, Phone, Sparkles } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 
 import type { IaDoPainel, ImovelEmAlta, Pendencia, PeriodoDoPainel } from './dados';
-import { codigoCurto, fraseDaIa, haQuanto, horaDe, textoDoEvento } from './formatos';
+import { codigoCurto, esperaDesde, fraseDaIa, haQuanto, horaDe, textoDoEvento } from './formatos';
 import { Bloco, FotoDoImovel, LinkDoBloco } from './pecas';
 
 // ---------------------------------------------------------------------------
@@ -113,6 +113,11 @@ const MARCA_DA_PENDENCIA: Record<
   Pendencia['tipo'],
   { icone: typeof Hand; classe: string; rotulo: (p: Pendencia, agora: number) => string }
 > = {
+  espera: {
+    icone: Hourglass,
+    classe: 'bg-quente-fundo text-quente-texto',
+    rotulo: (p, agora) => esperaDesde(p.quando, agora),
+  },
   ia: {
     icone: Hand,
     classe: 'bg-primary/12 text-primary',
@@ -139,8 +144,9 @@ const ROTULO_DA_ACAO: Record<Pendencia['acao'], string> = {
 };
 
 /**
- * Precisa de você (17/11/2026): no máximo 5 itens (a IA passou e ninguém
- * respondeu; tarefa vencida; tarefa de hoje), cada um com o porquê e um botão.
+ * Precisa de você (17/11/2026): no máximo 5 itens (o cliente que espera resposta,
+ * o mais antigo primeiro, desde 09/12/2026; tarefa vencida; tarefa de hoje), cada
+ * um com o porquê e um botão.
  * O resto continua na lista completa ("Ver todas").
  */
 export function PrecisaDeVoce({
