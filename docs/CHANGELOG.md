@@ -12715,7 +12715,7 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 
 **Como desfazer:** reaplicar o bloco da view da 20261123170000.
 
-## 09/12/2026 · Tarefa só do que é preciso fazer (Imova, sem publicar)
+## 09/12/2026 · Tarefa só do que é preciso fazer (Imova, NO AR)
 
 **Pedido do dono:** "pode começar pelo 2", item 2 da varredura do CRM ("a lista de tarefas virou um depósito").
 
@@ -12744,4 +12744,4 @@ Ficam como estão: a tarefa criada por pessoa, a visita, a reunião, a passagem 
 - ficam abertas 5: a passagem da Ana Maria e a da Keliane, o Follow-up D+3 do NEIL (da Monaisa, sem resposta), o aviso de orçamento e a visita da Barbie;
 - o "Precisa de você" do Rafael fica com 3 itens: Macedo, Ana Maria e Keliane.
 
-**Falta:** o "pode subir" (só o banco, pelo publicar-banco; o site não muda).
+**No ar:** banco da Imova em 09/12 (main 49a20d7, migração 20261209250000; site e worker não mudam). Conferido: 22 canceladas e 2 feitas, ficaram 5 abertas (Ana Maria, Keliane, D+3 do NEIL, orçamento de IA, visita da Barbie); cron `tarefas_automaticas_fechar` ativo e `tarefas.automaticas` com o Reengajar desligado. **Para voltar:** pôr `{"reengajar": true}` na chave religa o Reengajar.
