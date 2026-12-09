@@ -12630,3 +12630,16 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 **Verificado:** Vitest de agentes (49), typecheck e lint; no localhost, a confirmação do recusar aparece e "Voltar" desfaz, sem erro no console.
 
 **Publicado em 09/12/2026 (Imova), com o "pode subir":** main `04ef237`. O banco foi pelo publicar-banco: a 1ª tentativa aplicou a migração e a conferência final deu 502 no api.supabase.com; a conferência depois de 75 s mostrou 0 pendentes e a passagem 28 em 6. Site `imova-qxg4n6ir8` às 16h12 (volta `imova-czm4zac8x`). Conferido: `data-empresa="imova"`, `/login` 200, `/agentes` e `/agentes/temperatura` 307, `/auth/dev` 404. Worker não mudou.
+**Falta:** o "pode subir" (banco, depois site; worker não).
+## 09/12/2026 · O aviso repetido da mesma pessoa entra no atendimento (Imova)
+
+**Caso real:** a Raissa tocou em "ver telefone" (15h45) e mandou o chat da OLX (15h46) na sala do Brisa Mall. A IA chamou às 15h56 pelo primeiro aviso, ela respondeu em 23 s e a IA atendeu. O segundo aviso foi recusado com `ja_fala_com_esse_numero` (certo: não chamar duas vezes), mas ficou em "novo", e o cartão mostrava "Sem resposta" enquanto a IA já conversava. **Pedido do dono:** "Pode ligar".
+
+**Entregue (branch `liga-aviso-mesma-pessoa`, só banco):**
+- `20261209220000_o_aviso_repetido_entra_no_atendimento.sql`: `app.aviso_repetido_ligar` liga o aviso em "novo" à conversa de WhatsApp do mesmo telefone com mensagem desde 24 h antes do clique (o critério do impedimento) e passa a "em atendimento", sem pessoa como responsável; a ficha vem da conversa; registro no `audit_log`. Um gatilho em `portal_lead_chamadas_sozinhas` chama a função quando a IA desiste com `ja_fala_com_esse_numero`; uma falha nele não desfaz o registro. Os que já ficaram assim desde 01/12 são acertados uma vez.
+- pgTAP 249 com 10 casos; o 218 continua 43/43 (banco local `semvolta-teste`, transação desfeita).
+- Ensaio desfeito em produção: acerta 2 avisos, o chat da Raissa (09/12) e um "ver telefone" de 05/12 da mesma conversa de outro aviso já chamado.
+
+**Visto e não mexido:** a linha "Sem resposta há X min" do cartão só conta resposta de pessoa da equipe; a da IA não conta. Continua assim nos dois avisos.
+
+**Publicar:** push na main e `publicar-banco imova migrar` (1 migração). Site e worker não mudam.
