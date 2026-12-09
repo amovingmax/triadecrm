@@ -12541,7 +12541,7 @@ Pedido do dono, depois de ver os protótipos A, B, C e D: "Gostei do D, aplica e
 
 **Como desfazer:** voltar o site para `imova-f85ux4lni` (não há banco nem worker).
 
-## 09/12/2026 · Passo 6 das funções dos agentes: a Prospecção deixa pronto o lote de cada anúncio (Imova, sem publicar)
+## 09/12/2026 · Passo 6 das funções dos agentes: a Prospecção deixa pronto o lote de cada anúncio (Imova, NO AR)
 
 **Pedido do dono:** "Sim, comece o passo 6". Decisão 8 da entrevista de 04/12 e a ficha aprovada da Prospecção: "Deixo pronto, na aba Lotes, o lote com esses clientes" e "o lote só sai quando a equipe manda".
 
@@ -12568,4 +12568,6 @@ Segunda rodada: banco 8,5, tela 7 (o que ela ainda apontou foi corrigido depois)
 
 **Verificado:** pgTAP 247 (27/27) novo; 231 (17), 232 (20) e 227 (59) continuam passando com a migração; simulação da KOMUNE sem erro. Vitest: prompts 667; web (lotes, anúncios e agentes) 469, com 7 testes novos. Typecheck e lint ok. No localhost:3116, com dados inventados, a migração criou os 3 lotes dos anúncios no ar e nenhum no rascunho; fotografei a lista e o lote no computador e no celular, sem erro no console.
 
-**Falta:** o dono olhar no localhost e dizer "pode subir". Para publicar: ensaio desfeito em produção, depois a main, depois o banco e por fim o site; o worker não muda.
+**Publicado em 09/12/2026 ~14h50 (Imova), com o "pode subir":** novo ensaio da versão final desfeito em produção (os mesmos 5 lotes; nada ficou); main `8e28170`; banco pelo publicar-banco (20261209150000, só esta pendente), que criou os 5 lotes: IM0001 (2), SA0012 (1), TE0004 (1), TE0007 (4) e TE0008 (3); site `imova-b5yzoo97q` (volta `imova-8cxpjns92`) pela cópia `~/triadecrm-publicar-imova`, publicado depois do banco porque a aba Lotes lê as colunas novas. Conferido: `data-empresa="imova"`, `/login` 200, `/ligar`, `/anuncios`, `/conversas` e `/agentes` 307, `/auth/dev` 404; a API devolve os lotes com o anúncio e as fotos. Worker não mudou. KOMUNE fora (lá, quando a migração rodar, só nascem as duas colunas). **Falta:** o dono ver os 5 lotes na aba Lotes e a 1ª mensagem mandada a um lote da Prospecção.
+
+**Como desfazer:** voltar o site para `imova-8cxpjns92` e seguir o "COMO DESFAZER" do cabeçalho da migração (tirar os gatilhos e as funções `app.prospeccao_*`, marcar os lotes da Prospecção como excluídos e reaplicar as três funções antigas).
