@@ -12746,7 +12746,7 @@ Ficam como estão: a tarefa criada por pessoa, a visita, a reunião, a passagem 
 
 **No ar:** banco da Imova em 09/12 (main 49a20d7, migração 20261209250000; site e worker não mudam). Conferido: 22 canceladas e 2 feitas, ficaram 5 abertas (Ana Maria, Keliane, D+3 do NEIL, orçamento de IA, visita da Barbie); cron `tarefas_automaticas_fechar` ativo e `tarefas.automaticas` com o Reengajar desligado. **Para voltar:** pôr `{"reengajar": true}` na chave religa o Reengajar.
 
-## 09/12/2026 · Como terminou a conversa (Imova, sem publicar)
+## 09/12/2026 · Como terminou a conversa (Imova, NO AR)
 
 Pedido do dono: "pode começar pelo 3" (item 3 da varredura de 09/12: o funil não mostra resultado).
 
@@ -12765,4 +12765,4 @@ Fechar a janela não conclui. A etapa muda por `public.move_deal` e a conclusão
 
 **Ensaio em produção (desfeito):** 30 conversas abertas perguntariam e 9 não. Ciclo inteiro na conversa do Oliveira Jr.: "Desistiu · Fora do orçamento" levou o negócio a Perdido, com o motivo e o histórico "Conversa concluída: desistiu (Fora do orçamento)", e concluiu; o Desfazer voltou a Respondeu e reabriu. 189 ms. Nada ficou.
 
-**Falta:** o "pode subir" (banco pelo publicar-banco, depois o site; o worker não muda).
+**No ar:** 09/12 ~17h23 (main f5879be). Banco pelo publicar-banco (migração 20261209260000), depois o site `imova-i52rf27jt` (volta: `imova-iz4t2s2ov`); o worker não mudou. Conferido: a tabela e as 3 funções no banco, sem acesso para quem não entrou, 30 conversas abertas com a pergunta; o site responde. **Falta:** ver a 1ª resposta real em `conversa_desfechos`. **Para voltar:** o site para `imova-iz4t2s2ov` (o Concluir para de perguntar); o banco pelo cabeçalho da migração.
