@@ -12645,7 +12645,7 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 **Publicar:** push na main e `publicar-banco imova migrar` (1 migração). Site e worker não mudam.
 
 
-## 09/12/2026 · Ninguém fica sem volta (Imova, sem publicar)
+## 09/12/2026 · Ninguém fica sem volta (Imova, NO AR)
 
 **Pedido do dono:** "pode, começa pelo 1", depois da varredura do CRM ("tem cliente ficando sem resposta").
 
@@ -12682,5 +12682,20 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 - no "Precisa de você" do Rafael, as esperas vêm primeiro;
 - na hora do ensaio sairia 1 lembrete (Macedo, para as 5 contas da equipe), e nenhuma rajada.
 
-**Falta:** o "pode subir" (banco pelo publicar-banco e depois o site; o worker não muda). Depois de publicar, conferir o primeiro lembrete repetido e o Meu dia de cada pessoa.
+**Publicado em 09/12/2026, às 16h25 (Imova), com o "pode subir":**
+- main `fd2fc90`;
+- banco pelo publicar-banco: só a 20261209230000 estava pendente (a 20261209220000, do aviso repetido, a outra sessão publicou às 16h15). A migração foi renumerada duas vezes antes de subir, porque a 210000 e a 220000 foram usadas por entregas do mesmo dia; o teste virou 250;
+- site `imova-iz4t2s2ov` (para voltar: `imova-qxg4n6ir8`), publicado pela cópia `~/triadecrm-publicar-imova`, depois do banco. O worker não mudou e a KOMUNE ficou de fora.
+
+**Conferido em produção:**
+- `repetir_min` = 240 e o cron `passagens_respondidas_fechar` a cada 5 minutos;
+- 9 tarefas de passagem fechadas; ficam abertas só as da Ana Maria e da Keliane (29 tarefas abertas, eram 38);
+- a lista do Meu dia mostra Macedo, Ana Maria, Turismar e Janio;
+- o "Precisa de você" do Rafael começa por Macedo, Ana Maria e Keliane;
+- o cabeçalho diz "esperando a gente" em 4 conversas;
+- o site responde como `data-empresa="imova"`: `/login` 200, `/meu-dia` e `/conversas` 307, `/auth/dev` 404.
+
+**Falta:** ver o primeiro lembrete repetido (chave `…:rN` em `app.push_fila`) e a tela do Meu dia aberta por alguém da equipe.
+
+**Como desfazer:** voltar o site para `imova-qxg4n6ir8` e seguir o "COMO DESFAZER" do cabeçalho da migração.
 **NO AR em 09/12/2026 às 16h15 (Imova), com o "pode subir":** main `d0c1f6d`; banco pelo publicar-banco (20261209220000, só esta pendente; 297 migrações). Conferido: o gatilho existe, os 2 avisos ficaram em atendimento e ligados à conversa (2 registros no audit_log), o relógio da IA segue rodando sem falha. Site e worker não mudaram. **Falta:** o dono ver o cartão do chat da Raissa como "Em atendimento".
