@@ -12714,3 +12714,34 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 **NO AR em 09/12/2026 (Imova), com o "pode subir":** main `51d2c37`; banco pelo publicar-banco (20261209240000, só esta pendente; 299 migrações). Conferido como admin: Raissa "respondido · IA" (15h57), 4 sem resposta, 13 respondidos, 11 pela IA, igual ao ensaio. Site não mudou (`/login` 200). **Falta:** o dono ver o cartão.
 
 **Como desfazer:** reaplicar o bloco da view da 20261123170000.
+
+## 09/12/2026 · Tarefa só do que é preciso fazer (Imova, sem publicar)
+
+**Pedido do dono:** "pode começar pelo 2", item 2 da varredura do CRM ("a lista de tarefas virou um depósito").
+
+**O que a varredura achou (produção, 09/12, depois de "ninguém fica sem volta"):** 29 tarefas abertas, quase todas vencidas e 25 no nome do Rafael. Em todo o histórico, nenhuma tarefa automática foi feita à mão: as 127 "Reengajar" e as 10 "Follow-up D+3" só fecharam quando alguém concluiu a conversa. Abertas:
+- 11 "Reengajar" (duas do próprio Janio);
+- 8 avisos "IA bloqueada pelo guardrail de PII";
+- 1 "O robô parou nesta conversa";
+- 5 "Follow-up D+3": 3 repetidas da mesma ficha e 2 de parceiros que já tinham respondido.
+
+**O que mudou** (`20261209250000_tarefas_so_do_que_e_preciso_fazer.sql`, só Imova):
+- o "Reengajar" deixa de nascer (`tarefas.automaticas.reengajar` = false, `app.reengajar_ligado()` no `app.recompute_temperatures`). A temperatura não muda;
+- aviso técnico nasce cancelado (gatilho `tasks_aviso_tecnico_nasce_fechado`): guardrail de PII e robô parado. O registro continua em `ai_runs`;
+- o "Follow-up D+3" fica feito quando o parceiro responde, e a repetida da mesma ficha sai (fica a mais antiga);
+- uma rotina só a cada 5 minutos, `app.tarefas_automaticas_fechar` (cron `tarefas_automaticas_fechar`, no lugar de `passagens_respondidas_fechar`), cuida do D+3 e da passagem respondida;
+- limpeza de agora: as "Reengajar" e os avisos técnicos abertos são cancelados.
+
+Ficam como estão: a tarefa criada por pessoa, a visita, a reunião, a passagem de quem espera e o aviso de orçamento da IA. O site, o WhatsApp, a IA e o worker não mudam.
+
+**Verificado:**
+- pgTAP 251 (16/16) novo. Com a regra antiga, os casos do Reengajar e dos avisos técnicos falham;
+- o 32 passa a ligar a chave dentro dele (ele confere a regra do Reengajar) e volta às mesmas falhas antigas de antes;
+- 05, 06, 08, 12, 22, 24, 33, 70, 181, 182, 222 e 250 dão o mesmo resultado de antes. Os que já falhavam no banco de prévia da Imova continuam falhando igual (dados da época da KOMUNE).
+
+**Ensaio em produção, desfeito:**
+- 24 tarefas mudam: 11 Reengajar, 8 guardrail e o robô são canceladas; 2 Follow-up D+3 ficam feitas (Marcio e Ronaldo responderam); 2 repetidas do NEIL saem;
+- ficam abertas 5: a passagem da Ana Maria e a da Keliane, o Follow-up D+3 do NEIL (da Monaisa, sem resposta), o aviso de orçamento e a visita da Barbie;
+- o "Precisa de você" do Rafael fica com 3 itens: Macedo, Ana Maria e Keliane.
+
+**Falta:** o "pode subir" (só o banco, pelo publicar-banco; o site não muda).

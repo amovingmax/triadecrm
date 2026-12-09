@@ -40,6 +40,10 @@
 -- =====================================================================
 begin;
 select plan(60);
+-- Desde 09/12/2026 o Reengajar nasce desligado na Imova (20261209250000); este
+-- teste confere a regra dele, então liga a chave (na KOMUNE ela não existe e vale ligada).
+update public.app_settings set value = jsonb_set(value, '{reengajar}', 'true')
+ where key = 'tarefas.automaticas';
 
 -- ---------- utilitários de sessão (simulam o JWT do PostgREST) ----------
 create function pg_temp.entrar(p_uid uuid, p_papel text) returns void language plpgsql as $$
