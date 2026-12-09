@@ -12767,7 +12767,7 @@ Fechar a janela não conclui. A etapa muda por `public.move_deal` e a conclusão
 
 **No ar:** 09/12 ~17h23 (main f5879be). Banco pelo publicar-banco (migração 20261209260000), depois o site `imova-i52rf27jt` (volta: `imova-iz4t2s2ov`); o worker não mudou. Conferido: a tabela e as 3 funções no banco, sem acesso para quem não entrou, 30 conversas abertas com a pergunta; o site responde. **Falta:** ver a 1ª resposta real em `conversa_desfechos`. **Para voltar:** o site para `imova-iz4t2s2ov` (o Concluir para de perguntar); o banco pelo cabeçalho da migração.
 
-## 09/12/2026 · Para decidir, num lugar só (Imova, sem publicar)
+## 09/12/2026 · Para decidir, num lugar só (Imova, NO AR)
 
 Pedido do dono: "pode começar pelo 4" (item 4 da varredura de 09/12: o que os agentes preparam e ninguém decide).
 
@@ -12781,4 +12781,4 @@ Pedido do dono: "pode começar pelo 4" (item 4 da varredura de 09/12: o que os a
 
 **Ensaio em produção (desfeito):** 49 decisões em 5 grupos: 8 etapas sugeridas (Evandro, Thiago, Katia…), 16 vantagens, 16 melhores oportunidades, 5 lotes prontos, 4 terrenos com construtoras; 98 ms. Visto no localhost com exemplos inventados, no computador e no celular.
 
-**Falta:** o "pode subir" (banco pelo publicar-banco, depois o site; o worker não muda).
+**NO AR em 09/12 ~17h40** depois do "pode subir": main a325568, banco 20261209270000 (conferido: 49 decisões em 5 grupos, igual ao ensaio), site imova-qi9sox09z; volta do site imova-i52rf27jt (o banco não precisa voltar: a função só lê). **Falta:** ver a equipe usar o bloco.
