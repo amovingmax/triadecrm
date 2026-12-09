@@ -12521,7 +12521,7 @@ Pedido do dono, depois de ver os protótipos A, B, C e D: "Gostei do D, aplica e
 
 **Como desfazer:** voltar o site para a versão anterior (não há banco nem worker).
 
-## 09/12/2026 · Vantagens dos anúncios: lista e ficha, com as aprovadas (Imova, sem publicar)
+## 09/12/2026 · Vantagens dos anúncios: lista e ficha, com as aprovadas (Imova, NO AR)
 
 **Pedido do dono:** "quero que essa tela fique mais organizada e seja possível a gente visualizar as vantagens aprovadas também", com a foto do anúncio como capa e as vantagens de cada anúncio dentro dele. Dos 3 protótipos (artefato 752GqihZ1ALCZSNrb6bSSq), escolheu o 2: lista e ficha.
 
@@ -12537,4 +12537,6 @@ Pedido do dono, depois de ver os protótipos A, B, C e D: "Gostei do D, aplica e
 
 **Verificado:** Vitest de anúncios e admin (28 arquivos, 496 testes, 6 novos da lista), typecheck e lint. No localhost:3116, com 5 anúncios inventados e com foto: lista, ficha, aprovar e devolver, no computador e no celular.
 
-**Falta:** o dono olhar no localhost e dizer "pode subir".
+**Publicado em 09/12/2026 ~14h05 (Imova), com o "pode subir":** main `c93ba24`; site `imova-8cxpjns92` (volta `imova-f85ux4lni`) pela cópia `~/triadecrm-publicar-imova`. Banco conferido: 292 migrações, nenhuma pendente. Conferido: `data-empresa="imova"`, `/login` 200, `/conversas`, `/agentes` e `/anuncios/vantagens` 307, `/auth/dev` 404. Worker não mudou. KOMUNE fora. **Falta:** o dono abrir a tela com os anúncios reais e usar o "Devolver para aprovação" pela primeira vez.
+
+**Como desfazer:** voltar o site para `imova-f85ux4lni` (não há banco nem worker).
