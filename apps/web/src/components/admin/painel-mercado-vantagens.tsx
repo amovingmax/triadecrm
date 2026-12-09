@@ -17,6 +17,12 @@ import {
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
+import { CHAVE_DOS_ANUNCIOS_DAS_VANTAGENS } from '@/components/anuncios/vantagens/chaves';
+import { ListaEFicha } from '@/components/anuncios/vantagens/lista-e-ficha';
+import { juntarComAnuncios } from '@/components/anuncios/vantagens/por-anuncio';
+import { CHAVE_DAS_VANTAGENS_PARA_APROVAR } from '@/components/anuncios/vantagens/vantagens-dados';
+import { carregarAnuncios } from '@/components/anuncios/dados';
+
 import { DialogoComMotivo } from './dialogo-com-motivo';
 import { CabecalhoDeSecao, Contagem, ErroDoPainel, EsqueletoLista, Vazio } from './estados';
 import {
@@ -27,7 +33,7 @@ import {
 } from './mercado-vantagens-dados';
 import { ligarIaClientes } from './mercado-dados';
 import {
-  CONSEQUENCIA_DE_VOLTAR,
+  consequenciaDeVoltar,
   MOTIVO_SUGERIDO_DE_REPROVAR,
   MOTIVO_SUGERIDO_DE_VOLTAR,
   ROTULO_DA_SITUACAO,
@@ -95,7 +101,12 @@ import { diaEMes, problemaDoMotivo, type DadosDoMercado } from './mercado-regras
  */
 type Decisao = { tipo: 'reprovar' | 'voltar'; item: VantagemNaTela };
 
-export type ModoDasVantagens = 'tudo' | 'para_aprovar';
+/**
+ * `tudo`: Ajustes → Inteligência de mercado. `para_aprovar`: a lista curta (09/12/2026).
+ * `por_anuncio`: a tela `/anuncios/vantagens` de lista e ficha, com a foto de cada anúncio
+ * e as vantagens que esperam, as que a IA usa e as de fora (09/12/2026, proposta B).
+ */
+export type ModoDasVantagens = 'tudo' | 'para_aprovar' | 'por_anuncio';
 
 export function BlocoDasVantagens({
   dados,
@@ -109,11 +120,19 @@ export function BlocoDasVantagens({
   modo?: ModoDasVantagens;
 }) {
   const paraAprovar = modo === 'para_aprovar';
+  const porAnuncio = modo === 'por_anuncio';
   const cliente = useQueryClient();
   const consulta = useQuery({
     queryKey: CHAVE_DAS_VANTAGENS,
     queryFn: carregarVantagens,
     staleTime: 30_000,
+  });
+  // A foto de capa, o lugar e o preço de cada anúncio, só na tela por anúncio.
+  const anuncios = useQuery({
+    queryKey: CHAVE_DOS_ANUNCIOS_DAS_VANTAGENS,
+    queryFn: () => carregarAnuncios(false),
+    enabled: porAnuncio,
+    staleTime: 60_000,
   });
   const iaClientes = iaUsaComClientes(dados.chave);
 
@@ -122,7 +141,11 @@ export function BlocoDasVantagens({
   const [decisao, setDecisao] = useState<Decisao | null>(null);
   const [recusa, setRecusa] = useState<string | null>(null);
 
-  const atualizar = () => void cliente.invalidateQueries({ queryKey: CHAVE_DAS_VANTAGENS });
+  const atualizar = () => {
+    void cliente.invalidateQueries({ queryKey: CHAVE_DAS_VANTAGENS });
+    // O cartão "Vantagens dos anúncios" da aba Anúncios conta as mesmas.
+    void cliente.invalidateQueries({ queryKey: CHAVE_DAS_VANTAGENS_PARA_APROVAR });
+  };
 
   const aprovar = useMutation({
     mutationFn: ({ im, confirmo }: { im: ImovelComVantagens; confirmo: boolean }) =>
@@ -198,7 +221,9 @@ export function BlocoDasVantagens({
               ? emUso(d.item.situacao)
                 ? 'A IA deixou de usar esta frase.'
                 : 'Ela não vai para a IA.'
-              : 'Ela só vai para a IA depois de aprovada.',
+              : emUso(d.item.situacao)
+                ? 'A IA parou de usar esta frase até alguém aprovar de novo.'
+                : 'Ela só vai para a IA depois de aprovada.',
         },
       );
     },
@@ -216,26 +241,34 @@ export function BlocoDasVantagens({
   return (
     <section
       className="flex flex-col gap-5"
-      aria-label={paraAprovar ? 'Vantagens para aprovar' : 'Vantagens para a IA'}
+      aria-label={
+        porAnuncio
+          ? 'Vantagens dos anúncios'
+          : paraAprovar
+            ? 'Vantagens para aprovar'
+            : 'Vantagens para a IA'
+      }
     >
-      <CabecalhoDeSecao
-        titulo={paraAprovar ? 'Esperando a sua aprovação' : 'Vantagens para a IA'}
-        descricao={
-          paraAprovar
-            ? 'Cada imóvel com a frase que a IA pode contar aos clientes. Aprovar vale para todas as do imóvel; reprovar, só para aquela. Em "Ver a conta e de onde veio", cada número.'
-            : 'O que a IA pode contar aos clientes sobre cada imóvel nosso: a frase, o número, de onde veio e até quando vale. Nada vai para a IA sem aprovação de admin ou gestor.'
-        }
-        contagem={
-          imoveis.length > 0 ? (
-            <>
-              <Contagem n={imoveis.length} rotulo={imoveis.length === 1 ? 'imóvel' : 'imóveis'} />
-              {' · '}
-              <Contagem n={total} rotulo="para aprovar" />
-            </>
-          ) : undefined
-        }
-      />
-      {paraAprovar ? null : (
+      {porAnuncio ? null : (
+        <CabecalhoDeSecao
+          titulo={paraAprovar ? 'Esperando a sua aprovação' : 'Vantagens para a IA'}
+          descricao={
+            paraAprovar
+              ? 'Cada imóvel com a frase que a IA pode contar aos clientes. Aprovar vale para todas as do imóvel; reprovar, só para aquela. Em "Ver a conta e de onde veio", cada número.'
+              : 'O que a IA pode contar aos clientes sobre cada imóvel nosso: a frase, o número, de onde veio e até quando vale. Nada vai para a IA sem aprovação de admin ou gestor.'
+          }
+          contagem={
+            imoveis.length > 0 ? (
+              <>
+                <Contagem n={imoveis.length} rotulo={imoveis.length === 1 ? 'imóvel' : 'imóveis'} />
+                {' · '}
+                <Contagem n={total} rotulo="para aprovar" />
+              </>
+            ) : undefined
+          }
+        />
+      )}
+      {paraAprovar || porAnuncio ? null : (
         <QuandoAIaRecebe
           ligada={ligada}
           iaClientes={iaClientes}
@@ -247,7 +280,43 @@ export function BlocoDasVantagens({
         />
       )}
 
-      {consulta.isPending ? (
+      {porAnuncio ? (
+        consulta.isPending || anuncios.isPending ? (
+          <EsqueletoLista linhas={4} colunas={2} />
+        ) : consulta.isError || anuncios.isError ? (
+          <ErroDoPainel
+            causa="Não deu para ler as vantagens dos anúncios."
+            aoTentar={() => {
+              void consulta.refetch();
+              void anuncios.refetch();
+            }}
+          />
+        ) : (
+          <ListaEFicha
+            lista={juntarComAnuncios(todos, anuncios.data)}
+            renderItem={(item) => (
+              <ItemDaVantagem
+                key={item.v.id}
+                item={item}
+                hoje={hoje}
+                dados={dados}
+                nomeDe={nomeDe}
+                compacto
+                podeDevolver
+                aoDecidir={(d) => {
+                  setRecusa(null);
+                  setDecisao(d);
+                }}
+              />
+            )}
+            aoAprovar={(im) => {
+              setRecusa(null);
+              setResultado(null);
+              setAprovando(im);
+            }}
+          />
+        )
+      ) : consulta.isPending ? (
         <EsqueletoLista linhas={4} colunas={2} />
       ) : consulta.isError ? (
         <ErroDoPainel
@@ -291,7 +360,7 @@ export function BlocoDasVantagens({
         </div>
       )}
 
-      {consulta.data && !paraAprovar ? (
+      {consulta.data && !paraAprovar && !porAnuncio ? (
         <OQueAIaRecebe
           paraIa={consulta.data.paraIa}
           titulos={titulos}
@@ -364,7 +433,13 @@ export function BlocoDasVantagens({
             setDecisao(null);
             setRecusa(null);
           }}
-          titulo={decisao.tipo === 'reprovar' ? 'Reprovar esta vantagem' : 'Voltar para aprovação'}
+          titulo={
+            decisao.tipo === 'reprovar'
+              ? 'Reprovar esta vantagem'
+              : emUso(decisao.item.situacao)
+                ? 'Devolver para aprovação'
+                : 'Voltar para aprovação'
+          }
           descricao={
             <>
               <blockquote className="border-l-2 border-foreground/20 pl-3 text-foreground">
@@ -372,13 +447,19 @@ export function BlocoDasVantagens({
               </blockquote>
               {(decisao.tipo === 'reprovar'
                 ? consequenciaDeReprovar(decisao.item.situacao)
-                : [CONSEQUENCIA_DE_VOLTAR]
+                : consequenciaDeVoltar(decisao.item.situacao)
               ).map((frase) => (
                 <p key={frase}>{frase}</p>
               ))}
             </>
           }
-          rotuloConfirmar={decisao.tipo === 'reprovar' ? 'Reprovar' : 'Voltar para aprovação'}
+          rotuloConfirmar={
+            decisao.tipo === 'reprovar'
+              ? 'Reprovar'
+              : emUso(decisao.item.situacao)
+                ? 'Devolver para aprovação'
+                : 'Voltar para aprovação'
+          }
           motivoInicial={
             decisao.tipo === 'reprovar' ? MOTIVO_SUGERIDO_DE_REPROVAR : MOTIVO_SUGERIDO_DE_VOLTAR
           }
@@ -583,6 +664,7 @@ function ItemDaVantagem({
   dados,
   nomeDe,
   compacto = false,
+  podeDevolver = false,
   aoDecidir,
 }: {
   item: VantagemNaTela;
@@ -591,6 +673,8 @@ function ItemDaVantagem({
   nomeDe: (id: string) => string | null;
   /** A lista curta: uma coluna, com "quando a IA usa" e a prova recolhidos. */
   compacto?: boolean;
+  /** A tela por anúncio: a vantagem que a IA usa também pode voltar para aprovação. */
+  podeDevolver?: boolean;
   aoDecidir: (d: Decisao) => void;
 }) {
   const { v, situacao } = item;
@@ -780,15 +864,28 @@ function ItemDaVantagem({
         )}
 
         {pode ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="toque h-11 w-full md:h-8 md:w-fit md:self-end"
-            onClick={() => aoDecidir({ tipo: 'reprovar', item })}
-          >
-            <X aria-hidden="true" />
-            Reprovar
-          </Button>
+          <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:justify-end">
+            {podeDevolver && emUso(situacao) ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="toque h-11 w-full md:h-8 md:w-fit"
+                onClick={() => aoDecidir({ tipo: 'voltar', item })}
+              >
+                <Undo2 aria-hidden="true" />
+                Devolver para aprovação
+              </Button>
+            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              className="toque h-11 w-full md:h-8 md:w-fit"
+              onClick={() => aoDecidir({ tipo: 'reprovar', item })}
+            >
+              <X aria-hidden="true" />
+              Reprovar
+            </Button>
+          </div>
         ) : situacao === 'reprovada' ? (
           <Button
             variant="outline"

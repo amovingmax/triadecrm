@@ -12520,3 +12520,21 @@ Pedido do dono, depois de ver os protótipos A, B, C e D: "Gostei do D, aplica e
 **Publicado em 09/12/2026 ~13h20 (Imova), com o "pode subir":** main `80a5497`; site `imova-f85ux4lni` (dpl_4fqSNyzxJLh59bi8FvGEjdoHSjHF; volta `imova-h65q2lp1m`) pela cópia `~/triadecrm-publicar-imova`. Só os 7 arquivos de `components/agenda` mudaram desde a versão anterior; os 6 da tela no ar têm o mesmo SHA-1 da main. Conferido: `data-empresa="imova"`, `/login` 200, `/agenda` 307. Banco e worker não mudaram. KOMUNE fora. **Falta:** o dono ver na Agenda a visita aberta do Janio e mexer num compromisso de outro admin.
 
 **Como desfazer:** voltar o site para a versão anterior (não há banco nem worker).
+
+## 09/12/2026 · Vantagens dos anúncios: lista e ficha, com as aprovadas (Imova, sem publicar)
+
+**Pedido do dono:** "quero que essa tela fique mais organizada e seja possível a gente visualizar as vantagens aprovadas também", com a foto do anúncio como capa e as vantagens de cada anúncio dentro dele. Dos 3 protótipos (artefato 752GqihZ1ALCZSNrb6bSSq), escolheu o 2: lista e ficha.
+
+**O que mudou (só a tela, `components/anuncios/vantagens` e `components/admin`):**
+- `/anuncios/vantagens` virou "Vantagens dos anúncios": três números (esperando aprovação, a IA usa hoje, anúncios para olhar), filtros (Todos, Esperando aprovação, A IA usa, Sem vantagem) e, embaixo, a lista dos anúncios à esquerda e a ficha do escolhido à direita. No celular, a lista primeiro; tocar abre a ficha, com "Todos os anúncios" para voltar.
+- A lista junta os anúncios do CRM (`carregarAnuncios`) com os imóveis que têm vantagem (`juntarComAnuncios`): miniatura da capa, título, código e lugar, e selos ("Voltou para aprovação", "N esperando", "N a IA usa", "Sem vantagem agora"). Primeiro os que voltaram, depois os que esperam, depois os que a IA usa.
+- A ficha tem a capa grande, a situação, o preço, o botão laranja de aprovar e três blocos: "Esperando a sua aprovação", "A IA usa hoje" e "Fora da IA", com o que a IA não diz sobre o imóvel. Os cartões, os diálogos e as travas são os de antes (`ItemDaVantagem`, `DialogoAprovar`).
+- Novo: "Devolver para aprovação" na vantagem que a IA já usa. Usa o `mercado_argumento_decidir(..., 'voltar')` que já existia; a IA para de usar a frase na hora e ela volta para as propostas.
+- O cartão de atalho nos Anúncios aparece também quando só há vantagens aprovadas ("Vantagens dos anúncios. … A IA usa N." e "Ver"); com alguma esperando, continua "Ver e aprovar".
+- A coleta e "o que a IA recebe" continuam em Ajustes → Inteligência de mercado. A IA e o banco não mudaram.
+
+**Sem migração.**
+
+**Verificado:** Vitest de anúncios e admin (28 arquivos, 496 testes, 6 novos da lista), typecheck e lint. No localhost:3116, com 5 anúncios inventados e com foto: lista, ficha, aprovar e devolver, no computador e no celular.
+
+**Falta:** o dono olhar no localhost e dizer "pode subir".

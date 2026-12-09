@@ -11,7 +11,11 @@ import { coletaLigada } from '@/components/admin/mercado-regras';
 import { BlocoDasVantagens } from '@/components/admin/painel-mercado-vantagens';
 
 /**
- * As vantagens para aprovar (09/12/2026, passo 5 das funções dos agentes), só na Imova.
+ * As vantagens dos anúncios (09/12/2026), só na Imova.
+ *
+ * Nasceu como "Vantagens para aprovar" (passo 5 das funções dos agentes) e, no mesmo dia,
+ * virou a tela de lista e ficha que o dono escolheu (proposta B): cada anúncio com a foto
+ * de capa e as suas vantagens, as que esperam, as que a IA usa e as de fora.
  *
  * Decisão 10 da entrevista de 04/12: as vantagens continuam precisando da aprovação do
  * dono, com AVISO no celular quando houver nova e uma lista para aprovar rápido. O aviso
@@ -34,7 +38,7 @@ export function TelaVantagens() {
   const nomeDe = (id: string) => nomes.get(id) ?? null;
 
   return (
-    <div className="flex w-full max-w-4xl flex-col gap-5">
+    <div className="flex w-full max-w-6xl flex-col gap-5">
       <header className="flex flex-col gap-3">
         <Link
           href="/anuncios"
@@ -45,11 +49,11 @@ export function TelaVantagens() {
         </Link>
         <div className="min-w-0">
           <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
-            Vantagens para aprovar
+            Vantagens dos anúncios
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            O Cientista compara cada imóvel nosso com os parecidos do mercado e propõe o que a IA
-            pode contar aos clientes. Ela só usa depois que alguém da gestão aprova.
+            O que a IA pode contar aos clientes sobre cada anúncio: o que ela já usa e o que espera
+            a sua aprovação. O Cientista propõe; a IA só usa depois que alguém da gestão aprova.
           </p>
         </div>
       </header>
@@ -68,7 +72,7 @@ export function TelaVantagens() {
           dados={mercado.data}
           ligada={coletaLigada(mercado.data.chave)}
           nomeDe={nomeDe}
-          modo="para_aprovar"
+          modo="por_anuncio"
         />
       )}
 
@@ -76,7 +80,7 @@ export function TelaVantagens() {
         href="/admin?aba=mercado"
         className="toque inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground md:min-h-8"
       >
-        As aprovadas, o que a IA recebe hoje e a coleta ficam em Ajustes → Inteligência de mercado
+        A coleta e o que a IA recebe hoje ficam em Ajustes → Inteligência de mercado
         <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
       </Link>
     </div>

@@ -816,6 +816,17 @@ export const CONSEQUENCIA_DE_VOLTAR =
 
 export const MOTIVO_SUGERIDO_DE_VOLTAR = 'Quero rever esta vantagem.';
 
+/**
+ * O que acontece ao voltar uma vantagem para aprovação (09/12/2026): a reprovada só volta
+ * às propostas; a que a IA usa, sai da IA na hora (`mercado_argumento_decidir` 'voltar'
+ * aceita aprovado e recusado).
+ */
+export function consequenciaDeVoltar(situacao: Situacao): string[] {
+  return emUso(situacao)
+    ? ['A IA deixa de usar esta frase na hora.', CONSEQUENCIA_DE_VOLTAR]
+    : [CONSEQUENCIA_DE_VOLTAR];
+}
+
 /** A lista curta de `/anuncios/vantagens` vazia (09/12/2026). */
 export const TEXTO_SEM_NADA_PARA_APROVAR =
   'Quando o Cientista propuser uma vantagem nova, ou uma aprovada voltar para aprovação, os admins recebem um aviso no celular, e ela aparece aqui.';
