@@ -12501,7 +12501,7 @@ Pedido do dono, depois de ver os protótipos A, B, C e D: "Gostei do D, aplica e
 
 **Como desfazer:** o cabeçalho da migração.
 
-## 09/12/2026 · Os admins veem e alteram na Agenda as reuniões e visitas de toda a equipe (Imova)
+## 09/12/2026 · Os admins veem e alteram na Agenda as reuniões e visitas de toda a equipe (Imova, NO AR)
 
 **Pedido do dono:** "Quando acontecer algum agendamento de visita presencial ou de reunião online deve ser mostrado para todos os admin lá na aba de agenda. Ou seja, se Janio agendar uma reunião o Rafael também deve ver essa reunião na agenda dele." Depois de ver no localhost: "Os admins não devem somente ver a agenda e detalhes daquela reunião, mas também devem fazer alterações dela."
 
@@ -12516,5 +12516,7 @@ Pedido do dono, depois de ver os protótipos A, B, C e D: "Gostei do D, aplica e
 **Sem migração:** a RLS já deixa o admin ler tudo (`tasks_select` por `sees_all()`, `reunioes_select` por `org_is_visible`) e as funções já deixam o admin mexer (`is_manager()` em `tarefa_excluir`, `visita_definir_imovel`, `reuniao_livres` e `tasks_update`; `app.reuniao_pode_mexer` em remarcar, cancelar, confirmar e desfecho).
 
 **Verificado:** Vitest web 2681 (1 teste novo do conflito por pessoa), typecheck e lint da Agenda. No banco local, com dois admins de teste, o admin remarcou (a reunião nova ficou com o dono), cancelou, registrou "realizada", definiu o imóvel e excluiu a visita do outro admin, tudo numa transação desfeita. Fotos no localhost: o cartão do outro admin com o selo e os botões, e o Remarcar com os horários livres dele.
+
+**Publicado em 09/12/2026 ~13h20 (Imova), com o "pode subir":** main `80a5497`; site `imova-f85ux4lni` (dpl_4fqSNyzxJLh59bi8FvGEjdoHSjHF; volta `imova-h65q2lp1m`) pela cópia `~/triadecrm-publicar-imova`. Só os 7 arquivos de `components/agenda` mudaram desde a versão anterior; os 6 da tela no ar têm o mesmo SHA-1 da main. Conferido: `data-empresa="imova"`, `/login` 200, `/agenda` 307. Banco e worker não mudaram. KOMUNE fora. **Falta:** o dono ver na Agenda a visita aberta do Janio e mexer num compromisso de outro admin.
 
 **Como desfazer:** voltar o site para a versão anterior (não há banco nem worker).
