@@ -90,7 +90,7 @@ function erroDe(codigo: string | null | undefined, causa: unknown): ErroDaAgenda
 }
 
 const COLUNAS_TAREFA =
-  'id, title, kind, status, due_at, organization_id, deal_id, completed_at, origin' as const;
+  'id, title, kind, status, due_at, organization_id, deal_id, completed_at, origin, assignee_id' as const;
 const COLUNAS_ORG =
   'id, name, neighborhood, city_name, address, primary_category_name, temperature, do_not_contact' as const;
 const COLUNAS_NEGOCIO =
@@ -107,14 +107,17 @@ type LinhaTarefa = {
   completed_at: string | null;
   /** `manual`, `ai`, `system`… e `calendly`, quando o cliente marcou pelo link. */
   origin: string;
+  /** De quem é o compromisso. Nunca nulo aqui: a consulta só traz tarefa com dono. */
+  assignee_id: string;
 };
 
 const COLUNAS_REUNIAO =
-  'id, task_id, inicio, fim, formato, link, local, estado, marcada_por, aviso_enviado_em, criada_em, remarcada_de' as const;
+  'id, task_id, dono_id, inicio, fim, formato, link, local, estado, marcada_por, aviso_enviado_em, criada_em, remarcada_de' as const;
 
 type LinhaReuniao = {
   id: string;
   task_id: string | null;
+  dono_id: string;
   inicio: string;
   fim: string | null;
   formato: string;
@@ -193,9 +196,37 @@ type LinhaNegocio = {
   stages: { name: string } | null;
 };
 
-/** Chave de cache do TanStack Query: muda com a pessoa e com a semana em foco. */
-export function chaveDaAgenda(usuarioId: string, primeiroDia: Dia, ultimoDia: Dia) {
-  return ['agenda', usuarioId, primeiroDia, ultimoDia] as const;
+/**
+ * Chave de cache do TanStack Query: muda com a pessoa, com a semana em foco e com
+ * a equipe junto (a agenda do admin), que é outra lista para a mesma pessoa.
+ */
+export function chaveDaAgenda(
+  usuarioId: string,
+  primeiroDia: Dia,
+  ultimoDia: Dia,
+  comAEquipe = false,
+) {
+  return ['agenda', usuarioId, primeiroDia, ultimoDia, comAEquipe ? 'equipe' : 'sua'] as const;
+}
+
+/**
+ * Os nomes de quem tem compromisso na semana, para o "Agenda de Janio" do cartão.
+ * `team_directory` é a view sem PII do time (a mesma do seletor de pessoa). Falha
+ * é engolida: o cartão sai sem o nome, com "outra pessoa", e a semana continua certa.
+ */
+async function buscarNomes(
+  supabase: ReturnType<typeof createClient>,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await supabase
+    .from('team_directory')
+    .select('id, full_name')
+    .in('id', [...ids]);
+  if (error || !data) return new Map();
+  return new Map(
+    data.flatMap((l) => (l.id && l.full_name ? [[l.id, l.full_name] as const] : [])),
+  );
 }
 
 function diasDesde(iso: string | null, agora: number): number | null {
@@ -222,6 +253,14 @@ async function buscarNegocios(
 export async function buscarCompromissos(params: {
   /** De quem é a agenda aberta: quem entrou, ou a pessoa escolhida na visão da equipe. */
   usuarioId: string;
+  /**
+   * A agenda do admin (09/12/2026): as reuniões e visitas de TODA a equipe entram
+   * junto com as dele, e o cartão diz de quem é cada uma. Pedido do dono: "se o
+   * Janio agendar uma reunião, o Rafael também deve ver". A RLS já deixa o admin
+   * ler tudo (`tasks_select` por `sees_all()`, `reunioes_select` por
+   * `org_is_visible`); é só a consulta que deixa de filtrar pela pessoa.
+   */
+  comAEquipe?: boolean;
   primeiroDia: Dia;
   ultimoDia: Dia;
   etapasComHoraMarcada: readonly number[];
@@ -231,10 +270,12 @@ export async function buscarCompromissos(params: {
   const supabase = createClient();
   const { de, ate } = janelaDeDias(params.primeiroDia, params.ultimoDia);
 
-  const tarefas = await supabase
-    .from('tasks')
-    .select(COLUNAS_TAREFA)
-    .eq('assignee_id', params.usuarioId)
+  const deQuem = supabase.from('tasks').select(COLUNAS_TAREFA);
+  const tarefas = await (
+    params.comAEquipe
+      ? deQuem.not('assignee_id', 'is', null)
+      : deQuem.eq('assignee_id', params.usuarioId)
+  )
     .in('kind', ['meeting', 'visit'])
     .in('status', ['todo', 'doing', 'done'])
     .not('due_at', 'is', null)
@@ -261,15 +302,22 @@ export async function buscarCompromissos(params: {
     linhas.filter((t) => t.kind === 'visit').map((t) => t.id),
   ).catch(() => null);
 
+  // Na agenda com a equipe, o nome de quem tem cada compromisso que não é da pessoa.
+  const outrasPessoas = [
+    ...new Set(linhas.map((t) => t.assignee_id).filter((id) => id !== params.usuarioId)),
+  ];
+  const nomesDaEquipe = buscarNomes(supabase, outrasPessoas).catch(() => new Map<string, string>());
+
   const [orgs, negocios, reuniao, registros, doCalendly, novos, lembretes] = await Promise.all([
     supabase.from('organizations_view').select(COLUNAS_ORG).in('id', orgIds),
     buscarNegocios(supabase, dealIds),
     // As reuniões das tarefas desta janela. Uma ida só, e não uma por cartão:
     // numa semana cheia isso seriam trinta requisições para desenhar uma lista.
+    // Sem `dono_id` no filtro, para a agenda com a equipe ler as reuniões dos
+    // outros; a régua de antes (a reunião é do dono da tarefa) volta no `porTarefa`.
     supabase
       .from('reunioes')
       .select(COLUNAS_REUNIAO)
-      .eq('dono_id', params.usuarioId)
       .in('estado', ['a_confirmar', 'marcada', 'confirmada', 'realizada', 'nao_compareceu'])
       .in(
         'task_id',
@@ -299,6 +347,7 @@ export async function buscarCompromissos(params: {
     ),
   ]);
   const imoveis = await imoveisDasVisitas;
+  const nomes = await nomesDaEquipe;
 
   if (orgs.error) throw erroDe(orgs.error.code, orgs.error);
   // Ao contrário do espelho do Google, este erro NÃO é engolido: sem a reunião a
@@ -306,9 +355,10 @@ export async function buscarCompromissos(params: {
   if (reuniao.error) throw erroDe(reuniao.error.code, reuniao.error);
 
   const porOrg = new Map((orgs.data ?? []).map((o) => [o.id, o] as const));
+  const donoDaTarefa = new Map(linhas.map((t) => [t.id, t.assignee_id] as const));
   const porTarefa = new Map(
     ((reuniao.data ?? []) as unknown as LinhaReuniao[])
-      .filter((r) => r.task_id !== null)
+      .filter((r) => r.task_id !== null && donoDaTarefa.get(r.task_id) === r.dono_id)
       .map((r) => [r.task_id as string, r] as const),
   );
   const porNegocio = new Map(negocios.map((d) => [d.id, d] as const));
@@ -386,11 +436,15 @@ export async function buscarCompromissos(params: {
         etapaId: negocio?.stage_id ?? null,
         diasSemContato: diasDesde(negocio?.last_activity_at ?? null, agora),
         naoContatar: org.do_not_contact,
-        resultado: resultadoDaTarefa(tarefa, tipo, registros, params.usuarioId),
+        resultado: resultadoDaTarefa(tarefa, tipo, registros, tarefa.assignee_id),
         // A reunião remarcada (`reunioes.remarcada_de`) e a visita que o cliente
         // remarcou pelo Calendly: a visita é tarefa, e só o agendamento sabe.
         reagendada: reuniaoDaTarefa?.remarcada_de != null || agendamento?.remarcado_de != null,
-        responsavelId: params.usuarioId,
+        responsavelId: tarefa.assignee_id,
+        daAgendaDe:
+          tarefa.assignee_id === params.usuarioId
+            ? null
+            : (nomes.get(tarefa.assignee_id) ?? 'outra pessoa'),
         imovel: ehVisita ? (imoveis?.get(tarefa.id) ?? null) : null,
         faltaImovel: ehVisita && imoveis !== null && !imoveis.has(tarefa.id),
       } satisfies Compromisso,
@@ -398,7 +452,8 @@ export async function buscarCompromissos(params: {
   });
 
   // O choque de horário é da agenda inteira da pessoa, não de um cartão: só dá
-  // para contar depois de a lista estar montada.
+  // para contar depois de a lista estar montada. Na agenda com a equipe, cada
+  // pessoa com a sua: a visita do Janio às 10h não choca com a reunião do Rafael.
   const emConflito = conflitosDoCalendly(compromissos);
   return emConflito.size === 0
     ? compromissos

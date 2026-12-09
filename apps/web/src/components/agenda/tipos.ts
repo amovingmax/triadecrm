@@ -152,6 +152,12 @@ export type Compromisso = {
    */
   responsavelId: string;
   /**
+   * O nome de quem tem o compromisso, quando NÃO é a pessoa da agenda aberta: a
+   * agenda do admin traz as reuniões e visitas de toda a equipe (09/12/2026), e o
+   * cartão diz "Agenda de Janio Ramalho". Nulo (ou ausente) no que é da pessoa.
+   */
+  daAgendaDe?: string | null;
+  /**
    * O imóvel da visita (`public.visita_imoveis`, só na Imova, módulo
    * `agendaComImovel`): o código e o título do anúncio, ou o endereço do imóvel sem
    * anúncio. Ausente fora da Imova e na reunião.
@@ -552,10 +558,10 @@ export const MINUTOS_SEM_FIM = { reuniao: 40, visita: 45 } as const;
  * não leva, porque não foi ele que chegou por cima.
  */
 export function conflitosDoCalendly(
-  itens: readonly Pick<
+  itens: readonly (Pick<
     Compromisso,
     'taskId' | 'tipo' | 'quando' | 'fim' | 'concluido' | 'natureza' | 'peloCalendly'
-  >[],
+  > & { responsavelId?: string })[],
 ): Set<string> {
   const abertos = itens
     .filter((c) => !c.concluido && c.natureza !== 'a_marcar')
@@ -569,7 +575,17 @@ export function conflitosDoCalendly(
   for (const a of abertos) {
     if (!a.c.peloCalendly) continue;
     // `[)`, como a trava do banco: encostar não é sobrepor.
-    if (abertos.some((b) => b.c.taskId !== a.c.taskId && a.comeco < b.fim && b.comeco < a.fim)) {
+    // Só choca com a agenda da MESMA pessoa: na agenda do admin, que traz a equipe
+    // junto, a visita do Janio às 10h não é conflito da reunião do Rafael às 10h.
+    if (
+      abertos.some(
+        (b) =>
+          b.c.taskId !== a.c.taskId &&
+          b.c.responsavelId === a.c.responsavelId &&
+          a.comeco < b.fim &&
+          b.comeco < a.fim,
+      )
+    ) {
       emConflito.add(a.c.taskId);
     }
   }

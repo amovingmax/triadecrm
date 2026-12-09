@@ -45,6 +45,7 @@ export function ListaDoDia({
   pessoaId,
   somenteLeitura = false,
   podeMexerNaReuniao = !somenteLeitura,
+  podeMexerNoDe = () => false,
   destaque = null,
 }: {
   dia: Dia;
@@ -64,12 +65,33 @@ export function ListaDoDia({
   somenteLeitura?: boolean;
   /** Remarcar e cancelar a reunião, mesmo na agenda de outra pessoa (quem a acompanha). */
   podeMexerNaReuniao?: boolean;
+  /**
+   * Na agenda do admin, que traz a equipe junto: o cartão de outra pessoa
+   * (`daAgendaDe`) vem só leitura, e remarca e cancela só quando quem olha
+   * acompanha essa pessoa — a mesma régua da visão da equipe.
+   */
+  podeMexerNoDe?: (responsavelId: string) => boolean;
   /** A reunião ou a tarefa que o aviso do topo apontou: o cartão aparece contornado. */
   destaque?: string | null;
 }) {
   const destacado = (c: Compromisso) =>
     destaque !== null && (c.taskId === destaque || c.reuniaoId === destaque);
   const { marcados, visitas, aMarcar, concluidos } = blocosDoDia(itens);
+  const cartao = (c: Compromisso) => {
+    const deOutra = Boolean(c.daAgendaDe);
+    return (
+      <CartaoCompromisso
+        key={chaveDoCompromisso(c)}
+        compromisso={c}
+        catalogo={catalogo}
+        aoPedirDesfecho={aoPedirDesfecho}
+        aoMudarReuniao={aoMudarReuniao}
+        somenteLeitura={somenteLeitura || deOutra}
+        podeMexerNaReuniao={deOutra ? podeMexerNoDe(c.responsavelId) : podeMexerNaReuniao}
+        destacado={destacado(c)}
+      />
+    );
+  };
 
   if (marcados.length + visitas.length + aMarcar.length + concluidos.length === 0) {
     return (
@@ -112,18 +134,7 @@ export function ListaDoDia({
           nota={`Reuniões cuja data e hora foram combinadas com o ${VOCABULARIO.parceiro} e estão gravadas no funil.`}
         >
           <ul className="flex flex-col gap-2">
-            {marcados.map((c) => (
-              <CartaoCompromisso
-                key={chaveDoCompromisso(c)}
-                compromisso={c}
-                catalogo={catalogo}
-                aoPedirDesfecho={aoPedirDesfecho}
-                aoMudarReuniao={aoMudarReuniao}
-                somenteLeitura={somenteLeitura}
-                podeMexerNaReuniao={podeMexerNaReuniao}
-                destacado={destacado(c)}
-              />
-            ))}
+            {marcados.map(cartao)}
           </ul>
         </Bloco>
       ) : null}
@@ -148,18 +159,7 @@ export function ListaDoDia({
                   <span className="numerico">{grupo.itens.length}</span>
                 </h3>
                 <ul className="flex flex-col gap-2">
-                  {grupo.itens.map((c) => (
-                    <CartaoCompromisso
-                      key={chaveDoCompromisso(c)}
-                      compromisso={c}
-                      catalogo={catalogo}
-                      aoPedirDesfecho={aoPedirDesfecho}
-                      aoMudarReuniao={aoMudarReuniao}
-                      somenteLeitura={somenteLeitura}
-                      podeMexerNaReuniao={podeMexerNaReuniao}
-                      destacado={destacado(c)}
-                    />
-                  ))}
+                  {grupo.itens.map(cartao)}
                 </ul>
               </section>
             ))}
@@ -181,18 +181,7 @@ export function ListaDoDia({
           nota="Ainda não têm hora combinada: o prazo caiu neste dia. Ligue ou mande mensagem para combinar a data, e o compromisso passa a valer."
         >
           <ul className="flex flex-col gap-2">
-            {aMarcar.map((c) => (
-              <CartaoCompromisso
-                key={chaveDoCompromisso(c)}
-                compromisso={c}
-                catalogo={catalogo}
-                aoPedirDesfecho={aoPedirDesfecho}
-                aoMudarReuniao={aoMudarReuniao}
-                somenteLeitura={somenteLeitura}
-                podeMexerNaReuniao={podeMexerNaReuniao}
-                destacado={destacado(c)}
-              />
-            ))}
+            {aMarcar.map(cartao)}
           </ul>
         </Bloco>
       ) : null}
@@ -204,18 +193,7 @@ export function ListaDoDia({
           nota="O resultado já foi gravado e o funil já reagiu."
         >
           <ul className="flex flex-col gap-2">
-            {concluidos.map((c) => (
-              <CartaoCompromisso
-                key={chaveDoCompromisso(c)}
-                compromisso={c}
-                catalogo={catalogo}
-                aoPedirDesfecho={aoPedirDesfecho}
-                aoMudarReuniao={aoMudarReuniao}
-                somenteLeitura={somenteLeitura}
-                podeMexerNaReuniao={podeMexerNaReuniao}
-                destacado={destacado(c)}
-              />
-            ))}
+            {concluidos.map(cartao)}
           </ul>
         </Bloco>
       ) : null}

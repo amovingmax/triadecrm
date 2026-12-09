@@ -455,6 +455,28 @@ describe('o que vem do Calendly', () => {
     expect(conflitosDoCalendly([um, outro])).toEqual(new Set(['um', 'outro']));
   });
 
+  it('na agenda do admin, com a equipe junto, só choca com a agenda da mesma pessoa', () => {
+    // 09/12/2026: a visita do Janio às 10h e a reunião do Calendly do Rafael às 10h
+    // aparecem juntas na agenda do admin, e não são conflito de ninguém.
+    const doJanio = compromisso({
+      taskId: 'janio',
+      tipo: 'visita',
+      natureza: 'visita',
+      quando: as10,
+      responsavelId: 'janio',
+      daAgendaDe: 'Janio Ramalho',
+    });
+    const doRafael = compromisso({
+      taskId: 'rafael',
+      quando: as10,
+      peloCalendly: true,
+      responsavelId: 'rafael',
+    });
+    expect(conflitosDoCalendly([doJanio, doRafael]).size).toBe(0);
+    const outraDoRafael = compromisso({ taskId: 'rafael-2', quando: as10, responsavelId: 'rafael' });
+    expect([...conflitosDoCalendly([doJanio, doRafael, outraDoRafael])]).toEqual(['rafael']);
+  });
+
   it('o título do aviso: só Calendly, só uma pessoa, ou a mistura', () => {
     const cal = { quemMarcou: PELO_CALENDLY };
     expect(tituloDosAvisos([cal])).toBe('Novo agendamento pelo Calendly');

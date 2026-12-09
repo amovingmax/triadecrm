@@ -100,6 +100,16 @@ export function VisaoDaSemana({
                     <span className="min-w-0 truncate text-xs" title={c.organizacao}>
                       {c.organizacao}
                     </span>
+                    {/* Na agenda do admin, o compromisso de outra pessoa: o primeiro
+                        nome, para a coluna estreita. O nome inteiro está no dia. */}
+                    {c.daAgendaDe ? (
+                      <span
+                        className="shrink-0 text-[11px] text-muted-foreground"
+                        title={`Agenda de ${c.daAgendaDe}`}
+                      >
+                        {c.daAgendaDe.split(' ')[0]}
+                      </span>
+                    ) : null}
                     <SinalDoCompromisso compromisso={c} />
                   </li>
                 ))}

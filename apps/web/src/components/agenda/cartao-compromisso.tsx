@@ -16,6 +16,7 @@ import {
   SquarePen,
   TriangleAlert,
   Trophy,
+  UserRound,
   UserX,
   Video,
 } from 'lucide-react';
@@ -80,6 +81,10 @@ import { ExcluirCompromisso } from './excluir-compromisso';
  * título do anúncio", que abre o anúncio, com o endereço embaixo, e o Maps busca
  * por esse endereço. A visita sem imóvel ganha o selo "Falta o imóvel" e a ação
  * "Definir imóvel", com a mesma régua de quem mexe. A reunião fica com o `local`.
+ *
+ * DE QUEM É (09/12/2026): na agenda do admin, que traz a equipe junto, o cartão
+ * de outra pessoa ganha o selo "Agenda de Janio Ramalho" e vem só leitura — a
+ * mesma régua da visão da equipe.
  */
 export function CartaoCompromisso({
   compromisso,
@@ -182,6 +187,14 @@ export function CartaoCompromisso({
           <Badge variant="pilula" className="font-normal">
             {ehVisita ? 'Visita' : 'Reunião'}
           </Badge>
+          {/* Na agenda do admin, o compromisso de outra pessoa da equipe. Cinza como
+              "pelo Calendly": é de quem, não alerta. */}
+          {compromisso.daAgendaDe ? (
+            <Badge variant="pilula" className="gap-1 font-normal text-muted-foreground">
+              <UserRound className="size-3" aria-hidden="true" />
+              Agenda de {compromisso.daAgendaDe}
+            </Badge>
+          ) : null}
           {/* Chegou e a pessoa ainda não tocou em "Ok, vi" no aviso do topo. */}
           {compromisso.novo && !compromisso.concluido ? (
             <Badge variant="pilula" className="bg-menta font-medium text-menta-tinta">

@@ -117,6 +117,11 @@ export function TelaAgenda({
   const [visao, setVisao] = useState<Visao>(visaoInicial);
   const [pessoa, setPessoa] = useState<string>(pessoaInicial);
   const daPropriaPessoa = pessoa === usuarioId;
+  // A agenda do próprio admin traz as reuniões e visitas de toda a equipe
+  // (09/12/2026): "se o Janio agendar uma reunião, o Rafael também deve ver".
+  // Escolhendo uma pessoa no seletor, volta a ser só a agenda dela.
+  const comAEquipe = ehAdmin && daPropriaPessoa;
+  const acompanhados = new Set(contexto.pessoas.map((p) => p.id));
   const [marcando, setMarcando] = useState(false);
   const [pedido, setPedido] = useState<PedidoDeDesfecho | null>(null);
   const [pendente, setPendente] = useState<{
@@ -138,10 +143,11 @@ export function TelaAgenda({
   }, [dia, visao, pessoa, daPropriaPessoa]);
 
   const consulta = useQuery({
-    queryKey: chaveDaAgenda(pessoa, inicio, fim),
+    queryKey: chaveDaAgenda(pessoa, inicio, fim, comAEquipe),
     queryFn: () =>
       buscarCompromissos({
         usuarioId: pessoa,
+        comAEquipe,
         primeiroDia: inicio,
         ultimoDia: fim,
         etapasComHoraMarcada: contexto.etapasComHoraMarcada,
@@ -251,6 +257,7 @@ export function TelaAgenda({
               <>
                 <span className="numerico">{abertos}</span>
                 {abertos === 1 ? ' compromisso aberto' : ' compromissos abertos'} nesta semana
+                {comAEquipe ? ', seus e da equipe' : ''}
               </>
             )}
           </p>
@@ -364,6 +371,7 @@ export function TelaAgenda({
             pessoaId={pessoa}
             somenteLeitura={!daPropriaPessoa}
             podeMexerNaReuniao={podeMarcar && (daPropriaPessoa || comEquipe)}
+            podeMexerNoDe={(id) => podeMarcar && comEquipe && acompanhados.has(id)}
           />
         )}
       </section>
