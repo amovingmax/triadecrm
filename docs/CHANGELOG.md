@@ -12710,3 +12710,7 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 - Ensaio desfeito em produção: "sem resposta" cai de 9 para 4; respondidos de 8 para 13; 11 leads ficam com "IA" como quem respondeu primeiro (6 deles antes mostravam a pessoa da equipe, que respondeu depois da IA). A Raissa fica "Respondido em 46 s · IA".
 
 **Efeito nos números:** o tempo médio até a primeira resposta da aba de leads passa a contar a IA, e cai.
+
+**NO AR em 09/12/2026 (Imova), com o "pode subir":** main `51d2c37`; banco pelo publicar-banco (20261209240000, só esta pendente; 299 migrações). Conferido como admin: Raissa "respondido · IA" (15h57), 4 sem resposta, 13 respondidos, 11 pela IA, igual ao ensaio. Site não mudou (`/login` 200). **Falta:** o dono ver o cartão.
+
+**Como desfazer:** reaplicar o bloco da view da 20261123170000.
