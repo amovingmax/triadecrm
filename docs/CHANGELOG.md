@@ -12683,3 +12683,4 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 - na hora do ensaio sairia 1 lembrete (Macedo, para as 5 contas da equipe), e nenhuma rajada.
 
 **Falta:** o "pode subir" (banco pelo publicar-banco e depois o site; o worker não muda). Depois de publicar, conferir o primeiro lembrete repetido e o Meu dia de cada pessoa.
+**NO AR em 09/12/2026 às 16h15 (Imova), com o "pode subir":** main `d0c1f6d`; banco pelo publicar-banco (20261209220000, só esta pendente; 297 migrações). Conferido: o gatilho existe, os 2 avisos ficaram em atendimento e ligados à conversa (2 registros no audit_log), o relógio da IA segue rodando sem falha. Site e worker não mudaram. **Falta:** o dono ver o cartão do chat da Raissa como "Em atendimento".
