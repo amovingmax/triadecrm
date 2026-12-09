@@ -5,8 +5,10 @@
 -- Prova:
 --   1. o quente pelos pontos acerta quando pede visita em 7 dias e erra quando
 --      não pede; o "quente na hora" não é conferido;
---   2. o frio acerta quando some ou escreve sem pedir nada, e erra quando pede
---      visita em 7 dias;
+--   2. o frio que o Funil esfriou acerta quando some ou escreve sem pedir nada,
+--      e erra quando pede visita em 7 dias; a primeira entrada fria (quem acabou
+--      de chegar) não é conferida; o frio de quem já tinha pedido visita é
+--      (correção 20261209200000);
 --   3. a mudança com menos de 7 dias espera; conferir de novo não repete;
 --   4. com 5 quentes e menos da metade certos, sai uma sugestão de subir a régua
 --      de 6 para 7, uma só, e ela aparece no "Esperando vocês" da Avaliadora;
@@ -18,7 +20,7 @@
 -- Roda em transação e desfaz tudo.
 -- =====================================================================
 begin;
-select plan(25);
+select plan(27);
 
 insert into public.allowed_users (email, role, note) values
   ('h248.g@teste.local', 'gestor', 'pgTAP 248'),
@@ -47,6 +49,8 @@ grant execute on function pg_temp.id(text) to authenticated;
 
 -- Começa sem conferências, sem sugestões e com a régua padrão (o banco de prévia pode ter dados).
 delete from public.funil_conferencias;
+-- E sem as mudanças de outros testes ou da prévia, para as contas abaixo serem só as daqui.
+delete from public.funil_mudancas;
 delete from public.funil_regua_sugestoes;
 delete from public.app_settings where key = 'funil.regua';
 
@@ -59,7 +63,9 @@ begin
   values ('whatsapp'::app.channel, '+5584999999900', p_tel, 'Cliente ' || p_chave, now() - make_interval(days => p_dias))
   returning id into v_conv;
   insert into public.funil_mudancas (conversation_id, de, para, pontos, motivos, em, origem)
-  values (v_conv, null, p_para, case p_para when 'quente' then 6 else 0 end, p_motivos,
+  -- O frio vem de morno (o Funil esfriou); 'f_chegou' é a primeira entrada, sem "de".
+  values (v_conv, case when p_para = 'frio' and p_chave <> 'f_chegou' then 'morno' end,
+          p_para, case p_para when 'quente' then 6 else 0 end, p_motivos,
           now() - make_interval(days => p_dias), 'funil');
   insert into t248 values (p_chave, v_conv);
   return v_conv;
@@ -99,13 +105,17 @@ begin
   perform pg_temp.escreveu('f_escreveu', 8);
   perform pg_temp.mudou('f_pediu', '+5584999248009', 'frio', 10, array[]::text[]);
   perform pg_temp.leu('f_pediu', 'PEDIU_VISITA', 5);
+  -- A primeira entrada fria (acabou de chegar) e o frio de quem já tinha pedido visita.
+  perform pg_temp.mudou('f_chegou', '+5584999248011', 'frio', 10, array[]::text[]);
+  perform pg_temp.mudou('f_pediu_antes', '+5584999248012', 'frio', 10,
+                        array['mais_de_28_dias_sem_escrever', 'pediu_visita']);
   -- Recente: só 3 dias.
   perform pg_temp.mudou('recente', '+5584999248010', 'quente', 3, array['pagamento']);
 end $$;
 
-select ok((app.avaliadora_temperatura_rodar() ->> 'conferidas')::int >= 8, 'a rodada confere');
-select is((select count(*)::int from public.funil_conferencias k join t248 t on t.valor = k.conversation_id), 8,
-          'confere as 8 mudanças maduras');
+select ok((app.avaliadora_temperatura_rodar() ->> 'conferidas')::int >= 9, 'a rodada confere');
+select is((select count(*)::int from public.funil_conferencias k join t248 t on t.valor = k.conversation_id), 9,
+          'confere as 9 mudanças maduras que são palpite do Funil');
 
 create function pg_temp.conf(p_chave text) returns text language sql as $$
   select coalesce((select resultado || ':' || o_que_houve from public.funil_conferencias
@@ -122,6 +132,8 @@ select is(pg_temp.conf('q_direto'), 'nao_conferida', 'o quente na hora não é c
 select is(pg_temp.conf('f_sumiu'), 'acertou:sumiu', 'o frio que sumiu acertou');
 select is(pg_temp.conf('f_escreveu'), 'acertou:escreveu_sem_pedir', 'o frio que escreveu sem pedir acertou');
 select is(pg_temp.conf('f_pediu'), 'errou:pediu_visita', 'o frio que pediu visita errou');
+select is(pg_temp.conf('f_chegou'), 'nao_conferida', 'a primeira entrada fria não é conferida');
+select is(pg_temp.conf('f_pediu_antes'), 'acertou:sumiu', 'o frio de quem já tinha pedido visita é conferido');
 
 -- 3. Espera e não repete
 select is(pg_temp.conf('recente'), 'nao_conferida', 'a mudança com menos de 7 dias espera');

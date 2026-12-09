@@ -89,7 +89,7 @@ export function ListaEFicha({
       {visiveis.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nenhum anúncio neste filtro.</p>
       ) : (
-        <div className="grid gap-5 md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
           <nav
             aria-label="Anúncios"
             className={cn(

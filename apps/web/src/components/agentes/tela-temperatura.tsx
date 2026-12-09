@@ -151,27 +151,31 @@ function Numero({ rotulo, valor, detalhe }: { rotulo: string; valor: string; det
 
 function LinhaDoCaso({ c }: { c: CasoConferido }) {
   const errou = c.resultado === 'errou';
+  // No celular: as duas marcas numa linha, o texto embaixo na largura toda, o botão por último.
+  // A partir de sm: uma linha só, com as marcas numa coluna fixa para os nomes alinharem.
   return (
-    <li className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 text-sm">
-      <span
-        className={cn(
-          'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
-          errou ? 'bg-destructive/10 text-destructive-texto' : 'bg-muted text-foreground',
-        )}
-      >
-        {errou ? (
-          <X className="size-3" aria-hidden="true" />
-        ) : (
-          <Check className="size-3" aria-hidden="true" />
-        )}
-        {errou ? 'Errou' : 'Acertou'}
+    <li className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-xl border border-border bg-card p-3 text-sm sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+      <span className="flex items-center gap-1.5">
+        <span
+          className={cn(
+            'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+            errou ? 'bg-destructive/10 text-destructive-texto' : 'bg-muted text-foreground',
+          )}
+        >
+          {errou ? (
+            <X className="size-3" aria-hidden="true" />
+          ) : (
+            <Check className="size-3" aria-hidden="true" />
+          )}
+          {errou ? 'Errou' : 'Acertou'}
+        </span>
+        <ChipTemperatura temperatura={c.temperatura} comDescricao={false} />
       </span>
-      <ChipTemperatura temperatura={c.temperatura} comDescricao={false} />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0">
         <span className="font-medium">{c.nome}</span>
         <span className="block text-muted-foreground">{fraseDoCaso(c)}</span>
       </span>
-      <Button asChild size="sm" variant="ghost" className="toque h-11 md:h-8">
+      <Button asChild size="sm" variant="ghost" className="toque h-11 justify-self-start md:h-8">
         <Link href={`/conversas?cliente=${c.conversation_id}`}>
           <MessageCircle aria-hidden="true" />
           Abrir a conversa
