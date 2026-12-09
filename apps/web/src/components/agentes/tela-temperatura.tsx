@@ -171,7 +171,9 @@ function LinhaDoCaso({ c }: { c: CasoConferido }) {
         </span>
         <ChipTemperatura temperatura={c.temperatura} comDescricao={false} />
       </span>
-      <span className="min-w-0">
+      {/* Nome sem espaço (um e-mail no lugar do nome, um apelido grudado) quebra a linha
+          em vez de alargar a tela no celular. */}
+      <span className="min-w-0 [overflow-wrap:anywhere]">
         <span className="font-medium">{c.nome}</span>
         <span className="block text-muted-foreground">{fraseDoCaso(c)}</span>
       </span>
@@ -187,14 +189,15 @@ function LinhaDoCaso({ c }: { c: CasoConferido }) {
 
 function CartaoDaSugestao({ s }: { s: Sugestao }) {
   const qc = useQueryClient();
-  const [confirmando, setConfirmando] = useState(false);
+  // Aprovar e recusar pedem confirmação: as duas decisões valem na hora.
+  const [confirmando, setConfirmando] = useState<'aprovar' | 'recusar' | null>(null);
   const [enviando, setEnviando] = useState(false);
 
   async function decidir(aprovar: boolean) {
     setEnviando(true);
     const r = await decidirSugestao(s.id, aprovar);
     setEnviando(false);
-    setConfirmando(false);
+    setConfirmando(null);
     if (!r.ok) {
       toast.error(r.frase);
     } else if (aprovar) {
@@ -220,31 +223,48 @@ function CartaoDaSugestao({ s }: { s: Sugestao }) {
           <li key={t}>{t}</li>
         ))}
       </ul>
+      {confirmando === 'recusar' ? (
+        <p className="text-sm text-muted-foreground">
+          Recusando, a régua continua em {numero(s.de)} pontos e a Avaliadora não sugere de novo
+          pelos próximos 14 dias.
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {confirmando ? (
           <>
             <Button
               size="lg"
+              variant={confirmando === 'recusar' ? 'outline' : 'default'}
               className="toque h-11 md:h-9"
               disabled={enviando}
-              onClick={() => void decidir(true)}
+              onClick={() => void decidir(confirmando === 'aprovar')}
             >
-              <Check aria-hidden="true" />
-              {enviando ? 'Aprovando...' : `Aprovar: quente a partir de ${numero(s.para)} pontos`}
+              {confirmando === 'aprovar' ? <Check aria-hidden="true" /> : <X aria-hidden="true" />}
+              {confirmando === 'aprovar'
+                ? enviando
+                  ? 'Aprovando...'
+                  : `Aprovar: quente a partir de ${numero(s.para)} pontos`
+                : enviando
+                  ? 'Recusando...'
+                  : 'Recusar mesmo'}
             </Button>
             <Button
               variant="ghost"
               size="lg"
               className="toque h-11 md:h-9"
               disabled={enviando}
-              onClick={() => setConfirmando(false)}
+              onClick={() => setConfirmando(null)}
             >
               Voltar
             </Button>
           </>
         ) : (
           <>
-            <Button size="lg" className="toque h-11 md:h-9" onClick={() => setConfirmando(true)}>
+            <Button
+              size="lg"
+              className="toque h-11 md:h-9"
+              onClick={() => setConfirmando('aprovar')}
+            >
               <Check aria-hidden="true" />
               Aprovar o ajuste
             </Button>
@@ -252,8 +272,7 @@ function CartaoDaSugestao({ s }: { s: Sugestao }) {
               variant="outline"
               size="lg"
               className="toque h-11 md:h-9"
-              disabled={enviando}
-              onClick={() => void decidir(false)}
+              onClick={() => setConfirmando('recusar')}
             >
               <X aria-hidden="true" />
               Recusar

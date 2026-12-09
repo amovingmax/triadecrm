@@ -12619,3 +12619,14 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 
 **Como desfazer:** voltar o site para `imova-ce9e0n76t` e seguir o "COMO DESFAZER" do cabeçalho da migração.
 
+
+## 09/12/2026 · Três ajustes da conferência da temperatura (Imova, sem publicar)
+
+**Pedido do dono:** "Sim, corrija os três", depois da revisão das correções de 15h37 (banco 8, telas 9).
+- `20261209210000_a_passagem_da_conferencia_com_o_numero_certo.sql`: a passagem do Diretor das 14h59 (`conferir_temperatura`) dizia 39 no fluxo da aba Agentes, mas restaram 6 conferências; agora conta as que existem daquela rodada (e sai se não sobrar nenhuma). Mexe só em 09/12. Ensaio desfeito em produção: a passagem 28 vira 6.
+- `/agentes/temperatura`: nome e frase com `[overflow-wrap:anywhere]`. Um nome sem espaço (um e-mail no lugar do nome) quebra a linha em vez de alargar a tela. Com um nome de 65 letras, a página fica com 360, 640 e 1366 px nas mesmas larguras.
+- `/agentes/temperatura`: "Recusar" pede confirmação, como "Aprovar", e diz o que acontece ("a régua continua em 6 pontos e a Avaliadora não sugere de novo pelos próximos 14 dias").
+
+**Verificado:** Vitest de agentes (49), typecheck e lint; no localhost, a confirmação do recusar aparece e "Voltar" desfaz, sem erro no console.
+
+**Falta:** o "pode subir" (banco, depois site; worker não).
