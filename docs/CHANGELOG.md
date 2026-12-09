@@ -12571,3 +12571,28 @@ Segunda rodada: banco 8,5, tela 7 (o que ela ainda apontou foi corrigido depois)
 **Publicado em 09/12/2026 ~14h50 (Imova), com o "pode subir":** novo ensaio da versão final desfeito em produção (os mesmos 5 lotes; nada ficou); main `8e28170`; banco pelo publicar-banco (20261209150000, só esta pendente), que criou os 5 lotes: IM0001 (2), SA0012 (1), TE0004 (1), TE0007 (4) e TE0008 (3); site `imova-b5yzoo97q` (volta `imova-8cxpjns92`) pela cópia `~/triadecrm-publicar-imova`, publicado depois do banco porque a aba Lotes lê as colunas novas. Conferido: `data-empresa="imova"`, `/login` 200, `/ligar`, `/anuncios`, `/conversas` e `/agentes` 307, `/auth/dev` 404; a API devolve os lotes com o anúncio e as fotos. Worker não mudou. KOMUNE fora (lá, quando a migração rodar, só nascem as duas colunas). **Falta:** o dono ver os 5 lotes na aba Lotes e a 1ª mensagem mandada a um lote da Prospecção.
 
 **Como desfazer:** voltar o site para `imova-8cxpjns92` e seguir o "COMO DESFAZER" do cabeçalho da migração (tirar os gatilhos e as funções `app.prospeccao_*`, marcar os lotes da Prospecção como excluídos e reaplicar as três funções antigas).
+
+## 09/12/2026 · Passo 7 das funções dos agentes: a Avaliadora confere a temperatura do Funil (Imova, sem publicar)
+
+**Pedido do dono:** "Sim, comece o passo 7". Decisão 6 da entrevista de 04/12 e a ficha aprovada da Avaliadora: "Confiro se a temperatura do Funil acertou: o cliente quente pediu visita? O frio sumiu mesmo?". A temperatura é regra de pontos (não IA), então o retorno vira sugestão de ajuste que o dono aprova (combinado em 04/12).
+
+**O que mudou:**
+- Banco (`20261209190000_a_avaliadora_confere_a_temperatura.sql`, só Imova): todo dia às 7h15 de Natal (`app.avaliadora_temperatura_rodar`, cron `avaliadora_temperatura`), a Avaliadora confere cada mudança do Funil para quente ou frio que fez 7 dias, até 60 dias para trás, uma vez só (`public.funil_conferencias`):
+  - quente pelos pontos (o "quente na hora" e a marca da equipe ficam de fora): acertou se, em 7 dias, pediu ou marcou visita, pediu ou fez proposta, ou disse que está pronto para fechar;
+  - frio: errou se pediu nesse prazo; senão acertou, porque sumiu ou escreveu sem pedir nada.
+- Com pelo menos 5 quentes conferidos em 60 dias (com a régua de agora) e menos da metade certos, ela abre uma sugestão de subir a régua do quente em 1 ponto, até 9 (`public.funil_regua_sugestoes`). Fica uma aberta por vez, e nenhuma nova nos 14 dias depois de uma decisão.
+- O dono (admin ou gestor) aprova ou recusa em `/agentes/temperatura` (`public.avaliadora_regua_decidir`); aprovada, grava `funil.regua`. `app.funil_calcular` passa a ler a régua por `app.funil_regua_quente()` (6 sem a chave), e o Funil usa a nova em até 1 minuto.
+- Tela nova `/agentes/temperatura` "A temperatura do Funil acertou?":
+  - a sugestão com o que muda se aprovar (confirmação antes);
+  - a régua de agora e os acertos de quentes e frios em 30 dias;
+  - cada cliente conferido, com o que aconteceu e "Abrir a conversa".
+- Aba Agentes:
+  - a Avaliadora ganha "N temperaturas do Funil conferidas" e o botão "Ver se a temperatura do Funil acertou";
+  - o Funil ganha "N de M temperaturas certas em 30 dias";
+  - a sugestão aparece em "Esperando vocês";
+  - a passagem do Diretor tem frase no fluxo.
+- Ficha da Avaliadora: a linha sai do "em breve" e fica `soNaAba`. Não sobra nenhum item "em breve" nas fichas. As instruções da IA e o worker não mudam.
+
+**Verificado:** pgTAP 248 (25/25) novo; com a migração, 214, 215, 217, 220, 229, 234, 237 e 243 passam como antes. Em 213 e 230, as mesmas falhas com e sem a migração, por causa dos dados do banco de prévia. Vitest: web inteiro 2698, prompts 667. Typecheck e lint ok. Ensaio desfeito em produção: 39 conferências na primeira rodada (2 quentes pelos pontos, nenhum pediu visita em 7 dias; 37 frios, 34 certos e 3 que pediram visita); nenhuma sugestão, porque são menos de 5 quentes; a régua continua 6; nada ficou. Prévia no localhost:3116 com 8 clientes inventados: a sugestão de 6 para 7 abre, e a tela e o cartão funcionam no computador e no celular, sem erro no console.
+
+**Falta:** o dono olhar no localhost e dizer "pode subir". Para publicar: main, depois o banco e depois o site (a tela nova lê funções novas); o worker não muda. Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tarefas de IA, e a conferência (regra do banco) não entra lá.

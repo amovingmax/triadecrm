@@ -24,7 +24,9 @@ import { type PromptVersionado, definirPrompt } from './nucleo/versionamento';
  * 04/12, que era "em breve"); quem muda é `app.funil_sugerir_etapas`, pela regra de 30/11.
  * Terceiro caso: a Prospecção deixa pronto o lote de cada anúncio (passo 6, 09/12/2026; texto
  * aprovado em 04/12, que era "em breve"); quem monta é `app.prospeccao_lote_garantir`, com os
- * indicados que ela já escrevia.
+ * indicados que ela já escrevia. Quarto caso: a Avaliadora confere a temperatura do Funil
+ * (passo 7, 09/12/2026; texto aprovado em 04/12, que era "em breve"); quem confere é
+ * `app.avaliadora_conferir_temperatura`, pela regra de pontos, sem o modelo.
  */
 export const AGENTES_DA_EQUIPE = [
   'corretor',
@@ -164,7 +166,7 @@ export const FICHAS_DOS_AGENTES: Readonly<Record<AgenteDaEquipe, FichaDoAgente>>
       {
         texto:
           'Confiro se a temperatura do Funil acertou: o cliente quente pediu visita? O frio sumiu mesmo?',
-        emBreve: true,
+        soNaAba: true,
       },
       {
         texto:

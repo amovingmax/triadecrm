@@ -11,6 +11,7 @@ import {
   ListChecks,
   LoaderCircle,
   Moon,
+  Thermometer,
 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -448,6 +449,15 @@ function CartaoAgente({
           </div>
         </div>
       </div>
+
+      {c.agente === 'avaliadora' ? (
+        <Button asChild size="sm" variant="outline" className="toque h-11 self-start md:h-8">
+          <Link href="/agentes/temperatura">
+            <Thermometer aria-hidden="true" />
+            Ver se a temperatura do Funil acertou
+          </Link>
+        </Button>
+      ) : null}
 
       <div className="flex flex-col gap-2">
         <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">

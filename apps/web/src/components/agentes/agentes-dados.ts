@@ -241,6 +241,11 @@ export function linhasDaEntrega(c: CartaoDoAgente): Linha[] {
             'nota sugerida da resposta dos admins',
             'notas sugeridas das respostas dos admins',
           ),
+          l(
+            e('temperaturas'),
+            'temperatura do Funil conferida',
+            'temperaturas do Funil conferidas',
+          ),
         ];
       case 'cientista':
         return [
@@ -268,7 +273,16 @@ export function linhasDoAcerto(c: CartaoDoAgente): Linha[] {
           l(a('propostas'), 'proposta feita', 'propostas feitas'),
         ];
       case 'funil':
-        return [l(a('esquentaram'), 'cliente esquentou', 'clientes esquentaram')];
+        return [
+          l(a('esquentaram'), 'cliente esquentou', 'clientes esquentaram'),
+          // A conferência da Avaliadora (09/12): das temperaturas conferidas em 30 dias, as certas.
+          a('temperatura_conferida') > 0
+            ? {
+                texto: `${a('temperatura_certa').toLocaleString('pt-BR')} de ${plural(a('temperatura_conferida'), 'temperatura certa', 'temperaturas certas')} em 30 dias`,
+                n: a('temperatura_certa'),
+              }
+            : null,
+        ];
       case 'oportunidades':
         return [
           l(a('vamos_atras'), 'a equipe foi atrás', 'a equipe foi atrás'),
@@ -328,6 +342,8 @@ export function fraseDoEsperando(i: ItemEsperando): string {
       return `${i.nome ?? 'Um anúncio'}: ${n === 1 ? '1 pessoa da base combina' : `${n} pessoas da base combinam`} e ninguém chamou`;
     case 'construtoras':
       return `${i.nome ?? 'Um terreno'}: construtoras para ligar, nenhuma ficha criada`;
+    case 'regua':
+      return `Ajuste da temperatura para aprovar: quente a partir de ${n.toLocaleString('pt-BR')} pontos`;
     default:
       return 'Um item esperando a equipe';
   }
@@ -374,6 +390,7 @@ export const TAREFAS: Readonly<Record<string, string>> = {
   montar_roteiro: 'Escreveu o roteiro de ligação de um terreno',
   coletar: 'Coletou anúncios do mercado',
   estudar_imovel: 'Estudou um imóvel nosso',
+  conferir_temperatura: 'Conferiu a temperatura do Funil',
 };
 
 const RESULTADOS: Readonly<Record<string, string>> = {

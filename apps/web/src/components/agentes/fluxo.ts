@@ -611,6 +611,8 @@ export function fraseDoPasso(p: Passo): string {
       return `Tentar de novo: o que deu certo com ${quem}?`;
     case 'passou:vantagens_para_aprovar:avisar_vantagens':
       return `${plural(p.soma, 'vantagem', 'vantagens')} para aprovar: avisar no celular`;
+    case 'passou:temperaturas_para_conferir:conferir_temperatura':
+      return `${plural(p.soma, 'temperatura do Funil', 'temperaturas do Funil')} de 7 dias atrás: conferir se acertou`;
     // ---- entregas
     case 'respondeu':
       return p.vezes === 1 ? 'Respondeu' : `Respondeu ${p.vezes} vezes`;

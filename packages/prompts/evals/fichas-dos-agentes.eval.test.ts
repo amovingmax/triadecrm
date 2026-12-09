@@ -91,13 +91,14 @@ describe('as fichas dos agentes: o texto', () => {
     }
   });
 
-  it('o item "em breve" é o decidido e ainda não construído', () => {
+  it('não sobra item "em breve": os 7 passos foram ao ar', () => {
     const emBreve = AGENTES_DA_EQUIPE.flatMap((a) =>
       FICHAS_DOS_AGENTES[a].faco.filter((i) => i.emBreve === true).map(() => a),
     );
     // O do Funil (mudar a etapa) foi ao ar com o passo 3, em 07/12; o aviso do Cientista,
-    // com o passo 5, em 09/12; o lote da Prospecção, com o passo 6, em 09/12.
-    expect(emBreve).toEqual(['avaliadora']);
+    // com o passo 5, em 09/12; o lote da Prospecção, com o passo 6, e a conferência da
+    // temperatura pela Avaliadora, com o passo 7, em 09/12.
+    expect(emBreve).toEqual([]);
   });
 
   it('o que uma regra do banco faz (07/12) aparece só na aba: as instruções não mudam', () => {
@@ -108,11 +109,13 @@ describe('as fichas dos agentes: o texto', () => {
       'corretor: Concluo a conversa quando o cliente só encerrou e não há nada pendente.',
       'funil: Mudo a etapa do negócio sozinho quando é fato (visita na agenda, visita feita, proposta), anotando "mudado pelo Funil". A equipe pode desfazer.',
       'prospeccao: Deixo pronto, na aba Lotes, o lote com esses clientes.',
+      'avaliadora: Confiro se a temperatura do Funil acertou: o cliente quente pediu visita? O frio sumiu mesmo?',
       'cientista: Aviso o dono no celular quando há vantagem nova esperando aprovação.',
     ]);
     expect(blocoDaFicha('corretor')).not.toMatch(/conclu/i);
     expect(blocoDaFicha('funil')).not.toMatch(/Mudo a etapa/);
     expect(blocoDaFicha('prospeccao')).not.toMatch(/Deixo pronto/);
+    expect(blocoDaFicha('avaliadora')).not.toMatch(/Confiro se a temperatura/);
   });
 
   it('a ficha do Corretor não diz "corretor" nem dá nome a ele', () => {

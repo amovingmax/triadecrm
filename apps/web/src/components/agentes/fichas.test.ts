@@ -14,11 +14,11 @@ describe('as fichas aprovadas em 04/12', () => {
     }
   });
 
-  it('o que ainda não foi construído aparece como "em breve": a temperatura', () => {
+  it('não sobra nada "em breve": os 7 passos foram ao ar', () => {
     const emBreve = AGENTES.flatMap((a) => FICHAS[a].faco.filter((i) => i.emBreve).map(() => a));
     // A etapa do Funil foi ao ar com o passo 3, em 07/12; o aviso do Cientista, com o 5, em 09/12;
-    // o lote da Prospecção, com o 6, em 09/12.
-    expect(emBreve).toEqual(['avaliadora']);
+    // o lote da Prospecção, com o 6, e a conferência da temperatura, com o 7, em 09/12.
+    expect(emBreve).toEqual([]);
   });
 
   it('o Corretor só conversa e nunca fala dos outros agentes ao cliente', () => {
