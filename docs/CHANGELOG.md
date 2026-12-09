@@ -12699,3 +12699,14 @@ Detalhe conhecido: o cartão da Avaliadora conta "ações" pelo diário das tare
 
 **Como desfazer:** voltar o site para `imova-qxg4n6ir8` e seguir o "COMO DESFAZER" do cabeçalho da migração.
 **NO AR em 09/12/2026 às 16h15 (Imova), com o "pode subir":** main `d0c1f6d`; banco pelo publicar-banco (20261209220000, só esta pendente; 297 migrações). Conferido: o gatilho existe, os 2 avisos ficaram em atendimento e ligados à conversa (2 registros no audit_log), o relógio da IA segue rodando sem falha. Site e worker não mudaram. **Falta:** o dono ver o cartão do chat da Raissa como "Em atendimento".
+
+## 09/12/2026 · A resposta da IA conta como resposta nos leads dos portais (Imova)
+
+**Pedido do dono:** "Faz a IA contar como resposta também", depois do aviso repetido da Raissa: o cartão dizia "Em atendimento" e "Sem resposta há X min" enquanto a IA conversava com ela.
+
+**Entregue (branch `liga-aviso-mesma-pessoa`, só banco):**
+- `20261209240000_a_ia_conta_como_resposta.sql`: `portal_leads_na_lista` igual à da 20261123170000, menos duas linhas. A primeira resposta conta também a mensagem da IA (`bot_ai`), não só a de pessoa (`human`); a automática fixa (`bot_fixed`: o modelo de chamar, aviso de espera) e a que falhou continuam sem contar. Quando foi a IA, quem respondeu aparece como "IA". O site já mostra "Respondido em X · IA" sem mudar.
+- pgTAP 250 com 7 casos (falha em 2 sem a migração); 127 (43) e 198 (14) continuam passando (banco local `semvolta-teste`, transação desfeita).
+- Ensaio desfeito em produção: "sem resposta" cai de 9 para 4; respondidos de 8 para 13; 11 leads ficam com "IA" como quem respondeu primeiro (6 deles antes mostravam a pessoa da equipe, que respondeu depois da IA). A Raissa fica "Respondido em 46 s · IA".
+
+**Efeito nos números:** o tempo médio até a primeira resposta da aba de leads passa a contar a IA, e cai.
