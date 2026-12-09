@@ -25,7 +25,15 @@ import {
   chaveDosEnvios,
 } from './dados';
 import { MensagemAoLote } from './mensagem-ao-lote';
-import { type ClienteDoLote, type Lote, numero, quando, quemEntra } from './regras';
+import {
+  type ClienteDoLote,
+  type Lote,
+  imovelDoLote,
+  lotesVisiveis,
+  numero,
+  quando,
+  quemEntra,
+} from './regras';
 import { SEPARACOES, type Separacao, resumoDoLote, separacaoInicial, separar } from './separar';
 
 type DaLista = Pick<ComponentProps<typeof ListaConversas>, 'preferencias' | 'atitudes' | 'canais'>;
@@ -123,7 +131,11 @@ export function LotesNasConversas({
             {...daLista}
           />
         ) : (
-          <ListaDosLotes lotes={lotes.data ?? []} clientes={todos} aoAbrir={aoAbrirLote} />
+          <ListaDosLotes
+            lotes={lotesVisiveis(lotes.data ?? [])}
+            clientes={todos}
+            aoAbrir={aoAbrirLote}
+          />
         )}
       </div>
 
@@ -132,6 +144,7 @@ export function LotesNasConversas({
           loteId={aberto.id}
           nomeDoLote={aberto.nome}
           entram={quemEntra(todos, aberto.criterios, aberto.tirados)}
+          imovelDoLote={imovelDoLote(aberto)}
           meuNome={meuNome}
           aoFechar={() => setMandando(false)}
         />
@@ -163,7 +176,9 @@ function ListaDosLotes({
   return (
     <div className="flex flex-col">
       <div className="flex items-center justify-between gap-3 px-4 py-2 md:px-5">
-        <p className="text-[13px] text-wpp-suave">Os lotes que vocês montaram em Lotes</p>
+        <p className="text-[13px] text-wpp-suave">
+          Os lotes da aba Lotes: os que vocês montaram e os da Prospecção
+        </p>
         <Button asChild size="sm" variant="outline">
           <Link href="/ligar?montar=1">
             <Plus aria-hidden="true" />

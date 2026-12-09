@@ -57,12 +57,15 @@ export function MensagemAoLote({
   loteId,
   nomeDoLote,
   entram,
+  imovelDoLote = null,
   meuNome,
   aoFechar,
 }: {
   loteId: string;
   nomeDoLote: string;
   entram: readonly ClienteDoLote[];
+  /** No lote da Prospecção, o anúncio do lote: é ele que {imóvel} vira. */
+  imovelDoLote?: string | null;
   /** Primeiro nome de quem está mandando: é a assinatura do texto. */
   meuNome: string;
   aoFechar: () => void;
@@ -304,8 +307,9 @@ export function MensagemAoLote({
                       <span className="numerico ml-auto">{numero(texto.length)}/1.000</span>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Cada cliente recebe o próprio nome e o imóvel em que mostrou interesse. Quem
-                      não tem imóvel recebe “o imóvel”.
+                      {imovelDoLote
+                        ? `Cada cliente recebe o próprio nome; o imóvel é o do lote: ${imovelDoLote}.`
+                        : 'Cada cliente recebe o próprio nome e o imóvel em que mostrou interesse. Quem não tem imóvel recebe “o imóvel”.'}
                     </p>
                   </div>
 
@@ -409,7 +413,7 @@ export function MensagemAoLote({
                           <b className="block">{meuNome}:</b>
                           <span className="whitespace-pre-wrap">
                             {texto.trim()
-                              ? textoPara(texto, exemplo)
+                              ? textoPara(texto, exemplo, imovelDoLote)
                               : 'Escreva a mensagem para ver como chega.'}
                           </span>
                         </Balao>

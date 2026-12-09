@@ -7,6 +7,7 @@ import {
   contar,
   nomeSugerido,
   quemEntra,
+  loteDaProspeccaoVisivel,
   rotuloDoCriterio,
   situacao,
   sugestoes,
@@ -23,6 +24,9 @@ function cliente(p: Partial<ClienteDoLote> & { id: string }): ClienteDoLote {
     nome: `Cliente ${p.id}`,
     telefone: '(84) 90000-0000',
     temperatura: 'morno',
+    parceiro: false,
+    indicado_para: [],
+    indicado_porque: {},
     imoveis: [],
     imovel: null,
     imovel_titulo: null,
@@ -247,5 +251,75 @@ describe('textoPara (mensagem ao lote)', () => {
     const semNome = { ...base, nome: '(84) 99923-0001' };
     expect(textoPara('Oi, {nome}, tudo bem?', semNome)).toBe('Oi, tudo bem?');
     expect(textoPara('{nome}, temos novidade', semNome)).toBe('temos novidade');
+  });
+});
+
+describe('lote da Prospecção (09/12/2026)', () => {
+  const indicados = [
+    cliente({ id: 'q', temperatura: 'quente', indicado_para: ['TE0007'] }),
+    cliente({ id: 'p', temperatura: null, parceiro: true, indicado_para: ['TE0007', 'IM0001'] }),
+    cliente({ id: 'o', temperatura: 'frio', indicado_para: ['IM0001'] }),
+  ];
+  const doTe0007: Criterio[] = [{ campo: 'publico', valores: ['TE0007'] }];
+
+  it('entra quem a Prospecção indicou para o anúncio, Parceiro incluído', () => {
+    expect(quemEntra(indicados, doTe0007, [], AGORA).map((c) => c.id)).toEqual(['q', 'p']);
+  });
+
+  it('quem foi tirado à mão não volta', () => {
+    expect(quemEntra(indicados, doTe0007, ['p'], AGORA).map((c) => c.id)).toEqual(['q']);
+  });
+
+  it('o Parceiro sem temperatura não entra no filtro de temperatura e conta à parte', () => {
+    expect(
+      quemEntra(indicados, [{ campo: 'temp', valores: ['frio', 'quente'] }], [], AGORA),
+    ).toHaveLength(2);
+    const ct = contar(indicados, AGORA);
+    expect([ct.quente, ct.frio, ct.parceiro]).toEqual([1, 1, 1]);
+  });
+
+  it('o Parceiro sem temperatura não entra nos lotes da equipe', () => {
+    expect(quemEntra(indicados, [], [], AGORA).map((c) => c.id)).toEqual(['q', 'o']);
+    expect(
+      quemEntra(indicados, [{ campo: 'ultima', modo: 'dentro', dias: 30 }], [], AGORA).map(
+        (c) => c.id,
+      ),
+    ).toEqual(['q', 'o']);
+  });
+
+  it('{imóvel} vira o anúncio do lote da Prospecção', () => {
+    const c = { nome: 'Marina Alves', imovel: 'IM0001', imovel_titulo: 'Casa na Estrela do Mar' };
+    expect(textoPara('Oi, {nome}! Sobre {imóvel}.', c, 'Terreno em Pipa')).toBe(
+      'Oi, Marina! Sobre Terreno em Pipa.',
+    );
+    expect(textoPara('Sobre {imóvel}.', c)).toBe('Sobre Casa na Estrela do Mar.');
+  });
+
+  it('o lote da Prospecção só aparece com o anúncio no ar', () => {
+    const anuncio = {
+      codigo: 'TE0007',
+      titulo: 'T',
+      situacao: 'no_ar',
+      excluido: false,
+      capa: null,
+    };
+    expect(loteDaProspeccaoVisivel({ feito_por: 'prospeccao', anuncio })).toBe(true);
+    expect(
+      loteDaProspeccaoVisivel({
+        feito_por: 'prospeccao',
+        anuncio: { ...anuncio, situacao: 'pausado' },
+      }),
+    ).toBe(false);
+    expect(
+      loteDaProspeccaoVisivel({ feito_por: 'prospeccao', anuncio: { ...anuncio, excluido: true } }),
+    ).toBe(false);
+    expect(loteDaProspeccaoVisivel({ feito_por: 'prospeccao', anuncio: null })).toBe(false);
+    expect(loteDaProspeccaoVisivel({ feito_por: null, anuncio })).toBe(false);
+  });
+
+  it('o rótulo diz de quem é a indicação', () => {
+    expect(rotuloDoCriterio(doTe0007[0]!, (_c, v) => v)).toBe(
+      'Indicados pela Prospecção para TE0007',
+    );
   });
 });

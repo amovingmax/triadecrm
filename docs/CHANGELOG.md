@@ -12540,3 +12540,32 @@ Pedido do dono, depois de ver os protótipos A, B, C e D: "Gostei do D, aplica e
 **Publicado em 09/12/2026 ~14h05 (Imova), com o "pode subir":** main `c93ba24`; site `imova-8cxpjns92` (volta `imova-f85ux4lni`) pela cópia `~/triadecrm-publicar-imova`. Banco conferido: 292 migrações, nenhuma pendente. Conferido: `data-empresa="imova"`, `/login` 200, `/conversas`, `/agentes` e `/anuncios/vantagens` 307, `/auth/dev` 404. Worker não mudou. KOMUNE fora. **Falta:** o dono abrir a tela com os anúncios reais e usar o "Devolver para aprovação" pela primeira vez.
 
 **Como desfazer:** voltar o site para `imova-f85ux4lni` (não há banco nem worker).
+
+## 09/12/2026 · Passo 6 das funções dos agentes: a Prospecção deixa pronto o lote de cada anúncio (Imova, sem publicar)
+
+**Pedido do dono:** "Sim, comece o passo 6". Decisão 8 da entrevista de 04/12 e a ficha aprovada da Prospecção: "Deixo pronto, na aba Lotes, o lote com esses clientes" e "o lote só sai quando a equipe manda".
+
+**O que mudou:**
+- Banco (`20261209150000_o_lote_da_prospeccao.sql`): quando a Prospecção indica alguém para um anúncio no ar (`anuncio_publico_combina`), `app.prospeccao_lote_garantir` cria o lote daquele anúncio em `lotes_de_clientes` (`feito_por = 'prospeccao'`, `anuncio_id`, característica nova `publico`). O mesmo acontece quando um rascunho com indicados vai ao ar. Um lote por anúncio (índice único parcial); o lote excluído pela equipe não volta. A migração cria na hora os lotes dos anúncios no ar que já têm indicados. Ensaio desfeito em produção (09/12): 5 lotes, IM0001 (2 pessoas), SA0012 (1), TE0004 (1), TE0007 (4) e TE0008 (3), 13 pessoas no total; depois do ensaio, nada ficou no banco.
+- `clientes_para_lotes` traz para quem cada pessoa foi indicada e por quê (`indicado_para`, `indicado_porque`) e a marca `parceiro`. Os Parceiros indicados entram, sem temperatura, porque o Funil não lê Parceiro (2 dos 13 indicados de hoje). `lote_de_clientes_mandar` aceita o Parceiro indicado.
+- Aba Lotes: seção "Prontos pela Prospecção" com a capa do anúncio, a quantidade e a barra de temperatura. Dentro do lote: a capa, o aviso "A Prospecção montou este lote… Nada sai sem alguém da equipe mandar", o "Por que a Prospecção indicou" em cada pessoa e a marca "Parceiro". O lote da Prospecção não tem "Editar características"; tirar alguém e mandar a mensagem funcionam como nos outros lotes. Quem a equipe marca "Não combina" na ficha do anúncio sai do lote.
+- Ficha do anúncio → Público: "Ver o lote pronto na aba Lotes".
+- Ficha da Prospecção: a linha do lote sai do "em breve" e fica `soNaAba`. As instruções da IA não mudam e o worker não muda.
+
+**Revisão por três revisores independentes (09/12, a pedido do dono), antes de publicar:** banco, código da tela e uso no navegador. Primeira rodada: 5, 6 e 7,5 (média 6,2). Corrigido:
+- a migração travava no banco da KOMUNE (FK para `anuncios`, que lá não existe; agora a FK fica no bloco da Imova);
+- os lotes da equipe passariam a pegar quem não tem temperatura (agora só o lote com a característica `publico`);
+- entrava sem temperatura quem não era Parceiro (agora exige `consultoria`);
+- `{imóvel}` citava o imóvel de interesse e não o anúncio do lote (banco, aba Lotes e Conversas; título escapado);
+- indicação de anúncio fora do ar ou excluído contava;
+- anúncio que volta da lixeira não ganhava lote;
+- o SDR via o telefone inteiro no lugar do nome;
+- o botão da ficha só aparecia com o público pronto;
+- o lote de anúncio fora do ar aparecia vazio na lista e em Conversas;
+- botões de 36 px no celular.
+
+Segunda rodada: banco 8,5, tela 7 (o que ela ainda apontou foi corrigido depois), navegador 9. Ficou aceito: um título que comece com maiúscula entra assim no meio da frase.
+
+**Verificado:** pgTAP 247 (27/27) novo; 231 (17), 232 (20) e 227 (59) continuam passando com a migração; simulação da KOMUNE sem erro. Vitest: prompts 667; web (lotes, anúncios e agentes) 469, com 7 testes novos. Typecheck e lint ok. No localhost:3116, com dados inventados, a migração criou os 3 lotes dos anúncios no ar e nenhum no rascunho; fotografei a lista e o lote no computador e no celular, sem erro no console.
+
+**Falta:** o dono olhar no localhost e dizer "pode subir". Para publicar: ensaio desfeito em produção, depois a main, depois o banco e por fim o site; o worker não muda.

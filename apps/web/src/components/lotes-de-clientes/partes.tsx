@@ -1,6 +1,6 @@
 'use client';
 
-import { Building2, MessageCircle, UserMinus } from 'lucide-react';
+import { Building2, Handshake, MessageCircle, Sparkles, UserMinus } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -86,6 +86,24 @@ const COR: Record<Temperatura, string> = {
   frio: 'var(--frio)',
 };
 
+/**
+ * A temperatura do cliente; no Parceiro que a Prospecção indicou (sem
+ * temperatura, porque o Funil não lê Parceiro), a marca "Parceiro".
+ */
+export function ChipDoCliente({ c }: { c: Pick<ClienteDoLote, 'temperatura' | 'parceiro'> }) {
+  return (
+    <span className="flex shrink-0 flex-wrap justify-end gap-1">
+      {c.temperatura ? <ChipTemperatura temperatura={c.temperatura} /> : null}
+      {c.parceiro || !c.temperatura ? (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-2 py-0.5 text-xs font-medium whitespace-nowrap">
+          <Handshake className="size-3" aria-hidden="true" />
+          Parceiro
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 /** A barra de quentes, mornos e frios, com a legenda embaixo. */
 export function BarraDeTemperatura({ lista }: { lista: readonly ClienteDoLote[] }) {
   const ct = contar(lista);
@@ -98,12 +116,22 @@ export function BarraDeTemperatura({ lista }: { lista: readonly ClienteDoLote[] 
             <span key={t} style={{ width: `${(ct[t] / total) * 100}%`, background: COR[t] }} />
           ) : null,
         )}
+        {ct.parceiro ? (
+          <span
+            className="bg-muted-foreground/40"
+            style={{ width: `${(ct.parceiro / total) * 100}%` }}
+          />
+        ) : null}
       </div>
       <p className="text-xs text-muted-foreground">
-        {(['quente', 'morno', 'frio'] as const)
-          .filter((t) => ct[t])
-          .map((t) => `${ct[t]} ${ROTULO_DA_TEMPERATURA[t].toLowerCase()}${ct[t] > 1 ? 's' : ''}`)
-          .join(' · ') || 'Ninguém agora'}
+        {[
+          ...(['quente', 'morno', 'frio'] as const)
+            .filter((t) => ct[t])
+            .map(
+              (t) => `${ct[t]} ${ROTULO_DA_TEMPERATURA[t].toLowerCase()}${ct[t] > 1 ? 's' : ''}`,
+            ),
+          ...(ct.parceiro ? [`${ct.parceiro} Parceiro${ct.parceiro > 1 ? 's' : ''}`] : []),
+        ].join(' · ') || 'Ninguém agora'}
       </p>
     </div>
   );
@@ -168,12 +196,15 @@ export function Janela({ c }: { c: ClienteDoLote }) {
 export function CartaoDoCliente({
   c,
   noEnvio,
+  porque,
   aoMandar,
   aoTirar,
 }: {
   c: ClienteDoLote;
   /** O que aconteceu com ele na última mensagem ao lote, se recebeu. */
   noEnvio?: string;
+  /** No lote da Prospecção: por que ela indicou esta pessoa para o anúncio. */
+  porque?: string;
   aoMandar: () => void;
   aoTirar: () => void;
 }) {
@@ -194,14 +225,26 @@ export function CartaoDoCliente({
             {c.etapa ? ` · ${c.etapa}` : ''}
           </p>
         </div>
-        <ChipTemperatura temperatura={c.temperatura} />
+        <ChipDoCliente c={c} />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <ImovelMini c={c} />
-        {c.metragem != null ? (
-          <span className="numerico text-xs text-muted-foreground">{numero(c.metragem)} m²</span>
-        ) : null}
-      </div>
+      {porque ? (
+        <p className="flex gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs">
+          <Sparkles className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            <span className="font-semibold">Por que a Prospecção indicou: </span>
+            {porque}
+          </span>
+        </p>
+      ) : null}
+      {/* No lote da Prospecção, "Sem imóvel definido" não diz nada: o porquê já diz. */}
+      {porque && !c.imovel ? null : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ImovelMini c={c} />
+          {c.metragem != null ? (
+            <span className="numerico text-xs text-muted-foreground">{numero(c.metragem)} m²</span>
+          ) : null}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-1.5">
         <Janela c={c} />
         {s === 'saiu' ? (
@@ -224,7 +267,7 @@ export function CartaoDoCliente({
         <Button
           variant="outline"
           size="lg"
-          className="flex-1"
+          className="toque h-11 flex-1 md:h-9"
           onClick={aoMandar}
           disabled={!c.organizacao}
           aria-label={`Mandar mensagem só para ${c.nome}`}
@@ -235,6 +278,7 @@ export function CartaoDoCliente({
         <Button
           variant="ghost"
           size="icon-lg"
+          className="toque size-11 md:size-9"
           onClick={aoTirar}
           aria-label={`Tirar ${c.nome} do lote`}
           title="Tirar do lote"

@@ -83,6 +83,27 @@ export function lerPublico(bruto: unknown): PublicoDoAnuncio | null {
   };
 }
 
+export const chaveDoLoteDoAnuncio = (anuncioId: string) =>
+  ['publico-do-anuncio', anuncioId, 'lote'] as const;
+
+/**
+ * O lote que a Prospecção deixou pronto na aba Lotes para este anúncio (09/12/2026),
+ * se existe, ninguém excluiu e o anúncio está no ar. Devolve o id.
+ */
+export async function carregarLoteDoAnuncio(anuncioId: string): Promise<string | null> {
+  // Só com o anúncio no ar: fora do ar, o lote some da aba Lotes.
+  const { data, error } = await createClient()
+    .from('lotes_de_clientes')
+    .select('id, anuncio:anuncios!inner(situacao, excluido_em)')
+    .eq('anuncio_id', anuncioId)
+    .eq('feito_por', 'prospeccao')
+    .eq('anuncio.situacao', 'no_ar')
+    .is('anuncio.excluido_em', null)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as { id: string } | null)?.id ?? null;
+}
+
 export async function carregarPublico(anuncioId: string): Promise<PublicoDoAnuncio | null> {
   const { data, error } = await createClient().rpc('publico_do_anuncio', {
     p_anuncio: anuncioId,

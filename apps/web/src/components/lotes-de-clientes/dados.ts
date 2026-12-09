@@ -40,13 +40,41 @@ export async function carregarClientes(): Promise<ClienteDoLote[]> {
   return r.clientes ?? [];
 }
 
+type LinhaDoLote = Omit<Lote, 'anuncio'> & {
+  anuncio: {
+    codigo: string;
+    titulo: string | null;
+    situacao: string;
+    excluido_em: string | null;
+    anuncio_fotos: { caminho: string; posicao: number; criada_em: string }[] | null;
+  } | null;
+};
+
 export async function carregarLotes(): Promise<Lote[]> {
   const { data, error } = await createClient()
     .from('lotes_de_clientes')
-    .select('id, nome, criterios, tirados, criado_em, criado_por')
+    .select(
+      'id, nome, criterios, tirados, criado_em, criado_por, feito_por, anuncio_id, ' +
+        'anuncio:anuncios(codigo, titulo, situacao, excluido_em, anuncio_fotos(caminho, posicao, criada_em))',
+    )
     .order('criado_em', { ascending: true });
   if (error) throw new Error(error.message);
-  return (data ?? []) as Lote[];
+  return ((data ?? []) as unknown as LinhaDoLote[]).map(({ anuncio, ...l }) => ({
+    ...l,
+    anuncio: anuncio
+      ? {
+          codigo: anuncio.codigo,
+          titulo: anuncio.titulo,
+          situacao: anuncio.situacao,
+          excluido: anuncio.excluido_em !== null,
+          // A mesma ordem do banco: posição, depois a mais antiga.
+          capa:
+            [...(anuncio.anuncio_fotos ?? [])].sort(
+              (a, b) => a.posicao - b.posicao || a.criada_em.localeCompare(b.criada_em),
+            )[0]?.caminho ?? null,
+        }
+      : null,
+  }));
 }
 
 export async function salvarLote(p: {

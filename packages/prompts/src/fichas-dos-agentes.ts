@@ -22,6 +22,9 @@ import { type PromptVersionado, definirPrompt } from './nucleo/versionamento';
  * quem conclui é `app.corretor_concluir`, uma hora depois do silêncio que ele já decidia.
  * Segundo caso: o Funil muda a etapa quando é fato (passo 3, 07/12/2026; texto aprovado em
  * 04/12, que era "em breve"); quem muda é `app.funil_sugerir_etapas`, pela regra de 30/11.
+ * Terceiro caso: a Prospecção deixa pronto o lote de cada anúncio (passo 6, 09/12/2026; texto
+ * aprovado em 04/12, que era "em breve"); quem monta é `app.prospeccao_lote_garantir`, com os
+ * indicados que ela já escrevia.
  */
 export const AGENTES_DA_EQUIPE = [
   'corretor',
@@ -128,7 +131,7 @@ export const FICHAS_DOS_AGENTES: Readonly<Record<AgenteDaEquipe, FichaDoAgente>>
         texto:
           'Escrevo o público de cada anúncio (quem compra, por preço, tamanho e região) e procuro na base os clientes e Parceiros que combinam.',
       },
-      { texto: 'Deixo pronto, na aba Lotes, o lote com esses clientes.', emBreve: true },
+      { texto: 'Deixo pronto, na aba Lotes, o lote com esses clientes.', soNaAba: true },
       {
         texto:
           'Todo dia de manhã, escrevo 3 sugestões para vender cada imóvel que tem interessados, a partir do que os clientes perguntaram e do que falta no anúncio.',

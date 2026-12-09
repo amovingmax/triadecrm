@@ -19,7 +19,14 @@ export type ClienteDoLote = {
   nome: string;
   /** Já mascarado pelo banco para o SDR. */
   telefone: string;
-  temperatura: Temperatura;
+  /** Nula no Parceiro que a Prospecção indicou: o Funil não lê Parceiro. */
+  temperatura: Temperatura | null;
+  /** Já fechou algo com a Imova (aba Consultoria). */
+  parceiro: boolean;
+  /** Os anúncios para os quais a Prospecção indicou esta pessoa (09/12/2026). */
+  indicado_para: string[];
+  /** O porquê de cada indicação, pelo código do anúncio. */
+  indicado_porque: Record<string, string>;
   imoveis: string[];
   imovel: string | null;
   imovel_titulo: string | null;
@@ -41,8 +48,12 @@ export type ClienteDoLote = {
   nao_contatar: boolean;
 };
 
+/**
+ * `publico` é a característica do lote que a Prospecção monta (09/12/2026):
+ * "indicados pela Prospecção para TE0007". Não aparece nos cartões de montar.
+ */
 export type CampoDeLista =
-  'temp' | 'imovel' | 'tipo' | 'regiao' | 'etapa' | 'origem' | 'fin' | 'resp';
+  'temp' | 'imovel' | 'tipo' | 'regiao' | 'etapa' | 'origem' | 'fin' | 'resp' | 'publico';
 export type CampoDeFaixa = 'm2' | 'preco';
 export type Campo = CampoDeLista | CampoDeFaixa | 'ultima';
 export type ModoDaFaixa = 'min' | 'max' | 'exato' | 'entre';
@@ -59,7 +70,50 @@ export type Lote = {
   tirados: string[];
   criado_em: string;
   criado_por: string | null;
+  /** `prospeccao`: montado pela Prospecção com os indicados de um anúncio. */
+  feito_por: 'prospeccao' | null;
+  anuncio_id: string | null;
+  /** O anúncio do lote da Prospecção, com a capa. */
+  anuncio: {
+    codigo: string;
+    titulo: string | null;
+    situacao: string;
+    excluido: boolean;
+    capa: string | null;
+  } | null;
 };
+
+/**
+ * O que {imóvel} vira na mensagem a um lote: no da Prospecção, o anúncio do lote;
+ * nos outros, nada (cada cliente recebe o imóvel dele).
+ */
+export function imovelDoLote(l: Pick<Lote, 'feito_por' | 'anuncio' | 'criterios'>): string | null {
+  if (l.feito_por !== 'prospeccao') return null;
+  return l.anuncio?.titulo?.trim() || codigoDoLote(l);
+}
+
+/** Os lotes que aparecem nas listas: os da equipe e os da Prospecção com o anúncio no ar. */
+export function lotesVisiveis<T extends Pick<Lote, 'feito_por' | 'anuncio'>>(
+  lotes: readonly T[],
+): T[] {
+  return lotes.filter((l) => l.feito_por !== 'prospeccao' || loteDaProspeccaoVisivel(l));
+}
+
+/** O lote da Prospecção aparece só enquanto o anúncio dele está no ar. */
+export function loteDaProspeccaoVisivel(l: Pick<Lote, 'feito_por' | 'anuncio'>): boolean {
+  return l.feito_por === 'prospeccao' && l.anuncio?.situacao === 'no_ar' && !l.anuncio.excluido;
+}
+
+export function daProspeccao(l: Pick<Lote, 'feito_por'>): boolean {
+  return l.feito_por === 'prospeccao';
+}
+
+/** O código do anúncio de um lote da Prospecção (o da característica, senão o do anúncio). */
+export function codigoDoLote(l: Pick<Lote, 'criterios' | 'anuncio'>): string | null {
+  const k = l.criterios.find((x) => x.campo === 'publico');
+  if (k && 'valores' in k && k.valores[0]) return k.valores[0];
+  return l.anuncio?.codigo ?? null;
+}
 
 export const CAMPOS_DE_LISTA: readonly CampoDeLista[] = [
   'temp',
@@ -70,6 +124,7 @@ export const CAMPOS_DE_LISTA: readonly CampoDeLista[] = [
   'origem',
   'fin',
   'resp',
+  'publico',
 ];
 
 /** As características, na ordem dos cartões do passo 1. */
@@ -104,6 +159,7 @@ export function ehCampoDeLista(c: Campo): c is CampoDeLista {
 }
 
 export function rotuloDoCampo(c: Campo): string {
+  if (c === 'publico') return 'Indicados pela Prospecção';
   return CAMPOS.find((x) => x.campo === c)?.rotulo ?? c;
 }
 
@@ -141,7 +197,7 @@ export function horasDesde(iso: string | null, agora: number): number {
 export function valorDoCliente(c: ClienteDoLote, campo: CampoDeLista): string[] {
   switch (campo) {
     case 'temp':
-      return [c.temperatura];
+      return c.temperatura ? [c.temperatura] : [];
     case 'imovel':
       return c.imoveis;
     case 'tipo':
@@ -156,6 +212,8 @@ export function valorDoCliente(c: ClienteDoLote, campo: CampoDeLista): string[] 
       return c.finalidade ? [c.finalidade] : [];
     case 'resp':
       return [c.ia_atende ? QUEM_ATENDE_IA : (c.responsavel ?? '')].filter(Boolean);
+    case 'publico':
+      return c.indicado_para;
   }
 }
 
@@ -178,7 +236,15 @@ export function quemEntra(
   agora = Date.now(),
 ): ClienteDoLote[] {
   const valem = criterios.filter(ativo);
-  return clientes.filter((c) => !tirados.includes(c.id) && valem.every((k) => casa(c, k, agora)));
+  // Quem não tem temperatura (o Parceiro que a Prospecção indicou) só entra no lote da
+  // Prospecção: os lotes da equipe continuam sendo de clientes com temperatura.
+  const daProspeccao = valem.some((k) => k.campo === 'publico');
+  return clientes.filter(
+    (c) =>
+      !tirados.includes(c.id) &&
+      (c.temperatura !== null || daProspeccao) &&
+      valem.every((k) => casa(c, k, agora)),
+  );
 }
 
 /**
@@ -206,11 +272,14 @@ export function contar(lista: readonly ClienteDoLote[], agora = Date.now()) {
     quente: 0,
     morno: 0,
     frio: 0,
+    /** Parceiros sem temperatura (indicados pela Prospecção). */
+    parceiro: 0,
   };
   for (const c of lista) {
     const s = situacao(c, agora);
     (s === 'gratis' ? r.gratis : s === 'modelo' ? r.modelo : r.fora).push(c);
-    r[c.temperatura]++;
+    if (c.temperatura) r[c.temperatura]++;
+    else r.parceiro++;
   }
   return r;
 }
@@ -252,6 +321,7 @@ export function rotuloDoCriterio(
   k: Criterio,
   nomes: (campo: CampoDeLista, v: string) => string,
 ): string {
+  if (k.campo === 'publico') return `Indicados pela Prospecção para ${juntar(k.valores)}`;
   if ('valores' in k) return juntar(k.valores.map((v) => nomes(k.campo, v)));
   if (k.campo === 'ultima') {
     if (k.dias == null) return '';
@@ -363,6 +433,8 @@ export function reais(v: number): string {
 export function textoPara(
   texto: string,
   c: Pick<ClienteDoLote, 'nome' | 'imovel' | 'imovel_titulo'>,
+  /** No lote da Prospecção, {imóvel} é o anúncio do lote (09/12/2026). */
+  imovelFixo?: string | null,
 ): string {
   const primeiro = c.nome.trim().split(/\s+/)[0] ?? '';
   const nome = /^\p{L}[\p{L}'-]*$/u.test(primeiro)
@@ -374,6 +446,6 @@ export function textoPara(
   } else {
     t = t.replace(/,? *\{nome\}/giu, '').replace(/^[\s,;]+/u, '');
   }
-  const imovel = c.imovel_titulo?.trim() || c.imovel || 'o imóvel';
+  const imovel = imovelFixo?.trim() || c.imovel_titulo?.trim() || c.imovel || 'o imóvel';
   return t.replace(/\{im[oó]vel\}/giu, imovel).trim();
 }

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { MessageCircle, Users, X } from 'lucide-react';
+import { Layers, MessageCircle, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -11,7 +11,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 import {
   type QuemCombina,
+  carregarLoteDoAnuncio,
   carregarPublico,
+  chaveDoLoteDoAnuncio,
   chaveDoPublico,
   fraseDaSituacao,
   fraseDoContato,
@@ -39,6 +41,13 @@ export function PublicoDoAnuncio({
     queryKey: chaveDoPublico(anuncioId),
     queryFn: () => carregarPublico(anuncioId),
     staleTime: 60_000,
+  });
+  // O lote que a Prospecção deixou pronto na aba Lotes (09/12/2026).
+  const lote = useQuery({
+    queryKey: chaveDoLoteDoAnuncio(anuncioId),
+    queryFn: () => carregarLoteDoAnuncio(anuncioId),
+    staleTime: 60_000,
+    enabled: !rascunho,
   });
 
   if (consulta.isPending) return <Skeleton className="h-40 rounded-xl" />;
@@ -111,6 +120,16 @@ export function PublicoDoAnuncio({
             </>
           )}
         </div>
+      ) : null}
+
+      {/* O lote nasce com a primeira indicação, mesmo antes de o público ficar pronto. */}
+      {lote.data ? (
+        <Button asChild size="sm" variant="outline" className="toque h-11 self-start md:h-9">
+          <Link href={`/ligar?lote=${lote.data}`}>
+            <Layers aria-hidden="true" />
+            Ver o lote pronto na aba Lotes
+          </Link>
+        </Button>
       ) : null}
     </section>
   );

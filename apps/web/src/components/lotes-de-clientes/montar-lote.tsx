@@ -14,9 +14,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { ChipTemperatura } from '@/components/temperatura/chip-temperatura';
 
-import { BarraDeTemperatura, ChipsDosCriterios, iniciais, type Nomes } from './partes';
+import {
+  BarraDeTemperatura,
+  ChipDoCliente,
+  ChipsDosCriterios,
+  iniciais,
+  type Nomes,
+} from './partes';
 import {
   CAMPOS,
   type Campo,
@@ -349,7 +354,7 @@ function Conferir({
                         {c.nao_contatar ? ' · pediu para não receber' : ''}
                       </span>
                     </span>
-                    <ChipTemperatura temperatura={c.temperatura} />
+                    <ChipDoCliente c={c} />
                   </label>
                 </li>
               );
