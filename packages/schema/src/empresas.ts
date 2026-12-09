@@ -170,6 +170,14 @@ export interface Empresa {
      */
     esperaEmDegraus: boolean;
     /**
+     * Como terminou a conversa (09/12/2026): concluir a conversa de um cliente com
+     * negócio aberto no funil Clientes pergunta "Como ficou?" (fechou, desistiu com
+     * o motivo, pode voltar depois, só concluir) e muda a etapa junto
+     * (`components/conversas/como-terminou.tsx`). Só da Imova: no banco da KOMUNE a
+     * migração 20261209260000 não cria as funções.
+     */
+    desfechoAoConcluir: boolean;
+    /**
      * O pedido de visita presencial (24/11/2026): a IA combina o dia com o cliente, todos
      * os admins são avisados (cartão no CRM e push no celular) e qualquer um aprova,
      * propõe outro dia ou recusa (`public.visita_pedidos_abertos` e
@@ -394,6 +402,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       avisosDaEquipe: false,
       calendly: false,
       esperaEmDegraus: false,
+      desfechoAoConcluir: false,
       visitaPedida: false,
       avisoDeDecisao: false,
       lembreteDeVisita: false,
@@ -465,6 +474,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       avisosDaEquipe: true,
       calendly: true,
       esperaEmDegraus: true,
+      desfechoAoConcluir: true,
       visitaPedida: true,
       avisoDeDecisao: true,
       lembreteDeVisita: true,

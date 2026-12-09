@@ -16,6 +16,7 @@ import { ProvedorDaLigacaoWhatsapp } from '@/components/ligacao-whatsapp/provedo
 import { TransicaoPagina } from '@/components/movimento';
 import { VigiaDeDecisoes } from '@/components/decisoes/vigia-de-decisoes';
 import { VigiaDeVisitas } from '@/components/visitas/vigia-de-visitas';
+import { JanelaComoTerminou } from '@/components/conversas/como-terminou';
 import { type Sessao } from '@/lib/auth/session';
 import { EMPRESA } from '@/lib/empresa';
 import { type ContagemDasFilas } from '@/lib/filas-do-menu';
@@ -141,6 +142,9 @@ export function AppShell({
               </div>
               {/* O aviso no WhatsApp de quem não atendeu sai até um minuto depois do
           recibo; quem ligou já está em outro contato (ou outra tela). */}
+              {/* "Como ficou?" ao concluir a conversa de um cliente (09/12/2026, só na
+          Imova): uma janela só, porque o Concluir mora em três lugares. */}
+              <JanelaComoTerminou />
               <AcompanhanteDeAvisos />
               {/* O link tocado esmaece até a tela nova entrar, em qualquer tela. */}
               <RetornoDoToque />

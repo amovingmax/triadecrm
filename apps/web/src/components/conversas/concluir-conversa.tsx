@@ -9,7 +9,14 @@ import { EMPRESA } from '@/lib/empresa';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
-import { concluirConversa } from './acoes';
+import {
+  concluirComDesfecho,
+  concluirConversa,
+  desfazerDesfecho,
+  negocioDoDesfecho,
+  type TarefasDaConclusao,
+} from './acoes';
+import { DESFECHO_NA_EMPRESA, perguntarComoTerminou } from './como-terminou';
 import { CHAVE_CONVERSAS, mensagemDoErro } from './dados';
 import { fraseDasTarefas, rotuloDoDia } from './formatos';
 
@@ -64,32 +71,96 @@ const COMO_VOLTA =
  * Concluir e reabrir, com o aviso e o "Desfazer". É a mesma ação no botão do
  * cabeçalho, no menu ⋯ da conversa e no menu da linha da lista.
  */
+/**
+ * O que o Concluir fez: concluiu (com a etapa nova, quando a pessoa respondeu "Como
+ * ficou?"), reabriu, ou nada (fechou a janela sem escolher).
+ */
+type Feito =
+  | { tipo: 'concluiu'; tarefas: TarefasDaConclusao; etapa: string | null }
+  | { tipo: 'reabriu'; tarefas: TarefasDaConclusao }
+  | { tipo: 'nada' };
+
+/**
+ * Concluir com a pergunta (09/12/2026, só na Imova): cliente com negócio aberto no
+ * funil Clientes responde "Como ficou?" antes (`como-terminou.tsx`). Sem negócio,
+ * ou se a pergunta falhar, conclui direto, como sempre.
+ */
+async function concluirOuPerguntar(fioId: string): Promise<Feito> {
+  if (DESFECHO_NA_EMPRESA) {
+    const negocio = await negocioDoDesfecho(fioId).catch(() => null);
+    if (negocio) {
+      const resposta = await perguntarComoTerminou(negocio);
+      if (!resposta) return { tipo: 'nada' };
+      if (resposta.desfecho !== 'so_concluir') {
+        const r = await concluirComDesfecho(fioId, resposta.desfecho, resposta.motivo);
+        return { tipo: 'concluiu', tarefas: r, etapa: r.etapa };
+      }
+    }
+  }
+  return { tipo: 'concluiu', tarefas: await concluirConversa(fioId, true), etapa: null };
+}
+
 export function useConcluirConversa(fioId: string) {
   const clientes = useQueryClient();
   const { reconferir } = useAcoesDosAvisos();
+
+  function atualizarTelas(mudouEtapa: boolean) {
+    void clientes.invalidateQueries({ queryKey: CHAVE_CONVERSAS });
+    // Desde 17/11/2026 concluir fecha as tarefas do cliente (e reabrir as
+    // devolve): o Meu dia e a Agenda mudam junto, e quem volta para lá não
+    // pode ver o cliente que acabou de concluir.
+    void clientes.invalidateQueries({ queryKey: ['meu-dia'] });
+    void clientes.invalidateQueries({ queryKey: ['agenda'] });
+    // A etapa mudou: o cabeçalho da conversa e o quadro do Funis também.
+    if (mudouEtapa) {
+      void clientes.invalidateQueries({ queryKey: ['conversas'] });
+      void clientes.invalidateQueries({ queryKey: ['funil-quadro'] });
+    }
+    // A concluída sai do número do menu: a casca reconfere na hora, em vez de
+    // esperar o próximo minuto.
+    reconferir();
+  }
+
+  function avisarReaberta(tarefas: TarefasDaConclusao) {
+    const voltaram = fraseDasTarefas(tarefas.devolvidas, false);
+    toast.success(
+      'Conversa reaberta: de volta na lista.',
+      voltaram ? { description: voltaram.trim() } : undefined,
+    );
+  }
+
+  // O "Desfazer" de uma conclusão que mudou a etapa: volta as duas coisas.
+  const desfazer = useMutation({
+    mutationFn: () => desfazerDesfecho(fioId),
+    onSuccess: (tarefas) => {
+      atualizarTelas(true);
+      avisarReaberta(tarefas);
+    },
+    onError: (e) => toast.error(mensagemDoErro(e)),
+  });
+
   const acao = useMutation({
-    mutationFn: (concluir: boolean) => concluirConversa(fioId, concluir),
-    onSuccess: (tarefas, concluir) => {
-      void clientes.invalidateQueries({ queryKey: CHAVE_CONVERSAS });
-      // Desde 17/11/2026 concluir fecha as tarefas do cliente (e reabrir as
-      // devolve): o Meu dia e a Agenda mudam junto, e quem volta para lá não
-      // pode ver o cliente que acabou de concluir.
-      void clientes.invalidateQueries({ queryKey: ['meu-dia'] });
-      void clientes.invalidateQueries({ queryKey: ['agenda'] });
-      // A concluída sai do número do menu: a casca reconfere na hora, em vez de
-      // esperar o próximo minuto.
-      reconferir();
-      if (concluir) {
-        toast.success('Conversa concluída.', {
-          description: `${fraseDasTarefas(tarefas.concluidas, true)}O histórico fica guardado. ${COMO_VOLTA}`,
-          action: { label: 'Desfazer', onClick: () => acao.mutate(false) },
-        });
-      } else {
-        const voltaram = fraseDasTarefas(tarefas.devolvidas, false);
+    mutationFn: async (concluir: boolean): Promise<Feito> =>
+      concluir
+        ? concluirOuPerguntar(fioId)
+        : { tipo: 'reabriu', tarefas: await concluirConversa(fioId, false) },
+    onSuccess: (feito) => {
+      if (feito.tipo === 'nada') return;
+      atualizarTelas(feito.tipo === 'concluiu' && feito.etapa !== null);
+      if (feito.tipo === 'concluiu') {
+        const etapa = feito.etapa;
         toast.success(
-          'Conversa reaberta: de volta na lista.',
-          voltaram ? { description: voltaram.trim() } : undefined,
+          etapa ? `Conversa concluída. O cliente foi para ${etapa}.` : 'Conversa concluída.',
+          {
+            description: `${fraseDasTarefas(feito.tarefas.concluidas, true)}O histórico fica guardado. ${COMO_VOLTA}`,
+            action: {
+              label: 'Desfazer',
+              onClick: () => (etapa ? desfazer.mutate() : acao.mutate(false)),
+            },
+          },
         );
+      } else {
+        avisarReaberta(feito.tarefas);
       }
     },
     onError: (e) => toast.error(mensagemDoErro(e)),

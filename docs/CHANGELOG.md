@@ -12745,3 +12745,24 @@ Ficam como estão: a tarefa criada por pessoa, a visita, a reunião, a passagem 
 - o "Precisa de você" do Rafael fica com 3 itens: Macedo, Ana Maria e Keliane.
 
 **No ar:** banco da Imova em 09/12 (main 49a20d7, migração 20261209250000; site e worker não mudam). Conferido: 22 canceladas e 2 feitas, ficaram 5 abertas (Ana Maria, Keliane, D+3 do NEIL, orçamento de IA, visita da Barbie); cron `tarefas_automaticas_fechar` ativo e `tarefas.automaticas` com o Reengajar desligado. **Para voltar:** pôr `{"reengajar": true}` na chave religa o Reengajar.
+
+## 09/12/2026 · Como terminou a conversa (Imova, sem publicar)
+
+Pedido do dono: "pode começar pelo 3" (item 3 da varredura de 09/12: o funil não mostra resultado).
+
+**O que a varredura achou (produção, 09/12):** o funil Clientes tem 66 negócios, todos abertos. Em 6 semanas de `deal_stage_history`, nenhum passou de "Visita marcada": 0 visita realizada, 0 proposta, 0 fechado, 0 perdido. A equipe concluiu 24 conversas de clientes, e o negócio de todas ficou em "Respondeu". O resultado está nas conversas ("acima do que posso pagar", "fora do meu alcance"), mas o Concluir não pergunta.
+
+**O que muda:** concluir a conversa de um cliente com negócio aberto no funil Clientes abre "Como ficou?":
+- "Fechou negócio" → Negócio fechado;
+- "Desistiu" → Perdido, com o motivo (a lista de sempre);
+- "Pode voltar depois" → Nutrição (se o cliente escrever de novo, volta a Respondeu sozinho, como já era);
+- "Só concluir, sem mudar a etapa" → como antes.
+Fechar a janela não conclui. A etapa muda por `public.move_deal` e a conclusão é a de sempre, na mesma transação (`public.conversa_concluir_com_desfecho`); o "Desfazer" do aviso volta as duas coisas por 30 minutos (`public.conversa_desfecho_desfazer`), sem passar por cima de quem mexeu na etapa depois. Cada resposta fica em `public.conversa_desfechos`. Sem negócio aberto (parceiros, quem já está em Nutrição), conclui direto.
+
+**Fica como está:** a conclusão pelo Corretor (sem pessoa), as conversas concluídas antes, a folha de mover, o quadro, o WhatsApp, a IA, o worker e a KOMUNE (módulo `desfechoAoConcluir` desligado; a migração não faz nada lá).
+
+**Arquivos:** migração `20261209260000_como_terminou_a_conversa.sql` (só Imova); pgTAP `252` (30/30; com o Desfazer e o recorte sabotados, 5 falham); `components/conversas/como-terminou.tsx` (a janela, uma só na casca) e o teste; `concluir-conversa.tsx`, `acoes.ts`, `app-shell.tsx`, `packages/schema/src/empresas.ts`. Os testes antigos ligados (01, 04, 09, 10, 11, 122, 181) dão o mesmo resultado com e sem a mudança no banco de prévia.
+
+**Ensaio em produção (desfeito):** 30 conversas abertas perguntariam e 9 não. Ciclo inteiro na conversa do Oliveira Jr.: "Desistiu · Fora do orçamento" levou o negócio a Perdido, com o motivo e o histórico "Conversa concluída: desistiu (Fora do orçamento)", e concluiu; o Desfazer voltou a Respondeu e reabriu. 189 ms. Nada ficou.
+
+**Falta:** o "pode subir" (banco pelo publicar-banco, depois o site; o worker não muda).

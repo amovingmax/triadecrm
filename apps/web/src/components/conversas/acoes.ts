@@ -502,6 +502,78 @@ export async function concluirConversa(
   return trocarArquivo(fioId, concluir, concluir ? 'concluir' : 'reabrir');
 }
 
+// ---------------------------------------------------------------------------
+// Como terminou a conversa (09/12/2026, Imova)
+// ---------------------------------------------------------------------------
+
+/** O que a pergunta "Como ficou?" muda: o negócio do funil Clientes, e os motivos de perda. */
+export type NegocioDoDesfecho = {
+  etapa: string;
+  motivos: { id: number; nome: string }[];
+};
+
+export type Desfecho = 'fechou' | 'desistiu' | 'pode_voltar' | 'so_concluir';
+
+/**
+ * O negócio que a pergunta muda, ou `null` (sem negócio aberto numa etapa de
+ * trabalho do funil Clientes): aí o Concluir conclui direto, como sempre.
+ * `public.conversa_desfecho_negocio` (migração 20261209260000).
+ */
+export async function negocioDoDesfecho(fioId: string): Promise<NegocioDoDesfecho | null> {
+  const { data, error } = await createClient().rpc('conversa_desfecho_negocio', {
+    p_conversation_id: fioId,
+  });
+  if (error) levantar(error.code, error);
+  const r = data as { etapa?: string; motivos?: { id: number; nome: string }[] } | null;
+  if (!r?.etapa) return null;
+  return { etapa: r.etapa, motivos: r.motivos ?? [] };
+}
+
+const RECUSA_DO_DESFECHO: Record<string, string> = {
+  motivo_de_perda_invalido: 'Escolha o motivo da desistência.',
+  sem_negocio: 'Este cliente não tem negócio aberto no funil.',
+  etapa_mudou: 'Alguém mudou a etapa agora há pouco. Abra a conversa de novo.',
+  sem_permissao: 'Você não pode concluir esta conversa.',
+};
+
+/** Conclui e muda a etapa juntos (`public.conversa_concluir_com_desfecho`). */
+export async function concluirComDesfecho(
+  fioId: string,
+  desfecho: Desfecho,
+  motivo: number | null,
+): Promise<TarefasDaConclusao & { etapa: string | null }> {
+  const { data, error } = await createClient().rpc('conversa_concluir_com_desfecho', {
+    p_conversation_id: fioId,
+    p_desfecho: desfecho,
+    p_motivo: motivo,
+  });
+  if (error) levantar(error.code, error);
+  const r = data as {
+    ok?: boolean;
+    motivo?: string;
+    etapa?: string;
+    tarefas_concluidas?: number;
+  } | null;
+  if (!r?.ok) {
+    throw new ErroDaConversa(
+      RECUSA_DO_DESFECHO[r?.motivo ?? ''] ?? 'Não deu para concluir a conversa.',
+      false,
+    );
+  }
+  return { concluidas: r.tarefas_concluidas ?? 0, devolvidas: 0, etapa: r.etapa ?? null };
+}
+
+/** O "Desfazer" do aviso: reabre e, até 30 minutos, volta a etapa (`public.conversa_desfecho_desfazer`). */
+export async function desfazerDesfecho(fioId: string): Promise<TarefasDaConclusao> {
+  const { data, error } = await createClient().rpc('conversa_desfecho_desfazer', {
+    p_conversation_id: fioId,
+  });
+  if (error) levantar(error.code, error);
+  const r = data as { ok?: boolean; tarefas_devolvidas?: number } | null;
+  if (!r?.ok) throw new ErroDaConversa('Não deu para reabrir a conversa.', false);
+  return { concluidas: 0, devolvidas: r.tarefas_devolvidas ?? 0 };
+}
+
 async function trocarArquivo(
   fioId: string,
   arquivar: boolean,
