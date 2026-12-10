@@ -142,7 +142,7 @@ export type Estado = 'trabalhando' | 'com_problema' | 'parado';
 
 /**
  * Trabalhando, se tem tarefa aberta; com problema, se a última coisa que aconteceu foi um erro
- * (e foi nas últimas 24 horas); senão, parado.
+ * (e foi nas últimas 24 horas); senão, parado (na tela, "Esperando a próxima tarefa").
  */
 export function estadoDoAgente(c: CartaoDoAgente, agora: number = Date.now()): Estado {
   if (c.agora > 0) return 'trabalhando';
@@ -177,7 +177,11 @@ export function fraseDoEstado(c: CartaoDoAgente, agora: number = Date.now()): st
   const quando = haQuanto(e === 'com_problema' ? c.ultimoErro : (c.ultima?.em ?? null), agora);
   if (e === 'com_problema')
     return `Com problema: a última tarefa deu erro${quando ? ` ${quando}` : ''}`;
-  return quando ? `Parado · última tarefa ${quando}` : 'Parado · nada nos últimos 7 dias';
+  // Sem tarefa agora não é defeito: a Avaliadora, por exemplo, trabalha em horários fixos e
+  // passa a maior parte do dia esperando. "Parado" dava a ideia de quebrado (10/12/2026).
+  return quando
+    ? `Esperando a próxima tarefa · última ${quando}`
+    : 'Sem tarefas nos últimos 7 dias';
 }
 
 // ---------------------------------------------------------------------------

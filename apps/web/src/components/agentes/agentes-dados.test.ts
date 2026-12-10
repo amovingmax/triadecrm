@@ -110,8 +110,8 @@ describe('o estado de agora', () => {
         AGORA,
       ),
     ).toBe('parado');
-    expect(fraseDoEstado(cartao(), AGORA)).toBe('Parado · última tarefa há 30 min');
-    expect(fraseDoEstado(cartao({ ultima: null }), AGORA)).toBe('Parado · nada nos últimos 7 dias');
+    expect(fraseDoEstado(cartao(), AGORA)).toBe('Esperando a próxima tarefa · última há 30 min');
+    expect(fraseDoEstado(cartao({ ultima: null }), AGORA)).toBe('Sem tarefas nos últimos 7 dias');
   });
 
   it('há quanto', () => {
