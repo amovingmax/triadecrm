@@ -12943,7 +12943,7 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
 - **NO AR 10/12/2026 ~14h39** ("pode subir"): main 7572537, banco 20261210180000 às ~14h38 (antes do site), site imova-ic3xp4ix5. Conferido: 19 linhas (11 respondido, 2 em atendimento, 5 sem retorno, 1 novo), igual ao ensaio. A tela não foi aberta no navegador.
 - Como desfazer: no cabeçalho da migração.
 
-## 10/12/2026 · Agentes: "Esperando a próxima tarefa" no lugar de "Parado" (Imova)
+## 10/12/2026 · Agentes: "Esperando a próxima tarefa" no lugar de "Parado" (Imova, NO AR)
 - O pedido veio do dono ("Sim, faça esse"), a partir de um item da revisão: o cartão da Avaliadora mostrava "Parado" mesmo ela trabalhando todo dia. Ela trabalha em horários fixos (0h, 3h e 7h15) e passa a maior parte do dia sem tarefa, e "Parado" dava a ideia de defeito. O mesmo acontecia com qualquer agente entre uma tarefa e outra.
 - Em `components/agentes/agentes-dados.ts` (`fraseDoEstado`), o estado de quem não tem tarefa agora passa a dizer "Esperando a próxima tarefa · última há 8 h". Sem nenhuma tarefa em 7 dias, diz "Sem tarefas nos últimos 7 dias".
 - "Trabalhando agora" e "Com problema: a última tarefa deu erro…" não mudam. A regra de qual estado mostrar também não muda, só o texto.
@@ -12952,6 +12952,7 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
   - typecheck e lint limpos;
   - Vitest dos Agentes com 49 testes passando;
   - na tela `/agentes` local, a 390 px e a 1280 px, os cartões mostram as frases novas.
+- **NO AR em 10/12/2026 às 16h03** ("Pode subir"): main `e1ed0c5`, só o site (`imova-idfdkzx5p`, no endereço imova-crm.vercel.app); banco sem migração pendente. Conferido: `/login` 200 com `data-empresa="imova"`, `/agentes` 307 sem login e `/auth/dev` 404.
 
 ## 10/12/2026 · "Confere" só depois de abrir o anúncio (Imova, NO AR)
 - O pedido veio do dono ("Pode subir", em resposta à pergunta "Quer que eu faça esse?"), a partir de um item da revisão de qualidade: com o lembrete mais insistente, dava para tocar "Confere" sem ter aberto o anúncio, só para o aviso parar, e a conferência não valeria nada.
