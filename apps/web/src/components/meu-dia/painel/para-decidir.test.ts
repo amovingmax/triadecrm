@@ -129,9 +129,24 @@ describe('conferir o mercado da semana (10/12/2026)', () => {
     expect(grupos).toHaveLength(1);
     const g = grupos[0]!;
     expect(tituloDaDecisao(g)).toBe('Conferir o mercado da semana (basta 1 anúncio)');
-    expect(detalheDaDecisao(g)).toBe(
-      'Sem isso, as vantagens aprovadas voltam para aprovação na próxima coleta',
-    );
+    expect(detalheDaDecisao(g)).toBe('Sem isso, as vantagens aprovadas voltam para aprovação');
     expect(abreLista(g)).toBe(false);
+  });
+
+  it('com o prazo do banco (consertos de 10/12), a linha diz até quando e cabe no celular', () => {
+    const { grupos } = lerParaDecidir({
+      grupos: [
+        {
+          tipo: 'mercado',
+          n: 1,
+          desde: '2026-12-07T09:00:00-03:00',
+          nomes: ['domingo, 13/12'],
+          link: '/anuncios/mercado-da-semana',
+        },
+      ],
+    });
+    const linha = detalheDaDecisao(grupos[0]!);
+    expect(linha).toBe('Até domingo, 13/12. Sem isso, as vantagens voltam');
+    expect(linha.length).toBeLessThanOrEqual(55);
   });
 });

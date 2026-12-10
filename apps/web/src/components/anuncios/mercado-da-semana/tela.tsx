@@ -17,9 +17,14 @@ import {
   type Resposta,
   RESPOSTAS_DE_OUTRO,
   RESPOSTAS_DO_ANUNCIO,
+  RESPOSTAS_QUE_SUSPENDEM,
   carregarAmostra,
+  falta,
   fraseDaSituacao,
+  fraseDepoisDeResponder,
+  lerNumero,
   numerosDoItem,
+  reais,
   responder,
   rotuloDaResposta,
   tituloDoItem,
@@ -33,8 +38,13 @@ import {
  * conferência em duas semanas, as vantagens aprovadas voltam para aprovação a cada coleta
  * (`app.mercado_amostra_em_dia`). Até aqui não havia tela: 60 itens sorteados, nenhum
  * conferido. Os que sustentam vantagens (estrato B) vêm primeiro.
+ *
+ * Consertos da revisão (10/12): cada resposta pede confirmação (não muda depois), o
+ * valor é lido como a pessoa fala ("850 mil") e mostrado antes de enviar, a tela conta
+ * quando a resposta tirou vantagens da IA, o prazo segue a próxima coleta e o SDR (que
+ * não entra em Vantagens) volta para Anúncios.
  */
-export function TelaMercadoDaSemana() {
+export function TelaMercadoDaSemana({ podeVerVantagens }: { podeVerVantagens: boolean }) {
   const consulta = useQuery({
     queryKey: CHAVE_DO_MERCADO_DA_SEMANA,
     queryFn: carregarAmostra,
@@ -48,11 +58,11 @@ export function TelaMercadoDaSemana() {
     <div className="flex w-full max-w-4xl flex-col gap-5">
       <header className="flex flex-col gap-3">
         <Link
-          href="/anuncios/vantagens"
+          href={podeVerVantagens ? '/anuncios/vantagens' : '/anuncios'}
           className="toque inline-flex h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground md:h-8"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          Vantagens dos anúncios
+          {podeVerVantagens ? 'Vantagens dos anúncios' : 'Anúncios'}
         </Link>
         <div className="min-w-0">
           <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
@@ -84,10 +94,10 @@ export function TelaMercadoDaSemana() {
           <p
             className={cn(
               'flex gap-2 rounded-2xl px-4 py-3 text-sm',
-              a.conferidos_na_semana > 0 ? 'bg-muted/60' : 'border-2 border-menta bg-card',
+              !falta(a) || a.itens.length === 0 ? 'bg-muted/60' : 'border-2 border-menta bg-card',
             )}
           >
-            {a.conferidos_na_semana > 0 ? (
+            {!falta(a) ? (
               <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             ) : (
               <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -95,12 +105,7 @@ export function TelaMercadoDaSemana() {
             <span>{fraseDaSituacao(a)}</span>
           </p>
 
-          {a.itens.length === 0 ? (
-            <div className="rounded-2xl border border-border bg-card px-6 py-10 text-center text-sm">
-              <b>Nenhuma amostra nesta semana ainda.</b>
-              <p className="text-muted-foreground">O sorteio sai na segunda, depois da coleta.</p>
-            </div>
-          ) : (
+          {a.itens.length === 0 ? null : (
             <section aria-labelledby="pendentes" className="flex flex-col gap-3">
               <h2 id="pendentes" className="text-sm font-semibold">
                 Para conferir{' '}
@@ -144,12 +149,18 @@ export function TelaMercadoDaSemana() {
                     <span
                       className={cn(
                         'inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
-                        i.resposta === 'confere' || i.resposta === 'saiu_do_ar'
+                        i.resposta === 'confere' ||
+                          i.resposta === 'saiu_do_ar' ||
+                          i.resposta === 'nao_consegui'
                           ? 'bg-muted'
                           : 'bg-destructive/10 text-destructive-texto',
                       )}
                     >
-                      {i.resposta ? rotuloDaResposta(i.resposta) : ''}
+                      {i.resposta === 'nao_consegui'
+                        ? 'Não consegui abrir (não conta)'
+                        : i.resposta
+                          ? rotuloDaResposta(i.resposta)
+                          : ''}
                     </span>
                   </li>
                 ))}
@@ -162,59 +173,58 @@ export function TelaMercadoDaSemana() {
   );
 }
 
+type Escolha = { resposta: Resposta; rotulo: string; pede?: 'preco' | 'area' | 'codigo' };
+
 function CartaoDoItem({ i }: { i: ItemDaAmostra }) {
   const qc = useQueryClient();
-  const [pedindo, setPedindo] = useState<{
-    resposta: Resposta;
-    pede: 'preco' | 'area' | 'codigo';
-  } | null>(null);
+  const [escolha, setEscolha] = useState<Escolha | null>(null);
   const [valor, setValor] = useState('');
   const [enviando, setEnviando] = useState(false);
   const numeros = numerosDoItem(i);
-  const opcoes = i.tipo === 'anuncio' ? RESPOSTAS_DO_ANUNCIO : RESPOSTAS_DE_OUTRO;
+  const opcoes: readonly Escolha[] =
+    i.tipo === 'anuncio' ? RESPOSTAS_DO_ANUNCIO : RESPOSTAS_DE_OUTRO;
 
-  async function enviar(resposta: Resposta, extra?: Record<string, unknown>) {
+  // O que vai junto com a resposta, e como a tela entendeu o que foi digitado.
+  const lido = escolha?.pede === 'preco' || escolha?.pede === 'area' ? lerNumero(valor) : null;
+  const codigo = escolha?.pede === 'codigo' ? valor.trim().toUpperCase() : '';
+  const entendido =
+    escolha?.pede === 'preco' && lido
+      ? reais(lido)
+      : escolha?.pede === 'area' && lido
+        ? `${lido.toLocaleString('pt-BR')} m²`
+        : null;
+  const pronto = !escolha?.pede || (escolha.pede === 'codigo' ? codigo !== '' : lido !== null);
+  const derrubaVantagem =
+    i.estrato === 'B' && escolha && RESPOSTAS_QUE_SUSPENDEM.has(escolha.resposta);
+
+  function trocar() {
+    setEscolha(null);
+    setValor('');
+  }
+
+  async function confirmar() {
+    if (!escolha || !pronto || enviando) return;
+    const extra =
+      escolha.pede === 'codigo'
+        ? { codigo }
+        : escolha.pede && lido !== null
+          ? { [escolha.pede]: lido }
+          : undefined;
     setEnviando(true);
-    const r = await responder(i.id, resposta, extra);
+    const r = await responder(i.id, escolha.resposta, extra);
     setEnviando(false);
     if (!r.ok) {
       toast.error(r.frase);
+      if (/já conferiu|não está mais/.test(r.frase))
+        void qc.invalidateQueries({ queryKey: CHAVE_DO_MERCADO_DA_SEMANA });
       return;
     }
-    setPedindo(null);
-    setValor('');
-    toast.success(
-      resposta === 'nao_consegui'
-        ? 'Anotado. Tente outro anúncio da lista: "não consegui" não conta como conferido.'
-        : 'Conferido. Obrigado!',
-    );
+    const frase = fraseDepoisDeResponder(escolha.resposta, r.vantagensSuspensas);
+    if (r.vantagensSuspensas > 0) toast.warning(frase, { duration: 12_000 });
+    else toast.success(frase);
+    trocar();
     void qc.invalidateQueries({ queryKey: CHAVE_DO_MERCADO_DA_SEMANA });
     void qc.invalidateQueries({ queryKey: ['meu-dia'] });
-  }
-
-  function confirmarValor() {
-    if (!pedindo) return;
-    if (pedindo.pede === 'codigo') {
-      const codigo = valor.trim().toUpperCase();
-      if (!codigo) return;
-      void enviar(pedindo.resposta, { codigo });
-      return;
-    }
-    const n = Number(
-      valor
-        .replace(/\./g, '')
-        .replace(',', '.')
-        .replace(/[^\d.]/g, ''),
-    );
-    if (!Number.isFinite(n) || n <= 0) {
-      toast.error(
-        pedindo.pede === 'preco'
-          ? 'Digite o preço que aparece no anúncio.'
-          : 'Digite a área em m².',
-      );
-      return;
-    }
-    void enviar(pedindo.resposta, { [pedindo.pede]: n });
   }
 
   return (
@@ -230,7 +240,12 @@ function CartaoDoItem({ i }: { i: ItemDaAmostra }) {
           <p className="text-xs text-muted-foreground">{i.fonte}</p>
         </div>
         <Button asChild size="sm" variant="outline" className="toque h-11 md:h-8">
-          <a href={i.link} target="_blank" rel="noopener noreferrer">
+          <a
+            href={i.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${i.tipo === 'anuncio' ? 'Abrir o anúncio' : 'Abrir a página'} ${tituloDoItem(i)} (abre em outra aba)`}
+          >
             <ExternalLink aria-hidden="true" />
             {i.tipo === 'anuncio' ? 'Abrir o anúncio' : 'Abrir a página'}
           </a>
@@ -238,58 +253,93 @@ function CartaoDoItem({ i }: { i: ItemDaAmostra }) {
       </div>
 
       {numeros.length > 0 ? (
-        <dl className="flex flex-wrap gap-x-6 gap-y-1 rounded-xl bg-muted/60 px-3 py-2">
-          <span className="w-full text-xs text-muted-foreground">O que o CRM guardou:</span>
-          {numeros.map((n) => (
-            <div key={n.rotulo} className="flex gap-1.5">
-              <dt className="text-muted-foreground">{n.rotulo}</dt>
-              <dd className="numerico font-semibold">{n.valor}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="flex flex-col gap-1 rounded-xl bg-muted/60 px-3 py-2">
+          <span className="text-xs text-muted-foreground">O que o CRM guardou:</span>
+          <dl className="flex flex-wrap gap-x-6 gap-y-1">
+            {numeros.map((n) => (
+              <div key={n.rotulo} className="flex gap-1.5">
+                <dt className="text-muted-foreground">{n.rotulo}</dt>
+                <dd className="numerico font-semibold">{n.valor}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       ) : null}
 
-      {pedindo ? (
-        <div className="flex flex-col gap-2">
-          <label className="text-sm font-medium" htmlFor={`valor-${i.id}`}>
-            {pedindo.pede === 'preco'
-              ? 'Qual preço aparece no anúncio?'
-              : pedindo.pede === 'area'
-                ? 'Qual área aparece no anúncio (m²)?'
-                : 'Qual o código do nosso imóvel? (por exemplo, TE0007)'}
-          </label>
+      {escolha ? (
+        // Confirmar antes de gravar: a resposta não muda depois. "Enter" (ou "Ir" no
+        // teclado do celular) também confirma.
+        <form
+          className="flex flex-col gap-2 rounded-xl border border-border p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void confirmar();
+          }}
+        >
+          <p className="font-medium">
+            Sua resposta: <span className="font-semibold">{escolha.rotulo}</span>
+          </p>
+          {escolha.pede ? (
+            <div className="flex flex-col gap-1">
+              <label className="text-sm" htmlFor={`valor-${i.id}`}>
+                {escolha.pede === 'preco'
+                  ? 'Qual preço aparece no anúncio? (por exemplo, 850 mil)'
+                  : escolha.pede === 'area'
+                    ? 'Qual área aparece no anúncio, em m²?'
+                    : 'Qual o código do nosso imóvel? (por exemplo, TE0007)'}
+              </label>
+              <Input
+                id={`valor-${i.id}`}
+                value={valor}
+                onChange={(e) => setValor(e.target.value)}
+                inputMode={escolha.pede === 'codigo' ? 'text' : 'decimal'}
+                enterKeyHint="send"
+                className="h-11 w-full max-w-60 md:h-9"
+                autoFocus
+              />
+              {escolha.pede !== 'codigo' && valor.trim() !== '' ? (
+                <span className="text-xs text-muted-foreground" aria-live="polite">
+                  {entendido ? (
+                    <>
+                      Entendi: <b className="numerico text-foreground">{entendido}</b>
+                    </>
+                  ) : (
+                    'Não entendi o número. Digite só o valor, por exemplo 850 mil ou 850.000.'
+                  )}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+          {derrubaVantagem ? (
+            <p className="flex gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive-texto">
+              <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              Este anúncio é usado nas vantagens: com essa resposta, as vantagens que dependem dele
+              saem da IA e voltam para aprovação.
+            </p>
+          ) : null}
+          <p className="text-xs text-muted-foreground">Depois de confirmar, não dá para mudar.</p>
           <div className="flex flex-wrap gap-2">
-            <Input
-              id={`valor-${i.id}`}
-              value={valor}
-              onChange={(e) => setValor(e.target.value)}
-              inputMode={pedindo.pede === 'codigo' ? 'text' : 'decimal'}
-              className="h-11 w-48 md:h-9"
-              autoFocus
-            />
             <Button
+              type="submit"
               size="lg"
               className="toque h-11 md:h-9"
-              disabled={enviando}
-              onClick={confirmarValor}
+              disabled={enviando || !pronto}
             >
               <Check aria-hidden="true" />
-              Enviar
+              Confirmar
             </Button>
             <Button
+              type="button"
               variant="ghost"
               size="lg"
               className="toque h-11 md:h-9"
               disabled={enviando}
-              onClick={() => {
-                setPedindo(null);
-                setValor('');
-              }}
+              onClick={trocar}
             >
-              Voltar
+              Trocar a resposta
             </Button>
           </div>
-        </div>
+        </form>
       ) : (
         <div className="flex flex-col gap-2">
           <span className="text-xs text-muted-foreground">
@@ -305,11 +355,7 @@ function CartaoDoItem({ i }: { i: ItemDaAmostra }) {
                 variant={o.resposta === 'confere' ? 'default' : 'outline'}
                 className="toque h-11 md:h-8"
                 disabled={enviando}
-                onClick={() => {
-                  const pede = (o as { pede?: 'preco' | 'area' | 'codigo' }).pede;
-                  if (pede) setPedindo({ resposta: o.resposta, pede });
-                  else void enviar(o.resposta);
-                }}
+                onClick={() => setEscolha(o)}
               >
                 {o.resposta === 'confere' ? <Check aria-hidden="true" /> : null}
                 {o.rotulo}

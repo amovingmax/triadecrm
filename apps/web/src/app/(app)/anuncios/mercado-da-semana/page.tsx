@@ -14,6 +14,7 @@ export const metadata: Metadata = { title: 'Conferir o mercado da semana' };
  */
 export default async function Pagina() {
   if (!EMPRESA.modulos.anuncios) notFound();
-  await requireRole('admin', 'gestor', 'sdr');
-  return <TelaMercadoDaSemana />;
+  const sessao = await requireRole('admin', 'gestor', 'sdr');
+  // O SDR não entra em Vantagens (só admin e gestor): o "voltar" dele leva a Anúncios.
+  return <TelaMercadoDaSemana podeVerVantagens={sessao.papel !== 'sdr'} />;
 }

@@ -12883,3 +12883,33 @@ Item 6 da varredura de 09/12 ("pode montar"). Junta o "uma linha por pessoa" de 
 - **NO AR 10/12/2026 ~14h08** ("pode subir"): main 7b7726d, site imova-i7ugidc5y, banco 20261210160000. **Incidente:** o site subiu às 14h06 antes do banco. Minha conferência barrou o `migrar` por engano, por causa de outra migração legítima com o mesmo prefixo `20261208210000`. Por ~1,5 min a aba Leads pode ter dado erro, por pedir colunas que ainda não existiam. Conferido depois: 19 linhas (11 respondido, 2 em atendimento, 5 sem retorno, 1 novo de quem só clicou), "fsdf" escondido, igual ao ensaio. Lição: na publicação, banco e site em sequência, nunca em paralelo.
 - Hoje ninguém passou de "Respondeu" no funil de Clientes, então as etiquetas do funil só aparecem quando alguém marcar visita ou concluir com "Como ficou?".
 - Como desfazer: no cabeçalho da migração.
+
+## 10/12/2026 · Conferir o mercado da semana: os consertos da revisão (Imova, PRONTO, não publicado)
+- Pedido do dono: "Sim, corrija os sete", depois da revisão de qualidade por 3 agentes (nota 8: banco 7,5, tela 7,5, produção 9).
+- Migração `20261210170000_conferir_o_mercado_consertos.sql` (só Imova; KOMUNE não muda):
+  - `app.mercado_conferencia_pendente(p_agora)`: a mesma conta de `app.mercado_amostra_em_dia`, feita para a PRÓXIMA coleta (segunda ou quinta, 6h). Devolve pendente, próxima coleta, prazo (o dia antes), a amostra que conta e quantos itens tem. Com isso, na segunda depois de uma semana conferida não há cobrança (a conferência ainda vale na quinta), e a cobrança da quinta já fala da coleta de segunda.
+  - Usam a conta nova: `public.para_decidir` (grupo `mercado`; o prazo "domingo, 13/12" vai no nome), `app.mercado_conferir_avisar` (o texto diz o prazo e o dia da coleta, e quantas vantagens estão aprovadas) e `public.mercado_amostra_da_semana` (campos novos `pendente`, `prazo`, `proxima_coleta`).
+  - O aviso das 8h sai também no sábado e no domingo (cron `mercado_conferir_aviso` `0 11 * * 0,1,4,6`). Antes, o de segunda chegava depois do motor das 06h55. O catálogo de avisos foi atualizado.
+  - As 3 vantagens restauradas em 10/12 (TE0006 e TE0007 ×2) ganham o evento `renovado` com o pacote de prova, os números e o hash (CDC art. 27). `motivo_status` é limpo e `ultima_versao_numeros` fica com os números de 10/12, como numa renovação. `aprovado_numeros` não muda.
+  - Funções auxiliares `app.mercado_dia_da_semana(date)` e `app.mercado_dia_e_data(date)`.
+- Tela `/anuncios/mercado-da-semana`:
+  - Cada resposta pede confirmação ("Sua resposta: … · Depois de confirmar, não dá para mudar"). O Enter, ou o "Ir" do teclado do celular, confirma.
+  - Num anúncio "Usado nas vantagens", as respostas que derrubam vantagem avisam antes. Depois de responder, a tela diz quantas vantagens saíram da IA (`vantagens_suspensas`).
+  - O valor é lido como a pessoa fala ("850 mil", "1,2 milhão", "2500000.00") e aparece como "Entendi: R$ 850.000" antes de enviar.
+  - A frase do topo segue a próxima coleta: "Confira até domingo, 13/12 … na coleta de segunda" ou "Em dia … na coleta de segunda, 14/12". Sem amostra, diz que o sorteio sai na segunda.
+  - O SDR volta para Anúncios, e não mais para Vantagens, onde caía em "sem permissão".
+  - Pequenos:
+    - a mensagem de código de imóvel que não existe;
+    - erro de internet em português;
+    - "já conferido" atualiza a lista sozinho;
+    - "Não consegui abrir (não conta)" com selo neutro;
+    - leitores de tela: rótulo do link do anúncio e `dl` válido.
+- Meu dia: a segunda linha do grupo diz o prazo e cabe em duas linhas no celular ("Até domingo, 13/12. Sem isso, as vantagens voltam").
+- Testes:
+  - pgTAP 255 passou de 14 para 25 casos: "não consegui" não conta, a semana passada ainda vale na quinta, o aviso do fim de semana, o texto do aviso, o SDR e o cron. O `delete` que esbarrava no gatilho de conferência imutável foi trocado por um feito com os gatilhos desligados, só dentro da transação.
+  - 150, 192, 193, 225, 246 e 255 passam no banco local com a migração.
+  - Vitest: 190 testes de Meu dia e Mercado da semana; typecheck, lint e prettier limpos.
+- Ensaio em produção (bloco desfeito no fim, nada ficou):
+  - as 3 aprovadas ganham o evento com prova e hash, e `motivo_status` fica nulo;
+  - pendente = sim, prazo domingo 13/12, coleta segunda 14/12;
+  - o aviso de sábado vai para 5 pessoas: "… até domingo, 13/12. Sem isso, as 3 vantagens aprovadas voltam para aprovação na coleta de segunda." (198 caracteres).

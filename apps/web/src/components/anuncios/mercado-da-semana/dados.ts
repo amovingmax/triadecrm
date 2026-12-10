@@ -36,6 +36,16 @@ export interface ItemDaAmostra {
 export interface AmostraDaSemana {
   readonly semana: string | null;
   readonly em_dia: boolean;
+  /**
+   * Falta conferir para as vantagens aprovadas continuarem valendo na próxima coleta
+   * (`app.mercado_conferencia_pendente`, desde os consertos de 10/12). Ausente no banco
+   * de antes dos consertos: aí vale a conta antiga (nada conferido nesta semana).
+   */
+  readonly pendente?: boolean;
+  /** O último dia para conferir (o dia antes da próxima coleta), "AAAA-MM-DD". */
+  readonly prazo?: string | null;
+  /** A próxima coleta (segunda ou quinta), "AAAA-MM-DD". */
+  readonly proxima_coleta?: string | null;
   readonly vence_em: string | null;
   readonly conferidos_na_semana: number;
   readonly aprovadas: number;
@@ -49,11 +59,12 @@ export async function carregarAmostra(): Promise<AmostraDaSemana | null> {
 }
 
 const MOTIVOS: Readonly<Record<string, string>> = {
-  item_desconhecido: 'Este anúncio não está mais na amostra. Recarregue a página.',
-  ja_conferido: 'Alguém já conferiu este anúncio. Recarregue a página.',
+  item_desconhecido: 'Este anúncio não está mais na amostra. A lista foi atualizada.',
+  ja_conferido: 'Alguém já conferiu este anúncio. A lista foi atualizada.',
   amostra_vencida: 'A amostra desta semana já venceu. Na segunda sai a nova.',
   resposta_invalida: 'Escolha uma das respostas.',
-  codigo_do_imovel_obrigatorio: 'Diga o código do nosso imóvel (por exemplo, TE0007).',
+  codigo_do_imovel_obrigatorio:
+    'Não achei esse código entre os nossos imóveis. Confira e digite de novo (por exemplo, TE0007).',
   preco_visto_obrigatorio: 'Diga o preço que aparece no anúncio.',
   area_vista_obrigatoria: 'Diga a área que aparece no anúncio.',
 };
@@ -62,17 +73,87 @@ export async function responder(
   item: number,
   resposta: Resposta,
   valor?: Record<string, unknown>,
-): Promise<{ ok: true } | { ok: false; frase: string }> {
-  const { data, error } = await createClient().rpc('mercado_conferir', {
-    p_item: item,
-    p_resposta: resposta,
-    p_valor: valor ?? null,
-  });
-  if (error) return { ok: false, frase: error.message };
-  const r = data as { ok: boolean; motivo?: string };
+): Promise<{ ok: true; vantagensSuspensas: number } | { ok: false; frase: string }> {
+  let data: unknown;
+  try {
+    const r = await createClient().rpc('mercado_conferir', {
+      p_item: item,
+      p_resposta: resposta,
+      p_valor: valor ?? null,
+    });
+    if (r.error) return { ok: false, frase: 'Não deu certo. Confira a internet e tente de novo.' };
+    data = r.data;
+  } catch {
+    return { ok: false, frase: 'Não deu certo. Confira a internet e tente de novo.' };
+  }
+  const r = data as { ok: boolean; motivo?: string; vantagens_suspensas?: number } | null;
   if (!r?.ok)
     return { ok: false, frase: MOTIVOS[r?.motivo ?? ''] ?? 'Não deu certo. Tente de novo.' };
-  return { ok: true };
+  return { ok: true, vantagensSuspensas: Math.max(0, Number(r.vantagens_suspensas) || 0) };
+}
+
+/**
+ * As respostas que tiram da IA as vantagens que usam o anúncio (`public.mercado_conferir`
+ * chama `app.mercado_argumentos_suspender`): elas voltam para aprovação.
+ */
+export const RESPOSTAS_QUE_SUSPENDEM: ReadonlySet<Resposta> = new Set<Resposta>([
+  'preco_diferente',
+  'area_diferente',
+  'tipo_ou_lugar_errado',
+  'repetido',
+  'e_imovel_nosso',
+  'errado',
+]);
+
+/** O aviso depois de responder: o que aconteceu com as vantagens. */
+export function fraseDepoisDeResponder(resposta: Resposta, vantagensSuspensas: number): string {
+  if (resposta === 'nao_consegui')
+    return 'Anotado. Tente outro anúncio da lista: "não consegui" não conta como conferido.';
+  if (vantagensSuspensas <= 0) return 'Conferido. Obrigado!';
+  return vantagensSuspensas === 1
+    ? 'Conferido. Por causa dessa resposta, 1 vantagem que usava este anúncio saiu da IA e voltou para aprovação.'
+    : `Conferido. Por causa dessa resposta, ${vantagensSuspensas} vantagens que usavam este anúncio saíram da IA e voltaram para aprovação.`;
+}
+
+/**
+ * O número digitado como a pessoa fala: "850 mil", "1,2 milhão", "R$ 2.500.000,00",
+ * "2500000.00", "600 m²". Nulo quando não dá para entender.
+ */
+export function lerNumero(digitado: string): number | null {
+  let t = digitado
+    .toLowerCase()
+    .replace(/r\$|m²|m2|reais/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  let vezes = 1;
+  const mult = /\s*(milh(?:ão|ao|ões|oes)|mi|mil|k)\s*$/.exec(t);
+  if (mult) {
+    vezes = mult[1] === 'mil' || mult[1] === 'k' ? 1_000 : 1_000_000;
+    t = t.slice(0, mult.index).trim();
+  }
+  t = t.replace(/\s/g, '');
+  if (!/^\d[\d.,]*$/.test(t) || /[.,]$/.test(t)) return null;
+  const pontos = (t.match(/\./g) ?? []).length;
+  const virgulas = (t.match(/,/g) ?? []).length;
+  let n: number;
+  if (pontos > 0 && virgulas > 0) {
+    // Os dois: o último é o decimal.
+    const dec = t.lastIndexOf(',') > t.lastIndexOf('.') ? ',' : '.';
+    const mil = dec === ',' ? '.' : ',';
+    if ((t.match(new RegExp(`\\${dec}`, 'g')) ?? []).length > 1) return null;
+    n = Number(t.split(mil).join('').replace(dec, '.'));
+  } else if (virgulas > 0) {
+    n = virgulas === 1 ? Number(t.replace(',', '.')) : Number(t.split(',').join(''));
+  } else if (pontos > 1) {
+    n = Number(t.split('.').join(''));
+  } else if (pontos === 1) {
+    // "2.500" é milhar; "2500000.00" e "1.5" são decimais.
+    n = /\.\d{3}$/.test(t) && !mult ? Number(t.replace('.', '')) : Number(t);
+  } else {
+    n = Number(t);
+  }
+  n *= vezes;
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -155,33 +236,51 @@ export function numerosDoItem(
   ].filter((x): x is { rotulo: string; valor: string } => x !== null);
 }
 
-/** "até 13/12" (o dia antes do vencimento, que é a segunda seguinte). */
+const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'] as const;
+
+/** "domingo, 13/12", de uma data "AAAA-MM-DD". */
+export function diaEData(iso: string | null | undefined): string | null {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const [a, m, d] = iso.split('-').map(Number) as [number, number, number];
+  const data = new Date(Date.UTC(a, m - 1, d));
+  if (Number.isNaN(data.getTime())) return null;
+  return `${DIAS[data.getUTCDay()]}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+}
+
+/** "domingo, 13/12": o dia antes do vencimento da amostra (para o banco de antes dos consertos). */
 export function prazo(venceEm: string | null): string | null {
-  if (!venceEm) return null;
-  const d = new Date(`${venceEm}T12:00:00-03:00`);
-  if (Number.isNaN(d.getTime())) return null;
-  d.setDate(d.getDate() - 1);
-  return d.toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    timeZone: 'America/Fortaleza',
-  });
+  if (!venceEm || !/^\d{4}-\d{2}-\d{2}$/.test(venceEm)) return null;
+  const [a, m, d] = venceEm.split('-').map(Number) as [number, number, number];
+  const antes = new Date(Date.UTC(a, m - 1, d - 1));
+  return diaEData(antes.toISOString().slice(0, 10));
+}
+
+/** Falta conferir para a próxima coleta? Sem o campo novo do banco, a conta antiga. */
+export function falta(a: Pick<AmostraDaSemana, 'pendente' | 'conferidos_na_semana'>): boolean {
+  return a.pendente ?? a.conferidos_na_semana === 0;
 }
 
 /** A frase do topo, que diz o que acontece com as vantagens. */
 export function fraseDaSituacao(
-  a: Pick<AmostraDaSemana, 'conferidos_na_semana' | 'aprovadas' | 'vence_em'>,
+  a: Pick<
+    AmostraDaSemana,
+    'pendente' | 'prazo' | 'proxima_coleta' | 'conferidos_na_semana' | 'aprovadas' | 'vence_em'
+  > & { readonly itens?: readonly unknown[] },
 ): string {
+  if (a.itens && a.itens.length === 0)
+    return 'A amostra desta semana ainda não foi sorteada. Ela sai na segunda, depois da coleta.';
   const um = a.aprovadas === 1;
   const quem = um
     ? 'a vantagem aprovada'
     : a.aprovadas > 1
       ? `as ${a.aprovadas} vantagens aprovadas`
       : 'as vantagens que vocês aprovarem';
-  if (a.conferidos_na_semana > 0) {
+  const coleta = diaEData(a.proxima_coleta);
+  const naColeta = coleta ? `na coleta de ${coleta.split(',')[0]}` : 'na próxima coleta';
+  if (!falta(a)) {
     const Quem = quem.charAt(0).toUpperCase() + quem.slice(1);
-    return `Conferido nesta semana. ${Quem} ${um ? 'continua' : 'continuam'} valendo na próxima coleta.`;
+    return `Em dia. ${Quem} ${um ? 'continua' : 'continuam'} valendo ${coleta ? `na coleta de ${coleta}` : 'na próxima coleta'}.`;
   }
-  const ate = prazo(a.vence_em);
-  return `Confira pelo menos 1 anúncio${ate ? ` até ${ate}` : ' nesta semana'}. Sem isso, ${quem} ${um ? 'volta' : 'voltam'} para aprovação na próxima coleta.`;
+  const ate = diaEData(a.prazo) ?? prazo(a.vence_em);
+  return `Confira pelo menos 1 anúncio${ate ? ` até ${ate}` : ' nesta semana'}. Sem isso, ${quem} ${um ? 'volta' : 'voltam'} para aprovação ${naColeta}.`;
 }

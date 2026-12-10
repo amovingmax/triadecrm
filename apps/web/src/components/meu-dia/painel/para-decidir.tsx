@@ -173,7 +173,12 @@ function dataCurta(iso: string): string | null {
 /** A segunda linha: de quem (até 3 nomes e "mais N") e desde quando espera. */
 export function detalheDaDecisao(g: GrupoParaDecidir): string {
   if (g.tipo === 'mercado') {
-    return 'Sem isso, as vantagens aprovadas voltam para aprovação na próxima coleta';
+    // O banco manda o prazo no nome ("domingo, 13/12", desde os consertos de 10/12);
+    // curto para caber em duas linhas no celular.
+    const prazo = g.nomes[0];
+    return prazo
+      ? `Até ${prazo}. Sem isso, as vantagens voltam`
+      : 'Sem isso, as vantagens aprovadas voltam para aprovação';
   }
   const nomes = g.nomes.map(codigoCurto);
   const partes: string[] = [];
