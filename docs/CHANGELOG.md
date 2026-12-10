@@ -12884,7 +12884,7 @@ Item 6 da varredura de 09/12 ("pode montar"). Junta o "uma linha por pessoa" de 
 - Hoje ninguém passou de "Respondeu" no funil de Clientes, então as etiquetas do funil só aparecem quando alguém marcar visita ou concluir com "Como ficou?".
 - Como desfazer: no cabeçalho da migração.
 
-## 10/12/2026 · Conferir o mercado da semana: os consertos da revisão (Imova, PRONTO, não publicado)
+## 10/12/2026 · Conferir o mercado da semana: os consertos da revisão (Imova, NO AR)
 - Pedido do dono: "Sim, corrija os sete", depois da revisão de qualidade por 3 agentes (nota 8: banco 7,5, tela 7,5, produção 9).
 - Migração `20261210170000_conferir_o_mercado_consertos.sql` (só Imova; KOMUNE não muda):
   - `app.mercado_conferencia_pendente(p_agora)`: a mesma conta de `app.mercado_amostra_em_dia`, feita para a PRÓXIMA coleta (segunda ou quinta, 6h). Devolve pendente, próxima coleta, prazo (o dia antes), a amostra que conta e quantos itens tem. Com isso, na segunda depois de uma semana conferida não há cobrança (a conferência ainda vale na quinta), e a cobrança da quinta já fala da coleta de segunda.
@@ -12913,3 +12913,14 @@ Item 6 da varredura de 09/12 ("pode montar"). Junta o "uma linha por pessoa" de 
   - as 3 aprovadas ganham o evento com prova e hash, e `motivo_status` fica nulo;
   - pendente = sim, prazo domingo 13/12, coleta segunda 14/12;
   - o aviso de sábado vai para 5 pessoas: "… até domingo, 13/12. Sem isso, as 3 vantagens aprovadas voltam para aprovação na coleta de segunda." (198 caracteres).
+- NO AR em 10/12/2026 às 14h32 ("Pode subir"):
+  - main 4db4f64;
+  - site imova-73q2003th, publicado antes do banco;
+  - migração 20261210170000 aplicada.
+- Conferido depois:
+  - aprovadas TE0006 e TE0007 ×2, com `motivo_status` nulo e números de 10/12;
+  - 3 eventos `renovado` com prova e hash;
+  - cron `0 11 * * 0,1,4,6`;
+  - pendente = sim, prazo domingo 13/12, coleta segunda 14/12;
+  - catálogo com 17;
+  - `/login` 200 com `data-empresa="imova"`, telas protegidas 307 e `/auth/dev` 404.
