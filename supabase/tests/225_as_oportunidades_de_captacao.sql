@@ -293,7 +293,7 @@ select is((select count(*) from public.mercado_oportunidades o
 select is((select nome from app.avisos_catalogo() where tipo = 'oportunidade'), 'Oportunidade de captação',
           'o tipo novo, que cada um pode desligar');
 -- 16 desde 09/12/2026: a "Vantagem para aprovar" (20261209100000).
-select is((select count(*)::int from app.avisos_catalogo()), 16, 'e os outros da Imova continuam lá');
+select is((select count(*)::int from app.avisos_catalogo()), 17, 'e os outros da Imova continuam lá (17 com o mercado, 10/12)');
 select is((select agente || '/' || tarefa from app.diario_tarefa('avaliar_oportunidade')), 'oportunidades/avaliar_oportunidade',
           'no diário, a tarefa é do agente Oportunidades');
 select ok(not has_function_privilege('authenticated', 'public.oportunidade_entrada(uuid)', 'execute')

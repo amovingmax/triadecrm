@@ -12,6 +12,7 @@ import {
   NotebookPen,
   Ruler,
   Send,
+  ShieldCheck,
   Target,
   Workflow,
 } from 'lucide-react';
@@ -45,6 +46,7 @@ export type TipoDeDecisao =
   | 'pergunta_ia'
   | 'visita'
   | 'etapa'
+  | 'mercado'
   | 'vantagens'
   | 'oportunidades'
   | 'lotes'
@@ -89,6 +91,7 @@ const TIPOS: readonly TipoDeDecisao[] = [
   'pergunta_ia',
   'visita',
   'etapa',
+  'mercado',
   'vantagens',
   'oportunidades',
   'lotes',
@@ -138,6 +141,9 @@ export function tituloDaDecisao(g: GrupoParaDecidir): string {
       return `${n} ${plural(n, 'pedido de visita para aprovar', 'pedidos de visita para aprovar')}`;
     case 'etapa':
       return `${n} ${plural(n, 'etapa sugerida pelo Funil', 'etapas sugeridas pelo Funil')}`;
+    // (10/12) Uma tarefa só: basta conferir 1 anúncio da amostra para segurar as vantagens.
+    case 'mercado':
+      return 'Conferir o mercado da semana (basta 1 anúncio)';
     case 'vantagens':
       return `${n} ${plural(n, 'vantagem de imóvel para aprovar', 'vantagens de imóveis para aprovar')}`;
     case 'oportunidades':
@@ -166,6 +172,9 @@ function dataCurta(iso: string): string | null {
 
 /** A segunda linha: de quem (até 3 nomes e "mais N") e desde quando espera. */
 export function detalheDaDecisao(g: GrupoParaDecidir): string {
+  if (g.tipo === 'mercado') {
+    return 'Sem isso, as vantagens aprovadas voltam para aprovação na próxima coleta';
+  }
   const nomes = g.nomes.map(codigoCurto);
   const partes: string[] = [];
   if (nomes.length > 0) {
@@ -196,6 +205,7 @@ const MARCA: Record<TipoDeDecisao, { icone: typeof Gem; botao: string }> = {
   pergunta_ia: { icone: MessageCircleQuestion, botao: 'Responder' },
   visita: { icone: CalendarCheck, botao: 'Ver' },
   etapa: { icone: Workflow, botao: 'Decidir' },
+  mercado: { icone: ShieldCheck, botao: 'Conferir' },
   vantagens: { icone: Gem, botao: 'Aprovar' },
   oportunidades: { icone: Target, botao: 'Ver' },
   lotes: { icone: Send, botao: 'Ver' },

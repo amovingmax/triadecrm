@@ -112,3 +112,26 @@ describe('para decidir', () => {
     ).toBe('TE0001, IM0001, SA0012 e mais 11');
   });
 });
+
+describe('conferir o mercado da semana (10/12/2026)', () => {
+  it('lê o grupo, dá o título e o detalhe, e leva à tela', () => {
+    const { grupos } = lerParaDecidir({
+      grupos: [
+        {
+          tipo: 'mercado',
+          n: 1,
+          desde: '2026-12-07T09:00:00-03:00',
+          nomes: [],
+          link: '/anuncios/mercado-da-semana',
+        },
+      ],
+    });
+    expect(grupos).toHaveLength(1);
+    const g = grupos[0]!;
+    expect(tituloDaDecisao(g)).toBe('Conferir o mercado da semana (basta 1 anúncio)');
+    expect(detalheDaDecisao(g)).toBe(
+      'Sem isso, as vantagens aprovadas voltam para aprovação na próxima coleta',
+    );
+    expect(abreLista(g)).toBe(false);
+  });
+});

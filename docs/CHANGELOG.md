@@ -12812,3 +12812,22 @@ Pedido do dono: "A qualidade ficou boa? Use agentes para verificar e analisar a 
 **Como desfazer:** o cabeçalho da migração.
 
 **NO AR na Imova em 10/12/2026 13h09 (o dono respondeu "Pode subir"):** main `861be4c` (avanço direto de `e465ac7`); banco `20261210130000` pelo `publicar-banco imova migrar` na cópia limpa `~/triadecrm-publicar-imova`; conferido que a trava nova está no banco. Antes das 13h58, hora em que o silêncio do Janio (12h58) é julgado. Site e worker não mudaram.
+## 10/12/2026 · Conferir o mercado da semana: as vantagens aprovadas param de voltar sozinhas (Imova, sem publicar)
+
+**Pedido do dono:** "Quero a opção 1", depois da proposta de 10/12. Em 10/12, às 06h55, a coleta de quinta devolveu para aprovação as 3 vantagens aprovadas em 09/12 (TE0007 ×2 e TE0006) com o motivo `amostra_semanal_sem_conferencia`, e a IA ficou sem vantagem. A regra do motor (20261119164000) só renova uma aprovada quando a equipe conferiu algum anúncio da amostra semanal (`app.mercado_amostra_em_dia`), mas essa conferência nunca teve tela: 60 itens sorteados em 3 semanas, nenhum conferido.
+
+**O que mudou (`20261210140000_conferir_o_mercado_da_semana.sql` e site):**
+- Tela nova `/anuncios/mercado-da-semana` "Conferir o mercado da semana" (admin, gestor e SDR):
+  - cada item da amostra com "Abrir o anúncio" e o que o CRM guardou (preço, área, quartos);
+  - as respostas de `public.mercado_conferir`: Confere, Preço diferente (pede o preço), Área diferente (pede a área), Lugar ou tipo errado, Saiu do ar, Repetido, É imóvel nosso (pede o código) e Não consegui abrir;
+  - primeiro os anúncios usados nas vantagens (estrato B);
+  - a frase do topo diz o prazo e o que acontece com as vantagens.
+  - Leitura nova: `public.mercado_amostra_da_semana()`.
+- "Para decidir" do Meu dia: grupo `mercado` ("Conferir o mercado da semana (basta 1 anúncio)") enquanto ninguém conferiu nada da amostra desta semana. `public.para_decidir` foi recriada com o grupo antes das vantagens.
+- Aviso no celular, tipo novo `mercado` (desligável; catálogo da Imova com 17): vai a admin e gestor na segunda e na quinta às 8h, se a semana ainda não tem conferência (`app.mercado_conferir_avisar`, cron `mercado_conferir_aviso`). O primeiro sai na publicação, se for entre 8h e 19h.
+- `app.mercado_texto_molde` troca também o nome do mês: "novembro" por "dezembro" não devolve mais a vantagem.
+- As vantagens que eram aprovadas e voltaram em 10/12 só pela amostra voltam para aprovadas, com o evento registrado. O ensaio em produção restaurou TE0006 e TE0007 ×2. O TE0008 não: ele voltou em 03/12 e não foi aprovado de novo. Elas só continuam aprovadas na coleta de segunda (14/12) se alguém conferir pelo menos 1 anúncio até domingo.
+
+**Verificado:** pgTAP 255 (14/14) novo; 150, 225 e 246 ajustados para o catálogo de 17 e passando; 253 e 254 iguais com e sem a migração. Vitest web inteiro, typecheck e lint. Ensaio desfeito em produção: 3 restauradas, 5 avisos, amostra fora do dia, catálogo 17; nada ficou. No localhost:3116, com uma amostra inventada, a tela aparece no computador e no celular sem erro. Responder "Preço diferente" com o valor deixa a amostra em dia e tira o grupo do Meu dia.
+
+**Falta:** o "pode subir". Para publicar: site antes do banco (o aviso e o Meu dia levam à tela nova), depois o banco; o worker não muda.
