@@ -2,7 +2,15 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CircleAlert, LoaderCircle, MessageCircle, Moon } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowRight,
+  CircleAlert,
+  Hand,
+  LoaderCircle,
+  MessageCircle,
+  Moon,
+} from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -18,6 +26,8 @@ import {
   type Passo,
   type Ponta,
   type TarefaDoFluxo,
+  type EtapaDoCaminho,
+  caminhoDoFluxo,
   fraseDoPasso,
   nomeDaPonta,
   passadasPeloDiretor,
@@ -236,16 +246,14 @@ export function FluxoDosAgentes({
 }
 
 function CartaoDoFluxo({ f }: { f: Fluxo }) {
-  const [aberto, setAberto] = useState(false);
-  // A conversa longa mostra os últimos passos; o mercado (já juntado) aparece inteiro.
-  const MAX = 6;
-  const passos = aberto || f.tipo !== 'conversa' ? f.passos : f.passos.slice(-MAX);
-  const escondidos = f.passos.length - passos.length;
+  // O caminho na frente; o passo a passo (o que era a lista inteira) fica guardado embaixo.
+  const [passoAPasso, setPassoAPasso] = useState(false);
+  const caminho = caminhoDoFluxo(f);
   const hoje = eDeHoje(f.fim);
   return (
     <li
       className={cn(
-        'sombra-base flex flex-col gap-2 rounded-xl bg-card p-3 text-sm',
+        'sombra-base flex flex-col gap-3 rounded-xl bg-card p-3 text-sm',
         f.aoVivo && 'ring-2 ring-primary',
       )}
     >
@@ -277,31 +285,128 @@ function CartaoDoFluxo({ f }: { f: Fluxo }) {
         </p>
       </div>
 
-      {escondidos > 0 ? (
-        <button
-          type="button"
-          onClick={() => setAberto(true)}
-          className="toque self-start text-xs text-muted-foreground underline-offset-2 hover:underline"
-        >
-          Ver os {escondidos} passos de antes
-        </button>
-      ) : null}
-
-      <ol className="flex flex-col gap-1.5">
-        {passos.map((p, i) => (
-          <PassoDoFluxo key={`${p.chave}-${p.em}-${i}`} p={p} />
+      <ol
+        className="flex flex-col items-stretch gap-1 md:flex-row md:flex-wrap md:items-stretch"
+        aria-label={`O caminho de ${f.titulo}`}
+      >
+        {caminho.etapas.map((e, i) => (
+          <EtapaDaCorrente key={`${e.ponta.tipo}-${i}`} e={e} primeira={i === 0} />
         ))}
+        {caminho.paraVoces.length > 0 ? (
+          <li className="flex flex-col items-stretch gap-1 md:flex-row md:items-center">
+            <Seta />
+            <div className="flex min-w-0 flex-col gap-1 rounded-lg border-2 border-menta bg-menta-fundo/40 px-3 py-2 md:max-w-72">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold">
+                <Hand className="size-3.5" aria-hidden="true" />
+                Para vocês
+              </span>
+              <ul className="flex flex-col gap-0.5 text-xs [overflow-wrap:anywhere]">
+                {caminho.paraVoces.map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            </div>
+          </li>
+        ) : null}
       </ol>
 
-      {f.link ? (
-        <Link
-          href={f.link}
-          className="toque inline-flex min-h-11 items-center gap-1 self-start text-xs font-medium hover:underline md:min-h-6"
-        >
-          Abrir a conversa
-          <ArrowRight className="size-3.5" aria-hidden="true" />
-        </Link>
+      {caminho.depois.length > 0 ? (
+        <p className="text-xs">
+          <span className="text-muted-foreground">Depois: </span>
+          <span className="font-medium">{caminho.depois.join(', ')}</span>
+        </p>
       ) : null}
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {f.link ? (
+          <Link
+            href={f.link}
+            className="toque inline-flex min-h-11 items-center gap-1 text-xs font-medium hover:underline md:min-h-6"
+          >
+            Abrir a conversa
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Link>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => setPassoAPasso((v) => !v)}
+          aria-expanded={passoAPasso}
+          className="toque min-h-11 text-xs text-muted-foreground underline-offset-2 hover:underline md:min-h-6"
+        >
+          {passoAPasso ? 'Esconder o passo a passo' : `Ver o passo a passo (${f.passos.length})`}
+        </button>
+      </div>
+
+      {passoAPasso ? (
+        <ol className="flex flex-col gap-1.5 border-t pt-2">
+          {f.passos.map((p, i) => (
+            <PassoDoFluxo key={`${p.chave}-${p.em}-${i}`} p={p} />
+          ))}
+        </ol>
+      ) : null}
+    </li>
+  );
+}
+
+/** A seta entre duas etapas: para baixo no celular, para o lado no computador. */
+function Seta() {
+  return (
+    <span className="flex justify-center text-muted-foreground md:px-0.5" aria-hidden="true">
+      <ArrowDown className="size-4 md:hidden" />
+      <ArrowRight className="hidden size-4 md:block" />
+    </span>
+  );
+}
+
+const MAX_LINHAS = 3;
+
+function EtapaDaCorrente({ e, primeira }: { e: EtapaDoCaminho; primeira: boolean }) {
+  const [todas, setTodas] = useState(false);
+  const linhas = todas ? e.linhas : e.linhas.slice(0, MAX_LINHAS);
+  const resto = e.linhas.length - linhas.length;
+  return (
+    <li className="flex flex-col items-stretch gap-1 md:flex-row md:items-center">
+      {primeira ? null : <Seta />}
+      <div
+        className={cn(
+          'flex min-w-0 flex-col gap-1 rounded-lg border bg-background px-3 py-2 md:max-w-64',
+          e.situacao === 'fazendo' && 'border-primary bg-primary/5',
+          e.situacao === 'erro' && 'border-destructive/40',
+        )}
+      >
+        <span className="flex items-center justify-between gap-2">
+          <PontaDoFluxo p={e.ponta} />
+          <span className="numerico text-xs text-muted-foreground">{HORA.format(e.em)}</span>
+        </span>
+        <ul className="flex flex-col gap-0.5 text-xs [overflow-wrap:anywhere]">
+          {linhas.map((l) => (
+            <li
+              key={l}
+              className={cn(
+                'inline-flex items-start gap-1',
+                e.situacao === 'erro' && l.startsWith('Deu erro') && 'text-destructive-texto',
+              )}
+            >
+              {l.startsWith('Trabalhando agora') ? (
+                <LoaderCircle
+                  className="mt-0.5 size-3 shrink-0 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              ) : null}
+              {l}
+            </li>
+          ))}
+        </ul>
+        {resto > 0 ? (
+          <button
+            type="button"
+            onClick={() => setTodas(true)}
+            className="toque self-start text-xs text-muted-foreground underline-offset-2 hover:underline"
+          >
+            e mais {resto}
+          </button>
+        ) : null}
+      </div>
     </li>
   );
 }

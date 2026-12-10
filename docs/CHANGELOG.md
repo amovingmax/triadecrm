@@ -12943,6 +12943,24 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
 - **NO AR 10/12/2026 ~14h39** ("pode subir"): main 7572537, banco 20261210180000 às ~14h38 (antes do site), site imova-ic3xp4ix5. Conferido: 19 linhas (11 respondido, 2 em atendimento, 5 sem retorno, 1 novo), igual ao ensaio. A tela não foi aberta no navegador.
 - Como desfazer: no cabeçalho da migração.
 
+## 10/12/2026 · Agentes: o fluxo vira o caminho de cada cliente (Imova)
+- O pedido veio do dono ("Podemos melhorar essa aba do fluxo dos agentes"; escolheu "Caminho de cada cliente" entre três protótipos). A lista "Diretor → Agente X" linha por linha era longa e repetia o pedido e o resultado.
+- Cada cartão de "O fluxo" (`components/agentes/fluxo-tela.tsx`) agora mostra uma corrente:
+  - **quem escreveu**, só quando a conversa teve mensagem nova (o Corretor foi chamado a responder). Sem isso, não aparece;
+  - **uma caixa por agente**, na ordem Corretor, Funil, Avaliadora, Cientista, Oportunidades, Prospecção, com o que cada um fez, sem repetir ("Respondeu 2 vezes", "Mandou o link da agenda"). Quando ainda está fazendo, aparece "Trabalhando agora"; quando deu erro, "Deu erro", em vermelho. Quando só a passagem do Diretor está no diário, aparece "Recebeu: …";
+  - **"Para vocês"**: o que foi para uma pessoa da Imova olhar (pedido de decisão, cliente passado a um corretor, sugestão ou mudança de etapa, nota sugerida, vantagens, oportunidade). O diário não sabe se alguém já resolveu, então a caixa conta o que foi, sem dizer que está pendente;
+  - **"Depois:"**: o que o cliente fez em seguida (respondeu, pediu visita, visita marcada, fez proposta).
+- O passo a passo de antes continua inteiro em "Ver o passo a passo (N)", dentro de cada cartão.
+- No celular a corrente fica de cima para baixo; no computador, da esquerda para a direita.
+- A conta fica em `caminhoDoFluxo` (`components/agentes/fluxo.ts`) e usa só o que o diário já tem. Nada é inventado.
+- Banco, worker e a IA que atende não mudam.
+- Verificado:
+  - typecheck e lint limpos;
+  - Vitest dos Agentes com 52 testes passando, 3 deles novos;
+  - suíte inteira do site passando;
+  - na tela `/agentes` local, a 390 px e a 1280 px, com os dados do banco local e com um exemplo simulado (nomes inventados), nada passa da largura.
+- Visto no banco local: um 400 em `portal_leads_na_lista`. O banco local não tem a migração dos Leads; não tem relação com esta mudança.
+
 ## 10/12/2026 · Agentes: "Esperando a próxima tarefa" no lugar de "Parado" (Imova, NO AR)
 - O pedido veio do dono ("Sim, faça esse"), a partir de um item da revisão: o cartão da Avaliadora mostrava "Parado" mesmo ela trabalhando todo dia. Ela trabalha em horários fixos (0h, 3h e 7h15) e passa a maior parte do dia sem tarefa, e "Parado" dava a ideia de defeito. O mesmo acontecia com qualquer agente entre uma tarefa e outra.
 - Em `components/agentes/agentes-dados.ts` (`fraseDoEstado`), o estado de quem não tem tarefa agora passa a dizer "Esperando a próxima tarefa · última há 8 h". Sem nenhuma tarefa em 7 dias, diz "Sem tarefas nos últimos 7 dias".

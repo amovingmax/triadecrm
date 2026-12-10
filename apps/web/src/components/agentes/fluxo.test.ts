@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { lerAviso } from './ao-vivo';
 import {
   type TarefaDoFluxo,
+  caminhoDoFluxo,
   comunicacaoDoAgente,
   fraseDoPasso,
   juntarComAoVivo,
@@ -376,5 +377,89 @@ describe('as passagens do Diretor (Etapa 2)', () => {
     ]);
     // A passagem é do Diretor: não entra na comunicação entre os agentes.
     expect(comunicacaoDoAgente('oportunidades', [passagem]).recebeu).toEqual([]);
+  });
+});
+
+describe('o caminho de cada cliente (10/12/2026)', () => {
+  const min = (m: number) => Date.parse('2026-12-10T14:00:00-03:00') + m * 60_000;
+  const conversa = [
+    t({ id: 'tarefa:1', comecou: min(0), terminou: min(0.1) }),
+    t({ id: 'tarefa:2', comecou: min(5), terminou: min(5.1), motivo: 'enviou_link' }),
+    t({ id: 'tarefa:3', comecou: min(9), terminou: min(9.1) }),
+    t({
+      id: 'tarefa:4',
+      agente: 'funil',
+      tarefa: 'ler_conversa',
+      motivo: null,
+      comecou: min(1),
+      terminou: min(1.2),
+    }),
+    t({
+      id: 'tarefa:5',
+      agente: 'funil',
+      tarefa: 'mudar_etapa',
+      motivo: null,
+      comecou: min(10),
+      terminou: min(10.1),
+      resultados: ['visita marcada'],
+    }),
+    t({
+      id: 'tarefa:6',
+      agente: 'corretor',
+      tarefa: 'responder',
+      motivo: 'pediu_decisao',
+      comecou: min(12),
+      terminou: min(12.1),
+    }),
+  ];
+
+  it('quem escreveu, cada agente uma vez, o que foi para vocês e o que veio depois', () => {
+    const [f] = montarFluxos(conversa);
+    const c = caminhoDoFluxo(f!);
+    expect(c.etapas.map((e) => [nomeDaPonta(e.ponta), ...e.linhas])).toEqual([
+      ['Mariana', 'Escreveu'],
+      ['Corretor', 'Respondeu 2 vezes', 'Mandou o link da agenda'],
+      ['Funil', 'Temperatura e perfil de Mariana atualizados'],
+    ]);
+    expect(c.paraVoces).toEqual([
+      'Etapa de Mariana mudada (a equipe pode desfazer)',
+      'Pediu uma decisão sobre Mariana',
+    ]);
+    expect(c.depois).toEqual(['visita marcada']);
+  });
+
+  it('sem mensagem nova, não inventa que o cliente escreveu; só a passagem: "Recebeu"', () => {
+    const passagem = lerTarefasDoFluxo([
+      {
+        id: 'passagem:9',
+        agente: 'diretor',
+        tarefa: 'avaliar_atendimento',
+        situacao: 'feito',
+        comecou_em: '2026-12-09T12:31:00-03:00',
+        terminou_em: '2026-12-09T12:31:00-03:00',
+        conversation_id: 'c9',
+        cliente: 'Diego',
+        motivo: 'conversa_esfriou',
+        numeros: { para: 'avaliadora', quantos: 1 },
+      },
+    ]);
+    const c = caminhoDoFluxo(montarFluxos(passagem)[0]!);
+    expect(c.etapas.map((e) => [nomeDaPonta(e.ponta), ...e.linhas])).toEqual([
+      ['Avaliadora', 'Recebeu: A conversa com Diego esfriou: avaliar o atendimento'],
+    ]);
+    expect(c.paraVoces).toEqual([]);
+  });
+
+  it('a tarefa andando aparece como "Trabalhando agora"; o erro fica na caixa do agente', () => {
+    const andando = caminhoDoFluxo(
+      montarFluxos([t({ situacao: 'fazendo', terminou: null, motivo: null })])[0]!,
+    );
+    expect(andando.etapas.at(-1)).toMatchObject({
+      situacao: 'fazendo',
+      linhas: ['Trabalhando agora: Responder Mariana: mensagem nova'],
+    });
+    const erro = caminhoDoFluxo(montarFluxos([t({ situacao: 'erro', motivo: null })])[0]!);
+    expect(erro.etapas.at(-1)).toMatchObject({ situacao: 'erro', linhas: ['Deu erro'] });
+    expect(erro.paraVoces).toEqual([]);
   });
 });

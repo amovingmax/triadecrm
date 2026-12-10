@@ -682,6 +682,114 @@ export function fraseDoPasso(p: Passo): string {
 }
 
 // ---------------------------------------------------------------------------
+// O caminho (10/12/2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * Pedido do dono (10/12/2026, "Caminho de cada cliente"): em vez da lista "Diretor → Agente X"
+ * linha por linha, cada fluxo vira uma corrente — quem começou, o que cada agente fez, o que
+ * espera vocês e o que aconteceu depois. O passo a passo continua, por baixo, para quem quiser.
+ */
+export interface EtapaDoCaminho {
+  readonly ponta: Ponta;
+  /** O que fez, em frases curtas, sem repetir. */
+  readonly linhas: readonly string[];
+  readonly situacao: 'fazendo' | 'feito' | 'erro';
+  readonly em: number;
+}
+
+export interface Caminho {
+  /** Quem começou (o cliente, alguém da equipe) e cada agente, na ordem do trabalho. */
+  readonly etapas: readonly EtapaDoCaminho[];
+  /** O que foi para uma pessoa da Imova olhar (decisão, atendimento, etapa, nota). */
+  readonly paraVoces: readonly string[];
+  /** O que o cliente fez depois (respondeu, pediu visita, visita marcada, fez proposta). */
+  readonly depois: readonly string[];
+}
+
+/** A ordem dos agentes na corrente: a conversa primeiro, depois o mercado. */
+const ORDEM_DO_CAMINHO: readonly Agente[] = [
+  'corretor',
+  'funil',
+  'avaliadora',
+  'cientista',
+  'oportunidades',
+  'prospeccao',
+];
+
+/**
+ * O que foi para uma pessoa da Imova olhar (decisão, atendimento, etapa, nota, vantagem,
+ * oportunidade): sai da caixa do agente e vai para a caixa "Para vocês", no fim da
+ * corrente. O diário não sabe se alguém já resolveu, então a frase conta o que foi, sem dizer
+ * que está pendente.
+ */
+const PARA_VOCES = new Set([
+  'pediu_decisao',
+  'passou_ao_corretor',
+  'etapa',
+  'etapa_mudada',
+  'nota_sugerida',
+  'vantagens',
+  'oportunidade',
+]);
+
+export function caminhoDoFluxo(f: Fluxo): Caminho {
+  const etapas: EtapaDoCaminho[] = [];
+  // Quem escreveu: só quando a conversa teve mensagem nova (o Corretor foi chamado a responder).
+  // Sem isso (a Avaliadora avaliando uma conversa que esfriou), o nome já está no título.
+  const chegou = f.passos.find((p) => p.chave === 'pedir:responder');
+  if (f.tipo === 'conversa' && chegou) {
+    const daEquipe = f.titulo.endsWith('(equipe)');
+    const ponta: Ponta = daEquipe
+      ? EQUIPE
+      : { tipo: 'cliente', nome: chegou.nomes[0] ?? (f.titulo === 'Um cliente' ? null : f.titulo) };
+    etapas.push({ ponta, linhas: ['Escreveu'], situacao: 'feito', em: chegou.em });
+  }
+  for (const agente of ORDEM_DO_CAMINHO) {
+    const doAgente = f.passos.filter(
+      (p) =>
+        (p.de.tipo === 'agente' && p.de.agente === agente) ||
+        (p.para.tipo === 'agente' && p.para.agente === agente),
+    );
+    if (doAgente.length === 0) continue;
+    const entregas = doAgente.filter((p) => p.de.tipo === 'agente' && p.de.agente === agente);
+    const soDele = entregas.filter((p) => !PARA_VOCES.has(p.chave));
+    const andando = doAgente.filter(
+      (p) => p.para.tipo === 'agente' && p.para.agente === agente && p.situacao === 'fazendo',
+    );
+    // Sem entrega (a tarefa ainda anda, ou só a passagem do Diretor está no diário): o que recebeu.
+    const linhas = [
+      ...juntarIguais(soDele, true).map(fraseDoPasso),
+      ...andando.map((p) => `Trabalhando agora: ${fraseDoPasso(p)}`),
+    ];
+    if (linhas.length === 0 && entregas.length > 0) linhas.push('Mandou para vocês');
+    if (linhas.length === 0) {
+      for (const p of doAgente) linhas.push(`Recebeu: ${fraseDoPasso(p)}`);
+    }
+    etapas.push({
+      ponta: AG(agente),
+      linhas: [...new Set(linhas)],
+      situacao: entregas.some((p) => p.situacao === 'erro')
+        ? 'erro'
+        : andando.length > 0
+          ? 'fazendo'
+          : 'feito',
+      em: Math.min(...doAgente.map((p) => p.em)),
+    });
+  }
+  const paraVoces = [
+    ...new Set(
+      juntarIguais(
+        f.passos.filter((p) => PARA_VOCES.has(p.chave)),
+        true,
+      ).map(fraseDoPasso),
+    ),
+  ];
+  const depois = [...new Set(f.passos.flatMap((p) => p.resultados))];
+  return { etapas, paraVoces, depois };
+}
+
+// ---------------------------------------------------------------------------
 // A comunicação de cada agente (a ficha)
 // ---------------------------------------------------------------------------
 
