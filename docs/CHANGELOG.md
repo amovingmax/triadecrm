@@ -12942,3 +12942,16 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
 - **Verificado:** pgTAP 259 (novo) 12/12, 258 16/16, 257 8/8; Vitest 2767 (179 arquivos) e, depois da renumeração, 632 em anúncios e Meu dia; tsc e lint ok. Os testes novos falham na versão anterior. Ensaio no banco da Imova, desfeito: as 19 linhas sem mudança.
 - **NO AR 10/12/2026 ~14h39** ("pode subir"): main 7572537, banco 20261210180000 às ~14h38 (antes do site), site imova-ic3xp4ix5. Conferido: 19 linhas (11 respondido, 2 em atendimento, 5 sem retorno, 1 novo), igual ao ensaio. A tela não foi aberta no navegador.
 - Como desfazer: no cabeçalho da migração.
+
+## 10/12/2026 · Caminho para "Conferir o mercado da semana" na tela de Vantagens (Imova, PRONTO, não publicado)
+- O pedido veio do dono ("Sim, faça esse"), a partir de um item da revisão de qualidade: a tela de conferir só era achada pelo Meu dia (enquanto faltava conferir) e pelo aviso no celular.
+- No alto de `/anuncios/vantagens` entra o atalho `components/anuncios/mercado-da-semana/atalho.tsx`:
+  - **quando falta conferir**, aparece em destaque (borda menta), com a frase da tela de conferir ("Confira pelo menos 1 anúncio até domingo, 13/12…") e o botão "Conferir";
+  - **quando está em dia**, aparece discreto, com "Em dia… na coleta de segunda, 14/12" e o botão "Ver";
+  - **carregando, com erro ou sem permissão**, não aparece.
+- Ele usa a mesma leitura e o mesmo cache da tela de conferir (`mercado_amostra_da_semana`): responder lá atualiza aqui.
+- Banco, worker e a IA que atende não mudam.
+- Verificado:
+  - typecheck e lint limpos;
+  - Vitest dos Anúncios passando;
+  - no navegador local, a 390 px e a 1280 px nada passa da largura, e o atalho abre `/anuncios/mercado-da-semana`.

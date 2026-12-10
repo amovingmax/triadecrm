@@ -9,6 +9,7 @@ import { carregarPessoas } from '@/components/admin/dados';
 import { CHAVE_DO_MERCADO, carregarMercado } from '@/components/admin/mercado-dados';
 import { coletaLigada } from '@/components/admin/mercado-regras';
 import { BlocoDasVantagens } from '@/components/admin/painel-mercado-vantagens';
+import { AtalhoDoMercadoDaSemana } from '@/components/anuncios/mercado-da-semana/atalho';
 
 /**
  * As vantagens dos anúncios (09/12/2026), só na Imova.
@@ -57,6 +58,9 @@ export function TelaVantagens() {
           </p>
         </div>
       </header>
+
+      {/* A conferência semanal segura as aprovadas: o caminho para ela fica aqui no alto. */}
+      <AtalhoDoMercadoDaSemana />
 
       {mercado.isPending ? (
         <div className="flex flex-col gap-4">
