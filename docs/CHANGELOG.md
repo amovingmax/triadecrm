@@ -12841,7 +12841,7 @@ Worker não mudou. **Falta:** alguém conferir pelo menos 1 anúncio até doming
 
 **Como desfazer:** voltar o site para `imova-qxg4n6ir8` ou para a publicação anterior a esta e seguir o "COMO DESFAZER" do cabeçalho da migração.
 
-## 10/12/2026 · Captação de verdade (Imova, pronta, esperando "pode subir")
+## 10/12/2026 · Captação de verdade (Imova, NO AR)
 Item 5 da varredura de 09/12 ("pode montar"). Migração `20261210150000_captacao_de_verdade.sql` (só Imova) e a tela Anúncios → Oportunidades.
 - **O funil de Captação só com dono.** `app.wa_avancar_negocio` não leva para a frente, no funil fornecedor, quem tem `consultoria.tipo` Inquilino ou Colaborador (`app.parceiro_fora_da_captacao`). Marcar alguém assim (gatilho `consultoria_sai_da_captacao`) devolve o negócio aberto de Contatado/Respondeu para Prospectado, com o motivo no histórico; etapa posta por uma pessoa mais adiante fica. Uma vez: 10 dos 11 cartões abertos (inquilinos do Brisa Mall e colaboradores) voltam para Prospectado; ficha, conversa, etiqueta e próxima ação não mudam. "Sousa Dr Castanha" (sem etiqueta) fica.
 - **"Achei o dono"** (`public.oportunidade_achei_o_dono`, gestão): depois do "Vamos atrás", nome + WhatsApp viram ficha de Proprietário (consultoria `proprietario`, categoria Terreno, origem nova `oportunidade_captacao`) ou reaproveitam a que tem o número (a etiqueta já escolhida fica); negócio de Captação em Contatado (o que já está adiante fica); conclui a tarefa de procurar o dono; anotação na ficha com o terreno, o link do anúncio de origem e a nota. Colunas novas em `mercado_oportunidades`: `deal_id`, `organization_id`, `anuncio_crm_id`.
@@ -12858,5 +12858,6 @@ Item 5 da varredura de 09/12 ("pode montar"). Migração `20261210150000_captaca
     Perdeu, reabriu e ganhou → captado. Excluída a ficha do dono (`app.oportunidade_tem_dono`), a oportunidade volta a aceitar outro dono, Captado e Não deu.
   - **Tela.** `caminhoInterno` recusa `/\`. `segue_no_funil` recarrega e fecha. Depois de confirmar, a tela espera a lista voltar (os botões não piscam). "Voltar" limpa a nota. Enter envia, e o foco vai para o Nome. Há frases para as recusas novas.
   - **Testes.** pgTAP 256 61/61. Vitest 19. As falhas de 230 (horários) e 234 (Avaliadora) não tocam nesta migração. O ensaio no banco da Imova foi desfeito: 1 cartão fica no quadro, 3 funções novas.
-- Pendente: publicar ("pode subir"). Fora do escopo, só registrado: 7 Parceiros (colaboradores e inquilinos) têm negócio aberto no funil de Clientes.
+- **NO AR 10/12/2026 ~13h50** ("pode subir"): main 436a75e, banco 20261210150000, site imova-atmh0vws7. Conferido em produção: o quadro de Captação ficou só com "Sousa Dr Castanha" (Contatado); 10 cartões saíram com o motivo no histórico; 3 funções novas; 95 oportunidades abertas intactas. Falta ver o 1º "Achei o dono" real.
+- Fora do escopo, só registrado: 7 Parceiros (colaboradores e inquilinos) têm negócio aberto no funil de Clientes.
 - Como desfazer: no cabeçalho da migração.
