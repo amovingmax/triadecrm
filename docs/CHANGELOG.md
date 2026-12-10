@@ -12800,3 +12800,13 @@ Pedido do dono: "A qualidade ficou boa? Use agentes para verificar e analisar a 
 **Testes:** pgTAP 254 (novo) 16/16, e com a função antiga 14 falham. pgTAP 253 passou para admin, porque o gestor não vê mais a pergunta da IA, e a régua usa a aberta que já houver: 14/14. Vitest meu-dia 183, tsc e lint ok. Ensaio em produção desfeito no fim: 49 decisões (etapa 9 com itens e "para Nutrição / dormente", vantagens 16 de 13 imóveis, oportunidades 16, lotes 5, construtoras 3), 101 ms. Prévia local 3126: lista aberta no computador e no celular, e "Decidir" abre a conversa de cliente com ficha. Fotos em ~/Documents/imova-para-decidir-conserto-2026-12-09.
 
 **NO AR em 09/12 ~18h08** depois do "pode subir": main ed9d2eb, banco 20261209280000 (conferido: 49, etapa 9 com endereço `?org=`, construtoras 3), site imova-dppv1mwvj; volta do site imova-qi9sox09z, volta do banco é rodar o corpo de 20261209270000. **Falta:** ver a equipe usar a lista; o painel da aba Agentes tem o mesmo endereço errado (não mexido).
+
+## 10/12/2026 · O Corretor conclui também as conversas de teste do time (Imova, sem publicar)
+
+**Pedido do dono:** o Janio testou ("Nada não, já resolvi. Obrigado!") e a conversa não foi concluída, porque a regra de 07/12 só valia para a caixa Clientes e a conversa de teste contava como "não é cliente". Pergunta: "Você quer que as conversas de teste do time também sejam concluídas pelo Corretor?" Resposta: "Sim, quero que os testes também sejam concluídos".
+
+**O que muda:** migração `20261210130000` (só Imova) recria `app.corretor_trava`: a trava `nao_e_cliente` passa a segurar só parceiro e colaborador de verdade; a conversa de teste (`ia.atendente.conversas_de_teste` e a do treino, `app.diario_com_quem = 'teste'`) segue as mesmas travas de um cliente, mesmo marcada como Colaborador. O resto da regra não muda. Site e worker não mudam.
+
+**Conferido:** pgTAP 236 com os casos novos (colaborador segura; teste marcado como Colaborador conclui), 41/41 no banco local com todas as migrações da main. Ensaio no banco da Imova num bloco que se desfaz: o silêncio do Janio de 12h58 passa a "nenhuma trava, conclui" (o de 12h55 segura, ele escreveu depois); nenhum silêncio já julgado muda.
+
+**Como desfazer:** o cabeçalho da migração.

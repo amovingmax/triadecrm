@@ -1,5 +1,6 @@
 -- =====================================================================
--- pgTAP — O Corretor conclui a conversa (migração 20261207160000)
+-- pgTAP — O Corretor conclui a conversa (migrações 20261207160000 e
+-- 20261210130000, que passa a concluir também as conversas de teste do time)
 --
 -- Aprovado pelo dono em 07/12/2026: quando o cliente só encerrou e o Corretor
 -- ficou calado, a conversa é concluída 1 hora depois, se nada estiver pendente.
@@ -11,7 +12,8 @@
 --   2. ANTES DE 1 HORA nada acontece; silêncio de antes de ligar não conta;
 --   3. CADA TRAVA SEGURA, com o código certo: escreveram depois (cliente ou
 --      equipe), pergunta aberta, pedido de visita, visita marcada, cliente
---      quente, tarefa da equipe, não é cliente, já concluída;
+--      quente, tarefa da equipe, não é cliente (parceiro, colaborador), já
+--      concluída; a conversa de TESTE do time é concluída como a de um cliente;
 --   4. CADA SILÊNCIO É JULGADO UMA VEZ, e desligado não faz nada;
 --   5. O CLIENTE ESCREVENDO traz a conversa de volta.
 --
@@ -26,7 +28,7 @@ begin
   end if;
 end $$;
 
-select plan(37);
+select plan(41);
 
 insert into public.allowed_users (email, role, note) values
   ('h236.g@teste.local', 'gestor', 'pgTAP 236');
@@ -146,6 +148,18 @@ select pg_temp.tarefa('tarefa', 'follow_up', interval '2 days', true);
 select pg_temp.fim('parceiro', '+5584988823612', 65);
 insert into public.consultoria (organization_id, tipo)
 values (pg_temp.id('parceiro.org'), 'proprietario');
+-- Colaborador (Parceiros): continua de fora.
+select pg_temp.fim('colaborador', '+5584988823614', 65);
+insert into public.consultoria (organization_id, tipo)
+values (pg_temp.id('colaborador.org'), 'colaborador');
+-- Conversa de teste do time (pedido do dono, 10/12): é concluída como a de um
+-- cliente, mesmo marcada como Colaborador (o teste vale por cima).
+select pg_temp.fim('teste', '+5584988823615', 65);
+insert into public.consultoria (organization_id, tipo)
+values (pg_temp.id('teste.org'), 'colaborador');
+update public.app_settings
+   set value = jsonb_set(value, '{conversas_de_teste}', jsonb_build_array(pg_temp.id('teste')::text))
+ where key = 'ia.atendente';
 -- Já concluída por uma pessoa.
 select pg_temp.fim('pessoa', '+5584988823613', 65);
 update public.conversations set arquivada_em = now() - interval '10 minutes', arquivada_por = pg_temp.g()
@@ -199,13 +213,17 @@ select is(pg_temp.julgado('visita'), 'segurou:visita_marcada', 'visita marcada p
 select is(pg_temp.julgado('quente'), 'segurou:cliente_quente', 'quente no Funil: segura');
 select is(pg_temp.julgado('tarefa'), 'segurou:tarefa_da_equipe', 'tarefa aberta da equipe: segura');
 select is(pg_temp.julgado('parceiro'), 'segurou:nao_e_cliente', 'parceiro: segura');
+select is(pg_temp.julgado('colaborador'), 'segurou:nao_e_cliente', 'colaborador: segura');
+select is(app.diario_com_quem(pg_temp.id('teste')), 'teste', 'a conversa do teste conta como teste');
+select is(pg_temp.julgado('teste'), 'concluiu', 'conversa de teste do time: concluiu');
+select is(pg_temp.concluida('teste'), true, 'e ficou concluída, como a de um cliente');
 select is(pg_temp.julgado('pessoa'), 'segurou:ja_concluida', 'já concluída por uma pessoa: segura');
 select is((select arquivada_por from public.conversations where id = pg_temp.id('pessoa')), pg_temp.g(),
           'e a conclusão continua sendo da pessoa');
 select is((select count(*)::int from public.conversations
             where id in (pg_temp.id('voltou'), pg_temp.id('equipe'), pg_temp.id('pergunta'),
                          pg_temp.id('pedido'), pg_temp.id('visita'), pg_temp.id('quente'),
-                         pg_temp.id('tarefa'), pg_temp.id('parceiro'))
+                         pg_temp.id('tarefa'), pg_temp.id('parceiro'), pg_temp.id('colaborador'))
               and arquivada_em is not null), 0,
           'nenhuma conversa segurada foi concluída');
 select ok(not exists (select 1 from public.agentes_diario d
