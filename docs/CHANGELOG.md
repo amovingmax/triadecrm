@@ -12943,7 +12943,8 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
 - **NO AR 10/12/2026 ~14h39** ("pode subir"): main 7572537, banco 20261210180000 às ~14h38 (antes do site), site imova-ic3xp4ix5. Conferido: 19 linhas (11 respondido, 2 em atendimento, 5 sem retorno, 1 novo), igual ao ensaio. A tela não foi aberta no navegador.
 - Como desfazer: no cabeçalho da migração.
 
-## 10/12/2026 · Agentes: o fluxo vira o caminho de cada cliente (Imova)
+## 10/12/2026 · Agentes: o fluxo vira o caminho de cada cliente (Imova, NO AR)
+- **NO AR em 10/12/2026 às 16h27** ("Pode subir"): main 1594c79, só o site (imova-46v9tyr7q, alias imova-crm.vercel.app); banco sem migração pendente (310). Juntado antes com "o Corretor conclui quem não tem mais interesse", que mexeu no mesmo `fluxo.ts`; testes da aba Agentes 53/53.
 - O pedido veio do dono ("Podemos melhorar essa aba do fluxo dos agentes"; escolheu "Caminho de cada cliente" entre três protótipos). A lista "Diretor → Agente X" linha por linha era longa e repetia o pedido e o resultado.
 - Cada cartão de "O fluxo" (`components/agentes/fluxo-tela.tsx`) agora mostra uma corrente:
   - **quem escreveu**, só quando a conversa teve mensagem nova (o Corretor foi chamado a responder). Sem isso, não aparece;
