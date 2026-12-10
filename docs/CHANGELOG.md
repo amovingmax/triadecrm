@@ -12924,3 +12924,21 @@ Item 6 da varredura de 09/12 ("pode montar"). Junta o "uma linha por pessoa" de 
   - pendente = sim, prazo domingo 13/12, coleta segunda 14/12;
   - catálogo com 17;
   - `/login` 200 com `data-empresa="imova"`, telas protegidas 307 e `/auth/dev` 404.
+
+## 10/12/2026 · Leads: correções da revisão (Imova, NO AR)
+Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes de qualidade com agentes nos leads"), seguida de "pode montar". Migração `20261210180000_leads_correcoes_da_revisao.sql` (montada como 170000 e renumerada antes de subir, porque os consertos do mercado já usavam esse número).
+- **Banco:** a view `portal_leads_na_lista` é recriada com as mesmas colunas.
+  - O corte do "antigo" vem de `app.ia_chama_sozinha_desde()`, que devolve null em vez de quebrar quando a data está errada.
+  - Quem escreveu depois do corte deixa de ser "Sem retorno".
+  - Lead em "novo" conta como respondido quando o negócio andou depois do clique (ganho, perdido ou fora de identificado/contatado/respondeu).
+  - O número da conversa de treino ou de teste fica escondido mesmo sem conversa gravada no lead.
+  - Sai o update do "fsdf" (já feito).
+- **Site:**
+  - na pessoa com vários contatos, a linha usa um principal com a situação da pessoa. Um contato de portal sem conversa conta como respondido quando a resposta veio depois dele. Outro número de WhatsApp continua sendo outra conversa;
+  - duas fichas diferentes nunca se juntam;
+  - a lista ordena pelo contato mais recente; "Hoje", "7 dias" e o tempo médio contam pela mensagem;
+  - a ficha: "Abrir conversa" e "Chamar com a IA" olham todos os contatos; Assumir, Marcar como respondido e Trazer de volta valem para todos, com aviso quando algum falha; a situação de cada contato; o motivo à vista; "Na ficha" só com ficha;
+  - o número estrangeiro mascarado não some; o número do menu lê menos colunas.
+- **Verificado:** pgTAP 259 (novo) 12/12, 258 16/16, 257 8/8; Vitest 2767 (179 arquivos) e, depois da renumeração, 632 em anúncios e Meu dia; tsc e lint ok. Os testes novos falham na versão anterior. Ensaio no banco da Imova, desfeito: as 19 linhas sem mudança.
+- **NO AR 10/12/2026 ~14h39** ("pode subir"): main 7572537, banco 20261210180000 às ~14h38 (antes do site), site imova-ic3xp4ix5. Conferido: 19 linhas (11 respondido, 2 em atendimento, 5 sem retorno, 1 novo), igual ao ensaio. A tela não foi aberta no navegador.
+- Como desfazer: no cabeçalho da migração.
