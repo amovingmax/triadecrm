@@ -12812,7 +12812,7 @@ Pedido do dono: "A qualidade ficou boa? Use agentes para verificar e analisar a 
 **Como desfazer:** o cabeçalho da migração.
 
 **NO AR na Imova em 10/12/2026 13h09 (o dono respondeu "Pode subir"):** main `861be4c` (avanço direto de `e465ac7`); banco `20261210130000` pelo `publicar-banco imova migrar` na cópia limpa `~/triadecrm-publicar-imova`; conferido que a trava nova está no banco. Antes das 13h58, hora em que o silêncio do Janio (12h58) é julgado. Site e worker não mudaram.
-## 10/12/2026 · Conferir o mercado da semana: as vantagens aprovadas param de voltar sozinhas (Imova, sem publicar)
+## 10/12/2026 · Conferir o mercado da semana: as vantagens aprovadas param de voltar sozinhas (Imova, NO AR)
 
 **Pedido do dono:** "Quero a opção 1", depois da proposta de 10/12. Em 10/12, às 06h55, a coleta de quinta devolveu para aprovação as 3 vantagens aprovadas em 09/12 (TE0007 ×2 e TE0006) com o motivo `amostra_semanal_sem_conferencia`, e a IA ficou sem vantagem. A regra do motor (20261119164000) só renova uma aprovada quando a equipe conferiu algum anúncio da amostra semanal (`app.mercado_amostra_em_dia`), mas essa conferência nunca teve tela: 60 itens sorteados em 3 semanas, nenhum conferido.
 
@@ -12830,4 +12830,13 @@ Pedido do dono: "A qualidade ficou boa? Use agentes para verificar e analisar a 
 
 **Verificado:** pgTAP 255 (14/14) novo; 150, 225 e 246 ajustados para o catálogo de 17 e passando; 253 e 254 iguais com e sem a migração. Vitest web inteiro, typecheck e lint. Ensaio desfeito em produção: 3 restauradas, 5 avisos, amostra fora do dia, catálogo 17; nada ficou. No localhost:3116, com uma amostra inventada, a tela aparece no computador e no celular sem erro. Responder "Preço diferente" com o valor deixa a amostra em dia e tira o grupo do Meu dia.
 
-**Falta:** o "pode subir". Para publicar: site antes do banco (o aviso e o Meu dia levam à tela nova), depois o banco; o worker não muda.
+**Publicado em 10/12/2026 às 13h15 (Imova), com o "pode subir":** a main tinha ganhado `20261210130000` de outra sessão, então a migração foi renumerada para `20261210140000` e o ensaio foi repetido em produção (o mesmo resultado). Main `f4b987f`. O site `imova-bag440o1b` subiu antes do banco (a 1ª tentativa do deploy falhou na Vercel e a 2ª, com o mesmo código, passou). O banco foi pelo publicar-banco. Conferido em produção:
+- vantagens aprovadas TE0006, TE0007 e TE0007;
+- 5 avisos `mercado` na fila;
+- cron `mercado_conferir_aviso` `0 11 * * 1,4`;
+- amostra ainda fora do dia;
+- `data-empresa="imova"`, `/login` 200, `/anuncios/mercado-da-semana`, `/anuncios/vantagens` e `/meu-dia` 307, `/auth/dev` 404.
+
+Worker não mudou. **Falta:** alguém conferir pelo menos 1 anúncio até domingo (13/12), senão as 3 voltam na coleta de segunda.
+
+**Como desfazer:** voltar o site para `imova-qxg4n6ir8` ou para a publicação anterior a esta e seguir o "COMO DESFAZER" do cabeçalho da migração.
