@@ -24,11 +24,17 @@
 --
 --   2. "ACHEI O DONO" NA OPORTUNIDADE (`public.oportunidade_achei_o_dono`).
 --      Depois do "Vamos atrás", quem achou o dono informa o nome e o WhatsApp:
---        * o número passa pela mesma regra do cadastro rápido (normaliza, recusa
---          número suprimido, reaproveita a ficha que já tem esse número);
+--        * o número precisa do DDD e passa pela mesma regra do cadastro rápido
+--          (normaliza, recusa número suprimido, reaproveita a ficha que já tem esse
+--          número);
 --        * ficha nova nasce como Proprietário (consultoria 'proprietario'),
---          categoria Terreno, origem nova "Oportunidade de captação";
---        * o negócio de Captação fica em Contatado (o que já está mais adiante fica);
+--          categoria Terreno, origem nova "Oportunidade de captação"; a ficha que já
+--          existia fica com o perfil que tem (um Cliente continua Cliente);
+--        * recusa a ficha de Inquilino ou Colaborador (a etiqueta muda antes, na
+--          ficha), a que pediu para não receber contato (nunca reabre o opt-out) e a
+--          de quem já teve um imóvel captado (o negócio ganho não reabre);
+--        * o negócio de Captação fica em Contatado (o que já está mais adiante fica;
+--          perdido, pausado ou em nutrição volta a andar em Contatado);
 --        * a tarefa "procurar o dono" é concluída e a ficha ganha uma anotação com o
 --          terreno e o link do anúncio de origem, para a equipe consultar.
 --
@@ -39,8 +45,11 @@
 --      bairro, cidade, dono), para a equipe completar e publicar. As fotos e o
 --      texto do anúncio de outra imobiliária NÃO são copiados: só o link fica na
 --      ficha. Quando o negócio é perdido, a oportunidade fecha como "Não deu
---      (o dono não quis)". Com o dono no funil, "Captado" e "Não deu" da tela de
---      Oportunidades passam a ser do funil.
+--      (o dono não quis)"; se o negócio reabrir e ganhar, ela vira captada. Se o
+--      rascunho não puder ser criado, o cartão chega a "Imóvel captado" do mesmo
+--      jeito e a ficha ganha um aviso. Com o dono no funil, "Captado" e "Não deu" da
+--      tela de Oportunidades passam a ser do funil (excluída a ficha do dono, voltam
+--      para a tela).
 --
 -- Nada vai ao cliente; nenhuma IA é chamada.
 --
@@ -203,6 +212,23 @@ comment on column public.mercado_oportunidades.anuncio_crm_id is
   on conflict (slug) do nothing;
 
   execute $ddl$
+create or replace function app.oportunidade_tem_dono(p_deal_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.deals d
+                   join public.organizations f on f.id = d.organization_id
+                  where d.id = p_deal_id and f.deleted_at is null)
+$$;
+comment on function app.oportunidade_tem_dono(uuid) is
+  'Captação de verdade (Imova, 10/12/2026): a oportunidade tem dono achado, com a ficha dele ainda existindo (excluída a ficha, a oportunidade volta a aceitar "Achei o dono", Captado e Não deu).';
+revoke all on function app.oportunidade_tem_dono(uuid) from public, anon, authenticated;
+  $ddl$;
+
+  execute $ddl$
 create or replace function public.oportunidade_achei_o_dono(p_id uuid, p_nome text, p_whatsapp text,
                                                             p_nota text default null)
 returns jsonb
@@ -226,6 +252,8 @@ declare
   v_fonte    int;
   v_onde     text;
   v_terreno  text;
+  v_tipo     text;
+  v_slug     text;
 begin
   if v_eu is null or not app.is_manager() then
     return jsonb_build_object('ok', false, 'motivo', 'sem_permissao');
@@ -237,11 +265,18 @@ begin
   if o.situacao <> 'vamos_atras' then
     return jsonb_build_object('ok', false, 'motivo', 'nao_esta_em_andamento', 'situacao', o.situacao);
   end if;
-  if o.deal_id is not null then
+  -- O dono já informado conta enquanto a ficha dele existe; excluída a ficha, dá para
+  -- informar outro.
+  if app.oportunidade_tem_dono(o.deal_id) then
     return jsonb_build_object('ok', false, 'motivo', 'ja_tem_dono');
   end if;
   if v_nome is null then
     return jsonb_build_object('ok', false, 'motivo', 'nome_obrigatorio');
+  end if;
+  -- Com DDD: sem ele o número ganharia o 84 e poderia cair na ficha de outra pessoa.
+  if p_whatsapp is null
+     or (btrim(p_whatsapp) not like '+%' and length(regexp_replace(p_whatsapp, '\D', '', 'g')) < 10) then
+    return jsonb_build_object('ok', false, 'motivo', 'telefone_invalido');
   end if;
   v_fone := app.normalize_phone_br(p_whatsapp);
   if v_fone is null then
@@ -266,30 +301,61 @@ begin
   end if;
 
   select s.id into v_fonte from public.sources s where s.slug = 'oportunidade_captacao';
+  select p.id into v_funil from public.pipelines p where p.slug = 'fornecedor';
+
+  if v_org is not null then
+    -- Ficha que pediu para não receber contato: nunca volta ao funil por aqui.
+    if exists (select 1 from public.organizations f where f.id = v_org and f.do_not_contact) then
+      return jsonb_build_object('ok', false, 'motivo', 'telefone_suprimido');
+    end if;
+    -- Inquilino e Colaborador não entram na Captação: a etiqueta muda antes, na ficha.
+    select k.tipo into v_tipo from public.consultoria k where k.organization_id = v_org;
+    if v_tipo in ('inquilino', 'colaborador') then
+      return jsonb_build_object('ok', false, 'motivo', 'ficha_de_parceiro', 'tipo', v_tipo,
+                                'link', '/parceiros/' || v_org);
+    end if;
+    select * into v_deal from public.deals d where d.organization_id = v_org and d.pipeline_id = v_funil
+     for update;
+    if found then
+      select s.slug into v_slug from public.stages s where s.id = v_deal.stage_id;
+      if v_slug = 'optout' then
+        return jsonb_build_object('ok', false, 'motivo', 'telefone_suprimido');
+      end if;
+      -- Já captamos um imóvel dele: o negócio ganho não reabre (sairia dos relatórios).
+      if v_deal.status = 'won'::app.deal_status then
+        return jsonb_build_object('ok', false, 'motivo', 'dono_ja_captado', 'link', '/parceiros/' || v_org);
+      end if;
+    end if;
+  end if;
+
   if v_org is null then
     v_nova := true;
-    insert into public.organizations (kind, name, phone_e164, source_id, collected_at, collector, owner_id)
-    values ('fornecedor', v_nome, v_fone, v_fonte, now(),
-            coalesce((select pr.full_name from public.profiles pr where pr.id = v_eu), 'Oportunidade de captação'),
-            v_eu)
-    returning id into v_org;
+    begin
+      insert into public.organizations (kind, name, phone_e164, source_id, collected_at, collector, owner_id)
+      values ('fornecedor', v_nome, v_fone, v_fonte, now(),
+              coalesce((select pr.full_name from public.profiles pr where pr.id = v_eu), 'Oportunidade de captação'),
+              v_eu)
+      returning id into v_org;
+    exception when unique_violation then
+      -- Outra pessoa cadastrou o mesmo número no mesmo instante.
+      return jsonb_build_object('ok', false, 'motivo', 'tente_de_novo');
+    end;
     insert into public.organization_categories (organization_id, category_id, is_primary)
     select v_org, c.id, true from public.categories c
      where c.is_active and lower(c.name) = 'terreno' order by c.id limit 1;
+    -- Proprietário só na ficha nova. A ficha que já existia fica com o perfil que tem
+    -- (um Cliente que também é dono continua Cliente, e a IA continua respondendo).
+    insert into public.consultoria (organization_id, desde, por, tipo)
+    values (v_org, now(), v_eu, 'proprietario')
+    on conflict (organization_id) do nothing;
+    insert into public.audit_log (actor_id, actor_role, action, table_name, row_id, new_data)
+    values (v_eu, app.role()::text, 'ACHEI_O_DONO', 'consultoria', v_org::text,
+            jsonb_build_object('tipo', 'proprietario', 'oportunidade_id', o.id));
   end if;
-  -- Proprietário: na ficha nova, e na que ainda não tinha etiqueta. A etiqueta que
-  -- alguém já escolheu fica.
-  insert into public.consultoria (organization_id, desde, por, tipo)
-  values (v_org, now(), v_eu, 'proprietario')
-  on conflict (organization_id) do update set tipo = 'proprietario', por = excluded.por
-   where public.consultoria.tipo is null;
 
   -- O negócio de Captação (um por ficha e funil): em Contatado, ou onde já está se
   -- for mais adiante.
-  select p.id into v_funil from public.pipelines p where p.slug = 'fornecedor';
-  select * into v_deal from public.deals d where d.organization_id = v_org and d.pipeline_id = v_funil
-   for update;
-  if not found then
+  if v_deal.id is null then
     insert into public.deals (organization_id, pipeline_id, stage_id, owner_id, source_id,
                               next_action, next_action_at, stage_change_reason)
     values (v_org, v_funil, (select s.id from app.stage_for(v_funil, 'contatado') s), v_eu,
@@ -298,19 +364,23 @@ begin
             'Achei o dono, pela oportunidade de captação')
     returning * into v_deal;
   elsif v_deal.status <> 'open'::app.deal_status
+        or v_slug = 'nutricao'
         or (select s.position from public.stages s where s.id = v_deal.stage_id)
            < (select s.position from public.stages s where s.id = (select x.id from app.stage_for(v_funil, 'contatado') x)) then
+    -- Perdido, pausado, em nutrição ou antes de Contatado: volta a andar, em Contatado.
     update public.deals
        set stage_id = (select s.id from app.stage_for(v_funil, 'contatado') s),
+           status = 'open'::app.deal_status,
            stage_change_reason = 'Achei o dono, pela oportunidade de captação'
      where id = v_deal.id
     returning * into v_deal;
   end if;
 
+  -- A área e o preço da oportunidade (nunca nulos): o anúncio do portal pode ter perdido os dele.
   v_onde := coalesce(nullif(btrim(a.bairro), ''), (select g.nome from public.mercado_regioes g where g.id = a.regiao_id));
-  v_terreno := 'terreno de ' || replace(to_char(round(a.area_ref), 'FM999G999G999'), ',', '.') || ' m²'
+  v_terreno := 'terreno de ' || replace(to_char(round(coalesce(a.area_ref, o.area_ref)), 'FM999G999G999'), ',', '.') || ' m²'
                || coalesce(' em ' || v_onde, '')
-               || ', pedem R$ ' || replace(to_char(a.preco, 'FM999G999G999'), ',', '.');
+               || coalesce(', pedem R$ ' || replace(to_char(coalesce(a.preco, o.preco), 'FM999G999G999'), ',', '.'), '');
   insert into public.activities (type, organization_id, deal_id, user_id, author_kind, body, metadata)
   values ('note', v_org, v_deal.id, v_eu, 'human',
           left('Dono achado pela oportunidade de captação: ' || v_terreno || '.'
@@ -351,13 +421,20 @@ declare
   v_onde  text;
   v_cod   text;
   v_anun  uuid;
+  v_area  numeric;
+  v_preco numeric;
 begin
   if new.status is not distinct from old.status
      or new.status not in ('won'::app.deal_status, 'lost'::app.deal_status) then
     return new;
   end if;
+  -- Em andamento; e, quando ganha, também a que o funil tinha fechado como "Não deu"
+  -- (perdeu, o negócio reabriu e agora ganhou).
   for o in select * from public.mercado_oportunidades m
-            where m.deal_id = new.id and m.situacao = 'vamos_atras'
+            where m.deal_id = new.id
+              and (m.situacao = 'vamos_atras'
+                   or (new.status = 'won'::app.deal_status and m.situacao = 'nao_deu'
+                       and m.motivo = 'dono_nao_quis'))
             for update
   loop
     if new.status = 'lost'::app.deal_status then
@@ -372,28 +449,44 @@ begin
     v_uf := upper(btrim(coalesce(a.uf, '')));
     v_onde := coalesce(nullif(btrim(a.bairro), ''), nullif(btrim(a.cidade), ''));
     v_anun := o.anuncio_crm_id;
+    v_area := coalesce(a.area_ref, o.area_ref);
+    v_preco := coalesce(a.preco, o.preco);
     if v_anun is null then
-      v_cod := app.anuncio_proximo_codigo('TE');
-      insert into public.anuncios (codigo, situacao, titulo, tipo, negocio, preco_venda, area_total,
-                                   bairro, cidade, estado, mostrar_endereco, proprietario_id,
-                                   criado_por, atualizado_por, origem)
-      values (v_cod, 'rascunho',
-              left('Terreno à venda com ' || replace(to_char(round(a.area_ref), 'FM999G999G999'), ',', '.')
-                   || ' m²' || coalesce(' em ' || v_onde, ''), 100),
-              'terreno', 'venda', nullif(a.preco, 0), nullif(a.area_ref, 0),
-              left(nullif(btrim(a.bairro), ''), 80), left(nullif(btrim(a.cidade), ''), 80),
-              case when v_uf ~ '^[A-Z]{2}$' then v_uf end, 'bairro', new.organization_id,
-              auth.uid(), auth.uid(), 'crm')
-      returning id into v_anun;
-      insert into public.activities (type, organization_id, deal_id, user_id, author_kind, body, metadata)
-      values ('system', new.organization_id, new.id, auth.uid(), 'system',
-              'Imóvel captado: o rascunho do anúncio ' || v_cod
-              || ' foi criado com a área, o preço pedido e o bairro. Faltam as fotos, a descrição e conferir o preço com o dono.',
-              jsonb_build_object('origin', 'captacao_de_verdade', 'oportunidade_id', o.id,
-                                 'anuncio_id', v_anun, 'codigo', v_cod));
+      -- O rascunho nunca impede o cartão de chegar a "Imóvel captado": se não der para
+      -- criá-lo, fica a anotação na ficha e o anúncio é feito à mão.
+      begin
+        -- A mesma trava do salvar anúncio, para dois TE não saírem com o mesmo código.
+        perform pg_advisory_xact_lock(hashtext('public.anuncios.codigo'));
+        v_cod := app.anuncio_proximo_codigo('TE');
+        insert into public.anuncios (codigo, situacao, titulo, tipo, negocio, preco_venda, area_total,
+                                     bairro, cidade, estado, mostrar_endereco, proprietario_id,
+                                     criado_por, atualizado_por, origem)
+        values (v_cod, 'rascunho',
+                left('Terreno à venda' || coalesce(' com ' || replace(to_char(round(v_area), 'FM999G999G999'), ',', '.')
+                     || ' m²', '') || coalesce(' em ' || v_onde, ''), 100),
+                'terreno', 'venda', nullif(v_preco, 0), case when v_area >= 1 then v_area end,
+                left(nullif(btrim(a.bairro), ''), 80), left(nullif(btrim(a.cidade), ''), 80),
+                case when v_uf ~ '^[A-Z]{2}$' then v_uf end, 'bairro', new.organization_id,
+                auth.uid(), auth.uid(), 'crm')
+        returning id into v_anun;
+        insert into public.activities (type, organization_id, deal_id, user_id, author_kind, body, metadata)
+        values ('system', new.organization_id, new.id, auth.uid(), 'system',
+                'Imóvel captado: o rascunho do anúncio ' || v_cod
+                || ' foi criado com a área, o preço pedido e o bairro. Faltam as fotos, a descrição e conferir o preço com o dono.',
+                jsonb_build_object('origin', 'captacao_de_verdade', 'oportunidade_id', o.id,
+                                   'anuncio_id', v_anun, 'codigo', v_cod));
+      exception when others then
+        v_anun := null;
+        insert into public.activities (type, organization_id, deal_id, user_id, author_kind, body, metadata)
+        values ('system', new.organization_id, new.id, auth.uid(), 'system',
+                'Imóvel captado. Não consegui criar o rascunho do anúncio sozinho: crie o anúncio em Anúncios.',
+                jsonb_build_object('origin', 'captacao_de_verdade', 'oportunidade_id', o.id,
+                                   'erro', sqlerrm));
+      end;
     end if;
     update public.mercado_oportunidades
-       set situacao = 'captado', anuncio_crm_id = v_anun, concluido_por = auth.uid(), concluido_em = now()
+       set situacao = 'captado', motivo = null, anuncio_crm_id = v_anun,
+           concluido_por = auth.uid(), concluido_em = now()
      where id = o.id;
   end loop;
   return new;
@@ -450,7 +543,7 @@ as $$
                       from public.deals dl
                       join public.organizations fo on fo.id = dl.organization_id
                       join public.stages st on st.id = dl.stage_id
-                     where dl.id = o.deal_id))
+                     where dl.id = o.deal_id and fo.deleted_at is null))
     from public.mercado_oportunidades o
     join public.mercado_anuncios a on a.id = o.anuncio_id
     left join public.mercado_fontes f on f.id = a.fonte
@@ -521,7 +614,7 @@ begin
       return jsonb_build_object('ok', false, 'motivo', 'nao_esta_em_andamento', 'situacao', o.situacao);
     end if;
     -- NOVO (10/12/2026): com o dono no funil, quem fecha é o funil de Captação.
-    if o.deal_id is not null then
+    if app.oportunidade_tem_dono(o.deal_id) then
       return jsonb_build_object('ok', false, 'motivo', 'segue_no_funil');
     end if;
     if p_acao = 'nao_deu' and p_motivo is not null

@@ -7,13 +7,18 @@
 --   2. marcar como Inquilino ou Colaborador devolve o cartão de Contatado ou
 --      Respondeu para Prospectado, com o motivo no histórico; o que uma pessoa pôs
 --      mais adiante fica;
---   3. "Achei o dono": recusa sem permissão, sem nome, número inválido, fora do
---      andamento e repetido; a ficha nova nasce Proprietário, categoria Terreno,
---      origem "Oportunidade de captação", negócio em Contatado, tarefa concluída e
---      anotação com o link; o mesmo número reaproveita a ficha; o cartão mostra o
---      dono; Captado e Não deu da tela passam a ser do funil;
+--   3. "Achei o dono": recusa sem permissão, sem nome, número inválido ou sem DDD,
+--      fora do andamento e repetido; a ficha nova nasce Proprietário, categoria
+--      Terreno, origem "Oportunidade de captação", negócio em Contatado, tarefa
+--      concluída e anotação com o link; o mesmo número reaproveita a ficha; a ficha
+--      sem etiqueta que já existia fica com o perfil que tem; recusa Inquilino, quem
+--      pediu para não receber contato, o opt-out e quem já teve imóvel captado; o
+--      cartão mostra o dono; Captado e Não deu da tela passam a ser do funil;
+--      excluída a ficha do dono, a oportunidade volta a aceitar outro dono;
 --   4. "Imóvel captado" fecha a oportunidade e cria o rascunho do anúncio (código
---      TE, terreno, venda, área, preço, bairro, dono); perder fecha como "Não deu".
+--      TE, terreno, venda, área, preço, bairro, dono), mesmo quando o anúncio do
+--      portal perdeu a área; perder fecha como "Não deu"; reabrir e ganhar vira
+--      captado.
 --
 -- Só na Imova. Roda em transação e desfaz tudo.
 -- =====================================================================
@@ -26,7 +31,7 @@ begin
   end if;
 end $$;
 
-select plan(42);
+select plan(61);
 
 insert into public.allowed_users (email, role, note) values
   ('a255@teste.local', 'admin', 'pgTAP 256'),
@@ -124,17 +129,20 @@ insert into public.mercado_anuncios (id, fonte, id_externo, url, modo, tipo, sub
 select ('d0000000-0000-4000-8000-00000002550' || g)::uuid, (select id from public.mercado_fontes limit 1),
        'pgtap255-' || g, 'https://exemplo-permitido.com.br/imovel/255' || g, 'venda', 'terreno', 'terreno',
        'Terreno ' || g, 150000, 450, 'Capim Macio', 'Natal', 'RN', 'natal-capim-macio', c.id, c.id, 'ok'
-  from generate_series(1, 4) g, (select max(id) as id from public.mercado_coletas where coletor_versao = 'pgtap255') c;
+  from generate_series(1, 8) g, (select max(id) as id from public.mercado_coletas where coletor_versao = 'pgtap255') c;
 insert into public.tasks (id, title, kind, due_at, assignee_id, created_by, origin, priority)
 select ('f0000000-0000-4000-8000-00000002550' || g)::uuid, 'Captação: procurar o dono ' || g,
        'follow_up', now(), pg_temp.ana(), pg_temp.ana(), 'system', 2
-  from generate_series(1, 4) g;
+  from generate_series(1, 8) g;
 insert into public.mercado_oportunidades (id, anuncio_id, preco, area_ref, m2, mediana_parecidos, n_parecidos,
                                           razao, situacao, task_id, decidido_por, decidido_em)
 select ('e0000000-0000-4000-8000-00000002550' || g)::uuid, ('d0000000-0000-4000-8000-00000002550' || g)::uuid,
        150000, 450, 333.33, 600, 8, 0.56, case when g = 4 then 'aberta' else 'vamos_atras' end,
        ('f0000000-0000-4000-8000-00000002550' || g)::uuid, pg_temp.ana(), now()
-  from generate_series(1, 4) g;
+  from generate_series(1, 8) g;
+-- O anúncio do portal da oportunidade 7 perdeu a área numa coleta nova.
+update public.mercado_anuncios set area_total = null, area_util = null
+ where id = 'd0000000-0000-4000-8000-000000025507';
 set local session_replication_role = origin;
 
 create temp table r255 (chave text primary key, r jsonb);
@@ -155,6 +163,7 @@ end $$;
 select is(pg_temp.dono('emb', 'embaixador', 1, 'Dono', '84 98888-2551') ->> 'motivo', 'sem_permissao', 'só a gestão');
 select is(pg_temp.dono('nome', 'admin', 1, '   ', '84 98888-2551') ->> 'motivo', 'nome_obrigatorio', 'pede o nome');
 select is(pg_temp.dono('fone', 'admin', 1, 'Dono', '123') ->> 'motivo', 'telefone_invalido', 'recusa número inválido');
+select is(pg_temp.dono('sem_ddd', 'admin', 1, 'Dono', '8888-2551') ->> 'motivo', 'telefone_invalido', 'recusa número sem DDD');
 select is(pg_temp.dono('aberta', 'admin', 4, 'Dono', '84 98888-2551') ->> 'motivo', 'nao_esta_em_andamento', 'só depois do Vamos atrás');
 
 select is(pg_temp.dono('ok', 'admin', 1, '  José   Dono ', '84 98888-2551') ->> 'ok', 'true', 'achou o dono');
@@ -183,12 +192,44 @@ select is((pg_temp.dono('mesmo', 'admin', 2, 'José', '+55 84 98888-2551') ->> '
           (select org from ids255), 'o mesmo número reaproveita a ficha');
 select is((select count(*)::int from public.organizations where phone_e164 = '+5584988882551'), 1, 'sem ficha repetida');
 
--- Uma ficha que já existe, Inquilina: ganha o negócio, a etiqueta fica.
-select is((pg_temp.dono('inquilina', 'admin', 3, 'Inês', '+5584900255001') ->> 'organization_id')::uuid,
-          'b0000000-0000-4000-8000-000000025501'::uuid, 'reaproveita a ficha da inquilina');
-select is((select tipo from public.consultoria where organization_id = 'b0000000-0000-4000-8000-000000025501'),
-          'inquilino', 'a etiqueta escolhida fica');
-select is(pg_temp.etapa_do('b0000000-0000-4000-8000-000000025501'), 'contatado', 'e o negócio vai para Contatado');
+-- Uma ficha que já existe, Inquilina: recusada, e nada muda nela.
+select is(pg_temp.dono('inquilina', 'admin', 3, 'Inês', '+5584900255001') ->> 'motivo', 'ficha_de_parceiro',
+          'Inquilina não entra na Captação: a etiqueta muda antes');
+select is(pg_temp.etapa_do('b0000000-0000-4000-8000-000000025501'), 'prospectado', 'e o cartão dela não mexe');
+
+-- Quem pediu para não receber contato: recusado (a ficha e o opt-out).
+select pg_temp.ficha('b0000000-0000-4000-8000-000000025521', 'Nina Não Quer', '+5584900255021', 'contatado', 'sem');
+update public.organizations set do_not_contact = true where id = 'b0000000-0000-4000-8000-000000025521';
+select is(pg_temp.dono('dnc', 'admin', 5, 'Nina', '+5584900255021') ->> 'motivo', 'telefone_suprimido',
+          'ficha que não quer contato é recusada');
+select pg_temp.ficha('b0000000-0000-4000-8000-000000025522', 'Otto Optout', '+5584900255022', 'optout', 'sem');
+select is(pg_temp.dono('optout', 'admin', 5, 'Otto', '+5584900255022') ->> 'motivo', 'telefone_suprimido',
+          'o opt-out nunca reabre');
+select is(pg_temp.etapa_do('b0000000-0000-4000-8000-000000025522'), 'optout', 'e o cartão fica no opt-out');
+
+-- Uma ficha sem etiqueta que já existe (pode ser um Cliente): ganha o negócio e fica como está.
+select is((pg_temp.dono('sem_etiqueta', 'admin', 3, 'Sem', '+5584900255004') ->> 'organization_id')::uuid,
+          'b0000000-0000-4000-8000-000000025504'::uuid, 'reaproveita a ficha sem etiqueta');
+select ok(not exists (select 1 from public.consultoria where organization_id = 'b0000000-0000-4000-8000-000000025504'),
+          'e ela continua sem etiqueta (um Cliente continua Cliente)');
+select is(pg_temp.etapa_do('b0000000-0000-4000-8000-000000025504'), 'contatado', 'e o negócio está em Contatado');
+
+-- O anúncio do portal sem área: a anotação usa a área da oportunidade.
+select is(pg_temp.dono('sem_area', 'admin', 7, 'Vera Sem Área', '84 98888-2557') ->> 'ok', 'true', 'acha o dono mesmo sem a área no portal');
+select ok(exists (select 1 from public.activities a
+                   where a.organization_id = (select (r ->> 'organization_id')::uuid from r255 where chave = 'sem_area')
+                     and a.body like '%terreno de 450 m²%pedem R$ 150.000%'),
+          'a anotação tem a área e o preço da oportunidade');
+
+-- Ficha do dono excluída: a oportunidade não fica presa.
+select is(pg_temp.dono('excluir', 'admin', 6, 'Davi Depois Excluído', '84 98888-2556') ->> 'ok', 'true', 'achou um dono');
+update public.organizations set deleted_at = now(), deleted_reason = 'pgTAP 256'
+ where id = (select (r ->> 'organization_id')::uuid from r255 where chave = 'excluir');
+select ok(app.oportunidade_cartao('e0000000-0000-4000-8000-000000025506') -> 'dono' = 'null'::jsonb
+          or app.oportunidade_cartao('e0000000-0000-4000-8000-000000025506') -> 'dono' is null,
+          'excluída a ficha, o cartão não mostra mais o dono');
+select is(pg_temp.dono('outro_dono', 'admin', 6, 'Dora Dona', '84 98888-2566') ->> 'ok', 'true',
+          'e dá para informar outro dono');
 
 -- O cartão mostra o dono; Captado e Não deu passam a ser do funil.
 select is(app.oportunidade_cartao('e0000000-0000-4000-8000-000000025501') -> 'dono' ->> 'nome', 'José Dono', 'o cartão mostra o dono');
@@ -213,18 +254,52 @@ create temp table an255 as
 select a.* from public.anuncios a
  where a.id = (select anuncio_crm_id from public.mercado_oportunidades where id = 'e0000000-0000-4000-8000-000000025501');
 select is((select count(*)::int from an255), 1, 'nasceu o rascunho do anúncio');
+select is((select count(*)::int from public.anuncios
+            where id in (select anuncio_crm_id from public.mercado_oportunidades
+                          where id in ('e0000000-0000-4000-8000-000000025501', 'e0000000-0000-4000-8000-000000025502'))),
+          2, 'um rascunho para cada oportunidade');
 select ok((select situacao = 'rascunho' and tipo = 'terreno' and negocio = 'venda' and codigo ~ '^TE[0-9]{4,}$' from an255),
           'rascunho de terreno à venda, com código TE');
 select ok((select preco_venda = 150000 and area_total = 450 and bairro = 'Capim Macio' and cidade = 'Natal' and estado = 'RN'
              and proprietario_id = (select org from ids255) from an255),
           'com preço, área, bairro, cidade e o dono');
 
+-- Quem já teve um imóvel captado: o negócio ganho não reabre.
+select is(pg_temp.dono('ja_captado', 'admin', 5, 'José', '84 98888-2551') ->> 'motivo', 'dono_ja_captado',
+          'dono com imóvel captado é recusado');
+select is((select status::text from public.deals where id = (select deal from ids255)), 'won',
+          'e o negócio ganho continua ganho');
+
+-- O portal sem área não impede o "Imóvel captado".
+update public.deals set stage_id = pg_temp.etapa('publicado')
+ where id = (select (r ->> 'deal_id')::uuid from r255 where chave = 'sem_area');
+select is((select status::text from public.deals where id = (select (r ->> 'deal_id')::uuid from r255 where chave = 'sem_area')),
+          'won', 'o cartão chega a Imóvel captado mesmo sem a área no portal');
+select ok((select a.titulo = 'Terreno à venda com 450 m² em Capim Macio' and a.area_total = 450
+             from public.anuncios a
+            where a.id = (select anuncio_crm_id from public.mercado_oportunidades where id = 'e0000000-0000-4000-8000-000000025507')),
+          'e o rascunho usa a área da oportunidade');
+select is((select count(distinct codigo)::int from public.anuncios where origem = 'crm' and situacao = 'rascunho'
+             and id in (select anuncio_crm_id from public.mercado_oportunidades where anuncio_crm_id is not null)),
+          (select count(*)::int from public.mercado_oportunidades where anuncio_crm_id is not null),
+          'cada rascunho com o seu código TE');
+
 -- Perder o negócio: "Não deu, o dono não quis".
 update public.deals set stage_id = pg_temp.etapa('perdido'),
        lost_reason_id = (select id from public.lost_reasons order by id limit 1)
- where organization_id = 'b0000000-0000-4000-8000-000000025501' and pipeline_id = pg_temp.funil();
+ where organization_id = 'b0000000-0000-4000-8000-000000025504' and pipeline_id = pg_temp.funil();
 select is((select situacao || '/' || motivo from public.mercado_oportunidades where id = 'e0000000-0000-4000-8000-000000025503'),
           'nao_deu/dono_nao_quis', 'perder o negócio fecha como Não deu, o dono não quis');
+
+-- O negócio reabre e ganha: a oportunidade vira captada.
+update public.deals set stage_id = pg_temp.etapa('contatado'), lost_reason_id = null
+ where organization_id = 'b0000000-0000-4000-8000-000000025504' and pipeline_id = pg_temp.funil();
+update public.deals set stage_id = pg_temp.etapa('publicado')
+ where organization_id = 'b0000000-0000-4000-8000-000000025504' and pipeline_id = pg_temp.funil();
+select is((select situacao from public.mercado_oportunidades where id = 'e0000000-0000-4000-8000-000000025503'),
+          'captado', 'perdeu, reabriu e ganhou: vira captado');
+select ok((select anuncio_crm_id is not null and motivo is null from public.mercado_oportunidades
+            where id = 'e0000000-0000-4000-8000-000000025503'), 'com o rascunho, e sem o motivo do Não deu');
 
 select * from finish();
 rollback;

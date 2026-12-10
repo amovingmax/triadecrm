@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const rpc = vi.fn();
+vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ rpc }) }));
 
 import {
   abaDaUrl,
+  acharODono,
   asMelhores,
   caminhoInterno,
   fraseDaRecusa,
@@ -179,13 +183,18 @@ describe('Achei o dono (10/12/2026)', () => {
   });
 
   it('dono sem nome não conta; sem etapa, a frase fica genérica', () => {
-    expect(lerOportunidade({ ...BRUTA, dono: { nome: '  ', etapa: 'Contatado' } })?.dono).toBeNull();
+    expect(
+      lerOportunidade({ ...BRUTA, dono: { nome: '  ', etapa: 'Contatado' } })?.dono,
+    ).toBeNull();
     expect(ondeEstaODono({ nome: 'Ana', etapa: null, link: null })).toBe('No funil de Captação');
   });
 
   it('só caminho de dentro do CRM vira link', () => {
     expect(caminhoInterno('/parceiros/abc')).toBe('/parceiros/abc');
     expect(caminhoInterno('//outro-site.com')).toBeNull();
+    expect(caminhoInterno('/\\outro-site.com')).toBeNull();
+    expect(caminhoInterno('/\\/outro-site.com')).toBeNull();
+    expect(caminhoInterno('/parceiros/a\\b')).toBeNull();
     expect(caminhoInterno('https://outro-site.com')).toBeNull();
     expect(caminhoInterno('javascript:alert(1)')).toBeNull();
     expect(caminhoInterno(null)).toBeNull();
@@ -196,6 +205,55 @@ describe('Achei o dono (10/12/2026)', () => {
     expect(fraseDaRecusa('telefone_invalido')).toMatch(/DDD/);
     expect(fraseDaRecusa('telefone_suprimido')).toMatch(/não receber contato/);
     expect(fraseDaRecusa('ja_tem_dono')).toMatch(/já informou o dono/);
+    expect(fraseDaRecusa('ficha_de_parceiro')).toMatch(/Proprietário/);
+    expect(fraseDaRecusa('dono_ja_captado')).toMatch(/já tem um imóvel captado/);
+    expect(fraseDaRecusa('tente_de_novo')).toMatch(/Tente de novo/);
   });
 });
 
+describe('achei o dono', () => {
+  beforeEach(() => rpc.mockReset());
+
+  it('manda o que foi digitado, sem espaços sobrando, e lê a ficha', async () => {
+    rpc.mockResolvedValue({
+      data: { ok: true, ficha_nova: true, link: '/parceiros/abc', deal_id: 'd1' },
+      error: null,
+    });
+    const r = await acharODono('o1', '  Maria  ', ' 84 99999-0000 ', '   ');
+    expect(rpc).toHaveBeenCalledWith('oportunidade_achei_o_dono', {
+      p_id: 'o1',
+      p_nome: 'Maria',
+      p_whatsapp: '84 99999-0000',
+      p_nota: null,
+    });
+    expect(r).toEqual({ ok: true, link: '/parceiros/abc', fichaNova: true });
+  });
+
+  it('link estranho vindo do banco não vira link', async () => {
+    rpc.mockResolvedValue({
+      data: { ok: true, ficha_nova: false, link: '//fora.com' },
+      error: null,
+    });
+    expect(await acharODono('o1', 'Maria', '84999990000')).toEqual({
+      ok: true,
+      link: null,
+      fichaNova: false,
+    });
+  });
+
+  it('a recusa do banco volta com o motivo', async () => {
+    rpc.mockResolvedValue({ data: { ok: false, motivo: 'telefone_invalido' }, error: null });
+    expect(await acharODono('o1', 'Maria', '123')).toEqual({
+      ok: false,
+      motivo: 'telefone_invalido',
+    });
+  });
+
+  it('se a chamada falha, diz que falhou', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'sem conexão' } });
+    expect(await acharODono('o1', 'Maria', '84999990000')).toEqual({
+      ok: false,
+      motivo: 'sem conexão',
+    });
+  });
+});

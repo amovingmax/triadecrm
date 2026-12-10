@@ -12847,5 +12847,16 @@ Item 5 da varredura de 09/12 ("pode montar"). Migração `20261210150000_captaca
 - **"Achei o dono"** (`public.oportunidade_achei_o_dono`, gestão): depois do "Vamos atrás", nome + WhatsApp viram ficha de Proprietário (consultoria `proprietario`, categoria Terreno, origem nova `oportunidade_captacao`) ou reaproveitam a que tem o número (a etiqueta já escolhida fica); negócio de Captação em Contatado (o que já está adiante fica); conclui a tarefa de procurar o dono; anotação na ficha com o terreno, o link do anúncio de origem e a nota. Colunas novas em `mercado_oportunidades`: `deal_id`, `organization_id`, `anuncio_crm_id`.
 - **O fim com resultado** (gatilho `zz_deals_fecha_a_oportunidade`): negócio ligado chega a "Imóvel captado" → oportunidade `captado` + rascunho de anúncio (código TE seguinte, terreno, venda, área, preço pedido, bairro, cidade, UF, dono) e nota na ficha; negócio perdido → `nao_deu` / `dono_nao_quis`. Fotos e texto do anúncio de outra imobiliária não são copiados (só o link fica na ficha). Com o dono no funil, `oportunidade_decidir` recusa Captado/Não deu (`segue_no_funil`) e o cartão mostra o dono, a etapa e o link da ficha.
 - Verificado: pgTAP 256 42/42 (com a mudança desligada, 13 falham); 225, 226 e 255 continuam verdes; falhas antigas de 01, 03, 09 e 110 são iguais sem a mudança. Vitest oportunidades 15; tsc e lint ok. Prévia em localhost:3126 (computador e celular), `move_deal` real até "Imóvel captado" criando o rascunho. Ensaio no banco da Imova desfeito: 10 cartões saem, "Achei o dono" 24 ms, caminho completo até o rascunho TE0009. Fotos em `~/Documents/imova-captacao-de-verdade-2026-12-10`.
+- **Revisão de qualidade (3 revisores independentes, 10/12):** corrigido antes de subir:
+  - **Banco.** O rascunho usa a área e o preço da oportunidade (o anúncio do portal pode perder os dele, e isso travava o "Imóvel captado"). O rascunho nunca impede o cartão de ganhar: se falhar, fica um aviso na ficha. A mesma trava do salvar anúncio evita dois TE com o mesmo código. "Achei o dono" agora:
+    - exige o DDD;
+    - recusa Inquilino/Colaborador (`ficha_de_parceiro`), ficha `do_not_contact` e opt-out (`telefone_suprimido`), e dono com negócio já ganho (`dono_ja_captado`, que não reabre);
+    - devolve `tente_de_novo` na corrida de mesmo número;
+    - só põe Proprietário em ficha nova (um Cliente continua Cliente, e a IA continua respondendo), com `audit_log`;
+    - reabre em Contatado o negócio pausado ou em nutrição.
+
+    Perdeu, reabriu e ganhou → captado. Excluída a ficha do dono (`app.oportunidade_tem_dono`), a oportunidade volta a aceitar outro dono, Captado e Não deu.
+  - **Tela.** `caminhoInterno` recusa `/\`. `segue_no_funil` recarrega e fecha. Depois de confirmar, a tela espera a lista voltar (os botões não piscam). "Voltar" limpa a nota. Enter envia, e o foco vai para o Nome. Há frases para as recusas novas.
+  - **Testes.** pgTAP 256 61/61. Vitest 19. As falhas de 230 (horários) e 234 (Avaliadora) não tocam nesta migração. O ensaio no banco da Imova foi desfeito: 1 cartão fica no quadro, 3 funções novas.
 - Pendente: publicar ("pode subir"). Fora do escopo, só registrado: 7 Parceiros (colaboradores e inquilinos) têm negócio aberto no funil de Clientes.
 - Como desfazer: no cabeçalho da migração.

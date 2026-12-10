@@ -92,10 +92,10 @@ export function urlSegura(valor: unknown): string | null {
   }
 }
 
-/** Só caminho de dentro do CRM vira link: "/parceiros/…", nunca "//outro-site". */
+/** Só caminho de dentro do CRM vira link: "/parceiros/…", nunca "//outro-site" nem "/\\outro-site". */
 export function caminhoInterno(valor: unknown): string | null {
   const v = texto(valor);
-  return v !== null && /^\/(?!\/)[^\s]*$/.test(v) ? v : null;
+  return v !== null && /^\/(?![/\\])[^\s\\]*$/.test(v) ? v : null;
 }
 
 function lerDono(bruto: unknown): DonoDaOportunidade | null {
@@ -298,6 +298,11 @@ const RECUSAS: Readonly<Record<string, string>> = {
   nome_obrigatorio: 'Escreva o nome do dono.',
   telefone_invalido: 'Esse WhatsApp não parece certo. Confira o DDD e os números.',
   telefone_suprimido: 'Esse número pediu para não receber contato da Imova.',
+  ficha_de_parceiro:
+    'Esse número é de um Inquilino ou Colaborador. Se ele for mesmo o dono, troque a etiqueta para Proprietário na ficha e tente de novo.',
+  dono_ja_captado:
+    'Esse dono já tem um imóvel captado com a Imova. Siga com ele pela ficha e use "Captado" ou "Não deu" aqui.',
+  tente_de_novo: 'Alguém cadastrou esse número agora mesmo. Tente de novo.',
   acao_invalida: 'Não deu certo. Tente de novo.',
 };
 
@@ -329,8 +334,7 @@ export async function decidirOportunidade(
 // ---------------------------------------------------------------------------
 
 export type ResultadoDoDono =
-  | { ok: true; link: string | null; fichaNova: boolean }
-  | { ok: false; motivo: string };
+  { ok: true; link: string | null; fichaNova: boolean } | { ok: false; motivo: string };
 
 /**
  * O nome e o WhatsApp do dono viram ficha de Proprietário (ou a ficha que já tem esse número) e

@@ -180,8 +180,10 @@ function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelh
       if (
         r.motivo === 'ja_decidida' ||
         r.motivo === 'nao_existe' ||
-        r.motivo === 'nao_esta_em_andamento'
+        r.motivo === 'nao_esta_em_andamento' ||
+        r.motivo === 'segue_no_funil'
       ) {
+        setEscolhendo(null);
         void clientes.invalidateQueries({ queryKey: CHAVE_DAS_OPORTUNIDADES });
       }
       return;
@@ -202,26 +204,33 @@ function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelh
     setEnviando(true);
     setErro(null);
     const r = await acharODono(o.id, nomeDoDono, whatsappDoDono, nota);
-    setEnviando(false);
     if (!r.ok) {
       setErro(fraseDaRecusa(r.motivo));
-      if (r.motivo === 'ja_tem_dono' || r.motivo === 'nao_existe' || r.motivo === 'nao_esta_em_andamento') {
-        void clientes.invalidateQueries({ queryKey: CHAVE_DAS_OPORTUNIDADES });
+      if (
+        r.motivo === 'ja_tem_dono' ||
+        r.motivo === 'nao_existe' ||
+        r.motivo === 'nao_esta_em_andamento'
+      ) {
+        await clientes.invalidateQueries({ queryKey: CHAVE_DAS_OPORTUNIDADES });
+        setEscolhendo(null);
       }
+      setEnviando(false);
       return;
     }
     const link = r.link;
     toast.success('O dono está no funil de Captação', {
       description: r.fichaNova
         ? 'A ficha de Proprietário foi criada e o cartão está em Contatado.'
-        : 'Esse número já tinha ficha: ela ganhou o cartão em Contatado.',
+        : 'Esse número já tinha ficha: ela foi usada, com o nome que já estava nela.',
       action: link ? { label: 'Abrir a ficha', onClick: () => router.push(link) } : undefined,
     });
+    // Espera a lista voltar antes de fechar, para os botões antigos não piscarem.
+    await clientes.invalidateQueries({ queryKey: CHAVE_DAS_OPORTUNIDADES });
     setEscolhendo(null);
     setNomeDoDono('');
     setWhatsappDoDono('');
     setNota('');
-    void clientes.invalidateQueries({ queryKey: CHAVE_DAS_OPORTUNIDADES });
+    setEnviando(false);
   }
 
   return (
@@ -316,71 +325,81 @@ function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelh
       ) : null}
 
       {escolhendo === 'dono' ? (
-        <fieldset className="flex flex-col gap-1.5 rounded-lg border border-border p-3">
-          <legend className="px-1 text-xs font-semibold">Quem é o dono?</legend>
-          <label htmlFor={`${id}-nome`} className="text-xs text-muted-foreground">
-            Nome
-          </label>
-          <input
-            id={`${id}-nome`}
-            value={nomeDoDono}
-            maxLength={120}
-            autoComplete="off"
-            onChange={(e) => setNomeDoDono(e.target.value)}
-            className="h-10 rounded-lg border border-input bg-background px-3 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:text-sm"
-          />
-          <label htmlFor={`${id}-whatsapp`} className="mt-1 text-xs text-muted-foreground">
-            WhatsApp (com DDD)
-          </label>
-          <input
-            id={`${id}-whatsapp`}
-            value={whatsappDoDono}
-            inputMode="tel"
-            autoComplete="off"
-            placeholder="84 99999-9999"
-            maxLength={30}
-            onChange={(e) => setWhatsappDoDono(e.target.value)}
-            className="h-10 rounded-lg border border-input bg-background px-3 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:text-sm"
-          />
-          <label htmlFor={`${id}-nota-dono`} className="mt-1 text-xs text-muted-foreground">
-            Como achou ou o que ele disse? (opcional)
-          </label>
-          <input
-            id={`${id}-nota-dono`}
-            value={nota}
-            maxLength={300}
-            onChange={(e) => setNota(e.target.value)}
-            className="h-10 rounded-lg border border-input bg-background px-3 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:text-sm"
-          />
-          <p className="mt-1 text-xs text-muted-foreground">
-            Vira ficha de Proprietário e cartão em Contatado no funil de Captação. Se o número já
-            tiver ficha, ela é usada.
-          </p>
-          <div className="mt-2 flex gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              className="toque h-11 md:h-9"
-              disabled={enviando || nomeDoDono.trim() === '' || whatsappDoDono.trim() === ''}
-              onClick={() => void informarDono()}
-            >
-              {enviando ? 'Salvando...' : 'Confirmar'}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="toque h-11 md:h-9"
-              disabled={enviando}
-              onClick={() => {
-                setEscolhendo(null);
-                setErro(null);
-              }}
-            >
-              Voltar
-            </Button>
-          </div>
-        </fieldset>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!enviando && nomeDoDono.trim() !== '' && whatsappDoDono.trim() !== '') {
+              void informarDono();
+            }
+          }}
+        >
+          <fieldset className="flex flex-col gap-1.5 rounded-lg border border-border p-3">
+            <legend className="px-1 text-xs font-semibold">Quem é o dono?</legend>
+            <label htmlFor={`${id}-nome`} className="text-xs text-muted-foreground">
+              Nome
+            </label>
+            <input
+              id={`${id}-nome`}
+              autoFocus
+              value={nomeDoDono}
+              maxLength={120}
+              autoComplete="off"
+              onChange={(e) => setNomeDoDono(e.target.value)}
+              className="h-10 rounded-lg border border-input bg-background px-3 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:text-sm"
+            />
+            <label htmlFor={`${id}-whatsapp`} className="mt-1 text-xs text-muted-foreground">
+              WhatsApp (com DDD)
+            </label>
+            <input
+              id={`${id}-whatsapp`}
+              value={whatsappDoDono}
+              inputMode="tel"
+              autoComplete="off"
+              placeholder="84 99999-9999"
+              maxLength={30}
+              onChange={(e) => setWhatsappDoDono(e.target.value)}
+              className="h-10 rounded-lg border border-input bg-background px-3 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:text-sm"
+            />
+            <label htmlFor={`${id}-nota-dono`} className="mt-1 text-xs text-muted-foreground">
+              Como achou ou o que ele disse? (opcional)
+            </label>
+            <input
+              id={`${id}-nota-dono`}
+              value={nota}
+              maxLength={300}
+              onChange={(e) => setNota(e.target.value)}
+              className="h-10 rounded-lg border border-input bg-background px-3 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:text-sm"
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Vira ficha de Proprietário e cartão em Contatado no funil de Captação. Se o número já
+              tiver ficha, ela é usada.
+            </p>
+            <div className="mt-2 flex gap-1.5">
+              <Button
+                type="submit"
+                size="sm"
+                className="toque h-11 md:h-9"
+                disabled={enviando || nomeDoDono.trim() === '' || whatsappDoDono.trim() === ''}
+              >
+                {enviando ? 'Salvando...' : 'Confirmar'}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="toque h-11 md:h-9"
+                disabled={enviando}
+                onClick={() => {
+                  setEscolhendo(null);
+                  setNota('');
+                  setErro(null);
+                }}
+              >
+                Voltar
+              </Button>
+            </div>
+          </fieldset>
+        </form>
       ) : null}
 
       {escolhendo === 'nao_serve' || escolhendo === 'nao_deu' ? (
@@ -429,6 +448,7 @@ function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelh
               onClick={() => {
                 setEscolhendo(null);
                 setMotivo(null);
+                setNota('');
                 setErro(null);
               }}
             >
