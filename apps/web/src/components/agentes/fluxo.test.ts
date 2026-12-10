@@ -98,6 +98,14 @@ describe('cada tarefa: o pedido e a entrega', () => {
     ]);
   });
 
+  it('a conversa de quem não tem mais interesse (10/12): o cliente → Corretor → Equipe', () => {
+    const x = t({ tarefa: 'concluir_conversa', motivo: 'cliente_sem_interesse' });
+    expect(seta(x)).toEqual([
+      'Mariana → Corretor: Mariana não tem mais interesse, e nada ficou pendente',
+      'Corretor → Equipe: Concluiu a conversa com Mariana: saiu do Meu dia',
+    ]);
+  });
+
   it('a etapa que o Funil mudou (07/12): Diretor → Funil → Equipe, que pode desfazer', () => {
     const x = t({ agente: 'funil', tarefa: 'mudar_etapa', motivo: 'visita_na_agenda' });
     expect(seta(x)).toEqual([

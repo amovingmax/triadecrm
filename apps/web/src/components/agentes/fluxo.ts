@@ -232,8 +232,13 @@ function pedido(t: TarefaDoFluxo): { de: Ponta; chave: string } {
       return { de: ADMINS, chave: 'decisao_dos_admins' };
     // O cliente só encerrou, o Corretor ficou calado, e uma hora depois nada estava pendente
     // (07/12/2026): quem "pede" é o próprio fim da conversa.
+    // Desde 10/12/2026 também quando o Funil leu que o cliente não tem mais interesse e a
+    // última palavra ficou com a Imova (a IA respondeu ao "obrigado").
     case 'concluir_conversa':
-      return { de: quemDaConversa(t), chave: 'cliente_encerrou' };
+      return {
+        de: quemDaConversa(t),
+        chave: t.motivo === 'cliente_sem_interesse' ? 'cliente_sem_interesse' : 'cliente_encerrou',
+      };
     case 'avaliar_oportunidade':
       return { de: AG('cientista'), chave: 'terreno_abaixo' };
     case 'avaliar_atendimento':
@@ -557,6 +562,8 @@ export function fraseDoPasso(p: Passo): string {
       return `A decisão sobre ${quem}, para responder`;
     case 'cliente_encerrou':
       return `${quem.charAt(0).toUpperCase()}${quem.slice(1)} só encerrou, e nada ficou pendente`;
+    case 'cliente_sem_interesse':
+      return `${quem.charAt(0).toUpperCase()}${quem.slice(1)} não tem mais interesse, e nada ficou pendente`;
     case 'pedir:resumir_passagem':
       return `Resumir a conversa com ${quem} para a equipe`;
     case 'pedir:descobrir_chegada':

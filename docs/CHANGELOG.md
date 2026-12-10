@@ -13003,3 +13003,30 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
   - `/login` 200 com `data-empresa="imova"`;
   - `/anuncios/vantagens` e `/anuncios/mercado-da-semana` 307;
   - `/auth/dev` 404.
+
+## 10/12/2026 · O Corretor conclui também a conversa de quem não tem mais interesse (Imova)
+- O pedido veio do dono, com o print da conversa do Thiago: o terreno de 1.338 m² foi vendido, ele respondeu "obrigado, só tinha interesse no de 1338 m²", a IA respondeu e convidou para o e-mail, e a conversa ficou aberta. "Esse cliente já finalizou a conversa e não pretende continuar, essa conversa deve ser dada como Concluída." Proposta aprovada ("Sim, pode montar no localhost").
+- Por que não concluía: a regra de 07/12 só julga o silêncio do Corretor. Quando a IA responde ao "obrigado", a última palavra é nossa e não há silêncio para julgar.
+- Migração `20261210200000_o_corretor_conclui_quem_nao_tem_interesse.sql` (só na Imova). `app.corretor_concluir` julga também, uma vez cada, a nossa última mensagem (da IA ou da equipe) quando:
+  - o Funil marcou o cliente como sem interesse (frio, motivo `sem_interesse`; o sinal some sozinho se o cliente volta a mostrar interesse);
+  - o Funil leu a conversa depois da última mensagem do cliente;
+  - passou 1 hora e a mensagem é de depois de `corretor.conclui.sem_interesse_desde` (01/12/2026).
+- Valem as mesmas travas de antes (`app.corretor_trava`, agora com a nossa última mensagem como referência). No diário do Corretor o motivo é `cliente_sem_interesse`, e a aba Agentes diz "não tem mais interesse, e nada ficou pendente".
+- `corretor_conclusoes` guarda os dois casos (`caso` = so_encerrou ou sem_interesse, `mensagem_id`, chave nova `id`).
+- A IA não muda. Custo de IA: zero.
+- Verificado:
+  - pgTAP 260 novo, 31/31; pgTAP 236 continua 41/41;
+  - Vitest da aba Agentes 20/20, 1 deles novo;
+  - typecheck do site limpo.
+- Ensaio em produção (10/12 ~16h, desfeito):
+  - 2 conversas abertas sem interesse;
+  - Silvana Sanchez (07/12): seria concluída;
+  - Thiago: seguraria, porque o pedido de visita de 13h15 ao 1.338 m² (vendido) continua pendente para os admins.
+- **NO AR em 10/12/2026 às 16h10** ("Pode subir"):
+  - main `5fd1b73`;
+  - banco `20261210200000` pelo publicar-banco, conferido pelo nome;
+  - site `imova-akdo30qt4` (volta: `imova-idfdkzx5p`), publicado depois do banco.
+- **Conferido depois:**
+  - `/login` 200 com `data-empresa="imova"`, `/auth/dev` 404;
+  - na rodada das 16h10 o Corretor concluiu a conversa da Silvana Sanchez (sem pessoa, diário `cliente_sem_interesse`). É a 1ª conclusão de cliente real;
+  - o Thiago ainda não foi julgado (1 hora vence às 16h44). O pedido de visita dele continua pendente: se continuar assim, a conversa fica com a equipe.
