@@ -12801,7 +12801,7 @@ Pedido do dono: "A qualidade ficou boa? Use agentes para verificar e analisar a 
 
 **NO AR em 09/12 ~18h08** depois do "pode subir": main ed9d2eb, banco 20261209280000 (conferido: 49, etapa 9 com endereço `?org=`, construtoras 3), site imova-dppv1mwvj; volta do site imova-qi9sox09z, volta do banco é rodar o corpo de 20261209270000. **Falta:** ver a equipe usar a lista; o painel da aba Agentes tem o mesmo endereço errado (não mexido).
 
-## 10/12/2026 · O Corretor conclui também as conversas de teste do time (Imova, sem publicar)
+## 10/12/2026 · O Corretor conclui também as conversas de teste do time (Imova)
 
 **Pedido do dono:** o Janio testou ("Nada não, já resolvi. Obrigado!") e a conversa não foi concluída, porque a regra de 07/12 só valia para a caixa Clientes e a conversa de teste contava como "não é cliente". Pergunta: "Você quer que as conversas de teste do time também sejam concluídas pelo Corretor?" Resposta: "Sim, quero que os testes também sejam concluídos".
 
@@ -12810,3 +12810,5 @@ Pedido do dono: "A qualidade ficou boa? Use agentes para verificar e analisar a 
 **Conferido:** pgTAP 236 com os casos novos (colaborador segura; teste marcado como Colaborador conclui), 41/41 no banco local com todas as migrações da main. Ensaio no banco da Imova num bloco que se desfaz: o silêncio do Janio de 12h58 passa a "nenhuma trava, conclui" (o de 12h55 segura, ele escreveu depois); nenhum silêncio já julgado muda.
 
 **Como desfazer:** o cabeçalho da migração.
+
+**NO AR na Imova em 10/12/2026 13h09 (o dono respondeu "Pode subir"):** main `861be4c` (avanço direto de `e465ac7`); banco `20261210130000` pelo `publicar-banco imova migrar` na cópia limpa `~/triadecrm-publicar-imova`; conferido que a trava nova está no banco. Antes das 13h58, hora em que o silêncio do Janio (12h58) é julgado. Site e worker não mudaram.
