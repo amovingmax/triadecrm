@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, CircleAlert, ExternalLink, ShieldCheck } from 'lucide-react';
@@ -14,6 +14,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   CHAVE_DO_MERCADO_DA_SEMANA,
   type ItemDaAmostra,
+  jaAbriu,
+  marcarAberto,
   type Resposta,
   RESPOSTAS_DE_OUTRO,
   RESPOSTAS_DO_ANUNCIO,
@@ -173,6 +175,8 @@ export function TelaMercadoDaSemana({ podeVerVantagens }: { podeVerVantagens: bo
   );
 }
 
+const semAvisos = () => () => {};
+
 type Escolha = { resposta: Resposta; rotulo: string; pede?: 'preco' | 'area' | 'codigo' };
 
 function CartaoDoItem({ i }: { i: ItemDaAmostra }) {
@@ -180,6 +184,18 @@ function CartaoDoItem({ i }: { i: ItemDaAmostra }) {
   const [escolha, setEscolha] = useState<Escolha | null>(null);
   const [valor, setValor] = useState('');
   const [enviando, setEnviando] = useState(false);
+  // Abriu nesta visita, ou já tinha aberto antes nesta aba (voltou da outra aba, recarregou).
+  const [abriuAgora, setAbriuAgora] = useState(false);
+  const abriuAntes = useSyncExternalStore(
+    semAvisos,
+    () => jaAbriu(i.id),
+    () => false,
+  );
+  const abriu = abriuAgora || abriuAntes;
+  function abrir() {
+    marcarAberto(i.id);
+    setAbriuAgora(true);
+  }
   const numeros = numerosDoItem(i);
   const opcoes: readonly Escolha[] =
     i.tipo === 'anuncio' ? RESPOSTAS_DO_ANUNCIO : RESPOSTAS_DE_OUTRO;
@@ -244,6 +260,8 @@ function CartaoDoItem({ i }: { i: ItemDaAmostra }) {
             href={i.link}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={abrir}
+            onAuxClick={abrir}
             aria-label={`${i.tipo === 'anuncio' ? 'Abrir o anúncio' : 'Abrir a página'} ${tituloDoItem(i)} (abre em outra aba)`}
           >
             <ExternalLink aria-hidden="true" />
@@ -342,10 +360,14 @@ function CartaoDoItem({ i }: { i: ItemDaAmostra }) {
         </form>
       ) : (
         <div className="flex flex-col gap-2">
-          <span className="text-xs text-muted-foreground">
-            {i.tipo === 'anuncio'
-              ? 'Depois de abrir, o anúncio:'
-              : 'Depois de abrir, o que está aqui:'}
+          <span className="text-xs text-muted-foreground" aria-live="polite">
+            {!abriu
+              ? i.tipo === 'anuncio'
+                ? 'Abra o anúncio primeiro. Depois, diga aqui o que viu.'
+                : 'Abra a página primeiro. Depois, diga aqui o que viu.'
+              : i.tipo === 'anuncio'
+                ? 'Depois de abrir, o anúncio:'
+                : 'Depois de abrir, o que está aqui:'}
           </span>
           <div className="flex flex-wrap gap-2">
             {opcoes.map((o) => (
@@ -354,7 +376,7 @@ function CartaoDoItem({ i }: { i: ItemDaAmostra }) {
                 size="sm"
                 variant={o.resposta === 'confere' ? 'default' : 'outline'}
                 className="toque h-11 md:h-8"
-                disabled={enviando}
+                disabled={enviando || !abriu}
                 onClick={() => setEscolha(o)}
               >
                 {o.resposta === 'confere' ? <Check aria-hidden="true" /> : null}

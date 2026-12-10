@@ -12943,6 +12943,17 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
 - **NO AR 10/12/2026 ~14h39** ("pode subir"): main 7572537, banco 20261210180000 às ~14h38 (antes do site), site imova-ic3xp4ix5. Conferido: 19 linhas (11 respondido, 2 em atendimento, 5 sem retorno, 1 novo), igual ao ensaio. A tela não foi aberta no navegador.
 - Como desfazer: no cabeçalho da migração.
 
+## 10/12/2026 · "Confere" só depois de abrir o anúncio (Imova)
+- O pedido veio do dono ("Pode subir", em resposta à pergunta "Quer que eu faça esse?"), a partir de um item da revisão de qualidade: com o lembrete mais insistente, dava para tocar "Confere" sem ter aberto o anúncio, só para o aviso parar, e a conferência não valeria nada.
+- Em `components/anuncios/mercado-da-semana/tela.tsx`, as respostas de cada cartão ficam travadas até a pessoa tocar "Abrir o anúncio" (ou "Abrir a página") daquele cartão. Antes disso, a frase acima dos botões diz "Abra o anúncio primeiro. Depois, diga aqui o que viu."
+- A marca de "já abriu" fica guardada por item nesta aba do navegador (`jaAbriu` e `marcarAberto` em `dados.ts`, com `sessionStorage`). Ela vale quando a pessoa volta da outra aba ou recarrega a página. Sem armazenamento, vale enquanto a tela estiver aberta.
+- Limite conhecido: o CRM sabe que o link foi tocado, não que a pessoa olhou o anúncio.
+- Banco, worker e a IA que atende não mudam.
+- Verificado:
+  - typecheck e lint limpos;
+  - Vitest dos Anúncios com 448 testes passando, 1 deles novo;
+  - no navegador local a 390 px: antes de abrir, "Confere" fica travado; depois de abrir, libera; depois de recarregar, continua liberado; outro cartão continua travado.
+
 ## 10/12/2026 · Caminho para "Conferir o mercado da semana" na tela de Vantagens (Imova, NO AR)
 - O pedido veio do dono ("Sim, faça esse"), a partir de um item da revisão de qualidade: a tela de conferir só era achada pelo Meu dia (enquanto faltava conferir) e pelo aviso no celular.
 - No alto de `/anuncios/vantagens` entra o atalho `components/anuncios/mercado-da-semana/atalho.tsx`:

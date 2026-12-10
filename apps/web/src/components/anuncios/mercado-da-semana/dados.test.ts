@@ -90,3 +90,29 @@ describe('conferir o mercado da semana (10/12/2026)', () => {
     expect(fraseDepoisDeResponder('nao_consegui', 0)).toContain('não conta como conferido');
   });
 });
+
+describe('responder só depois de abrir (10/12/2026)', () => {
+  it('guarda a marca por item e não quebra sem armazenamento', async () => {
+    const { jaAbriu, marcarAberto } = await import('./dados');
+    const m = new Map<string, string>();
+    const guarda = {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+    };
+    expect(jaAbriu('a', guarda)).toBe(false);
+    marcarAberto('a', guarda);
+    expect(jaAbriu('a', guarda)).toBe(true);
+    expect(jaAbriu('b', guarda)).toBe(false);
+    expect(jaAbriu('a', null)).toBe(false);
+    const quebrada = {
+      getItem: () => {
+        throw new Error('bloqueado');
+      },
+      setItem: () => {
+        throw new Error('bloqueado');
+      },
+    };
+    expect(() => marcarAberto('a', quebrada)).not.toThrow();
+    expect(jaAbriu('a', quebrada)).toBe(false);
+  });
+});

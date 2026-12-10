@@ -284,3 +284,36 @@ export function fraseDaSituacao(
   const ate = diaEData(a.prazo) ?? prazo(a.vence_em);
   return `Confira pelo menos 1 anúncio${ate ? ` até ${ate}` : ' nesta semana'}. Sem isso, ${quem} ${um ? 'volta' : 'voltam'} para aprovação ${naColeta}.`;
 }
+
+/**
+ * Responder só depois de abrir (10/12/2026): sem isso, dava para tocar "Confere" sem olhar,
+ * só para o aviso parar. A marca fica guardada nesta aba do navegador, por item, para valer
+ * também quando a pessoa volta da outra aba ou recarrega a página.
+ */
+const CHAVE_DO_ABERTO = (id: string | number) => `mercado-da-semana:abriu:${id}`;
+
+export function jaAbriu(
+  id: string | number,
+  guarda: Pick<Storage, 'getItem'> | null = sessaoDoNavegador(),
+): boolean {
+  try {
+    return guarda?.getItem(CHAVE_DO_ABERTO(id)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function marcarAberto(
+  id: string | number,
+  guarda: Pick<Storage, 'setItem'> | null = sessaoDoNavegador(),
+): void {
+  try {
+    guarda?.setItem(CHAVE_DO_ABERTO(id), '1');
+  } catch {
+    // Sem sessionStorage (modo privado antigo): vale só enquanto a tela estiver aberta.
+  }
+}
+
+function sessaoDoNavegador(): Storage | null {
+  return typeof window === 'undefined' ? null : window.sessionStorage;
+}
