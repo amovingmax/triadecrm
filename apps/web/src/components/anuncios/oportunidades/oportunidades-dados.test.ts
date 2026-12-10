@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   abaDaUrl,
   asMelhores,
+  caminhoInterno,
   fraseDaRecusa,
   fraseDoMesmoTamanho,
   fraseDosIguais,
   larguraDaBarra,
   lerLista,
   lerOportunidade,
+  ondeEstaODono,
   ondeFica,
   quantoMenos,
   quemFoiAtras,
@@ -160,3 +162,40 @@ describe('as melhores', () => {
     expect(abaDaUrl('qualquer')).toBe('todas');
   });
 });
+
+describe('Achei o dono (10/12/2026)', () => {
+  it('sem dono, o cartão segue como antes', () => {
+    expect(lerOportunidade(BRUTA)?.dono).toBeNull();
+  });
+
+  it('lê o dono, a etapa e o link da ficha', () => {
+    const o = lerOportunidade({
+      ...BRUTA,
+      situacao: 'vamos_atras',
+      dono: { nome: 'José Dono', etapa: 'Contatado', link: '/parceiros/abc' },
+    });
+    expect(o?.dono).toEqual({ nome: 'José Dono', etapa: 'Contatado', link: '/parceiros/abc' });
+    expect(o?.dono && ondeEstaODono(o.dono)).toBe('Contatado no funil de Captação');
+  });
+
+  it('dono sem nome não conta; sem etapa, a frase fica genérica', () => {
+    expect(lerOportunidade({ ...BRUTA, dono: { nome: '  ', etapa: 'Contatado' } })?.dono).toBeNull();
+    expect(ondeEstaODono({ nome: 'Ana', etapa: null, link: null })).toBe('No funil de Captação');
+  });
+
+  it('só caminho de dentro do CRM vira link', () => {
+    expect(caminhoInterno('/parceiros/abc')).toBe('/parceiros/abc');
+    expect(caminhoInterno('//outro-site.com')).toBeNull();
+    expect(caminhoInterno('https://outro-site.com')).toBeNull();
+    expect(caminhoInterno('javascript:alert(1)')).toBeNull();
+    expect(caminhoInterno(null)).toBeNull();
+  });
+
+  it('as recusas novas falam a língua da equipe', () => {
+    expect(fraseDaRecusa('segue_no_funil')).toMatch(/funil de Captação/);
+    expect(fraseDaRecusa('telefone_invalido')).toMatch(/DDD/);
+    expect(fraseDaRecusa('telefone_suprimido')).toMatch(/não receber contato/);
+    expect(fraseDaRecusa('ja_tem_dono')).toMatch(/já informou o dono/);
+  });
+});
+

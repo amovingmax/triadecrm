@@ -26,6 +26,14 @@ export interface ContaDoMesmoTamanho {
   readonly iguais: number;
 }
 
+/** O dono achado ("Achei o dono", 10/12/2026) e onde o negócio dele está no funil de Captação. */
+export interface DonoDaOportunidade {
+  readonly nome: string;
+  readonly etapa: string | null;
+  /** A ficha dele, só caminho interno. */
+  readonly link: string | null;
+}
+
 export interface Oportunidade {
   readonly id: string;
   readonly situacao: SituacaoDaOportunidade;
@@ -54,6 +62,8 @@ export interface Oportunidade {
   readonly achadaEm: string;
   readonly decididoPor: string | null;
   readonly decididoEm: string | null;
+  /** Com o dono achado, Captado e Não deu passam a ser do funil de Captação. */
+  readonly dono: DonoDaOportunidade | null;
 }
 
 export interface ListaDeOportunidades {
@@ -80,6 +90,19 @@ export function urlSegura(valor: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/** Só caminho de dentro do CRM vira link: "/parceiros/…", nunca "//outro-site". */
+export function caminhoInterno(valor: unknown): string | null {
+  const v = texto(valor);
+  return v !== null && /^\/(?!\/)[^\s]*$/.test(v) ? v : null;
+}
+
+function lerDono(bruto: unknown): DonoDaOportunidade | null {
+  const v = (bruto ?? {}) as Record<string, unknown>;
+  const nome = texto(v.nome);
+  if (nome === null) return null;
+  return { nome, etapa: texto(v.etapa), link: caminhoInterno(v.link) };
 }
 
 function lerPerto(bruto: unknown): ContaDoMesmoTamanho | null {
@@ -138,6 +161,7 @@ export function lerOportunidade(bruto: unknown): Oportunidade | null {
     achadaEm: texto(v.achada_em) ?? new Date(0).toISOString(),
     decididoPor: texto(v.decidido_por),
     decididoEm: texto(v.decidido_em),
+    dono: lerDono(v.dono),
   };
 }
 
@@ -269,6 +293,11 @@ const RECUSAS: Readonly<Record<string, string>> = {
   ja_decidida: 'Alguém já decidiu essa oportunidade.',
   nao_esta_em_andamento: 'Essa oportunidade não está mais em andamento.',
   motivo_invalido: 'Escolha o motivo.',
+  segue_no_funil: 'O dono já está no funil de Captação: a oportunidade fecha por lá.',
+  ja_tem_dono: 'Alguém já informou o dono desta oportunidade.',
+  nome_obrigatorio: 'Escreva o nome do dono.',
+  telefone_invalido: 'Esse WhatsApp não parece certo. Confira o DDD e os números.',
+  telefone_suprimido: 'Esse número pediu para não receber contato da Imova.',
   acao_invalida: 'Não deu certo. Tente de novo.',
 };
 
@@ -293,4 +322,39 @@ export async function decidirOportunidade(
   const r = (data ?? {}) as Record<string, unknown>;
   if (r.ok !== true) return { ok: false, motivo: String(r.motivo ?? 'falhou'), por: texto(r.por) };
   return { ok: true, situacao: String(r.situacao ?? acao) };
+}
+
+// ---------------------------------------------------------------------------
+// "Achei o dono" (10/12/2026)
+// ---------------------------------------------------------------------------
+
+export type ResultadoDoDono =
+  | { ok: true; link: string | null; fichaNova: boolean }
+  | { ok: false; motivo: string };
+
+/**
+ * O nome e o WhatsApp do dono viram ficha de Proprietário (ou a ficha que já tem esse número) e
+ * cartão no funil de Captação, em Contatado. A regra é do banco (`oportunidade_achei_o_dono`).
+ */
+export async function acharODono(
+  id: string,
+  nome: string,
+  whatsapp: string,
+  nota: string | null = null,
+): Promise<ResultadoDoDono> {
+  const { data, error } = await createClient().rpc('oportunidade_achei_o_dono', {
+    p_id: id,
+    p_nome: nome.trim(),
+    p_whatsapp: whatsapp.trim(),
+    p_nota: nota && nota.trim() !== '' ? nota.trim().slice(0, 300) : null,
+  });
+  if (error) return { ok: false, motivo: error.message };
+  const r = (data ?? {}) as Record<string, unknown>;
+  if (r.ok !== true) return { ok: false, motivo: String(r.motivo ?? 'falhou') };
+  return { ok: true, link: caminhoInterno(r.link), fichaNova: r.ficha_nova === true };
+}
+
+/** "Contatado no funil de Captação": a frase de onde o dono está. */
+export function ondeEstaODono(dono: DonoDaOportunidade): string {
+  return dono.etapa ? `${dono.etapa} no funil de Captação` : 'No funil de Captação';
 }
