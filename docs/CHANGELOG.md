@@ -13004,4 +13004,11 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
   - 2 conversas abertas sem interesse;
   - Silvana Sanchez (07/12): seria concluída;
   - Thiago: seguraria, porque o pedido de visita de 13h15 ao 1.338 m² (vendido) continua pendente para os admins.
-- Pendente: o "pode subir".
+- **NO AR em 10/12/2026 às 16h10** ("Pode subir"):
+  - main `5fd1b73`;
+  - banco `20261210200000` pelo publicar-banco, conferido pelo nome;
+  - site `imova-akdo30qt4` (volta: `imova-idfdkzx5p`), publicado depois do banco.
+- **Conferido depois:**
+  - `/login` 200 com `data-empresa="imova"`, `/auth/dev` 404;
+  - na rodada das 16h10 o Corretor concluiu a conversa da Silvana Sanchez (sem pessoa, diário `cliente_sem_interesse`). É a 1ª conclusão de cliente real;
+  - o Thiago ainda não foi julgado (1 hora vence às 16h44). O pedido de visita dele continua pendente: se continuar assim, a conversa fica com a equipe.
