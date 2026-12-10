@@ -28,11 +28,22 @@ export const TETO_DOS_LEADS = 1000;
 const COLUNAS =
   'id, origem, origin_lead_id, origem_no_portal, client_listing_id, origin_listing_id, anuncio_id, anuncio_no_canal_pro_id, organization_id, tipos, temperatura, transacao, lead_certo, mcmv, mensagem, link_historico, recebido_no_portal_em, recebido_em, situacao, situacao_registrada, responsavel_id, responsavel_nome, motivo_descarte, situacao_em, situacao_por, suprimido, ficha_nome, nome_no_portal, phone_e164, email, phone_is_masked, anuncio_codigo, anuncio_titulo, conversation_id, grupo, chegou_por, chegou_em, primeira_mensagem, primeira_mensagem_tipo, respondido_em, respondido_por_nome, contato_apagado_em, portal, telefone_no_portal, sem_retorno_motivo, etapa_slug, etapa_nome, negocio_status, motivo_perda';
 
-/** Os mais recentes primeiro, pela hora em que chegaram (a mensagem, ou o clique). */
-export async function carregarLeads(): Promise<LeadDoPortal[]> {
+/** Os textos longos, que o número do menu não precisa (10/12/2026). */
+const COLUNAS_DE_TEXTO = [
+  'mensagem',
+  'primeira_mensagem',
+  'link_historico',
+  'anuncio_titulo',
+] as const;
+
+const COLUNAS_DA_CONTA = COLUNAS.split(', ')
+  .filter((c) => !(COLUNAS_DE_TEXTO as readonly string[]).includes(c))
+  .join(', ');
+
+async function lerLista(colunas: string): Promise<LeadDoPortal[]> {
   const { data, error } = await createClient()
     .from('portal_leads_na_lista')
-    .select(COLUNAS)
+    .select(colunas)
     .order('chegou_em', { ascending: false, nullsFirst: false })
     .order('recebido_em', { ascending: false })
     .limit(TETO_DOS_LEADS);
@@ -40,16 +51,34 @@ export async function carregarLeads(): Promise<LeadDoPortal[]> {
   return (data ?? []) as unknown as LeadDoPortal[];
 }
 
+/** Os mais recentes primeiro, pela hora em que chegaram (a mensagem, ou o clique). */
+export async function carregarLeads(): Promise<LeadDoPortal[]> {
+  return lerLista(COLUNAS);
+}
+
 /**
  * Quantas PESSOAS mandaram mensagem e estão sem resposta: o número ao lado de
  * "Leads" no alto de Anúncios. Quem só clicou não conta: não escreveu nada.
  * Desde 08/12/2026 conta pessoas, como o chip "Sem resposta" da aba (a Bia, com
- * quatro avisos, conta uma vez): a lista inteira é pequena e a conta é a mesma
- * de `pessoas-dos-leads.ts`.
+ * quatro avisos, conta uma vez): a conta é a mesma de `pessoas-dos-leads.ts`.
+ * 10/12/2026: sem os textos longos (a mensagem inteira de cada lead), porque
+ * roda a cada minuto em todas as telas; o agrupamento não usa nenhum deles.
  */
 export async function contarLeadsNovos(): Promise<number> {
-  const pessoas = agruparPorPessoa(await carregarLeads());
-  return pessoas.filter((p) => p.grupo === 'mensagem' && p.situacao === 'novo').length;
+  const leads = (await lerLista(COLUNAS_DA_CONTA)).map((l) => ({
+    ...l,
+    mensagem: null,
+    primeira_mensagem: null,
+    link_historico: null,
+    anuncio_titulo: null,
+  }));
+  return contarPessoasSemResposta(leads);
+}
+
+/** As pessoas que mandaram mensagem e esperam resposta (o chip "Sem resposta" sem filtro). */
+export function contarPessoasSemResposta(leads: readonly LeadDoPortal[]): number {
+  return agruparPorPessoa(leads).filter((p) => p.grupo === 'mensagem' && p.situacao === 'novo')
+    .length;
 }
 
 /** Um lead que escreveu pelo portal, para o aviso de lead novo (`vigia-de-leads.tsx`). */

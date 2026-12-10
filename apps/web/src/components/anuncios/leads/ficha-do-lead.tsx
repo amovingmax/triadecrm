@@ -83,7 +83,7 @@ import {
   TelefoneDoPortal,
 } from './partes-do-lead';
 import { MarcaDoPortal } from './marca-do-portal';
-import { agruparPorPessoa } from './pessoas-dos-leads';
+import { agruparPorPessoa, outrosNomesDaPessoa } from './pessoas-dos-leads';
 
 /**
  * A ficha do lead (05/11/2026): a folha que abre ao tocar numa linha — à
@@ -197,7 +197,12 @@ function Corpo({
   const transacao = rotuloDaTransacao(lead.transacao);
   const ehMeu = lead.responsavel_id === euId;
   const descartado = lead.situacao === 'descartado';
-  const conversa = enderecoDaConversa(lead);
+  // 10/12/2026: a conversa da PESSOA: o contato aberto pode ser o chat da OLX,
+  // sem conversa, de quem já fala com a gente no WhatsApp por outro contato.
+  const comConversa = lead.conversation_id
+    ? lead
+    : (contatos.find((c) => c.conversation_id) ?? null);
+  const conversa = comConversa ? enderecoDaConversa(comConversa) : null;
   // Pela conversa só quando há conversa ligada: o lead do WhatsApp de quem pediu
   // para não ser contatado chega sem ela.
   // 08/12/2026: quem escreveu pelo portal mostra o que escreveu lá, mesmo com a
@@ -211,8 +216,20 @@ function Corpo({
     staleTime: 5 * 60_000,
   });
   const desde = corte.isError ? null : corte.data;
-  const chamavel = mostraChamarComIA(lead, desde);
-  const antigo = !lead.conversation_id && !descartado && ehLeadAntigo(lead, desde);
+  // Quem já tem conversa por outro contato não é chamado de novo (o modelo custa).
+  const chamavel = !comConversa && mostraChamarComIA(lead, desde);
+  const antigo = !comConversa && !descartado && ehLeadAntigo(lead, desde);
+  // 10/12/2026: o que vale para a pessoa inteira. Assumir: os contatos abertos
+  // que ainda não são meus. Marcar respondido: os que esperam resposta à mão.
+  // Trazer de volta: os descartados.
+  const paraAssumir = [lead, ...outrosAbertos].filter(
+    (c) => c.situacao !== 'descartado' && c.responsavel_id !== euId,
+  );
+  const paraMarcar = [lead, ...outrosAbertos].filter(
+    (c) => c.situacao !== 'descartado' && c.situacao !== 'respondido' && marcaRespondidoAMao(c),
+  );
+  const paraTrazer = [lead, ...outros].filter((c) => c.situacao === 'descartado');
+  const real = situacaoReal(lead);
   // A mensagem do portal, inteira (a da lista vem cortada em 280 letras), só
   // quando a pessoa escreveu nele: no clique, o portal manda um texto pronto.
   // 01/12/2026: sem a frase do histórico do chat, que vai logo abaixo, à parte.
@@ -228,21 +245,25 @@ function Corpo({
     void cliente.invalidateQueries({ queryKey: CHAVE_DOS_ANUNCIOS });
   }
 
-  async function voltarPara(situacao: SituacaoDoLead) {
-    const r = await mudarLead(lead.id, situacao);
-    atualizar();
-    if (!r.ok) toast.error('Não deu para desfazer.', { description: fraseDaRecusa(r.motivo) });
+  /** Os contatos além do aberto que não mudaram, ditos num aviso à parte. */
+  function avisarOsQueFalharam(rs: readonly Awaited<ReturnType<typeof mudarLead>>[]) {
+    const falhas = rs.filter((r) => !r.ok);
+    const primeira = falhas[0];
+    if (!primeira || primeira.ok) return;
+    toast.warning(
+      falhas.length === 1
+        ? 'Um dos outros contatos dessa pessoa não mudou.'
+        : `${falhas.length} dos outros contatos dessa pessoa não mudaram.`,
+      { description: fraseDaRecusa(primeira.motivo) },
+    );
   }
 
   async function assumir() {
     setOcupado('assumir');
-    const r = await assumirLead(lead.id);
     // 08/12/2026: quem assume a pessoa assume todos os contatos dela.
-    if (r.ok) {
-      await Promise.all(
-        outrosAbertos.filter((c) => c.responsavel_id !== euId).map((c) => assumirLead(c.id)),
-      );
-    }
+    const [primeiro, ...resto] = paraAssumir;
+    const r = primeiro ? await assumirLead(primeiro.id) : { ok: true as const };
+    const rs = r.ok ? await Promise.all(resto.map((c) => assumirLead(c.id))) : [];
     setOcupado(null);
     atualizar();
     if (!r.ok) {
@@ -250,29 +271,59 @@ function Corpo({
       return;
     }
     toast.success(
-      lead.responsavel_nome
+      lead.responsavel_nome && !ehMeu
         ? `O lead era de ${lead.responsavel_nome}. Agora é seu.`
         : 'O lead é seu agora.',
     );
+    avisarOsQueFalharam(rs);
   }
 
-  async function mudar(situacao: SituacaoDoLead, acao: 'respondido' | 'voltar') {
-    // O desfazer volta à situação GRAVADA: a "respondido" da conversa é do banco.
-    const antes = lead.situacao_registrada ?? lead.situacao;
+  async function voltarTodos(
+    antes: readonly { id: string; situacao: SituacaoDoLead; motivo: string | null }[],
+  ) {
+    const rs = await Promise.all(
+      antes.map((a) => mudarLead(a.id, a.situacao, a.motivo ?? undefined)),
+    );
+    atualizar();
+    const falhou = rs.find((r) => !r.ok);
+    if (falhou && !falhou.ok) {
+      toast.error('Não deu para desfazer.', { description: fraseDaRecusa(falhou.motivo) });
+    }
+  }
+
+  /**
+   * Marcar respondido ou trazer de volta (10/12/2026: todos os contatos da
+   * pessoa que estão no mesmo caso, como o descartar). O desfazer volta cada um
+   * à situação GRAVADA: a "respondido" da conversa é do banco.
+   */
+  async function mudar(acao: 'respondido' | 'voltar') {
+    const alvos = acao === 'respondido' ? paraMarcar : paraTrazer;
+    const [primeiro, ...resto] = alvos;
+    if (!primeiro) return;
+    const destino = (c: LeadDoPortal): SituacaoDoLead =>
+      acao === 'respondido' ? 'respondido' : c.responsavel_id ? 'em_atendimento' : 'novo';
+    const antes = alvos.map((c) => ({
+      id: c.id,
+      situacao: c.situacao_registrada ?? c.situacao,
+      motivo: c.motivo_descarte,
+    }));
     setOcupado(acao);
-    const r = await mudarLead(lead.id, situacao);
+    const r = await mudarLead(primeiro.id, destino(primeiro));
+    const rs = r.ok ? await Promise.all(resto.map((c) => mudarLead(c.id, destino(c)))) : [];
     setOcupado(null);
     atualizar();
     if (!r.ok) {
       toast.error('Não deu para mudar.', { description: fraseDaRecusa(r.motivo) });
       return;
     }
+    const varios = alvos.length > 1 ? `, com os ${alvos.length} contatos` : '';
     toast.success(
-      situacao === 'respondido'
-        ? 'Marcado como respondido.'
-        : `De volta à lista, em "${SITUACOES_DO_LEAD[situacao]}".`,
-      { action: { label: 'Desfazer', onClick: () => void voltarPara(antes) } },
+      acao === 'respondido'
+        ? `Marcado como respondido${varios}.`
+        : `De volta à lista${varios}, em "${SITUACOES_DO_LEAD[destino(primeiro)]}".`,
+      { action: { label: 'Desfazer', onClick: () => void voltarTodos(antes) } },
     );
+    avisarOsQueFalharam(rs);
   }
 
   return (
@@ -282,8 +333,9 @@ function Corpo({
           {nome}
         </SheetTitle>
         {pessoa ? (
-          // 08/12/2026: os outros nomes que a pessoa deu, em todos os contatos.
-          pessoa.outrosNomes.map((n) => (
+          // 08/12/2026: os outros nomes que a pessoa deu, em todos os contatos
+          // (10/12/2026: menos o do título, que é o do contato aberto).
+          outrosNomesDaPessoa(pessoa.leads, semNome ? null : nome).map((n) => (
             <p key={`${n.onde}:${n.nome}`} className="text-sm text-muted-foreground">
               {n.onde}: <span className="text-foreground">{n.nome}</span>
             </p>
@@ -311,7 +363,7 @@ function Corpo({
         </SheetDescription>
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           {/* Quem só clicou não escreveu: "sem resposta" não diz nada dele. */}
-          {mandou || descartado || lead.situacao === 'sem_retorno' || situacaoReal(lead).doFunil ? (
+          {mandou || descartado || lead.situacao === 'sem_retorno' || real.doFunil ? (
             <SeloDaSituacao situacao={lead.situacao} lead={lead} />
           ) : null}
           <ChipDaTemperatura valor={lead.temperatura} completo />
@@ -321,6 +373,12 @@ function Corpo({
             </span>
           ) : null}
         </div>
+        {/* 10/12/2026: o motivo da perda, o porquê do sem retorno, o funil: à vista,
+            não só ao passar o mouse (no celular não há mouse). */}
+        {real.detalhe &&
+        (mandou || descartado || lead.situacao === 'sem_retorno' || real.doFunil) ? (
+          <p className="pt-1 text-sm text-muted-foreground">{real.detalhe}</p>
+        ) : null}
         {resposta ? (
           <p
             className={cn(
@@ -352,7 +410,7 @@ function Corpo({
               </Link>
             </Button>
           ) : null}
-          {!descartado && !ehMeu ? (
+          {!descartado && paraAssumir.length > 0 ? (
             <Button
               type="button"
               variant="outline"
@@ -364,13 +422,13 @@ function Corpo({
               {ocupado === 'assumir' ? 'Assumindo...' : 'Assumir'}
             </Button>
           ) : null}
-          {!descartado && lead.situacao !== 'respondido' && marcaRespondidoAMao(lead) ? (
+          {!descartado && paraMarcar.length > 0 ? (
             <Button
               type="button"
               variant="outline"
               className="toque h-11 md:h-9"
               disabled={ocupado !== null}
-              onClick={() => void mudar('respondido', 'respondido')}
+              onClick={() => void mudar('respondido')}
             >
               <CircleCheck aria-hidden="true" />
               {ocupado === 'respondido' ? 'Marcando...' : 'Marcar como respondido'}
@@ -382,7 +440,7 @@ function Corpo({
               variant="outline"
               className="toque h-11 md:h-9"
               disabled={ocupado !== null}
-              onClick={() => void mudar(lead.responsavel_id ? 'em_atendimento' : 'novo', 'voltar')}
+              onClick={() => void mudar('voltar')}
             >
               <ArchiveRestore aria-hidden="true" />
               {ocupado === 'voltar' ? 'Trazendo...' : 'Trazer de volta'}
@@ -411,7 +469,7 @@ function Corpo({
             Chegou antes de a IA começar a chamar sozinha (01/12/2026). Os contatos antigos não são
             chamados.
           </p>
-        ) : mandou && lead.organization_id && !lead.conversation_id ? (
+        ) : mandou && lead.organization_id && !comConversa ? (
           <p className="-mt-3 text-xs text-muted-foreground">
             Ainda não há conversa de WhatsApp com essa pessoa.
           </p>
@@ -426,7 +484,7 @@ function Corpo({
 
         {!mandou ? (
           <p className="rounded-lg bg-muted px-3 py-2 text-sm">
-            {lead.conversation_id
+            {comConversa
               ? 'Já há conversa de WhatsApp com essa pessoa.'
               : 'Ainda não mandou mensagem. Se chamar no WhatsApp, a conversa chega com a etiqueta deste anúncio.'}
           </p>
@@ -731,6 +789,13 @@ function ContatosDaPessoa({
                       <span className="numerico">{codigo}</span>
                     </>
                   ) : null}
+                  {/* 10/12/2026: a situação de cada contato: qual ainda espera resposta. */}
+                  {c.grupo === 'mensagem' || c.situacao === 'descartado' ? (
+                    <span className={cn(c.situacao === 'novo' && 'font-medium text-foreground')}>
+                      {' · '}
+                      {SITUACOES_DO_LEAD[c.situacao]}
+                    </span>
+                  ) : null}
                 </span>
                 {depois ? (
                   <span className="block text-xs text-muted-foreground">
@@ -798,7 +863,10 @@ function NumerosDoPortal({
   const vistos = new Set([daFicha]);
   const numeros: LeadDoPortal[] = [];
   for (const c of [lead, ...contatos]) {
-    const n = (c.telefone_no_portal ?? '').replace(/[^\d*]/g, '');
+    // 10/12/2026: o de fora do Brasil chega todo mascarado, sem dígito: fica, pelo contato.
+    const n =
+      (c.telefone_no_portal ?? '').replace(/[^\d*]/g, '') ||
+      (c.telefone_no_portal ? `mascarado:${c.id}` : '');
     if (!n || vistos.has(n)) continue;
     vistos.add(n);
     numeros.push(c);
@@ -947,7 +1015,9 @@ export function BotaoDescartar({
     setOcupado(true);
     const r = await mudarLead(lead.id, 'descartado', motivo);
     // 08/12/2026: a pessoa sai da lista com todos os contatos dela.
-    if (r.ok) await Promise.all(todos.slice(1).map((t) => mudarLead(t.id, 'descartado', motivo)));
+    const rs = r.ok
+      ? await Promise.all(todos.slice(1).map((t) => mudarLead(t.id, 'descartado', motivo)))
+      : [];
     setOcupado(false);
     if (!r.ok) {
       toast.error('Não deu para descartar.', { description: fraseDaRecusa(r.motivo) });
@@ -962,6 +1032,17 @@ export function BotaoDescartar({
         action: { label: 'Desfazer', onClick: () => void voltarPara(antes) },
       },
     );
+    // 10/12/2026: o contato que não mudou é dito, em vez de sumir no "deu certo".
+    const falhas = rs.filter((x) => !x.ok);
+    const primeira = falhas[0];
+    if (primeira && !primeira.ok) {
+      toast.warning(
+        falhas.length === 1
+          ? 'Um dos outros contatos dessa pessoa não foi descartado.'
+          : `${falhas.length} dos outros contatos dessa pessoa não foram descartados.`,
+        { description: fraseDaRecusa(primeira.motivo) },
+      );
+    }
   }
 
   return (

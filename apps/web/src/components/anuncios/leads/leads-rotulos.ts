@@ -515,11 +515,28 @@ export type SituacaoReal = {
   doFunil: boolean;
 };
 
+/** Onde a pessoa está no funil de Clientes, quando isso diz mais que "Respondido". */
+function rotuloDoFunil(
+  lead: Pick<LeadDoPortal, 'etapa_slug' | 'etapa_nome' | 'negocio_status' | 'motivo_perda'>,
+): { rotulo: string; detalhe: string | null } | null {
+  if (lead.negocio_status === 'won') return { rotulo: 'Negócio fechado', detalhe: null };
+  if (lead.etapa_slug === 'optout') return { rotulo: 'Não quer contato', detalhe: null };
+  if (lead.negocio_status === 'lost') {
+    return { rotulo: 'Não quis', detalhe: (lead.motivo_perda ?? '').trim() || null };
+  }
+  if (lead.etapa_slug && ETAPAS_QUE_CONTAM.has(lead.etapa_slug) && lead.etapa_nome) {
+    return { rotulo: lead.etapa_nome, detalhe: null };
+  }
+  return null;
+}
+
 /**
  * A situação real do lead (10/12/2026): até onde a pessoa foi. O funil de
  * Clientes diz mais que a conversa (Visita marcada, Visita realizada, Proposta,
  * Negócio fechado, Não quis); sem isso, vale a situação da lista. O descartado
- * continua descartado.
+ * continua descartado. "Sem resposta" e "Sem retorno" continuam com o nome deles
+ * (o selo e o chip dizem a mesma coisa), e o funil vai na frase de apoio: quem
+ * escreveu de novo depois de um "Não quis" espera resposta.
  */
 export function situacaoReal(
   lead: Pick<
@@ -532,32 +549,20 @@ export function situacaoReal(
     | 'motivo_perda'
   >,
 ): SituacaoReal {
-  const base = { rotulo: SITUACOES_DO_LEAD[lead.situacao], detalhe: null, doFunil: false };
-  if (lead.situacao === 'descartado') return base;
-  if (lead.negocio_status === 'won') {
-    return { rotulo: 'Negócio fechado', detalhe: null, doFunil: true };
+  const rotulo = SITUACOES_DO_LEAD[lead.situacao];
+  if (lead.situacao === 'descartado') return { rotulo, detalhe: null, doFunil: false };
+  const funil = rotuloDoFunil(lead);
+  if (lead.situacao === 'novo' || lead.situacao === 'sem_retorno') {
+    const partes = [
+      lead.situacao === 'sem_retorno' && lead.sem_retorno_motivo === 'antigo'
+        ? 'Chegou antes de 01/12, quando o CRM passou a chamar sozinho: ninguém respondeu e ele não é chamado.'
+        : null,
+      funil ? `No funil: ${funil.rotulo}${funil.detalhe ? ` (${funil.detalhe})` : ''}.` : null,
+    ].filter(Boolean);
+    return { rotulo, detalhe: partes.length > 0 ? partes.join(' ') : null, doFunil: false };
   }
-  if (lead.etapa_slug === 'optout') {
-    return { rotulo: 'Não quer contato', detalhe: null, doFunil: true };
-  }
-  if (lead.negocio_status === 'lost') {
-    const motivo = (lead.motivo_perda ?? '').trim();
-    return { rotulo: 'Não quis', detalhe: motivo || null, doFunil: true };
-  }
-  if (lead.etapa_slug && ETAPAS_QUE_CONTAM.has(lead.etapa_slug) && lead.etapa_nome) {
-    return { rotulo: lead.etapa_nome, detalhe: null, doFunil: true };
-  }
-  if (lead.situacao === 'sem_retorno') {
-    return {
-      rotulo: base.rotulo,
-      detalhe:
-        lead.sem_retorno_motivo === 'antigo'
-          ? 'Chegou antes de 01/12, quando o CRM passou a chamar sozinho: ninguém respondeu e ele não é chamado.'
-          : null,
-      doFunil: false,
-    };
-  }
-  return base;
+  if (funil) return { ...funil, doFunil: true };
+  return { rotulo, detalhe: null, doFunil: false };
 }
 
 export type Tom = 'quente' | 'morno' | 'frio';

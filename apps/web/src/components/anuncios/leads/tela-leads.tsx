@@ -913,7 +913,7 @@ function TabelaDeLeads({
         </thead>
         <tbody className="divide-y divide-hairline">
           {linhas.map((pessoa) => {
-            const lead = pessoa.principal;
+            const lead = pessoa.linha; // 10/12/2026: a situação e a resposta da pessoa.
             const { nome, semNome } = nomeDoLead(lead);
             return (
               <tr
@@ -922,8 +922,8 @@ function TabelaDeLeads({
                 className="cursor-pointer align-top transition-colors hover:bg-muted/40"
               >
                 <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
-                  <span title={dataHoraDoLead(pessoa.chegouEm)}>
-                    {recebidoHa(pessoa.chegouEm, agora)}
+                  <span title={dataHoraDoLead(pessoa.ultimoEm)}>
+                    {recebidoHa(pessoa.ultimoEm, agora)}
                   </span>
                   <QuantosContatos pessoa={pessoa} />
                 </td>
@@ -995,8 +995,8 @@ function CartoesDeLeads({
   return (
     <ul className="sombra-base flex flex-col divide-y divide-hairline overflow-hidden rounded-xl bg-card md:hidden">
       {linhas.map((pessoa) => {
-        const lead = pessoa.principal;
-        const chegou = pessoa.chegouEm;
+        const lead = pessoa.linha; // 10/12/2026: a situação e a resposta da pessoa.
+        const chegou = pessoa.ultimoEm;
         const { nome, semNome } = nomeDoLead(lead);
         const comAnuncio = leadDoAnuncio(pessoa);
         const titulo = tituloCurto(comAnuncio.anuncio_titulo, 40);
@@ -1162,8 +1162,8 @@ function TabelaDeCliques({
         </thead>
         <tbody className="divide-y divide-hairline">
           {linhas.map((pessoa) => {
-            const lead = pessoa.principal;
-            const chegou = pessoa.chegouEm;
+            const lead = pessoa.linha; // 10/12/2026: a situação e a resposta da pessoa.
+            const chegou = pessoa.ultimoEm;
             const { nome, semNome } = nomeDoLead(lead);
             const descartado = pessoa.situacao === 'descartado';
             const com = quemResponde(lead, euId);
@@ -1254,8 +1254,8 @@ function CartoesDeCliques({
   return (
     <ul className="sombra-base flex flex-col divide-y divide-hairline overflow-hidden rounded-xl bg-card md:hidden">
       {linhas.map((pessoa) => {
-        const lead = pessoa.principal;
-        const chegou = pessoa.chegouEm;
+        const lead = pessoa.linha; // 10/12/2026: a situação e a resposta da pessoa.
+        const chegou = pessoa.ultimoEm;
         const { nome, semNome } = nomeDoLead(lead);
         const tipos = toquesDaPessoa(pessoa);
         const comAnuncio = leadDoAnuncio(pessoa);

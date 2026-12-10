@@ -16,7 +16,9 @@
  * (quando se lê o número inteiro) ou o mesmo e-mail. A linha diz todos os
  * caminhos por onde ela falou, os nomes que deu em cada um e os números; a
  * situação é a que pede mais atenção (sem resposta antes de em atendimento,
- * antes de respondido). A ficha do lead mostra cada contato, um por um.
+ * antes de respondido), e o "sem resposta" de antes da última resposta do time
+ * já conta como respondido. A ficha do lead mostra cada contato, um por um.
+ * Duas fichas diferentes nunca se juntam (10/12/2026).
  *
  * Puro: sem React, sem Supabase. Testado em `pessoas-dos-leads.test.ts`.
  */
@@ -71,13 +73,21 @@ export type PessoaDosLeads = {
   chave: string;
   /** O contato que a linha representa: o que pede mais atenção (é o que a ficha abre). */
   principal: LeadDoPortal;
+  /**
+   * 10/12/2026: o principal como a linha mostra, com a situação da PESSOA e a
+   * resposta do time por qualquer contato (a Bia respondida no WhatsApp não fica
+   * "sem resposta" pelo chat da OLX). Só para mostrar: as ações usam o contato.
+   */
+  linha: LeadDoPortal;
   /** Todos os contatos da pessoa, do mais antigo ao mais novo. */
   leads: LeadDoPortal[];
   /** Mandou mensagem por algum caminho, ou só clicou. */
   grupo: GrupoDoLead;
   situacao: SituacaoDoLead;
-  /** O primeiro contato da pessoa (a coluna "Chegou" e a ordem da lista). */
+  /** O primeiro contato da pessoa (o "desde" da ficha). */
   chegouEm: string;
+  /** 10/12/2026: o contato mais recente (a coluna "Chegou" e a ordem da lista): quem volta sobe. */
+  ultimoEm: string;
   /** O nome da ficha (ou o do portal, sem ficha) do contato principal. */
   nome: string | null;
   outrosNomes: OutroNome[];
@@ -152,12 +162,26 @@ export function agruparPorPessoa(leads: readonly LeadDoPortal[]): PessoaDosLeads
     }
     return i;
   };
+  // 10/12/2026: duas fichas diferentes nunca viram uma pessoa só, nem por um
+  // contato no meio (o telefone dela num, o e-mail dele no outro): descartar e
+  // assumir levam todos os contatos da linha.
+  const fichaDoGrupo = leads.map((l) => l.organization_id ?? null);
+  const juntar = (i: number, j: number) => {
+    const a = raiz(i);
+    const b = raiz(j);
+    if (a === b) return;
+    const fa = fichaDoGrupo[a];
+    const fb = fichaDoGrupo[b];
+    if (fa && fb && fa !== fb) return;
+    pai[a] = b;
+    fichaDoGrupo[b] = fb ?? fa ?? null;
+  };
   const dono = new Map<string, number>();
   leads.forEach((lead, i) => {
     for (const chave of chavesDoLead(lead)) {
       const j = dono.get(chave);
       if (j === undefined) dono.set(chave, i);
-      else pai[raiz(i)] = raiz(j);
+      else juntar(i, j);
     }
   });
   const grupos = new Map<number, LeadDoPortal[]>();
@@ -169,7 +193,51 @@ export function agruparPorPessoa(leads: readonly LeadDoPortal[]): PessoaDosLeads
   });
   return [...grupos.values()]
     .map(montarPessoa)
-    .sort((a, b) => b.chegouEm.localeCompare(a.chegouEm) || a.chave.localeCompare(b.chave));
+    .sort((a, b) => b.ultimoEm.localeCompare(a.ultimoEm) || a.chave.localeCompare(b.chave));
+}
+
+/** A hora do contato que conta para a resposta: a mensagem, quando escreveu; o toque, quando só clicou. */
+function horaQueConta(lead: LeadDoPortal): string {
+  return lead.grupo === 'mensagem' ? chegouEm(lead) : horaDoContato(lead);
+}
+
+/**
+ * A situação de cada contato vista na pessoa (10/12/2026): o "sem resposta"
+ * deixado no portal (chat, formulário: sem conversa, o CRM não vê a resposta)
+ * que chegou ANTES da última resposta do time, por qualquer contato, já foi
+ * respondido (escreveu no chat às 20h04 e no WhatsApp às 20h06: a resposta no
+ * WhatsApp às 20h10 vale para os dois). O que chegou depois espera. O contato
+ * com conversa própria espera a resposta NELA (outro número é outra conversa).
+ */
+function situacoesNaPessoa(leads: readonly LeadDoPortal[]): Map<string, SituacaoDoLead> {
+  const ultimaResposta =
+    leads
+      .map((l) => l.respondido_em)
+      .filter((r): r is string => Boolean(r))
+      .sort()
+      .at(-1) ?? null;
+  return new Map(
+    leads.map((l) => [
+      l.id,
+      l.situacao === 'novo' &&
+      !l.conversation_id &&
+      ultimaResposta !== null &&
+      ultimaResposta >= horaQueConta(l)
+        ? 'respondido'
+        : l.situacao,
+    ]),
+  );
+}
+
+/** A primeira resposta do time, por qualquer contato, desde `desde`. */
+function respostaDesde(
+  leads: readonly LeadDoPortal[],
+  desde: string,
+): Pick<LeadDoPortal, 'respondido_em' | 'respondido_por_nome'> | null {
+  const r = leads
+    .filter((l) => l.respondido_em && l.respondido_em >= desde)
+    .sort((a, b) => a.respondido_em!.localeCompare(b.respondido_em!))[0];
+  return r ? { respondido_em: r.respondido_em, respondido_por_nome: r.respondido_por_nome } : null;
 }
 
 function montarPessoa(contatos: LeadDoPortal[]): PessoaDosLeads {
@@ -177,15 +245,36 @@ function montarPessoa(contatos: LeadDoPortal[]): PessoaDosLeads {
     (a, b) => horaDoContato(a).localeCompare(horaDoContato(b)) || a.id.localeCompare(b.id),
   );
   const primeiro = leads[0]!;
-  const mandou = leads.some((l) => l.grupo === 'mensagem');
-  // A situação e a ficha que abre: a que pede mais atenção, entre os da lista
-  // em que a pessoa está (quem mandou mensagem não fica "sem resposta" por um clique).
-  const daLista = mandou ? leads.filter((l) => l.grupo === 'mensagem') : leads;
+  const sit = situacoesNaPessoa(leads);
+  const situacaoDe = (l: LeadDoPortal) => sit.get(l.id) ?? l.situacao;
+  // A lista em que a pessoa está e a ficha que abre: a que pede mais atenção,
+  // entre os contatos ainda vivos (10/12/2026: o antigo sem retorno ou
+  // descartado não esconde o clique novo). Quem mandou mensagem não fica "sem
+  // resposta" por um clique.
+  const vivos = leads.filter((l) => !foraDeTodos(situacaoDe(l)));
+  const base = vivos.length > 0 ? vivos : leads;
+  const mandou = base.some((l) => l.grupo === 'mensagem');
+  const daLista = mandou ? base.filter((l) => l.grupo === 'mensagem') : base;
   const principal = [...daLista].sort(
     (a, b) =>
-      PESO_DA_SITUACAO[a.situacao] - PESO_DA_SITUACAO[b.situacao] ||
+      PESO_DA_SITUACAO[situacaoDe(a)] - PESO_DA_SITUACAO[situacaoDe(b)] ||
+      // No empate, o contato que já está nessa situação de fato, e o que tem conversa.
+      Number(situacaoDe(a) !== a.situacao) - Number(situacaoDe(b) !== b.situacao) ||
+      Number(!a.conversation_id) - Number(!b.conversation_id) ||
       horaDoContato(a).localeCompare(horaDoContato(b)),
   )[0]!;
+  const situacao = situacaoDe(principal);
+  const linha: LeadDoPortal =
+    situacao === principal.situacao
+      ? principal
+      : {
+          ...principal,
+          situacao,
+          ...(respostaDesde(leads, horaQueConta(principal)) ?? {
+            respondido_em: null,
+            respondido_por_nome: null,
+          }),
+        };
   const nome = (principal.ficha_nome ?? '').trim() || null;
   const respondidos = leads.map((l) => l.respondido_em).filter((r): r is string => Boolean(r));
   const temperatura = leads.reduce<string | null>(
@@ -196,12 +285,14 @@ function montarPessoa(contatos: LeadDoPortal[]): PessoaDosLeads {
   return {
     chave: primeiro.id,
     principal,
+    linha,
     leads,
     grupo: mandou ? 'mensagem' : 'clicou',
-    situacao: principal.situacao,
+    situacao,
     chegouEm: horaDoContato(primeiro),
+    ultimoEm: leads.map(horaQueConta).sort().at(-1)!,
     nome,
-    outrosNomes: outrosNomes(leads, nome),
+    outrosNomes: outrosNomesDaPessoa(leads, nome),
     telefones: telefonesDaPessoa(leads),
     canais: canaisDaPessoa(leads),
     codigos: codigosDaPessoa(leads),
@@ -220,7 +311,14 @@ function ondeDeuONome(lead: LeadDoPortal): string {
   return 'No portal';
 }
 
-function outrosNomes(leads: readonly LeadDoPortal[], nome: string | null): OutroNome[] {
+/**
+ * Os outros nomes que a pessoa deu, menos `nome` (o do título). A ficha chama
+ * com o nome do contato aberto, que nem sempre é o principal.
+ */
+export function outrosNomesDaPessoa(
+  leads: readonly LeadDoPortal[],
+  nome: string | null,
+): OutroNome[] {
   const vistos = new Set([normalizarBusca(nome ?? '')]);
   const lista: OutroNome[] = [];
   for (const lead of leads) {
@@ -231,7 +329,8 @@ function outrosNomes(leads: readonly LeadDoPortal[], nome: string | null): Outro
       vistos.add(chave);
       lista.push({
         nome: limpo,
-        onde: outro === lead.ficha_nome ? 'Na ficha' : ondeDeuONome(lead),
+        // 10/12/2026: sem ficha, o `ficha_nome` é o nome que o portal mandou.
+        onde: outro === lead.ficha_nome && lead.organization_id ? 'Na ficha' : ondeDeuONome(lead),
       });
     }
   }
@@ -242,7 +341,11 @@ function telefonesDaPessoa(leads: readonly LeadDoPortal[]): TelefoneDaPessoa[] {
   const vistos = new Set<string>();
   const lista: TelefoneDaPessoa[] = [];
   const guardar = (t: TelefoneDaPessoa) => {
-    const chave = t.numero.replace(/[^\d*+]/g, '');
+    // 10/12/2026: o número de fora do Brasil chega todo mascarado ("••••••"), sem
+    // dígito nenhum: fica, um por ficha ou por contato, para o SDR revelar.
+    const chave =
+      t.numero.replace(/[^\d*+]/g, '') ||
+      (t.mascarado ? `mascarado:${t.organizationId ?? t.leadId ?? ''}` : '');
     if (!chave || vistos.has(chave)) return;
     vistos.add(chave);
     lista.push(t);
@@ -423,16 +526,27 @@ export function contagemDePessoas(
 
 /**
  * A pessoa na forma que o resumo do alto conta (`resumoDosLeads`): o grupo, a
- * situação, o primeiro contato e a primeira resposta do time.
+ * situação, e a mensagem mais recente com a primeira resposta do time depois
+ * dela (10/12/2026: "hoje" é quem escreveu hoje, mesmo tendo escrito antes; e o
+ * tempo de resposta é da mensagem, não do clique da véspera).
  */
 export function pessoaParaOResumo(pessoa: PessoaDosLeads) {
+  const mensagens = pessoa.leads.filter((l) => l.grupo === 'mensagem');
+  const chegou =
+    mensagens
+      .map((l) => chegouEm(l))
+      .sort()
+      .at(-1) ?? pessoa.ultimoEm;
   return {
     grupo: pessoa.grupo,
     situacao: pessoa.situacao,
-    chegou_em: pessoa.chegouEm,
+    chegou_em: chegou,
     recebido_no_portal_em: null,
-    recebido_em: pessoa.chegouEm,
-    respondido_em: pessoa.respondidoEm,
+    recebido_em: chegou,
+    respondido_em:
+      pessoa.situacao === 'novo'
+        ? null
+        : (respostaDesde(pessoa.leads, chegou)?.respondido_em ?? null),
   };
 }
 
@@ -458,7 +572,8 @@ export function pessoasPorAnuncio(pessoas: readonly PessoaDosLeads[]): LeadDoPor
         grupo: pessoa.grupo,
         situacao: pessoa.situacao,
         suprimido: pessoa.grupo === 'clicou' ? contatos.every((l) => l.suprimido) : base.suprimido,
-        chegou_em: contatos.map(horaDoContato).sort()[0] ?? base.chegou_em,
+        // 10/12/2026: o contato mais recente neste anúncio (quem voltou hoje conta nos 7 dias).
+        chegou_em: contatos.map(horaQueConta).sort().at(-1) ?? base.chegou_em,
       });
     }
   }

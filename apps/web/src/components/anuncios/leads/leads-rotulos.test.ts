@@ -736,8 +736,43 @@ describe('a situação real (10/12/2026)', () => {
       ),
     ).toEqual({ rotulo: 'Não quis', detalhe: 'Achou mais barato', doFunil: true });
     expect(
-      situacaoReal(lead({ situacao: 'novo', etapa_slug: 'optout', negocio_status: 'lost' })).rotulo,
+      situacaoReal(lead({ situacao: 'respondido', etapa_slug: 'optout', negocio_status: 'lost' }))
+        .rotulo,
     ).toBe('Não quer contato');
+  });
+
+  it('quem escreveu de novo depois de um "Não quis" segue sem resposta, com o funil na frase', () => {
+    expect(
+      situacaoReal(
+        lead({
+          situacao: 'novo',
+          etapa_slug: 'perdido',
+          negocio_status: 'lost',
+          motivo_perda: 'Achou caro',
+        }),
+      ),
+    ).toEqual({
+      rotulo: 'Sem resposta',
+      detalhe: 'No funil: Não quis (Achou caro).',
+      doFunil: false,
+    });
+    expect(
+      situacaoReal(lead({ situacao: 'novo', etapa_slug: 'ativado', negocio_status: 'won' })),
+    ).toMatchObject({ rotulo: 'Sem resposta', doFunil: false });
+  });
+
+  it('o sem retorno com funil segue sem retorno, com as duas frases', () => {
+    const r = situacaoReal(
+      lead({
+        situacao: 'sem_retorno',
+        sem_retorno_motivo: 'antigo',
+        etapa_slug: 'demonstracao_marcada',
+        etapa_nome: 'Visita marcada',
+        negocio_status: 'open',
+      }),
+    );
+    expect(r.rotulo).toBe('Sem retorno');
+    expect(r.detalhe).toMatch(/antes de 01\/12.*No funil: Visita marcada\./);
   });
 
   it('Identificado e Respondeu não dizem mais que a lista', () => {
