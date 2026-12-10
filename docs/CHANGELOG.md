@@ -12862,7 +12862,7 @@ Item 5 da varredura de 09/12 ("pode montar"). Migração `20261210150000_captaca
 - Fora do escopo, só registrado: 7 Parceiros (colaboradores e inquilinos) têm negócio aberto no funil de Clientes.
 - Como desfazer: no cabeçalho da migração.
 
-## 10/12/2026 · Leads com situação real (Imova, pronta, esperando "pode subir")
+## 10/12/2026 · Leads com situação real (Imova, NO AR)
 Item 6 da varredura de 09/12 ("pode montar"). Junta o "uma linha por pessoa" de 08/12 (branch `leads-uma-linha-por-pessoa`, 96a84ac, que nunca subiu) com a situação real.
 - **Banco:** a migração `20261210160000_leads_com_situacao_real.sql` substitui a `20261208210000`, que foi apagada antes de subir porque ficava antes da view de 09/12. Ela usa a view de 09/12 (`20261209240000`) e acrescenta:
   - `telefone_no_portal`, a coluna de 08/12;
@@ -12879,6 +12879,7 @@ Item 6 da varredura de 09/12 ("pode montar"). Junta o "uma linha por pessoa" de 
 - **Verificado:**
   - pgTAP: 258 (novo) 16/16; 257 (o de 08/12, renumerado) 8/8; 198 14/14; 172 112/112, que agora roda sem hora de corte; 127, 173, 218, 249 e 250 (IA conta) verdes. As 5 falhas de `250_ninguem_fica_sem_volta` (avisos da gestão, contagem de pessoas) não usam a lista de leads.
   - Vitest leads + conversas: 523. tsc e lint ok.
-  - Ensaio no banco da Imova, desfeito: 22 → 19 linhas (saem Janio ×2 e o teste); 6 ficam "Sem retorno" (MC, Maria Gabriela, Carlos, Cesar Fortuna, Monique Veras e um do mesmo grupo); a tela junta as 19 em 13 pessoas (Bia/Keliane/Beatriz numa só; Carolina e Flávia numa só, em atendimento); o número do menu fica em **0** (era 7).
-- Pendente: publicar ("pode subir"; banco e depois site; worker e webhook não mudam). Hoje ninguém passou de "Respondeu" no funil de Clientes, então as etiquetas do funil só aparecem quando alguém marcar visita ou concluir com "Como ficou?".
+  - Ensaio no banco da Imova, desfeito: 22 → 19 linhas (saem Janio ×2 e o teste); 5 ficam "Sem retorno" (MC, Maria Gabriela, Carlos, Cesar Fortuna e Monique Veras); a tela junta as 19 em 13 pessoas (Bia/Keliane/Beatriz numa só; Carolina e Flávia numa só, em atendimento); o número do menu fica em **0** (era 7).
+- **NO AR 10/12/2026 ~14h08** ("pode subir"): main 7b7726d, site imova-i7ugidc5y, banco 20261210160000. **Incidente:** o site subiu às 14h06 antes do banco. Minha conferência barrou o `migrar` por engano, por causa de outra migração legítima com o mesmo prefixo `20261208210000`. Por ~1,5 min a aba Leads pode ter dado erro, por pedir colunas que ainda não existiam. Conferido depois: 19 linhas (11 respondido, 2 em atendimento, 5 sem retorno, 1 novo de quem só clicou), "fsdf" escondido, igual ao ensaio. Lição: na publicação, banco e site em sequência, nunca em paralelo.
+- Hoje ninguém passou de "Respondeu" no funil de Clientes, então as etiquetas do funil só aparecem quando alguém marcar visita ou concluir com "Como ficou?".
 - Como desfazer: no cabeçalho da migração.
