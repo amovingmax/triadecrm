@@ -12655,6 +12655,8 @@ export type Database = {
           contato_apagado_em: string | null
           conversation_id: string | null
           email: string | null
+          etapa_nome: string | null
+          etapa_slug: string | null
           ficha_nome: string | null
           grupo: string | null
           id: string | null
@@ -12663,6 +12665,8 @@ export type Database = {
           mcmv: boolean | null
           mensagem: string | null
           motivo_descarte: string | null
+          motivo_perda: string | null
+          negocio_status: string | null
           nome_no_portal: string | null
           organization_id: string | null
           origem: string | null
@@ -12680,6 +12684,7 @@ export type Database = {
           respondido_por_nome: string | null
           responsavel_id: string | null
           responsavel_nome: string | null
+          sem_retorno_motivo: string | null
           situacao: string | null
           situacao_em: string | null
           situacao_por: string | null

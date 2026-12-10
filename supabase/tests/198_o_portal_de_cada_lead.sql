@@ -154,8 +154,8 @@ select pg_temp.virar('imova');
 -- =====================================================================
 select is((select string_agg(attname, ',' order by attnum) from pg_attribute
             where attrelid = 'public.portal_leads_na_lista'::regclass and attnum > 0 and not attisdropped),
-  'id,origem,origem_no_portal,origin_lead_id,client_listing_id,origin_listing_id,anuncio_id,anuncio_no_canal_pro_id,organization_id,tipos,temperatura,transacao,lead_certo,mcmv,mensagem,link_historico,recebido_no_portal_em,recebido_em,situacao,responsavel_id,motivo_descarte,situacao_em,situacao_por,suprimido,ficha_nome,phone_e164,phone_is_masked,email,anuncio_codigo,anuncio_titulo,conversation_id,responsavel_nome,situacao_registrada,nome_no_portal,grupo,chegou_por,chegou_em,primeira_mensagem,primeira_mensagem_tipo,respondido_em,respondido_por_nome,contato_apagado_em,portal' || ',telefone_no_portal',
-  'a lista tem as mesmas colunas, na mesma ordem (o telefone_no_portal veio em 08/12/2026, migração 20261208210000)');
+  'id,origem,origem_no_portal,origin_lead_id,client_listing_id,origin_listing_id,anuncio_id,anuncio_no_canal_pro_id,organization_id,tipos,temperatura,transacao,lead_certo,mcmv,mensagem,link_historico,recebido_no_portal_em,recebido_em,situacao,responsavel_id,motivo_descarte,situacao_em,situacao_por,suprimido,ficha_nome,phone_e164,phone_is_masked,email,anuncio_codigo,anuncio_titulo,conversation_id,responsavel_nome,situacao_registrada,nome_no_portal,grupo,chegou_por,chegou_em,primeira_mensagem,primeira_mensagem_tipo,respondido_em,respondido_por_nome,contato_apagado_em,portal' || ',telefone_no_portal,sem_retorno_motivo,etapa_slug,etapa_nome,negocio_status,motivo_perda',
+  'a lista tem as mesmas colunas, na mesma ordem (o telefone_no_portal veio em 08/12/2026, migração 20261210160000, com as colunas da situação real de 10/12/2026)');
 
 -- =====================================================================
 -- 1. O chat é da OLX

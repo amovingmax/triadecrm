@@ -26,6 +26,7 @@ import {
   comoChegouOLead,
   rotuloDoTipo,
   SITUACOES_DO_LEAD,
+  situacaoReal,
   temperaturaDoLead,
   type LeadDoPortal,
   type SituacaoDoLead,
@@ -231,17 +232,29 @@ export function ChipDaTemperatura({
   );
 }
 
-/** "Sem resposta" é o que pede gente: vai cheio. O resto é contorno. */
-export function SeloDaSituacao({ situacao }: { situacao: SituacaoDoLead }) {
+/**
+ * "Sem resposta" é o que pede gente: vai cheio. O resto é contorno. Com o lead,
+ * mostra a situação real (10/12/2026): a etapa do funil quando ela diz mais.
+ */
+export function SeloDaSituacao({
+  situacao,
+  lead,
+}: {
+  situacao: SituacaoDoLead;
+  lead?: Parameters<typeof situacaoReal>[0];
+}) {
+  const real = lead ? situacaoReal(lead) : null;
+  const apagado =
+    situacao === 'descartado' ||
+    situacao === 'sem_retorno' ||
+    (situacao === 'respondido' && !real?.doFunil);
   return (
     <Badge
-      variant={situacao === 'novo' ? 'default' : 'outline'}
-      className={cn(
-        'shrink-0',
-        (situacao === 'descartado' || situacao === 'respondido') && 'text-muted-foreground',
-      )}
+      variant={situacao === 'novo' && !real?.doFunil ? 'default' : 'outline'}
+      className={cn('shrink-0', apagado && 'text-muted-foreground')}
+      title={real?.detalhe ?? undefined}
     >
-      {SITUACOES_DO_LEAD[situacao]}
+      {real ? real.rotulo : SITUACOES_DO_LEAD[situacao]}
     </Badge>
   );
 }

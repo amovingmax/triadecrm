@@ -85,13 +85,22 @@ describe('o custo, as recusas e o botão', () => {
       recebido_no_portal_em: '2026-11-18T10:59:31-03:00',
       recebido_em: '2026-11-18T10:59:31.592308-03:00',
     } as const;
-    const novo = { ...antigo, recebido_no_portal_em: '2026-12-01T11:50:00-03:00', recebido_em: '2026-12-01T11:50:01-03:00' };
+    const novo = {
+      ...antigo,
+      recebido_no_portal_em: '2026-12-01T11:50:00-03:00',
+      recebido_em: '2026-12-01T11:50:01-03:00',
+    };
     expect(ehLeadAntigo(antigo, corte)).toBe(true);
     expect(mostraChamarComIA(antigo, corte)).toBe(false);
     expect(ehLeadAntigo(novo, corte)).toBe(false);
     expect(mostraChamarComIA(novo, corte)).toBe(true);
     // Sem a hora do portal, vale a de chegada no CRM.
-    expect(ehLeadAntigo({ recebido_no_portal_em: null, recebido_em: '2026-12-01T11:40:00-03:00' }, corte)).toBe(true);
+    expect(
+      ehLeadAntigo(
+        { recebido_no_portal_em: null, recebido_em: '2026-12-01T11:40:00-03:00' },
+        corte,
+      ),
+    ).toBe(true);
     // Sem corte (nulo), ninguém é antigo; enquanto o corte não chega (indefinido), o botão espera.
     expect(ehLeadAntigo(antigo, null)).toBe(false);
     expect(mostraChamarComIA(novo, undefined)).toBe(false);

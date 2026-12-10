@@ -37,6 +37,7 @@ import {
   type GrupoDoLead,
   type LeadDoPortal,
   type Portal,
+  foraDeTodos,
   type SituacaoDoLead,
 } from './leads-rotulos';
 
@@ -117,12 +118,16 @@ function chavesDoLead(lead: LeadDoPortal): string[] {
   return chaves;
 }
 
-/** Quem pede mais atenção vem primeiro: sem resposta, em atendimento, respondido, descartado. */
+/**
+ * Quem pede mais atenção vem primeiro: sem resposta, em atendimento, respondido,
+ * sem retorno (o antigo que ninguém vai chamar), descartado.
+ */
 const PESO_DA_SITUACAO: Record<SituacaoDoLead, number> = {
   novo: 0,
   em_atendimento: 1,
   respondido: 2,
-  descartado: 3,
+  sem_retorno: 3,
+  descartado: 4,
 };
 
 const PESO_DA_TEMPERATURA: Record<string, number> = { alta: 3, media: 2, média: 2, baixa: 1 };
@@ -378,7 +383,7 @@ export function filtrarPessoas(
     if (!semRecorte) {
       const fora =
         filtros.recorte === 'todos'
-          ? pessoa.situacao === 'descartado'
+          ? foraDeTodos(pessoa.situacao)
           : pessoa.situacao !== filtros.recorte;
       if (fora) return false;
     }
@@ -404,14 +409,14 @@ export function filtrarPessoas(
   });
 }
 
-/** Quantas pessoas há em cada situação, para os chips. "todos" já sem os descartados. */
+/** Quantas pessoas há em cada situação, para os chips. "todos" já sem os descartados e os sem retorno. */
 export function contagemDePessoas(
   pessoas: readonly Pick<PessoaDosLeads, 'situacao'>[],
 ): Record<'todos' | SituacaoDoLead, number> {
-  const c = { todos: 0, novo: 0, em_atendimento: 0, respondido: 0, descartado: 0 };
+  const c = { todos: 0, novo: 0, em_atendimento: 0, respondido: 0, sem_retorno: 0, descartado: 0 };
   for (const p of pessoas) {
     c[p.situacao] += 1;
-    if (p.situacao !== 'descartado') c.todos += 1;
+    if (!foraDeTodos(p.situacao)) c.todos += 1;
   }
   return c;
 }

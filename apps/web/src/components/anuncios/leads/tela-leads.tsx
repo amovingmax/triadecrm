@@ -436,10 +436,12 @@ export function TelaLeads({
                       contagem: contagem.em_atendimento,
                     },
                     { id: 'respondido', rotulo: 'Respondidos', contagem: contagem.respondido },
+                    { id: 'sem_retorno', rotulo: 'Sem retorno', contagem: contagem.sem_retorno },
                     { id: 'descartado', rotulo: 'Descartados', contagem: contagem.descartado },
                   ] as const)
                 : ([
                     { id: 'todos', rotulo: 'Para ligar', contagem: contagem.todos },
+                    { id: 'sem_retorno', rotulo: 'Sem retorno', contagem: contagem.sem_retorno },
                     { id: 'descartado', rotulo: 'Descartados', contagem: contagem.descartado },
                   ] as const)
               ).map((item) => (
@@ -850,7 +852,7 @@ function SituacaoDaLinha({
   const com = lead.situacao === 'em_atendimento' ? quemResponde(lead, euId) : null;
   return (
     <span className={cn('flex flex-col items-start gap-1', className)}>
-      <SeloDaSituacao situacao={lead.situacao} />
+      <SeloDaSituacao situacao={lead.situacao} lead={lead} />
       {resposta?.detalhe ? (
         <span
           className={cn(
@@ -1043,7 +1045,7 @@ function CartoesDeLeads({
                 <PrimeiraMensagem pessoa={pessoa} limite={90} />
               </span>
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <SeloDaSituacao situacao={lead.situacao} />
+                <SeloDaSituacao situacao={lead.situacao} lead={lead} />
                 <ChipDaTemperatura valor={pessoa.temperatura} completo />
                 <DetalheDaResposta lead={lead} euId={euId} agora={agora} />
               </span>

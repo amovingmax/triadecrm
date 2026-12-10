@@ -54,6 +54,11 @@ function lead(parcial: Partial<LeadDoPortal> = {}): LeadDoPortal {
     contato_apagado_em: null,
     portal: null,
     telefone_no_portal: null,
+    sem_retorno_motivo: null,
+    etapa_slug: null,
+    etapa_nome: null,
+    negocio_status: null,
+    motivo_perda: null,
     ...parcial,
   };
 }
@@ -294,5 +299,35 @@ describe('quando juntar e quando não juntar', () => {
     expect(pessoas[0]!.situacao).toBe('descartado');
     expect(filtrarPessoas(pessoas, FILTROS_INICIAIS)).toHaveLength(0);
     expect(filtrarPessoas(pessoas, { ...FILTROS_INICIAIS, recorte: 'descartado' })).toHaveLength(1);
+  });
+});
+
+describe('o sem retorno na pessoa (10/12/2026)', () => {
+  const antigo = lead({
+    id: 'antigo',
+    grupo: 'mensagem',
+    situacao: 'sem_retorno',
+    sem_retorno_motivo: 'antigo',
+    organization_id: 'f-velha',
+  });
+
+  it('a pessoa só com o contato antigo fica Sem retorno, fora de "Todos" e do número do menu', () => {
+    const [p] = agruparPorPessoa([antigo]);
+    expect(p!.situacao).toBe('sem_retorno');
+    expect(contagemDePessoas([p!])).toMatchObject({ todos: 0, novo: 0, sem_retorno: 1 });
+    expect(filtrarPessoas([p!], FILTROS_INICIAIS)).toHaveLength(0);
+    expect(filtrarPessoas([p!], { ...FILTROS_INICIAIS, recorte: 'sem_retorno' })).toHaveLength(1);
+  });
+
+  it('se a pessoa voltou e foi respondida, vale o contato novo', () => {
+    const novo = lead({
+      id: 'voltou',
+      grupo: 'mensagem',
+      situacao: 'respondido',
+      organization_id: 'f-velha',
+      recebido_em: '2026-12-09T10:00:00Z',
+    });
+    const [p] = agruparPorPessoa([antigo, novo]);
+    expect(p!.situacao).toBe('respondido');
   });
 });

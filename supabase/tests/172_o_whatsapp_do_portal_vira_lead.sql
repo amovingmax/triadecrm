@@ -36,6 +36,10 @@
 begin;
 select plan(112);
 
+-- 10/12/2026 (Leads com situação real): sem hora de corte, nenhum lead deste teste é
+-- "antigo" (sem_retorno); a regra do antigo tem o teste dela (258).
+update public.app_settings set value = value - 'desde' where key = 'ia.chamar_sozinha';
+
 insert into public.allowed_users (email, role, note) values
   ('w172.g@teste.local', 'gestor', 'pgTAP 172'),
   ('w172.s@teste.local', 'sdr', 'pgTAP 172'),

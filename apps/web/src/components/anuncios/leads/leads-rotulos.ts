@@ -25,7 +25,12 @@
  */
 import { TIMEZONE } from '@komune/schema';
 
-export type SituacaoDoLead = 'novo' | 'em_atendimento' | 'respondido' | 'descartado';
+/**
+ * `sem_retorno` (10/12/2026) não é gravado: é o lead antigo (de antes de a IA
+ * chamar sozinha, 01/12) que ninguém respondeu nem assumiu, calculado pela lista.
+ */
+export type SituacaoDoLead =
+  'novo' | 'em_atendimento' | 'respondido' | 'sem_retorno' | 'descartado';
 
 /** `mensagem`: mandou mensagem (WhatsApp ou portal). `clicou`: só tocou. */
 export type GrupoDoLead = 'mensagem' | 'clicou';
@@ -124,6 +129,15 @@ export type LeadDoPortal = {
    * outro. Mascarado como `phone_e164` para quem não lê o número inteiro.
    */
   telefone_no_portal: string | null;
+  /** 10/12/2026: por que ficou sem retorno ('antigo'), quando `situacao` é `sem_retorno`. */
+  sem_retorno_motivo: string | null;
+  /** 10/12/2026: onde a pessoa está no funil de Clientes (o negócio mais recente da ficha). */
+  etapa_slug: string | null;
+  etapa_nome: string | null;
+  /** 'open', 'won', 'lost' ou 'paused'. */
+  negocio_status: string | null;
+  /** O motivo da perda, quando o negócio foi perdido ("Como ficou?"). */
+  motivo_perda: string | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -477,8 +491,74 @@ export const SITUACOES_DO_LEAD: Record<SituacaoDoLead, string> = {
   novo: 'Sem resposta',
   em_atendimento: 'Em atendimento',
   respondido: 'Respondido',
+  sem_retorno: 'Sem retorno',
   descartado: 'Descartado',
 };
+
+/** "Todos" deixa de fora o descartado e o que ficou sem retorno (cada um tem o seu chip). */
+export function foraDeTodos(situacao: SituacaoDoLead): boolean {
+  return situacao === 'descartado' || situacao === 'sem_retorno';
+}
+
+/** As etapas do funil de Clientes que dizem mais que "Respondido". */
+const ETAPAS_QUE_CONTAM = new Set([
+  'demonstracao_marcada',
+  'demonstracao_realizada',
+  'parceria_aceita',
+]);
+
+export type SituacaoReal = {
+  rotulo: string;
+  /** A frase de apoio (o motivo da perda, por que ficou sem retorno), ou null. */
+  detalhe: string | null;
+  /** Veio do funil de Clientes (e não só da conversa). */
+  doFunil: boolean;
+};
+
+/**
+ * A situação real do lead (10/12/2026): até onde a pessoa foi. O funil de
+ * Clientes diz mais que a conversa (Visita marcada, Visita realizada, Proposta,
+ * Negócio fechado, Não quis); sem isso, vale a situação da lista. O descartado
+ * continua descartado.
+ */
+export function situacaoReal(
+  lead: Pick<
+    LeadDoPortal,
+    | 'situacao'
+    | 'sem_retorno_motivo'
+    | 'etapa_slug'
+    | 'etapa_nome'
+    | 'negocio_status'
+    | 'motivo_perda'
+  >,
+): SituacaoReal {
+  const base = { rotulo: SITUACOES_DO_LEAD[lead.situacao], detalhe: null, doFunil: false };
+  if (lead.situacao === 'descartado') return base;
+  if (lead.negocio_status === 'won') {
+    return { rotulo: 'Negócio fechado', detalhe: null, doFunil: true };
+  }
+  if (lead.etapa_slug === 'optout') {
+    return { rotulo: 'Não quer contato', detalhe: null, doFunil: true };
+  }
+  if (lead.negocio_status === 'lost') {
+    const motivo = (lead.motivo_perda ?? '').trim();
+    return { rotulo: 'Não quis', detalhe: motivo || null, doFunil: true };
+  }
+  if (lead.etapa_slug && ETAPAS_QUE_CONTAM.has(lead.etapa_slug) && lead.etapa_nome) {
+    return { rotulo: lead.etapa_nome, detalhe: null, doFunil: true };
+  }
+  if (lead.situacao === 'sem_retorno') {
+    return {
+      rotulo: base.rotulo,
+      detalhe:
+        lead.sem_retorno_motivo === 'antigo'
+          ? 'Chegou antes de 01/12, quando o CRM passou a chamar sozinho: ninguém respondeu e ele não é chamado.'
+          : null,
+      doFunil: false,
+    };
+  }
+  return base;
+}
 
 export type Tom = 'quente' | 'morno' | 'frio';
 
@@ -928,7 +1008,7 @@ export function resumoPorAnuncio(
   return { anuncios, leadCerto, whatsapp };
 }
 
-/** "Todos" deixa os descartados de fora, como a lista de Anúncios faz com os excluídos. */
+/** "Todos" deixa de fora os descartados (como a lista de Anúncios faz com os excluídos) e os sem retorno. */
 export type RecorteDosLeads = 'todos' | SituacaoDoLead;
 
 export type FiltrosDosLeads = {
@@ -980,7 +1060,7 @@ export function filtrarLeads<T extends LeadDoPortal>(
     if (!semRecorte) {
       const fora =
         filtros.recorte === 'todos'
-          ? lead.situacao === 'descartado'
+          ? foraDeTodos(lead.situacao)
           : lead.situacao !== filtros.recorte;
       if (fora) return false;
     }
@@ -998,7 +1078,7 @@ export function filtrarLeads<T extends LeadDoPortal>(
   });
 }
 
-/** Quantos há em cada situação, para os chips. "todos" já sem os descartados. */
+/** Quantos há em cada situação, para os chips. "todos" já sem os descartados e os sem retorno. */
 export function contagemPorSituacao(
   leads: readonly Pick<LeadDoPortal, 'situacao'>[],
 ): Record<RecorteDosLeads, number> {
@@ -1007,11 +1087,12 @@ export function contagemPorSituacao(
     novo: 0,
     em_atendimento: 0,
     respondido: 0,
+    sem_retorno: 0,
     descartado: 0,
   };
   for (const lead of leads) {
     c[lead.situacao] += 1;
-    if (lead.situacao !== 'descartado') c.todos += 1;
+    if (!foraDeTodos(lead.situacao)) c.todos += 1;
   }
   return c;
 }

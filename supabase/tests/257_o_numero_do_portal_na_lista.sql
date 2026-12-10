@@ -1,6 +1,6 @@
 -- =====================================================================
 -- pgTAP — O número que a pessoa deu no portal, na lista de leads (migração
--- 20261208210000), Leads da Imova
+-- 20261208210000, que entrou na 20261210160000), Leads da Imova
 --
 -- O caso da Bia (07/12/2026): o aviso do chat chegou, mas a ficha dela tinha
 -- outro número, e a lista só mostrava o da ficha. Este arquivo prova:
@@ -18,8 +18,8 @@ begin;
 select plan(8);
 
 insert into public.allowed_users (email, role, note) values
-  ('p244.g@teste.local', 'gestor', 'pgTAP 244'),
-  ('p244.s@teste.local', 'sdr', 'pgTAP 244');
+  ('p244.g@teste.local', 'gestor', 'pgTAP 257'),
+  ('p244.s@teste.local', 'sdr', 'pgTAP 257');
 insert into auth.users (id, email, raw_user_meta_data) values
   ('a0000000-0000-4000-8000-000000024401'::uuid, 'p244.g@teste.local', '{"full_name":"Gil Gestor"}'),
   ('a0000000-0000-4000-8000-000000024402'::uuid, 'p244.s@teste.local', '{"full_name":"Sol SDR"}');
@@ -90,7 +90,7 @@ select pg_temp.virar('imova');
 -- =====================================================================
 select is((select string_agg(attname, ',' order by attnum) from pg_attribute
             where attrelid = 'public.portal_leads_na_lista'::regclass and attnum > 0 and not attisdropped),
-  'id,origem,origem_no_portal,origin_lead_id,client_listing_id,origin_listing_id,anuncio_id,anuncio_no_canal_pro_id,organization_id,tipos,temperatura,transacao,lead_certo,mcmv,mensagem,link_historico,recebido_no_portal_em,recebido_em,situacao,responsavel_id,motivo_descarte,situacao_em,situacao_por,suprimido,ficha_nome,phone_e164,phone_is_masked,email,anuncio_codigo,anuncio_titulo,conversation_id,responsavel_nome,situacao_registrada,nome_no_portal,grupo,chegou_por,chegou_em,primeira_mensagem,primeira_mensagem_tipo,respondido_em,respondido_por_nome,contato_apagado_em,portal,telefone_no_portal',
+  'id,origem,origem_no_portal,origin_lead_id,client_listing_id,origin_listing_id,anuncio_id,anuncio_no_canal_pro_id,organization_id,tipos,temperatura,transacao,lead_certo,mcmv,mensagem,link_historico,recebido_no_portal_em,recebido_em,situacao,responsavel_id,motivo_descarte,situacao_em,situacao_por,suprimido,ficha_nome,phone_e164,phone_is_masked,email,anuncio_codigo,anuncio_titulo,conversation_id,responsavel_nome,situacao_registrada,nome_no_portal,grupo,chegou_por,chegou_em,primeira_mensagem,primeira_mensagem_tipo,respondido_em,respondido_por_nome,contato_apagado_em,portal,telefone_no_portal,sem_retorno_motivo,etapa_slug,etapa_nome,negocio_status,motivo_perda',
   'a lista tem as colunas de antes, na mesma ordem, e o número do portal no fim');
 
 -- =====================================================================

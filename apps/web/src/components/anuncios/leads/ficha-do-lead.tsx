@@ -67,6 +67,7 @@ import {
   rotuloDoPortal,
   rotuloDoTipo,
   SITUACOES_DO_LEAD,
+  situacaoReal,
   textoDaPessoaNoPortal,
   tiposDoLead,
   type HistoricoDoLead,
@@ -310,7 +311,9 @@ function Corpo({
         </SheetDescription>
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           {/* Quem só clicou não escreveu: "sem resposta" não diz nada dele. */}
-          {mandou || descartado ? <SeloDaSituacao situacao={lead.situacao} /> : null}
+          {mandou || descartado || lead.situacao === 'sem_retorno' || situacaoReal(lead).doFunil ? (
+            <SeloDaSituacao situacao={lead.situacao} lead={lead} />
+          ) : null}
           <ChipDaTemperatura valor={lead.temperatura} completo />
           {lead.responsavel_nome ? (
             <span className="text-xs text-muted-foreground">

@@ -33,6 +33,8 @@ import {
   rotuloDaTransacao,
   rotuloDoPortal,
   rotuloDoTipo,
+  foraDeTodos,
+  situacaoReal,
   temperaturaDoLead,
   tiposDoLead,
   type LeadDoPortal,
@@ -84,6 +86,11 @@ function lead(parcial: Partial<LeadDoPortal> = {}): LeadDoPortal {
     contato_apagado_em: null,
     portal: null,
     telefone_no_portal: null,
+    sem_retorno_motivo: null,
+    etapa_slug: null,
+    etapa_nome: null,
+    negocio_status: null,
+    motivo_perda: null,
     ...parcial,
   };
 }
@@ -668,8 +675,94 @@ describe('os filtros', () => {
       novo: 1,
       em_atendimento: 1,
       respondido: 1,
+      sem_retorno: 0,
       descartado: 1,
     });
+  });
+
+  it('o sem retorno tem o seu chip e fica fora de "Todos"', () => {
+    const comAntigo = [...leads, lead({ id: 'velho', situacao: 'sem_retorno' })];
+    expect(contagemPorSituacao(comAntigo)).toMatchObject({ todos: 3, sem_retorno: 1 });
+    expect(foraDeTodos('sem_retorno')).toBe(true);
+    expect(foraDeTodos('novo')).toBe(false);
+  });
+});
+
+describe('a situação real (10/12/2026)', () => {
+  it('sem funil, vale a da lista', () => {
+    expect(situacaoReal(lead({ situacao: 'respondido' }))).toEqual({
+      rotulo: 'Respondido',
+      detalhe: null,
+      doFunil: false,
+    });
+  });
+
+  it('o funil diz até onde a pessoa foi', () => {
+    expect(
+      situacaoReal(
+        lead({
+          situacao: 'respondido',
+          etapa_slug: 'demonstracao_marcada',
+          etapa_nome: 'Visita marcada',
+          negocio_status: 'open',
+        }),
+      ).rotulo,
+    ).toBe('Visita marcada');
+    expect(
+      situacaoReal(
+        lead({
+          situacao: 'respondido',
+          etapa_slug: 'parceria_aceita',
+          etapa_nome: 'Proposta',
+          negocio_status: 'open',
+        }),
+      ).rotulo,
+    ).toBe('Proposta');
+    expect(
+      situacaoReal(lead({ situacao: 'respondido', etapa_slug: 'ativado', negocio_status: 'won' }))
+        .rotulo,
+    ).toBe('Negócio fechado');
+  });
+
+  it('não quis, com o motivo do "Como ficou?"', () => {
+    expect(
+      situacaoReal(
+        lead({
+          situacao: 'respondido',
+          etapa_slug: 'perdido',
+          negocio_status: 'lost',
+          motivo_perda: 'Achou mais barato',
+        }),
+      ),
+    ).toEqual({ rotulo: 'Não quis', detalhe: 'Achou mais barato', doFunil: true });
+    expect(
+      situacaoReal(lead({ situacao: 'novo', etapa_slug: 'optout', negocio_status: 'lost' })).rotulo,
+    ).toBe('Não quer contato');
+  });
+
+  it('Identificado e Respondeu não dizem mais que a lista', () => {
+    expect(
+      situacaoReal(
+        lead({
+          situacao: 'novo',
+          etapa_slug: 'identificado',
+          etapa_nome: 'Identificado',
+          negocio_status: 'open',
+        }),
+      ),
+    ).toEqual({ rotulo: 'Sem resposta', detalhe: null, doFunil: false });
+  });
+
+  it('o sem retorno explica por quê', () => {
+    const r = situacaoReal(lead({ situacao: 'sem_retorno', sem_retorno_motivo: 'antigo' }));
+    expect(r.rotulo).toBe('Sem retorno');
+    expect(r.detalhe).toMatch(/antes de 01\/12/);
+  });
+
+  it('o descartado continua descartado, mesmo com funil', () => {
+    expect(situacaoReal(lead({ situacao: 'descartado', negocio_status: 'won' })).rotulo).toBe(
+      'Descartado',
+    );
   });
 });
 

@@ -12861,3 +12861,24 @@ Item 5 da varredura de 09/12 ("pode montar"). Migração `20261210150000_captaca
 - **NO AR 10/12/2026 ~13h50** ("pode subir"): main 436a75e, banco 20261210150000, site imova-atmh0vws7. Conferido em produção: o quadro de Captação ficou só com "Sousa Dr Castanha" (Contatado); 10 cartões saíram com o motivo no histórico; 3 funções novas; 95 oportunidades abertas intactas. Falta ver o 1º "Achei o dono" real.
 - Fora do escopo, só registrado: 7 Parceiros (colaboradores e inquilinos) têm negócio aberto no funil de Clientes.
 - Como desfazer: no cabeçalho da migração.
+
+## 10/12/2026 · Leads com situação real (Imova, pronta, esperando "pode subir")
+Item 6 da varredura de 09/12 ("pode montar"). Junta o "uma linha por pessoa" de 08/12 (branch `leads-uma-linha-por-pessoa`, 96a84ac, que nunca subiu) com a situação real.
+- **Banco:** a migração `20261210160000_leads_com_situacao_real.sql` substitui a `20261208210000`, que foi apagada antes de subir porque ficava antes da view de 09/12. Ela usa a view de 09/12 (`20261209240000`) e acrescenta:
+  - `telefone_no_portal`, a coluna de 08/12;
+  - a situação `sem_retorno` (só na lista, nada gravado): o lead **antigo** (clique antes de `ia.chamar_sozinha.desde`, 01/12) em "novo", sem responsável e sem resposta, com o motivo em `sem_retorno_motivo`;
+  - `etapa_slug`, `etapa_nome`, `negocio_status` e `motivo_perda`, do negócio mais recente da ficha no funil de Clientes;
+  - só na Imova, a conversa de treino e as de teste da IA deixam de aparecer (os 2 leads do Janio). Na KOMUNE, as colunas entram sem esse filtro.
+
+  Uma vez: o aviso de teste "fsdf fdsdfsd" (27/11) fica escondido, sem ser apagado.
+- **Site:**
+  - uma linha por pessoa (`pessoas-dos-leads.ts`, de 08/12) e "Por onde falou com a gente";
+  - `situacaoReal`: Visita marcada, Visita realizada, Proposta, Negócio fechado, Não quis (com o motivo do "Como ficou?") ou Não quer contato, quando o funil diz mais que a conversa; senão vale a da lista;
+  - chip "Sem retorno" nas duas listas, fora de "Todos", com a explicação na etiqueta;
+  - o número do menu conta pessoas em "novo".
+- **Verificado:**
+  - pgTAP: 258 (novo) 16/16; 257 (o de 08/12, renumerado) 8/8; 198 14/14; 172 112/112, que agora roda sem hora de corte; 127, 173, 218, 249 e 250 (IA conta) verdes. As 5 falhas de `250_ninguem_fica_sem_volta` (avisos da gestão, contagem de pessoas) não usam a lista de leads.
+  - Vitest leads + conversas: 523. tsc e lint ok.
+  - Ensaio no banco da Imova, desfeito: 22 → 19 linhas (saem Janio ×2 e o teste); 6 ficam "Sem retorno" (MC, Maria Gabriela, Carlos, Cesar Fortuna, Monique Veras e um do mesmo grupo); a tela junta as 19 em 13 pessoas (Bia/Keliane/Beatriz numa só; Carolina e Flávia numa só, em atendimento); o número do menu fica em **0** (era 7).
+- Pendente: publicar ("pode subir"; banco e depois site; worker e webhook não mudam). Hoje ninguém passou de "Respondeu" no funil de Clientes, então as etiquetas do funil só aparecem quando alguém marcar visita ou concluir com "Como ficou?".
+- Como desfazer: no cabeçalho da migração.
