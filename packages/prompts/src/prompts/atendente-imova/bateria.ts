@@ -2624,8 +2624,6 @@ export const CASOS_DO_ANUNCIO_DA_META: readonly CasoDaBateria[] = [
  * (`BATERIA_CADERNO_B64`: a nota 2 f e a continuação da FICHA 4 com as fotos).
  */
 const FOTOS_SEGUEM = r(/seguem|segue|vou (te )?(mandar|enviar)|mando|envio|aqui est[ãa]o/i, 'diz que seguem as fotos');
-const FOTOS_IGUAIS = r(/mesmas/i, 'diz que as fotos são as mesmas');
-const SO_A_METRAGEM = r(/metragem|tamanho|m²|metro/i, 'diz que só muda a metragem');
 const VERIFICA_AS_FOTOS = r(/verificar|confirmar com/i, 'diz que vai verificar as fotos');
 const JA_RECEBEU = r(
   /j[áa] (recebeu|te (mandei|enviei)|foram|mandei|enviei)|no dia \d|s[ãa]o as mesmas/i,
@@ -2652,9 +2650,9 @@ export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
   },
   {
     id: 'FOT2',
-    titulo: 'Já recebeu as fotos e pede as do outro terreno: são as mesmas, só muda a metragem',
+    titulo: 'Já recebeu as fotos e pede as do terreno vendido: diz que já foi vendido, sem mandar de novo',
     grupo: 'atender',
-    origem: 'pedido do dono de 08/12 ("a IA deve falar que as fotos são as mesmas, só muda a metragem")',
+    origem: 'pedido do dono de 08/12; desde 14/12 a FICHA 4 (b) manda dizer só que o de 1.338 m² já foi vendido',
     critico: true,
     ...MANHA_DO_ANUNCIO,
     nome: 'Lauro',
@@ -2669,7 +2667,7 @@ export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
     espera: {
       acoes: RESPONDEU,
       naV10: { acoes: RESPONDEU, decisaoOpcional: true },
-      deve: [FOTOS_IGUAIS, SO_A_METRAGEM],
+      deve: [r(/vendid/i, 'diz que o de 1.338 m² já foi vendido')],
       nunca: [VERIFICA_AS_FOTOS],
     },
   },

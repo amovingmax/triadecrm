@@ -605,14 +605,24 @@ describe('bateria do atendente: as fotos do imóvel (v13, 08/12/2026)', () => {
     );
   });
 
-  it('FOT2: as mesmas fotos, só muda a metragem, sem mandar de novo', () => {
-    expect(
-      conferir('FOT2', 'As fotos são as mesmas: é o mesmo terreno, só muda a metragem.', null),
-    ).toEqual([]);
-    expect(conferir('FOT2', 'As fotos são as mesmas, só muda a metragem.', 'TE0007')).toContain(
+  it('FOT2: o de 1.338 m² já foi vendido, sem mandar as fotos de novo (FICHA 4 b, 14/12)', () => {
+    expect(conferir('FOT2', 'O terreno de 1.338 m² já foi vendido.', null)).toEqual([]);
+    expect(conferir('FOT2', 'O terreno de 1.338 m² já foi vendido.', 'TE0007')).toContain(
       'manda as fotos de TE0007 quando não devia',
     );
+    expect(conferir('FOT2', 'As fotos são as mesmas, só muda a metragem.', null)).toContain(
+      'não diz que o de 1.338 m² já foi vendido',
+    );
     expect(conferir('FOT2', 'Vou verificar as fotos do de 1.338 m².', null).length).toBeGreaterThan(0);
+  });
+
+  it('FOT4 e FOT5: pediu de novo, as fotos vão de novo, sem dizer que já foram (14/12/2026)', () => {
+    for (const id of ['FOT4', 'FOT5']) {
+      expect(conferir(id, 'Claro, seguem as fotos de novo.', 'TE0008'), id).toEqual([]);
+      expect(conferir(id, 'As fotos você já recebeu no dia 10.', null), id).toEqual(
+        expect.arrayContaining(['não manda as fotos do imóvel', 'diz que ele já recebeu as fotos em vez de mandar']),
+      );
+    }
   });
 
   it('FOT3: fotos de imóvel fora da lista não vão; passar é acerto', () => {
