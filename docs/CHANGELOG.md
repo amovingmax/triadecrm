@@ -13140,3 +13140,14 @@ Pedido do dono, com o print da conversa do Daniel Rocha: o cliente escreveu em 1
   - o 250 falha no banco de teste local antes e depois da mudança (itens do degrau da gestão, ligados ao relógio), igual sem ela;
   - ensaio em produção, desfeito no fim: das 3 esperas, sai só a do Daniel Rocha; ficam Ana Maria (desde 01/12) e Turismar (desde 08/12), que esperam de verdade; 32 ms.
 - **NO AR na Imova em 14/12/2026** ("Pode subir"): main `5b05aac`; banco `20261214180000` pelo publicar-banco (só ela pendente). Site e worker sem mudança. Conferido: a função em produção tem a linha nova, e as esperas são só Ana Maria e Turismar (o Daniel saiu).
+
+## 14/12/2026 · A IA manda as fotos do imóvel de novo quando o cliente pede de novo (Imova)
+
+Primeira resposta real depois do tom novo (14/12 17h12): um cliente que recebeu as fotos do terreno de Pipa no dia 10 voltou pelo anúncio com "Quero ver fotos e valores", e a IA respondeu "As fotos você já recebeu no dia 10". O dono pediu: quando o cliente pedir de novo, a IA manda de novo.
+
+- **Banco (`20261214190000_a_ia_manda_as_fotos_de_novo.sql`, só Imova):** sai a recusa `fotos_ja_mandadas` de `ia_atendente_mandar_fotos`; `ia_atendente_fotos_do_imovel` passa a dizer `ja_mandadas = false`. Continua um álbum por mensagem do cliente e o teto por hora. O trecho trocado foi conferido igual ao de produção (md5) antes de subir.
+- **Prompt `atendente-imova@v14`:** a v13 com a regra das fotos trocada (pediu de novo, manda de novo, sem dizer quando foram; o outro imóvel com as mesmas fotos segue o caderno). Vigente; worker e bateria na v14. Voltar: `VIGENTES` 13 e o import do worker.
+- **Caderno:** FICHA 4 (b) (id 79) troca "elas vão uma vez só… diga que já foram enviadas aqui na conversa e não mande de novo" por "mande… Se as fotos já foram e ele pedir de novo, mande de novo, sem dizer quando foram", gravada com a aprovação do dono.
+- **Bateria:** FOT4 (o caso real) e FOT5 (pede de novo na mesma conversa); FOT2 segue a FICHA 4 (b) de 14/12 (o de 1.338 m² já foi vendido).
+- **Testes:** prompts 672, workers 1039, tsc e lint; pgTAP 244 (ajustado), 203, 261 e 133 = 175/175 num banco descartável. Ensaio com o modelo de verdade (máquina temporária, US$ 0,56): v13 0/9 em FOT2/FOT4/FOT5; v14 16/18 em FOT1–FOT5 e ANU2 (as 2 falhas eram de FOT2 com a régua antiga, já trocada).
+- **Pendente:** ver o primeiro pedido real de fotos repetido.
