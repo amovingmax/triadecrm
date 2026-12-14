@@ -13139,4 +13139,4 @@ Pedido do dono, com o print da conversa do Daniel Rocha: o cliente escreveu em 1
   - pgTAP 264 com 8 de 8, e 3 falham sem a migração; 150 (56) e 212 (42) continuam passando;
   - o 250 falha no banco de teste local antes e depois da mudança (itens do degrau da gestão, ligados ao relógio), igual sem ela;
   - ensaio em produção, desfeito no fim: das 3 esperas, sai só a do Daniel Rocha; ficam Ana Maria (desde 01/12) e Turismar (desde 08/12), que esperam de verdade; 32 ms.
-- **Falta:** o "pode subir".
+- **NO AR na Imova em 14/12/2026** ("Pode subir"): main `5b05aac`; banco `20261214180000` pelo publicar-banco (só ela pendente). Site e worker sem mudança. Conferido: a função em produção tem a linha nova, e as esperas são só Ana Maria e Turismar (o Daniel saiu).
