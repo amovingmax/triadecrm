@@ -13127,3 +13127,16 @@ Pedido do dono: "Percebi que a IA ainda não finaliza as conversas de verdade so
   - site `imova-adtk9rfmz` em imova-crm.vercel.app, publicado depois do banco pela cópia `~/triadecrm-publicar-imova` (volta: `imova-dhmvyiyog`);
   - worker sem mudança. A KOMUNE não foi publicada (lá a migração não faz nada).
 - **1ª rodada (17h25):** julgou 20 (o limite por rodada): 11 concluídas, 1 quente, 1 promessa e 7 que não são clientes. O resto entra nas rodadas seguintes, de 5 em 5 minutos.
+
+## O modelo mandado por alguém da equipe conta como resposta (Imova) — 14/12/2026
+
+Pedido do dono, com o print da conversa do Daniel Rocha: o cliente escreveu em 11/12 às 10h13, a janela de 24 h fechou, o Janio mandou o modelo aprovado "Boa tarde!" em 14/12 às 17h04, e o aviso "Cliente ainda sem resposta · desde 11/12 às 10h13" continuou. "Sim, pode cuidar do aviso."
+
+- **Por que:** `app.esperas_de_resposta` não contava mensagem do tipo modelo como resposta. A regra servia para o modelo automático, mas fora da janela o modelo é o único jeito de a equipe responder.
+- **O que muda:** migração `20261214180000_o_modelo_da_equipe_e_resposta.sql` (só Imova), uma linha: conta o modelo com `sent_by` (mandado por uma pessoa). O automático e o que falhou continuam não contando. Vale para o aviso no celular e no computador, o cabeçalho da conversa e o fechamento das passagens. O Meu dia (`app.conversas_esperando_gente`) já contava o modelo e não muda.
+- **Custo de IA:** zero. Site e worker não mudam.
+- **Verificado:**
+  - pgTAP 264 com 8 de 8, e 3 falham sem a migração; 150 (56) e 212 (42) continuam passando;
+  - o 250 falha no banco de teste local antes e depois da mudança (itens do degrau da gestão, ligados ao relógio), igual sem ela;
+  - ensaio em produção, desfeito no fim: das 3 esperas, sai só a do Daniel Rocha; ficam Ana Maria (desde 01/12) e Turismar (desde 08/12), que esperam de verdade; 32 ms.
+- **Falta:** o "pode subir".
