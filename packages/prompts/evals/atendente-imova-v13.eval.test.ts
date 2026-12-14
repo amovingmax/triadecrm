@@ -20,7 +20,7 @@ import {
  * - a v13 é a v12 com três trocas (a linha da saída, a frase da foto de capa e o bloco), e
  *   nada mais muda;
  * - os exemplos validam, e o novo pede as fotos do TE0007;
- * - a v13 é a vigente.
+ * - a v13 foi a vigente até 14/12/2026 (seguiu para a v14).
  */
 
 const PIPA = [
@@ -114,7 +114,7 @@ describe('a v13: as fotos do imóvel', () => {
     ).toBe(false);
   });
 
-  it('é a vigente', () => {
-    expect(VIGENTES['atendente-imova']).toBe(13);
+  it('foi a vigente até 14/12/2026; a v14 a seguiu', () => {
+    expect(VIGENTES['atendente-imova']).toBe(14);
   });
 });

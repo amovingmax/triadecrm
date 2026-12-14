@@ -37,6 +37,7 @@ import { retomarConversaV3 } from './prompts/retomar-conversa/v3';
 import { transcricaoAudioV1 } from './prompts/transcricao-audio/v1';
 import { atendenteImovaV12 } from './prompts/atendente-imova/v12';
 import { atendenteImovaV13 } from './prompts/atendente-imova/v13';
+import { atendenteImovaV14 } from './prompts/atendente-imova/v14';
 import { retomarConversaV4 } from './prompts/retomar-conversa/v4';
 import { retomarConversaV5 } from './prompts/retomar-conversa/v5';
 import { respostaDaDecisaoV2 } from './prompts/resposta-da-decisao/v2';
@@ -100,6 +101,7 @@ export const CATALOGO = {
     11: atendenteImovaV11,
     12: atendenteImovaV12,
     13: atendenteImovaV13,
+    14: atendenteImovaV14,
   },
   // Só da Imova (09/11/2026): de qual anúncio é a foto que o cliente mandou.
   'foto-do-anuncio': { 1: fotoDoAnuncioV1 },
@@ -213,7 +215,10 @@ export const VIGENTES = {
   // fotos de um imóvel liberado em `ia.fotos_do_imovel` (o terreno de Pipa) e o sistema
   // manda as fotos do anúncio depois do texto. Voltar à v12 é trocar este número e o
   // import do worker.
-  'atendente-imova': 13,
+  // v14 desde 14/12/2026: a v13 com as fotos que vão de novo quando o cliente pede de
+  // novo (o banco deixou de recusar o segundo álbum, 20261214180000). Voltar à v13 é trocar
+  // este número e o import do worker.
+  'atendente-imova': 14,
   'foto-do-anuncio': 1,
   // v2 desde 09/11/2026: a juíza diz também a lacuna, onde a IA que atende falhou no
   // dia, para o relatório contar por tema. Voltar é trocar este número.

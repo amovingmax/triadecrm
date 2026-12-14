@@ -11,8 +11,8 @@
 --      `ia_respostas` (detalhes.foto e detalhes.album), fora do teto de falas do robô;
 --   3. as travas: imóvel não liberado, lista vazia ou grande demais, arquivo repetido,
 --      fora da pasta da conversa ou que não existe, mensagem nova do cliente, IA
---      desligada; e as fotos do mesmo anúncio não vão duas vezes na conversa, nem
---      pedidas pelo outro código;
+--      desligada; um álbum por mensagem do cliente; desde 14/12/2026 (20261214180000)
+--      as fotos do mesmo anúncio vão de novo quando o cliente pede de novo;
 --   4. a IA lê cada foto que mandou como "[foto do anúncio X que você mandou]";
 --   5. o álbum conta como uma fala no teto por hora;
 --   6. a porteira: foto sem legenda e sem a linha do álbum continua recusada; a recusa
@@ -212,8 +212,8 @@ select is((select r.corpo || ' | ' || (r.detalhes ->> 'foto') || ' | ' || (r.det
             where r.conversation_id = pg_temp.id('conversa') and r.detalhes -> 'album' ->> 'n' = '2'),
           '[foto 2 de 3 do anúncio PGT244A] | PGT244A | {"n": 2, "de": "PGT244A", "total": 3, "pedido": "PGT244B"} | teste',
           'cada foto tem a sua linha, com o anúncio das fotos, o pedido e a posição');
-select is(public.ia_atendente_fotos_do_imovel('PGT244A', pg_temp.id('conversa')) ->> 'ja_mandadas', 'true',
-          'depois do álbum, as fotos do mesmo anúncio constam como mandadas, pedidas por qualquer dos dois códigos');
+select is(public.ia_atendente_fotos_do_imovel('PGT244A', pg_temp.id('conversa')) ->> 'ja_mandadas', 'false',
+          'depois do álbum, as fotos não constam como mandadas: podem ir de novo (14/12/2026)');
 select is(app.wa_bot_falas(pg_temp.id('conversa'), now() - interval '1 day'), 0,
           'as fotos da IA não contam no teto de falas do robô');
 select is(public.ia_atendente_mandar_fotos(pg_temp.id('conversa'), pg_temp.id('m1'), 'PGT244B',
@@ -229,29 +229,29 @@ select is((select count(*) from jsonb_array_elements(public.ia_entrada_do_atende
 -- ---------------------------------------------------------------------
 -- 3 (continuação). Mensagem nova e as mesmas fotos pedidas de novo
 -- ---------------------------------------------------------------------
-insert into t244 values ('m2', pg_temp.chega('E as fotos do de 1.338 m²?'));
+insert into t244 values ('m2', pg_temp.chega('Pode mandar as fotos de novo?'));
 select is(public.ia_atendente_mandar_fotos(pg_temp.id('conversa'), pg_temp.id('m1'), 'PGT244A',
             pg_temp.copias(3)) ->> 'motivo', 'chegou_mensagem_nova',
           'o cliente escreveu de novo: as fotos velhas não saem');
 select is((public.ia_atendente_responder(pg_temp.id('conversa'), pg_temp.id('m2'),
-             'As fotos são as mesmas: é o mesmo terreno, só muda a metragem.') ->> 'ok')::boolean,
+             'Claro, mando de novo.') ->> 'ok')::boolean,
           true, 'a resposta ao segundo pedido sai');
-select is(public.ia_atendente_mandar_fotos(pg_temp.id('conversa'), pg_temp.id('m2'), 'PGT244A',
-            array[(select caminho from c244 where n = 4), (select caminho from c244 where n = 5)]) ->> 'motivo',
-          'fotos_ja_mandadas', 'as fotos do mesmo anúncio não vão de novo, nem pedidas pelo outro código');
+select is((public.ia_atendente_mandar_fotos(pg_temp.id('conversa'), pg_temp.id('m2'), 'PGT244A',
+            array[(select caminho from c244 where n = 4), (select caminho from c244 where n = 5)]) ->> 'ok')::boolean,
+          true, 'pedidas de novo, as fotos do mesmo anúncio vão de novo (14/12/2026)');
 
 -- ---------------------------------------------------------------------
 -- 5. O álbum conta como uma fala no teto por hora
 -- ---------------------------------------------------------------------
--- Já saíram: o 1º texto, 3 fotos e o 2º texto. Contando o álbum como uma fala, são 3.
-update public.app_settings set value = jsonb_set(value, '{teto_por_hora}', '4') where key = 'ia.atendente';
+-- Já saíram: o 1º texto, 3 fotos, o 2º texto e 2 fotos. Contando cada álbum como uma fala, são 4.
+update public.app_settings set value = jsonb_set(value, '{teto_por_hora}', '5') where key = 'ia.atendente';
 insert into t244 values ('m3', pg_temp.chega('Tem escritura?'));
 select is((public.ia_atendente_responder(pg_temp.id('conversa'), pg_temp.id('m3'),
              'Tem, sim: escritura pública.') ->> 'ok')::boolean,
-          true, 'com teto 4 e três falas contadas, o texto ainda sai (as 3 fotos valem uma)');
+          true, 'com teto 5 e quatro falas contadas, o texto ainda sai (cada álbum vale uma)');
 insert into t244 values ('m4', pg_temp.chega('Ok, obrigada'));
 select is(public.ia_atendente_responder(pg_temp.id('conversa'), pg_temp.id('m4'), 'De nada!') ->> 'motivo',
-          'teto_por_hora', 'na quarta fala contada, o teto vale');
+          'teto_por_hora', 'na quinta fala contada, o teto vale');
 update public.app_settings set value = jsonb_set(value, '{teto_por_hora}', '20') where key = 'ia.atendente';
 select ok(pg_get_functiondef('app.ia_atendente_dizer'::regproc) like '%O álbum de fotos conta como uma fala%'
           and pg_get_functiondef('public.ia_atendente_mostrar_foto(uuid,uuid,text,text,text,jsonb,bigint,text)'::regprocedure)

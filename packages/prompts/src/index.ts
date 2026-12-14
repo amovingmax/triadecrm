@@ -556,6 +556,14 @@ export {
   montarSistemaV13,
   sistemaComBaseV13,
 } from './prompts/atendente-imova/v13';
+export {
+  type SaidaDoAtendenteV14,
+  DE_NOVO_NA_V14,
+  UMA_VEZ_SO_NA_V13,
+  atendenteImovaV14,
+  montarSistemaV14,
+  sistemaComBaseV14,
+} from './prompts/atendente-imova/v14';
 export { retomarConversaV4 } from './prompts/retomar-conversa/v4';
 export { retomarConversaV5 } from './prompts/retomar-conversa/v5';
 export { respostaDaDecisaoV2 } from './prompts/resposta-da-decisao/v2';

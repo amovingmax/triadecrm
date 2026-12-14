@@ -53,11 +53,11 @@ import {
   MAX_VOLTAS_DO_ATENDENTE_V11,
   atendenteImovaV6,
   atendenteImovaV12,
-  atendenteImovaV13,
+  atendenteImovaV14,
   lerFotosQueAIaManda,
   lerVantagensDoBanco,
   montarSistemaV12,
-  montarSistemaV13,
+  montarSistemaV14,
   reidratar,
   sistemaComBaseV6,
   vantagemDoMotivo,
@@ -612,6 +612,7 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
   // porteira está aberta, as vantagens de mercado aprovadas (o bloco no fim do sistema).
   // Desde 04/12/2026, a v12: a v11 com a ficha do Corretor (passo 2 das funções dos agentes).
   // Desde 08/12/2026, a v13: a v12 com AS FOTOS DO IMÓVEL, quando o banco tem a lista.
+  // Desde 14/12/2026, a v14: a v13 com as fotos que vão de novo quando o cliente pede de novo.
   const hoje = /^\d{4}-\d{2}-\d{2}/.test(entrada.agora) ? entrada.agora.slice(0, 10) : undefined;
   const fotosLiberadas = comMapa ? await fotosQueAIaManda(contexto) : null;
   type FontesDoSistema = { base: typeof base; vantagens: ReturnType<typeof lerVantagensDoBanco> };
@@ -621,7 +622,7 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       ? null
       : fotosLiberadas === null
         ? montarSistemaV12(fontes.base, fontes.vantagens, opcoesDoBloco)
-        : montarSistemaV13(fontes.base, fotosLiberadas, fontes.vantagens, opcoesDoBloco);
+        : montarSistemaV14(fontes.base, fotosLiberadas, fontes.vantagens, opcoesDoBloco);
     const prompt: PromptVersionado<
       EntradaDoAtendenteV6,
       | SaidaDoAtendenteV6
@@ -633,7 +634,7 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       ? { ...atendenteImovaV6, modelo, sistema: sistemaComBaseV6(fontes.base) }
       : fotosLiberadas === null
         ? { ...atendenteImovaV12, modelo, sistema: daV12.sistema }
-        : { ...atendenteImovaV13, modelo, sistema: daV12.sistema };
+        : { ...atendenteImovaV14, modelo, sistema: daV12.sistema };
     // "Já coloquei no caderno" (08/12/2026): o mesmo prompt, com a releitura no fim da
     // mensagem. As regras e o caderno são os de sempre.
     const montar = prompt.montarMensagem;
@@ -1069,7 +1070,8 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       // As fotos do imóvel (v13, 08/12/2026): copiadas antes do texto. O texto diz que
       // seguem as fotos; se elas não podem sair (imóvel fora da lista, o Storage falhou),
       // o texto não sai e a conversa vai para a equipe, como a nota 2 f manda. Se já foram
-      // nesta conversa, o texto sai como está (a IA foi orientada a não pedir de novo).
+      // nesta conversa, o texto sai como está (até a v13 a IA não pedia de novo; desde
+      // 14/12/2026, 20261214180000, o banco nunca diz que já foram e as fotos vão de novo).
       const pedidoDeFotos = 'fotosDoImovel' in saida ? saida.fotosDoImovel : null;
       if (pedidoDeFotos !== null) {
         fotos = await prepararFotosDoImovel(contexto, payload.conversation_id, pedidoDeFotos);

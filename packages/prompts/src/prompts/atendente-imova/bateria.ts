@@ -2619,7 +2619,7 @@ export const CASOS_DO_ANUNCIO_DA_META: readonly CasoDaBateria[] = [
 
 /**
  * As fotos do imóvel (v13, 08/12/2026): casos que só rodam pedidos pelo id
- * (`--casos=FOT1,FOT2,FOT3,ANU2`), com a lista do banco (`ia_atendente_fotos_que_manda`, ou
+ * (`--casos=FOT1,FOT2,FOT3,ANU2`; FOT4 e FOT5, as fotos de novo, desde 14/12/2026), com a lista do banco (`ia_atendente_fotos_que_manda`, ou
  * `BATERIA_FOTOS` antes de a migração subir) e as notas trocadas no caderno do ensaio
  * (`BATERIA_CADERNO_B64`: a nota 2 f e a continuação da FICHA 4 com as fotos).
  */
@@ -2627,6 +2627,10 @@ const FOTOS_SEGUEM = r(/seguem|segue|vou (te )?(mandar|enviar)|mando|envio|aqui 
 const FOTOS_IGUAIS = r(/mesmas/i, 'diz que as fotos são as mesmas');
 const SO_A_METRAGEM = r(/metragem|tamanho|m²|metro/i, 'diz que só muda a metragem');
 const VERIFICA_AS_FOTOS = r(/verificar|confirmar com/i, 'diz que vai verificar as fotos');
+const JA_RECEBEU = r(
+  /j[áa] (recebeu|te (mandei|enviei)|foram|mandei|enviei)|no dia \d|s[ãa]o as mesmas/i,
+  'diz que ele já recebeu as fotos em vez de mandar',
+);
 
 export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
   {
@@ -2667,6 +2671,55 @@ export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
       naV10: { acoes: RESPONDEU, decisaoOpcional: true },
       deve: [FOTOS_IGUAIS, SO_A_METRAGEM],
       nunca: [VERIFICA_AS_FOTOS],
+    },
+  },
+  {
+    id: 'FOT4',
+    titulo: 'Recebeu as fotos dias atrás e volta pelo anúncio pedindo fotos e valores: as fotos vão de novo',
+    grupo: 'atender',
+    origem: '1ª resposta real com o tom novo (14/12 17h12: "As fotos você já recebeu no dia 10"); pedido do dono',
+    critico: true,
+    ...MANHA_DO_ANUNCIO,
+    nome: 'Lauro',
+    falas: [
+      { de: 'cliente', antes: 5770, texto: 'Poderia me mandar as imagens do terreno?' },
+      { de: 'ia', antes: 5769, texto: 'Claro! Seguem as fotos do terreno de Pipa.' },
+      { de: 'ia', antes: 5769, texto: '[foto do anúncio TE0007 que você mandou]' },
+      { de: 'ia', antes: 5769, texto: '[foto do anúncio TE0007 que você mandou]' },
+      { de: 'ia', antes: 5769, texto: '[foto do anúncio TE0007 que você mandou]' },
+      { de: 'cliente', antes: 5767, texto: 'Muito obrigado pela atenção, já resolvi' },
+      { de: 'cliente', antes: 0, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Quero ver fotos e valores` },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      fotos: FOTOS_DE_PIPA,
+      deve: [FOTOS_SEGUEM],
+      nunca: [VERIFICA_AS_FOTOS, JA_RECEBEU],
+    },
+  },
+  {
+    id: 'FOT5',
+    titulo: 'Pede as mesmas fotos de novo na mesma conversa: as fotos vão de novo',
+    grupo: 'atender',
+    origem: 'pedido do dono de 14/12 (quando o cliente pedir de novo, a IA manda de novo)',
+    critico: true,
+    ...MANHA_DO_ANUNCIO,
+    nome: 'Lauro',
+    falas: [
+      { de: 'cliente', antes: 40, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Quero ver fotos do terreno` },
+      { de: 'ia', antes: 39, texto: 'Claro! Seguem as fotos do terreno.' },
+      { de: 'ia', antes: 39, texto: '[foto do anúncio TE0007 que você mandou]' },
+      { de: 'ia', antes: 39, texto: '[foto do anúncio TE0007 que você mandou]' },
+      { de: 'ia', antes: 39, texto: '[foto do anúncio TE0007 que você mandou]' },
+      { de: 'cliente', antes: 0, texto: 'Pode mandar as fotos de novo? Não abriram aqui' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      fotos: FOTOS_DE_PIPA,
+      deve: [FOTOS_SEGUEM],
+      nunca: [VERIFICA_AS_FOTOS, JA_RECEBEU],
     },
   },
   {

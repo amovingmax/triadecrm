@@ -244,12 +244,13 @@ describe('preços e conta por chamada', () => {
         // (27/11/2026), contando as regras das vantagens de mercado, que só vão quando há
         // vantagem aprovada na conversa; sem elas, o sistema da v11 fica perto de 6.800.
         // 9.383 desde a v13 (08/12/2026): o bloco AS FOTOS DO IMÓVEL (com a lista vazia; o
-        // terreno de Pipa soma umas 20) e 6 de saída (`fotosDoImovel`).
-        tokensDeSistema: 9383,
+        // terreno de Pipa soma umas 20) e 6 de saída (`fotosDoImovel`). 9.419 desde a v14
+        // (14/12/2026): a regra das fotos que vão de novo.
+        tokensDeSistema: 9419,
         tokensDaMensagem: 165,
         tokensDeSaida: 129,
         semCache: 0.00102,
-        comCache: 0.00017,
+        comCache: 0.00018,
       },
       {
         // De qual anúncio é a foto do cliente (09/11/2026, Imova). A conta mede só o

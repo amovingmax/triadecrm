@@ -43,6 +43,7 @@ import {
   atendenteImovaV11,
   atendenteImovaV12,
   atendenteImovaV13,
+  atendenteImovaV14,
   avaliacaoDoAtendimentoV2,
   casosDaBateria,
   conferirCasoDaBateria,
@@ -59,6 +60,7 @@ import {
   sistemaComBaseV11,
   sistemaComBaseV12,
   sistemaComBaseV13,
+  sistemaComBaseV14,
 } from '@komune/prompts';
 
 import { ErroDaEsteira } from '../fila/esteira';
@@ -86,12 +88,13 @@ const AVISO_PADRAO = 'Vou verificar isso direitinho e já te retorno por aqui.';
 
 export interface OpcoesDaBateria {
   /**
-   * 13 (vigente desde 08/12/2026: a v12 com AS FOTOS DO IMÓVEL), 12 (a v11 com a ficha do
+   * 14 (vigente desde 14/12/2026: a v13 com as fotos que vão de novo), 13 (desde
+   * 08/12/2026: a v12 com AS FOTOS DO IMÓVEL), 12 (a v11 com a ficha do
    * Corretor), 11
    * (o que o cliente busca, a valorização e as vantagens de mercado), 10 (o
    * aviso de decisão), 9 (pedido de visita), 8 (foto), 7 (mapa) ou 6 (sem mapa).
    */
-  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
+  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
   /** Quantas vezes cada caso roda (a IA não responde sempre igual). */
   readonly repeticoes: number;
   /** Teto da rodada inteira, em US$, conferido antes de cada caso. */
@@ -333,7 +336,9 @@ export async function rodarBateria(
     | SaidaDoAtendenteV10
     | SaidaDoAtendenteV13
   > = comFotos
-    ? { ...atendenteImovaV13, modelo, sistema: sistemaComBaseV13(base, fotosLiberadas) }
+    ? opcoes.versao >= 14
+      ? { ...atendenteImovaV14, modelo, sistema: sistemaComBaseV14(base, fotosLiberadas) }
+      : { ...atendenteImovaV13, modelo, sistema: sistemaComBaseV13(base, fotosLiberadas) }
     : opcoes.versao === 12
     ? { ...atendenteImovaV12, modelo, sistema: sistemaComBaseV12(base) }
     : opcoes.versao === 11
@@ -371,7 +376,7 @@ export async function rodarBateria(
           ? {
               ...prompt,
               sistema: comFotos
-                ? sistemaComBaseV13(base, fotosLiberadas, lerVantagensDoBanco(caso.vantagens), {
+                ? (opcoes.versao >= 14 ? sistemaComBaseV14 : sistemaComBaseV13)(base, fotosLiberadas, lerVantagensDoBanco(caso.vantagens), {
                     hoje: caso.agora.slice(0, 10),
                   })
                 : (opcoes.versao >= 12 ? sistemaComBaseV12 : sistemaComBaseV11)(
