@@ -13050,3 +13050,21 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
   - site `imova-pt9f8ukuk` em imova-crm.vercel.app, pela cópia `~/triadecrm-publicar-imova` (volta: `imova-46v9tyr7q`). Um deploy anterior do mesmo commit, `imova-ieoqdnbsf`, ficou sem uso;
   - sem banco e sem worker. A KOMUNE não foi publicada: as setas vão junto na próxima publicação dela.
 - **Conferido depois:** `/login` 200 com `data-empresa="imova"`, `/auth/dev` 404, e o CSS no ar já traz o esmaecido novo (`data-antes`).
+
+## 14/12/2026 · A IA escreve no ritmo de gente (Imova)
+- O pedido veio do dono: "Ela não pode falar tudo de uma vez e de forma tão rápida. Se a resposta for algo grande ela deve demorar mais para responder, imitar o tempo que uma pessoa escreve, e se for um texto menor, responder mais rápido." Ele viu o protótipo (https://claude.ai/artifact/RFq2Tnwc3GHE8epi2byKhd), pediu "diminuir um pouco mais o tempo da média e da longa" e disse "pode construir".
+- **Antes** (100 respostas a clientes desde 30/11): uma mensagem só, de 40 a 493 letras, sempre uns 32 s depois do cliente, sem "digitando…".
+- **O que muda:**
+  - quando a IA começa a ler (depois dos 15 s de espera), o cliente vê a mensagem lida e "digitando…";
+  - a resposta longa vai em até 3 mensagens, cortadas no fim de uma frase: até 180 letras, uma; até 360, duas; acima, três. "Dr. Arthur" e "Av. Roberto Freire" não se partem, e texto com link (o convite da agenda) vai inteiro. "*Imova:*" só na primeira;
+  - cada parte sai no tempo de quem digita: ~6 letras por segundo (±15 %), de 5 a 25 s por parte, 2 s entre as partes. A conta da primeira começa na mensagem do cliente + 15 s + 2 s de leitura, então o tempo que a IA passou pensando já conta. "Digitando…" antes de cada parte;
+  - a foto que a IA manda depois do texto espera a última parte;
+  - o cliente escreveu antes de uma parte sair: ela não sai ("cancelada", como o cancelar da tela) e a IA lê tudo de novo e responde junto. Vale para a resposta simples; a que pediu decisão aos admins, levou fotos ou passou a conversa sai inteira. Se alguém do time escreve, nenhuma parte pendente sai.
+- **Onde:** só no banco, migração `20261214150000_a_ia_escreve_no_ritmo_de_gente.sql` (na KOMUNE não faz nada): tabela `public.ia_ritmo`; `app.ia_ritmo_partes`, `app.ia_ritmo_digitar_s`, `app.ia_ritmo_digitando`, `app.ia_ritmo_config`; `app.ia_atendente_dizer`, `app.ia_atendente_autoriza`, `app.wa_atraso_do_envio` e `app.ia_atendente_enfileirar` recriadas a partir das versões no ar; gatilho `messages_ia_para_de_escrever`. Sem mudança no worker nem no prompt (o modelo continua escrevendo uma resposta; o banco é que a divide).
+- **Ajuste sem deploy:** `ia.atendente` → `ritmo` (`ligado`, `letras_por_segundo`, `min_s`, `max_s`, `pausa_s`, `leitura_s`, `letras_por_parte`, `partes_max`). `{"ritmo": {"ligado": false}}` volta à mensagem única e imediata.
+- **Limites:** a resposta curta não fica muito mais rápida que hoje, porque a espera de 15 s e o tempo da IA pensar continuam; o que muda para ela é o "digitando…" desde o começo. A entrega de cada parte pode atrasar até 5 s (o worker olha a fila de 5 em 5 s).
+- **Verificado** (banco descartável com todas as migrações, marcado como Imova):
+  - pgTAP 261 (39) passa;
+  - os 41 testes antigos que tocam a IA e o envio passam como antes: os 5 que falham (127, 223, 235, 236, 243) já falhavam sem a mudança, com as mesmas falhas;
+  - o 133 ganhou uma linha: a resposta da IA "sai" antes de o cliente escrever de novo, porque a parte que ainda está na fila agora é cancelada;
+  - as 114 respostas reais desde 30/11 passadas pelo corte: 77 ficam numa mensagem, 36 em duas, 1 em três, todas cortadas entre frases.

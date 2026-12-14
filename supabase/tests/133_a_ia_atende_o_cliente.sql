@@ -185,6 +185,10 @@ select ok(exists (select 1 from public.ia_respostas r join public.messages m on 
 select is(public.ia_atendente_responder(pg_temp.id('treino'), pg_temp.id('t1'), 'De novo?') ->> 'motivo',
           'ja_respondida', 'a mesma mensagem do cliente não é respondida duas vezes');
 
+-- O envio manda a resposta. Desde 14/12/2026, a parte que ainda está na fila
+-- quando o cliente escreve não sai mais (a IA para de escrever: pgTAP 261).
+update public.messages set status = 'sent'::app.msg_status, sent_at = now(), wa_message_id = 'wamid.PGTAP133.ia'
+ where conversation_id = pg_temp.id('treino') and author_kind = 'bot_ai' and status = 'queued'::app.msg_status;
 select pg_temp.dele('t2', pg_temp.id('treino'), 30, 'Ponta Negra');
 select pg_temp.dele('t3', pg_temp.id('treino'), 20, 'e com garagem');
 select is(public.ia_atendente_responder(pg_temp.id('treino'), pg_temp.id('t2'), 'Resposta velha') ->> 'motivo',
