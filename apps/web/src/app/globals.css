@@ -893,17 +893,17 @@
    pede mais de 16px, então a rede só sobe tamanhos, nunca desce. */
 @media (width < 48rem) {
   input:not(
-      [type='checkbox'],
-      [type='radio'],
-      [type='range'],
-      [type='color'],
-      [type='file'],
-      [type='button'],
-      [type='submit'],
-      [type='reset'],
-      [type='image'],
-      [type='hidden']
-    ),
+    [type='checkbox'],
+    [type='radio'],
+    [type='range'],
+    [type='color'],
+    [type='file'],
+    [type='button'],
+    [type='submit'],
+    [type='reset'],
+    [type='image'],
+    [type='hidden']
+  ),
   textarea,
   select {
     font-size: 1rem;
@@ -1410,5 +1410,79 @@
     margin-inline: -1.25rem;
     padding-inline: 1.25rem;
     scroll-padding-inline: 1.25rem;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   A ABA AGENTES, VERSÃO 3 (Imova, 14/12/2026): uma cor por agente, a mesma no
+   crachá, no "Quem fez o quê", no filtro e no ponto da linha do tempo, para o
+   dono achar o agente de relance. Cores do protótipo aprovado; no escuro, os
+   mesmos tons mais claros (contraste ≥ 4,5:1 sobre o cartão). `--ag` é lida
+   pelas classes `bg-(--ag)`, `text-(--ag)` e `border-(--ag)`.
+   --------------------------------------------------------------------------- */
+[data-agente='corretor'] {
+  --ag: #1f6a65;
+}
+[data-agente='funil'] {
+  --ag: #c35a08;
+}
+[data-agente='avaliadora'] {
+  --ag: #6a45b8;
+}
+[data-agente='oportunidades'] {
+  --ag: #22609f;
+}
+[data-agente='prospeccao'] {
+  --ag: #a3305a;
+}
+[data-agente='cientista'] {
+  --ag: #55700f;
+}
+[data-agente='diretor'] {
+  --ag: #0e2826;
+}
+[data-agente='pessoa'] {
+  --ag: var(--muted-foreground);
+}
+.dark [data-agente='corretor'] {
+  --ag: #5fb8b1;
+}
+.dark [data-agente='funil'] {
+  --ag: #f8a35a;
+}
+.dark [data-agente='avaliadora'] {
+  --ag: #b59cf0;
+}
+.dark [data-agente='oportunidades'] {
+  --ag: #7fb1e8;
+}
+.dark [data-agente='prospeccao'] {
+  --ag: #ef8db0;
+}
+.dark [data-agente='cientista'] {
+  --ag: #b5d36a;
+}
+.dark [data-agente='diretor'] {
+  --ag: #e6efed;
+}
+
+/* "Ver no processo" leva ao passo e ele pisca uma vez, para o olho achar onde parou. */
+@keyframes passo-brilha {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px var(--menta);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+.passo-brilha {
+  border-radius: var(--raio-linha);
+  animation: passo-brilha 2.4s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .passo-brilha {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--menta);
   }
 }

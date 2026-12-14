@@ -13068,3 +13068,34 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
   - os 41 testes antigos que tocam a IA e o envio passam como antes: os 5 que falham (127, 223, 235, 236, 243) já falhavam sem a mudança, com as mesmas falhas;
   - o 133 ganhou uma linha: a resposta da IA "sai" antes de o cliente escrever de novo, porque a parte que ainda está na fila agora é cancelada;
   - as 114 respostas reais desde 30/11 passadas pelo corte: 77 ficam numa mensagem, 36 em duas, 1 em três, todas cortadas entre frases.
+
+## 14/12/2026 · Agentes, versão 3: cada processo passo a passo (Imova)
+- O pedido veio do dono: "a aba não está organizada nem agradável; quero ver exatamente o que cada agente fez naquele processo, de forma clara e explícita". Ele aprovou o protótipo feito com os dados reais de 09 a 14/12. O protótipo passou por três conferências (cliques, dados contra o banco e textos) e o dono disse "Pode construir".
+- **Banco** (migração `20261214160000`), quatro leituras, só para admin e gestor (os outros recebem nulo). Nada grava e nada chama a IA:
+  - `agentes_processos`: os processos dos últimos 7 dias. Processo é uma conversa com cliente ou parceiro em que algum agente trabalhou, ou um dia de "Mercado e anúncios". Traz também o que o Diretor passou hoje;
+  - `agentes_processo`: uma conversa inteira. Traz as mensagens, as tarefas com o conteúdo que a IA devolveu (`ai_runs.output`), as passagens do Diretor, as perguntas aos admins e as respostas, a temperatura, as etapas, as notas e a conclusão;
+  - `agentes_mercado_do_dia`: um dia do mercado, com coletas, estudos, vantagens esperando aprovação, passagens e tarefas;
+  - `agentes_do_agente`: o que um agente fez no período, com o conteúdo.
+  - As conversas de teste e as de Colaborador ficam de fora, como nos números do painel.
+- **Tela** `/agentes` (`components/agentes/tela-agentes.tsx`, `processo.ts`, `processos-dados.ts`):
+  - **A equipe:** um crachá por agente (o Diretor é o primeiro), com as tarefas de hoje e a última tarefa. Enquanto o agente trabalha, o crachá mostra o que ele está fazendo. Tocar no crachá abre "Por agente".
+  - **Processos:** a lista, do mais novo ao mais antigo. Cada item traz o cliente, o assunto (o imóvel e o que procura, tirados do último próximo passo do Funil), os agentes em ordem, a temperatura e o estado. O processo aberto mostra:
+    - "Como está agora";
+    - "Quem fez o quê", que conta o mesmo que o filtro;
+    - o "Passo a passo" por dia: as falas do cliente e da equipe entre os passos, e o que cada agente escreveu, entendeu ou concluiu e para quem entregou. Há um filtro por agente.
+  - **Por agente:** tudo o que o agente fez na semana, agrupado por processo. "Ver no processo" leva ao passo, que pisca uma vez. Ficaram nesta aba a ficha da função, o "Esperando vocês" e o link da Avaliadora para a temperatura. A Cientista vem dos dias do mercado (a coleta e os estudos dela não passam pelo diário).
+  - O endereço guarda a aba, o processo, o filtro e o agente, então o "voltar" do navegador e do celular volta um passo dentro da aba. No celular, a lista e o processo aparecem um de cada vez.
+  - As frases saem de `processo.ts` e seguem as regras das conferências:
+    - sem código cru ("FICHA 9", "PEDIU_VISITA", "m3", "lead-…");
+    - o Corretor nunca é "a IA";
+    - a linha do Diretor é uma frase inteira;
+    - o texto é neutro em gênero (o CRM não sabe o gênero do cliente).
+  - A tela continua atualizando sozinha: escuta o diário no Realtime e lê de novo a cada minuto.
+- **Saíram:** o fluxo e as fichas da versão anterior (`fluxo.ts`, `fluxo-tela.tsx` e o teste deles).
+- **Custo de IA:** zero. Na KOMUNE a migração não faz nada e a rota continua 404.
+- **Verificado:**
+  - typecheck e eslint limpos; Vitest com 2.770 testes no site, 48 deles da aba;
+  - pgTAP 262 com 26 de 26, e o 229 e o 213 continuam passando;
+  - ensaio em produção, desfeito no fim: a lista leva 0,19 s, cada processo menos de 0,01 s, os sete "por agente" 0,15 s, e o SDR recebe nulo;
+  - prévia local com os dados de produção, no computador e no celular (390 px).
+- **Falta:** o "pode subir" do dono. Para publicar, primeiro o banco (`publicar-banco.mjs imova conferir`, depois `migrar --confirmar imova`) e em seguida o site. O worker não muda.
