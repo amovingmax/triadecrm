@@ -13121,4 +13121,9 @@ Pedido do dono: "Percebi que a IA ainda não finaliza as conversas de verdade so
   - pgTAP 263 com 34 de 34; o 236 (41 de 41) e o 260 (31 de 31) continuam passando;
   - Vitest da aba Agentes 48 de 48; typecheck e eslint limpos;
   - ensaio em produção, desfeito no fim: concluiria 23 conversas de clientes (Evandro, Victor Farias, Macedo, Kívia, Vitória Alves, Alinne, Fernando O., Hugo, "Na", Beatriz ×2, Rafael Abreu, Mauri, Danica, Carolina, escaber, Ladik, Oliveira Jr., MPF, CJr, Rcj Juan, Robson Souto, "."); seguraria Ana Maria, Turismar e Marcelo Xavier (prometemos voltar), Diogo, Barbie e Raissa (quentes) e 10 parceiros/colaboradores.
-- **Falta:** o "pode subir".
+- **NO AR na Imova em 14/12/2026 ~17h25** ("Pode subir"):
+  - main `ed3bebf`;
+  - banco `20261214170000` pelo publicar-banco (só ela pendente); chave `sumiu_ligado` = true, `sumiu_horas` = 48;
+  - site `imova-adtk9rfmz` em imova-crm.vercel.app, publicado depois do banco pela cópia `~/triadecrm-publicar-imova` (volta: `imova-dhmvyiyog`);
+  - worker sem mudança. A KOMUNE não foi publicada (lá a migração não faz nada).
+- **1ª rodada (17h25):** julgou 20 (o limite por rodada): 11 concluídas, 1 quente, 1 promessa e 7 que não são clientes. O resto entra nas rodadas seguintes, de 5 em 5 minutos.
