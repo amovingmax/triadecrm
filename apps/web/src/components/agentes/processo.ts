@@ -539,7 +539,9 @@ export function passoDaTarefa(t: TarefaBruta, ctx: Contexto): PassoDoAgente {
         texto:
           t.motivo === 'cliente_sem_interesse'
             ? 'Não tem mais interesse, e nada ficou pendente.'
-            : 'A conversa tinha terminado e nada ficou pendente.',
+            : t.motivo === 'cliente_sumiu'
+              ? 'Parou de responder há 2 dias, e nada ficou pendente.'
+              : 'A conversa tinha terminado e nada ficou pendente.',
       });
       return passo('Concluiu a conversa', 'equipe');
     case 'funil/ler_conversa': {
@@ -1103,7 +1105,9 @@ function comoEstaAgora(
     partes.push(
       concluida === 'sem_interesse'
         ? 'O Corretor concluiu a conversa: não tem mais interesse.'
-        : 'O Corretor concluiu a conversa: tinha terminado.',
+        : concluida === 'sumiu'
+          ? 'O Corretor concluiu a conversa: parou de responder.'
+          : 'O Corretor concluiu a conversa: tinha terminado.',
     );
   }
   if (situacao) partes.push(situacao.endsWith('.') ? situacao : `${situacao}.`);
@@ -1433,7 +1437,12 @@ export function estadoDaConversa(
   nome: string | null,
   agora: number = Date.now(),
 ): string {
-  if (concluida) return concluida === 'sem_interesse' ? 'Concluída · sem interesse' : 'Concluída';
+  if (concluida)
+    return concluida === 'sem_interesse'
+      ? 'Concluída · sem interesse'
+      : concluida === 'sumiu'
+        ? 'Concluída · parou de responder'
+        : 'Concluída';
   const e = entrada ? ms(entrada) : Number.NaN;
   const s = saida ? ms(saida) : Number.NaN;
   if (Number.isFinite(e) && (!Number.isFinite(s) || e > s)) {

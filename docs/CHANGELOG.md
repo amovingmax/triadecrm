@@ -13105,3 +13105,20 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
   - worker sem mudança. A KOMUNE não foi publicada (lá a migração não faz nada e a rota é 404).
 - **Conferido depois:** `/login` 200 com `data-empresa="imova"`, `/agentes` pede login (307), `/auth/previa-agentes` e `/auth/dev` 404.
 - **Falta:** o dono abrir `/agentes` com o login e dizer o que achou.
+
+## O Corretor conclui a conversa de quem parou de responder (Imova) — 14/12/2026
+
+Pedido do dono: "Percebi que a IA ainda não finaliza as conversas de verdade sozinha. Isso deve ser implementado."
+
+- **Por que não concluía:** as regras de 07/12 (o cliente só se despediu e a IA ficou calada) e de 10/12 (o Funil leu "sem interesse") pegam finais raros: em 7 dias concluíram 4 conversas. O final mais comum ficava de fora: a última palavra é nossa (a resposta, as fotos, a retomada) e o cliente some. Em 14/12 havia 33 conversas de clientes abertas assim, paradas de 2 a 47 dias.
+- **O que muda:** migração `20261214170000_o_corretor_conclui_quem_sumiu.sql` (só Imova). O relógio de 5 minutos (`app.corretor_concluir`) ganhou o caso `sumiu`: a última mensagem tem 48 h (`corretor.conclui.sumiu_horas`) e é nossa, ou é só uma despedida curta do cliente ("ok", "obg", "tá bom", 👍, `app.corretor_despedida`), e a retomada não está para sair.
+  - Travas: as mesmas de antes (escreveram depois, pergunta aberta aos admins, pedido de visita, visita ou reunião marcada, cliente quente, tarefa aberta da equipe, não é cliente nem teste, bloqueada) e a nova `prometemos_voltar` (`app.corretor_prometeu_voltar`): a nossa última mensagem promete voltar ("vou verificar e te retorno", "lhe dou um retorno"), é a fala da IA ao passar para a equipe, ou o Funil anotou uma promessa da equipe nela ou depois dela.
+  - A conclusão é a do botão (tarefas, Meu dia, volta sozinha quando o cliente escreve, Reabrir). No diário o motivo é `cliente_sumiu`; a aba Agentes diz "Parou de responder há 2 dias, e nada ficou pendente" e "Concluída · parou de responder".
+  - Vale também para as conversas antigas: na primeira rodada as paradas sem trava são concluídas de uma vez.
+  - Desligar só este caso: `corretor.conclui.sumiu_ligado = false`.
+- **Custo de IA:** zero. A IA e o worker não mudam. Na KOMUNE a migração não faz nada.
+- **Verificado:**
+  - pgTAP 263 com 34 de 34; o 236 (41 de 41) e o 260 (31 de 31) continuam passando;
+  - Vitest da aba Agentes 48 de 48; typecheck e eslint limpos;
+  - ensaio em produção, desfeito no fim: concluiria 23 conversas de clientes (Evandro, Victor Farias, Macedo, Kívia, Vitória Alves, Alinne, Fernando O., Hugo, "Na", Beatriz ×2, Rafael Abreu, Mauri, Danica, Carolina, escaber, Ladik, Oliveira Jr., MPF, CJr, Rcj Juan, Robson Souto, "."); seguraria Ana Maria, Turismar e Marcelo Xavier (prometemos voltar), Diogo, Barbie e Raissa (quentes) e 10 parceiros/colaboradores.
+- **Falta:** o "pode subir".

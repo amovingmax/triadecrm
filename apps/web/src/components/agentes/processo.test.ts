@@ -383,6 +383,9 @@ describe('textos', () => {
     expect(estadoDaConversa('sem_interesse', null, null, 'Ana', AGORA)).toBe(
       'Concluída · sem interesse',
     );
+    expect(estadoDaConversa('sumiu', null, null, 'Ana', AGORA)).toBe(
+      'Concluída · parou de responder',
+    );
     expect(
       estadoDaConversa(
         null,
