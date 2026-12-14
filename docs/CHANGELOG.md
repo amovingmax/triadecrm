@@ -13141,7 +13141,9 @@ Pedido do dono, com o print da conversa do Daniel Rocha: o cliente escreveu em 1
   - ensaio em produção, desfeito no fim: das 3 esperas, sai só a do Daniel Rocha; ficam Ana Maria (desde 01/12) e Turismar (desde 08/12), que esperam de verdade; 32 ms.
 - **NO AR na Imova em 14/12/2026** ("Pode subir"): main `5b05aac`; banco `20261214180000` pelo publicar-banco (só ela pendente). Site e worker sem mudança. Conferido: a função em produção tem a linha nova, e as esperas são só Ana Maria e Turismar (o Daniel saiu).
 
-## 14/12/2026 · A IA manda as fotos do imóvel de novo quando o cliente pede de novo (Imova)
+## 14/12/2026 · A IA manda as fotos do imóvel de novo quando o cliente pede de novo (Imova) · NO AR 17h52
+
+**No ar** ("Pode subir" do dono): main 09f34a4; banco `publicar-banco imova migrar` aplicou só 20261214190000 (conferido: a trava saiu, `ja_mandadas` false); imova-worker-ai v37 com a v14 (volta: v36); FICHA 4 (b) gravada 17h52 com a conta da Imova, conferida igual ao aprovado e dentro da `ia_atendente_base`.
 
 Primeira resposta real depois do tom novo (14/12 17h12): um cliente que recebeu as fotos do terreno de Pipa no dia 10 voltou pelo anúncio com "Quero ver fotos e valores", e a IA respondeu "As fotos você já recebeu no dia 10". O dono pediu: quando o cliente pedir de novo, a IA manda de novo.
 
