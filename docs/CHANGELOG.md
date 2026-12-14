@@ -13045,3 +13045,8 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
   - typecheck limpo, eslint limpo, Vitest 2.775;
   - no site local (banco de teste), Conversas a 1280 px: a seta da direita leva de "Conversas, Automáticas, Lotes" até "Minhas, Meu setor, Todas", e aparece a de voltar; Ajustes a 900 px igual;
   - no celular simulado (390 px, toque) nenhuma seta aparece.
+- **NO AR na Imova em 14/12/2026 ~14h05** ("Sobe pro ar só na Imova"):
+  - main `185a5a7`;
+  - site `imova-pt9f8ukuk` em imova-crm.vercel.app, pela cópia `~/triadecrm-publicar-imova` (volta: `imova-46v9tyr7q`). Um deploy anterior do mesmo commit, `imova-ieoqdnbsf`, ficou sem uso;
+  - sem banco e sem worker. A KOMUNE não foi publicada: as setas vão junto na próxima publicação dela.
+- **Conferido depois:** `/login` 200 com `data-empresa="imova"`, `/auth/dev` 404, e o CSS no ar já traz o esmaecido novo (`data-antes`).
