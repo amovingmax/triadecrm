@@ -12,7 +12,7 @@
  *   curta de que seguem, sem dizer quando foram.
  * - Pediu as de um imóvel que usa as mesmas fotos que já foram (o TE0008 depois do TE0007):
  *   continua `fotosDoImovel` = null e o caderno (são as mesmas, só muda a metragem).
- * O banco deixa de recusar o segundo álbum na conversa (migração 20261214180000); continua
+ * O banco deixa de recusar o segundo álbum na conversa (migração 20261214190000); continua
  * um álbum por mensagem do cliente.
  *
  * Entrada, ferramentas, mensagem, ficha e exemplos são os da v13. Voltar à v13 é trocar o

@@ -1071,7 +1071,7 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       // seguem as fotos; se elas não podem sair (imóvel fora da lista, o Storage falhou),
       // o texto não sai e a conversa vai para a equipe, como a nota 2 f manda. Se já foram
       // nesta conversa, o texto sai como está (até a v13 a IA não pedia de novo; desde
-      // 14/12/2026, 20261214180000, o banco nunca diz que já foram e as fotos vão de novo).
+      // 14/12/2026, 20261214190000, o banco nunca diz que já foram e as fotos vão de novo).
       const pedidoDeFotos = 'fotosDoImovel' in saida ? saida.fotosDoImovel : null;
       if (pedidoDeFotos !== null) {
         fotos = await prepararFotosDoImovel(contexto, payload.conversation_id, pedidoDeFotos);

@@ -216,7 +216,7 @@ export const VIGENTES = {
   // manda as fotos do anúncio depois do texto. Voltar à v12 é trocar este número e o
   // import do worker.
   // v14 desde 14/12/2026: a v13 com as fotos que vão de novo quando o cliente pede de
-  // novo (o banco deixou de recusar o segundo álbum, 20261214180000). Voltar à v13 é trocar
+  // novo (o banco deixou de recusar o segundo álbum, 20261214190000). Voltar à v13 é trocar
   // este número e o import do worker.
   'atendente-imova': 14,
   'foto-do-anuncio': 1,

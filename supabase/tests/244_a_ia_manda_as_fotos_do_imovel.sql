@@ -11,7 +11,7 @@
 --      `ia_respostas` (detalhes.foto e detalhes.album), fora do teto de falas do robô;
 --   3. as travas: imóvel não liberado, lista vazia ou grande demais, arquivo repetido,
 --      fora da pasta da conversa ou que não existe, mensagem nova do cliente, IA
---      desligada; um álbum por mensagem do cliente; desde 14/12/2026 (20261214180000)
+--      desligada; um álbum por mensagem do cliente; desde 14/12/2026 (20261214190000)
 --      as fotos do mesmo anúncio vão de novo quando o cliente pede de novo;
 --   4. a IA lê cada foto que mandou como "[foto do anúncio X que você mandou]";
 --   5. o álbum conta como uma fala no teto por hora;
