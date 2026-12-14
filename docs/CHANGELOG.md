@@ -13098,4 +13098,10 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
   - pgTAP 262 com 26 de 26, e o 229 e o 213 continuam passando;
   - ensaio em produção, desfeito no fim: a lista leva 0,19 s, cada processo menos de 0,01 s, os sete "por agente" 0,15 s, e o SDR recebe nulo;
   - prévia local com os dados de produção, no computador e no celular (390 px).
-- **Falta:** o "pode subir" do dono. Para publicar, primeiro o banco (`publicar-banco.mjs imova conferir`, depois `migrar --confirmar imova`) e em seguida o site. O worker não muda.
+- **NO AR na Imova em 14/12/2026 ~15h50** ("Pode subir"):
+  - main `9d24dac`;
+  - banco `20261214160000` pelo publicar-banco (só ela pendente), conferido pelo nome. As 6 funções estão no banco e, sem login, a lista volta nula;
+  - site `imova-dhmvyiyog` em imova-crm.vercel.app, publicado depois do banco pela cópia `~/triadecrm-publicar-imova` (volta: `imova-pt9f8ukuk`). Um deploy anterior do mesmo commit, `imova-mazs6onpy`, ficou sem uso;
+  - worker sem mudança. A KOMUNE não foi publicada (lá a migração não faz nada e a rota é 404).
+- **Conferido depois:** `/login` 200 com `data-empresa="imova"`, `/agentes` pede login (307), `/auth/previa-agentes` e `/auth/dev` 404.
+- **Falta:** o dono abrir `/agentes` com o login e dizer o que achou.
