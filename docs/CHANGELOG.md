@@ -13031,3 +13031,17 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
   - `/login` 200 com `data-empresa="imova"`, `/auth/dev` 404;
   - na rodada das 16h10 o Corretor concluiu a conversa da Silvana Sanchez (sem pessoa, diário `cliente_sem_interesse`). É a 1ª conclusão de cliente real;
   - o Thiago ainda não foi julgado (1 hora vence às 16h44). O pedido de visita dele continua pendente: se continuar assim, a conversa fica com a equipe.
+
+## 14/12/2026 · Setas nas faixas que deslizam de lado (as duas empresas)
+- O pedido veio do dono, com o print das abas de Conversas (Conversas, Automáticas, Lotes, Minhas…): "não tem como arrastar para o lado […] só dá certo no Mac por causa da feature do próprio Mac; quero uma setinha que consiga levar pro lado". Com mouse comum, a faixa só rolava com Shift + roda.
+- A mudança é na peça comum `components/ui/faixa-deslizante.tsx`, então vale em todas as faixas que a usam: as abas de Conversas, a tag de Clientes e Parceiros, Anúncios, Leads, Funis (etapas), Revisão, Ajustes (no tablet), IA que atende e os filtros ligados de Prospectados.
+  - Quando há algo escondido de um lado, aparece uma seta redonda nesse lado. Um clique leva a faixa adiante uns 3/4 da largura (suave, ou na hora para quem pediu menos movimento ao sistema). Quando a faixa chega ao fim, a seta some.
+  - O esmaecido da borda agora acompanha: aparece só do lado em que há mais, e fica mais largo por baixo da seta (`data-antes`/`data-depois` no `globals.css`).
+  - As setas só aparecem em aparelho com mouse (`hover` e ponteiro fino). No celular e no tablet o dedo já arrasta, e nada muda.
+  - A seta fica fora do Tab e do leitor de tela: pelo teclado a faixa já traz à vista o item com foco.
+- A faixa de números do topo das telas (`faixa-de-numeros`) não usa a peça e não ganhou setas; no computador ela não rola.
+- Sem banco, sem worker, sem IA.
+- Verificado:
+  - typecheck limpo, eslint limpo, Vitest 2.775;
+  - no site local (banco de teste), Conversas a 1280 px: a seta da direita leva de "Conversas, Automáticas, Lotes" até "Minhas, Meu setor, Todas", e aparece a de voltar; Ajustes a 900 px igual;
+  - no celular simulado (390 px, toque) nenhuma seta aparece.

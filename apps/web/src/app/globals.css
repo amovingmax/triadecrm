@@ -1368,7 +1368,30 @@
   scrollbar-width: none;
   scroll-snap-type: x proximity;
   padding-block: 2px;
-  mask-image: linear-gradient(to right, black calc(100% - 1.75rem), transparent);
+  /* O esmaecido de cada lado. Sem o componente (a faixa de números), só o da
+     direita; com ele, `data-antes`/`data-depois` dizem de que lado há mais e as
+     setas (14/12/2026) pedem um esmaecido mais largo, para ficar por baixo delas. */
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black var(--faixa-esq, 0px),
+    black calc(100% - var(--faixa-dir, 1.75rem)),
+    transparent 100%
+  );
+  &[data-antes='sim'] {
+    --faixa-esq: 1.75rem;
+  }
+  &[data-depois='nao'] {
+    --faixa-dir: 0px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &[data-antes='sim'] {
+      --faixa-esq: 3.5rem;
+    }
+    &[data-depois='sim'] {
+      --faixa-dir: 3.5rem;
+    }
+  }
   &::-webkit-scrollbar {
     display: none;
   }
@@ -1382,13 +1405,7 @@
   margin-inline: -1rem;
   padding-inline: 1rem;
   scroll-padding-inline: 1rem;
-  mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    black 0.75rem,
-    black calc(100% - 1.75rem),
-    transparent 100%
-  );
+  --faixa-esq: 0.75rem;
   @media (width >= 48rem) {
     margin-inline: -1.25rem;
     padding-inline: 1.25rem;
