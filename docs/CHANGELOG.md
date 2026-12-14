@@ -13051,7 +13051,7 @@ Revisão de qualidade do item 6 por 3 revisores independentes ("faça os testes 
   - sem banco e sem worker. A KOMUNE não foi publicada: as setas vão junto na próxima publicação dela.
 - **Conferido depois:** `/login` 200 com `data-empresa="imova"`, `/auth/dev` 404, e o CSS no ar já traz o esmaecido novo (`data-antes`).
 
-## 14/12/2026 · A IA escreve no ritmo de gente (Imova)
+## 14/12/2026 · A IA escreve no ritmo de gente (Imova) · NO AR 15h16
 - O pedido veio do dono: "Ela não pode falar tudo de uma vez e de forma tão rápida. Se a resposta for algo grande ela deve demorar mais para responder, imitar o tempo que uma pessoa escreve, e se for um texto menor, responder mais rápido." Ele viu o protótipo (https://claude.ai/artifact/RFq2Tnwc3GHE8epi2byKhd), pediu "diminuir um pouco mais o tempo da média e da longa" e disse "pode construir".
 - **Antes** (100 respostas a clientes desde 30/11): uma mensagem só, de 40 a 493 letras, sempre uns 32 s depois do cliente, sem "digitando…".
 - **O que muda:**
