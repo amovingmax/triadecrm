@@ -161,6 +161,9 @@ describe('catálogo do Tríade', () => {
       'publico-do-anuncio',
       // O roteiro da ligação para construtoras e incorporadoras, só da Imova (02/12/2026).
       'roteiro-do-terreno',
+      // A mensagem do cliente pede resposta ou só encerra, só da Imova (15/12/2026): o
+      // aviso "cliente esperando resposta" só para quem espera de verdade.
+      'fim-da-conversa',
     ]);
   });
 

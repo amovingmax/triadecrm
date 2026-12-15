@@ -46,6 +46,7 @@ export type FluxoDoDuble =
   | 'resumo_passagem'
   | 'resposta_decisao'
   | 'nota_resposta'
+  | 'fim_conversa'
   | 'licao_acerto'
   | 'oportunidade'
   | 'publico'
@@ -80,6 +81,7 @@ export function fluxoDoEsquema(esquema: Record<string, unknown>): FluxoDoDuble {
   if (campos.has('mensagem') && campos.size === 1) return 'resposta_decisao';
   // A nota que guardaria a resposta do admin no caderno (Imova, 27/11/2026).
   if (campos.has('viraNota')) return 'nota_resposta';
+  if (campos.has('pedeResposta')) return 'fim_conversa';
   // A lição de um acerto, da Avaliadora (Imova, 01/12/2026): a única que aponta a mensagem.
   if (campos.has('mensagemQueAjudou')) return 'licao_acerto';
   // O agente Oportunidades (Imova, 01/12/2026): o único que diz se vale e o descarte.
@@ -1046,6 +1048,18 @@ function notaDaRespostaNoDuble(mensagem: string): Record<string, unknown> {
 }
 
 /**
+ * O fim da conversa no dublê: a mensagem com "?" ou "quero"/"preciso" pede resposta; o resto
+ * é despedida. Basta para o worker gravar os dois lados.
+ */
+function fimDaConversaNoDuble(mensagem: string): Record<string, unknown> {
+  const texto = /A MENSAGEM \(do cliente\): (.*)/.exec(mensagem)?.[1]?.trim() ?? mensagem;
+  if (/\?|quero|preciso|pode|quando/i.test(texto)) {
+    return { pedeResposta: true, porque: 'Simulação: pede algo.' };
+  }
+  return { pedeResposta: false, porque: 'Simulação: despedida.' };
+}
+
+/**
  * A Avaliadora no dublê: a primeira mensagem nossa (IA ou EQUIPE) antes da linha e a
  * primeira do cliente depois dela fazem o "sim"; sem mensagem nossa, "nao". A lição não tem
  * número; com uma lição esperando, ela é a mesma ([L1]).
@@ -1157,6 +1171,7 @@ const RESPOSTAS: Readonly<
   resumo_passagem: resumirPassagemNoDuble,
   resposta_decisao: responderDecisaoNoDuble,
   nota_resposta: notaDaRespostaNoDuble,
+  fim_conversa: fimDaConversaNoDuble,
   licao_acerto: licaoDoAcertoNoDuble,
   oportunidade: oportunidadeNoDuble,
   publico: publicoNoDuble,

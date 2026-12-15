@@ -107,6 +107,7 @@ import {
 } from './resumo-da-passagem';
 import { payloadDaRespostaDaDecisao, responderDecisao } from './resposta-da-decisao';
 import { payloadDaNotaDaResposta, sugerirNota } from './nota-da-resposta';
+import { julgarDespedida, payloadDoFimDaConversa } from './fim-da-conversa';
 import { aprenderComOAcerto, payloadDoAcerto } from './licao-do-acerto';
 import { avaliarOportunidade, payloadDaOportunidade } from './oportunidade';
 import { montarPublico, payloadDoPublico } from './publico';
@@ -247,6 +248,9 @@ const PAYLOADS = {
   // A IA aprende com as respostas (Imova, 27/11/2026): a nota que guardaria no caderno a
   // resposta de um admin a uma pergunta, só sugerida. `ia/nota-da-resposta.ts`.
   sugerir_nota: payloadDaNotaDaResposta,
+  // O fim da conversa (Imova, 15/12/2026): a mensagem do cliente pede resposta ou só
+  // encerra? Só o que a regra do banco não decide. `ia/fim-da-conversa.ts`.
+  julgar_despedida: payloadDoFimDaConversa,
   // A Avaliadora devolve ao Corretor o que deu certo (Imova, 01/12/2026): a lição de um
   // cliente que o Funil esquentou depois de uma mensagem nossa, só sugerida.
   // `ia/licao-do-acerto.ts`.
@@ -1371,6 +1375,10 @@ const TRABALHOS: Readonly<
     proposito: 'sugerir_nota',
     ...(await sugerirNota(contexto, bruto)),
   }),
+  julgar_despedida: async (contexto, bruto) => ({
+    proposito: 'julgar_despedida',
+    ...(await julgarDespedida(contexto, bruto)),
+  }),
   aprender_acerto: async (contexto, bruto) => ({
     proposito: 'aprender_acerto',
     ...(await aprenderComOAcerto(contexto, bruto)),
@@ -1416,6 +1424,8 @@ const TRABALHOS_DA_IMOVA: ReadonlySet<PropositoConhecido> = new Set<PropositoCon
   'responder_decisao',
   // A nota sugerida a partir da resposta de um admin (27/11/2026).
   'sugerir_nota',
+  // A mensagem do cliente pede resposta ou só encerra (15/12/2026).
+  'julgar_despedida',
   // A lição de um acerto, da Avaliadora (01/12/2026).
   'aprender_acerto',
   // O terreno do mercado que pode ser oportunidade de captação (01/12/2026).
@@ -1434,6 +1444,7 @@ const SO_DA_IMOVA: ReadonlySet<PropositoConhecido> = new Set<PropositoConhecido>
   'resumir_passagem',
   'responder_decisao',
   'sugerir_nota',
+  'julgar_despedida',
   'aprender_acerto',
   'avaliar_oportunidade',
   'montar_publico',

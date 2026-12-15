@@ -204,6 +204,12 @@ export {
 } from './prompts/nota-da-resposta/v1';
 
 export {
+  type EntradaDoFimDaConversa,
+  type SaidaDoFimDaConversa,
+  fimDaConversaV1,
+} from './prompts/fim-da-conversa/v1';
+
+export {
   type EntradaDaLicaoDoAcerto,
   type SaidaDaLicaoDoAcerto,
   licaoDoAcertoV1,

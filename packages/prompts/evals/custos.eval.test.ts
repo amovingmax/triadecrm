@@ -424,6 +424,18 @@ describe('preços e conta por chamada', () => {
         semCache: 0.00429,
         comCache: 0.00259,
       },
+      {
+        // O fim da conversa (Imova, 15/12/2026): a mensagem do cliente pede resposta ou só
+        // encerra? Uma chamada por mensagem que a regra do banco não decide (sem "?", até
+        // 300 letras, depois da nossa última resposta), no Haiku 5.5: centavos por mês.
+        id: 'fim-da-conversa',
+        modelo: 'claude-haiku-5-5',
+        tokensDeSistema: 489,
+        tokensDaMensagem: 49,
+        tokensDeSaida: 20,
+        semCache: 0.00006,
+        comCache: 0.00002,
+      },
     ]);
   });
 });

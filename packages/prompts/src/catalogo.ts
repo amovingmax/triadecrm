@@ -47,6 +47,7 @@ import { canalDeChegadaV2 } from './prompts/canal-de-chegada/v2';
 import { resumoDaPassagemV2 } from './prompts/resumo-da-passagem/v2';
 import { avaliacaoDoAtendimentoV3 } from './prompts/avaliacao-do-atendimento/v3';
 import { licaoDoAcertoV2 } from './prompts/licao-do-acerto/v2';
+import { fimDaConversaV1 } from './prompts/fim-da-conversa/v1';
 import { notaDaRespostaV2 } from './prompts/nota-da-resposta/v2';
 import { oportunidadeDeCaptacaoV2 } from './prompts/oportunidade-de-captacao/v2';
 import { publicoDoAnuncioV2 } from './prompts/publico-do-anuncio/v2';
@@ -147,6 +148,9 @@ export const CATALOGO = {
   // Só da Imova (02/12/2026): a Prospecção, Etapa 2, escreve o roteiro da ligação da equipe
   // para construtoras e incorporadoras, um por terreno grande.
   'roteiro-do-terreno': { 1: roteiroDoTerrenoV1, 2: roteiroDoTerrenoV2 },
+  // Só da Imova (15/12/2026): a mensagem do cliente pede resposta ou só encerra a conversa?
+  // Só o que a regra do banco não decide chega aqui. "Não pede" = sem aviso de espera.
+  'fim-da-conversa': { 1: fimDaConversaV1 },
 } as const;
 
 export type IdDePrompt = keyof typeof CATALOGO;
@@ -262,6 +266,7 @@ export const VIGENTES = {
   // v2 (04/12/2026): a v1 com a ficha do agente no fim (passo 2 das funções dos
   // agentes). Voltar é trocar este número e o import do worker.
   'roteiro-do-terreno': 2,
+  'fim-da-conversa': 1,
 } as const satisfies Record<IdDePrompt, number>;
 
 /** Uma versão específica, com o tipo daquela versão. */

@@ -386,6 +386,7 @@ describe('textos', () => {
     expect(estadoDaConversa('sumiu', null, null, 'Ana', AGORA)).toBe(
       'Concluída · parou de responder',
     );
+    expect(estadoDaConversa('despediu', null, null, 'Ana', AGORA)).toBe('Concluída · se despediu');
     expect(
       estadoDaConversa(
         null,

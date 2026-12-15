@@ -541,9 +541,20 @@ export function passoDaTarefa(t: TarefaBruta, ctx: Contexto): PassoDoAgente {
             ? 'Não tem mais interesse, e nada ficou pendente.'
             : t.motivo === 'cliente_sumiu'
               ? 'Parou de responder há 2 dias, e nada ficou pendente.'
-              : 'A conversa tinha terminado e nada ficou pendente.',
+              : t.motivo === 'cliente_se_despediu'
+                ? 'Se despediu, e nada ficou pendente.'
+                : 'A conversa tinha terminado e nada ficou pendente.',
       });
       return passo('Concluiu a conversa', 'equipe');
+    case 'corretor/ver_se_encerrou':
+      B('Por quê', o.porque);
+      return passo(
+        o.pedeResposta === false
+          ? `${maiuscula(nome)} só encerrou a conversa: sem aviso de "espera resposta"`
+          : `${maiuscula(nome)} ainda espera resposta`,
+        null,
+        { leve: true, grupo: TITULO_DA_TAREFA.ver_se_encerrou },
+      );
     case 'funil/ler_conversa': {
       const it = intencao(o.intencao);
       B('Entendeu', o.motivo);
@@ -750,6 +761,7 @@ const TITULO_DA_TAREFA: Readonly<Record<string, string>> = {
   retomar: 'Chamou de novo',
   responder_decisao: 'Escreveu a resposta dos admins',
   concluir_conversa: 'Concluiu a conversa',
+  ver_se_encerrou: 'Viu se o cliente encerrou a conversa',
   resumir_passagem: 'Resumiu o caso para a equipe',
   descobrir_chegada: 'Tentou descobrir por onde o cliente chegou',
   sugerir_nota: 'Transformou a resposta dos admins em nota',
@@ -1107,7 +1119,9 @@ function comoEstaAgora(
         ? 'O Corretor concluiu a conversa: não tem mais interesse.'
         : concluida === 'sumiu'
           ? 'O Corretor concluiu a conversa: parou de responder.'
-          : 'O Corretor concluiu a conversa: tinha terminado.',
+          : concluida === 'despediu'
+            ? 'O Corretor concluiu a conversa: se despediu.'
+            : 'O Corretor concluiu a conversa: tinha terminado.',
     );
   }
   if (situacao) partes.push(situacao.endsWith('.') ? situacao : `${situacao}.`);
@@ -1442,7 +1456,9 @@ export function estadoDaConversa(
       ? 'Concluída · sem interesse'
       : concluida === 'sumiu'
         ? 'Concluída · parou de responder'
-        : 'Concluída';
+        : concluida === 'despediu'
+          ? 'Concluída · se despediu'
+          : 'Concluída';
   const e = entrada ? ms(entrada) : Number.NaN;
   const s = saida ? ms(saida) : Number.NaN;
   if (Number.isFinite(e) && (!Number.isFinite(s) || e > s)) {

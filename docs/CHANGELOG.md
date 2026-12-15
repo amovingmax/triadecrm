@@ -13239,3 +13239,53 @@ Pedido do dono, com o print da conversa da ficha "Keliane", concluída pelo Corr
   - a Turismar Natal (...7706) espera resposta desde 08/12: responder ou concluir pela fileira. Isso é o que para os avisos dela;
   - a troca pela fileira não muda o endereço (recarregar volta ao número do aviso);
   - na KOMUNE o banco não muda: o aviso do celular segue abrindo pela ficha.
+
+## Só avisa quem espera de verdade, e o Corretor conclui quem se despediu (Imova) — 15/12/2026
+
+Pedido do dono (15/12), depois do caso da Keliane: "A ideia é realmente somente receber aquilo que é necessário", com o Corretor treinado para concluir sozinho a conversa em que o cliente já encerrou.
+
+- **O que os avisos mostraram (produção, 08 a 15/12, só leitura):** 293 avisos "espera resposta" (um por pessoa), em 25 esperas.
+  - **70 eram despedida pura:** "Obg" (35 avisos, repetido 44 vezes desde novembro), "Certo obg" (16), "Ok", "Okay", "Muito agradecido!".
+  - **25 eram mensagem que o CRM não mostra** (a Meta manda `unsupported`), repetidas como espera comum.
+  - **110 eram repetições acima da 3ª:** duas esperas reais sem resposta havia semanas (45 avisos cada), e mais duas.
+  - O resto era espera real: "Bom dia", "Olá", "Qual os valores?", "vc tem disponibilidade amanhã?".
+- **As três escolhas do dono (15/12):**
+  - **Despedida, "Regra + IA":** a regra pega o óbvio sem custo. A frase que ela não sabe vai ao Haiku (`fim-da-conversa@v1`, uma vez por mensagem). Despedida não abre espera, não manda aviso, e o Corretor conclui duas horas depois.
+  - **Repetição, "Para no 3º":** os avisos saem com 15 min, com 1 h e em mais duas repetições (a cada 4 h de expediente). Depois o cliente fica só no resumo das 8h e no "Precisa de você".
+  - **Ilegível, "Avisa uma vez":** um aviso só, "Fulano mandou algo que o CRM não consegue mostrar", sem gestão e sem repetição.
+- **O que não é despedida (a espera continua):**
+  - mensagem com "?", longa ou que não é texto;
+  - o "ok" que responde a uma pergunta nossa: vai à IA, que vê a conversa;
+  - qualquer agradecimento depois de uma promessa nossa ("vou verificar e te retorno");
+  - a pergunta mandada antes do "obg": a espera conta dela;
+  - a frase que a IA ainda não julgou ou não conseguiu julgar. Na falha, o aviso sai como antes.
+- **Banco (`20261215130000_so_avisa_quem_espera.sql`, só Imova):**
+  - `public.espera_julgamentos`;
+  - `app.espera_despedida_regra` e `app.espera_regra_da_mensagem`;
+  - `app.mensagem_encerra`;
+  - `app.esperas_de_resposta`: a despedida não abre espera (uma linha);
+  - `app.espera_ilegivel`;
+  - `app.avisos_push_varrer_espera` e `app.esperas_da_pessoa`: teto em `primeira_resposta.repetir_max` = 2 e o ilegível;
+  - `app.corretor_concluir`: caso 4, `despediu`, motivo `cliente_se_despediu`, com `corretor.conclui.despedida_ligado` e `despedida_min` = 120;
+  - `app.espera_julgar_pedir`: pg_cron a cada minuto, até 20 mensagens;
+  - `public.espera_julgar_entrada` e `public.espera_julgar_gravar`: só service_role;
+  - `app.diario_tarefa`: `julgar_despedida` vira Corretor / "ver se encerrou".
+  - Nenhum gatilho em `messages`: a entrada e o envio do WhatsApp não são tocados.
+- **IA:** prompt `fim-da-conversa@v1` (Haiku 5.5, `classify_inbound`, 5 exemplos tirados dos avisos). Trabalho `julgar_despedida` no worker de IA, só na Imova (`apps/workers/src/ia/fim-da-conversa.ts`). Custo por frase ambígua: cerca de US$ 0,00006. Nas 25 esperas da semana, 12 iriam à IA.
+- **Site:** a aba Agentes mostra "Viu se o cliente encerrou a conversa", o motivo "Se despediu" e "Concluída · se despediu".
+- **Ensaio (os avisos da semana passados pela regra nova):** dos 293 avisos, deixariam de sair por volta de 207:
+  - 70 pela regra;
+  - 110 pelo teto;
+  - cerca de 21 do ilegível;
+  - 6 ("Nada não, já resolvi") pela IA.
+  - Sobram cerca de 85, todos de espera real.
+- **Verificado:**
+  - pgTAP 266 (novo) com 41 de 41;
+  - continuam passando: 135, 142, 144, 150, 152, 154, 155, 156, 158, 159, 170, 172, 173, 174, 201, 204, 207, 212, 215, 225, 226, 236, 237, 240, 246, 250_a, 251, 252, 254, 255, 260, 261, 262, 263, 264 e 265;
+  - 157, 160, 171, 182 e 250_ninguem falham no banco local como antes da migração. No 250 é o admin a mais do banco local: o teste espera 2 avisos por rodada e sai 3;
+  - Vitest: worker 1046, prompts 672, aba Agentes 48. tsc e eslint limpos.
+- **Pendente:**
+  - publicar quando o dono pedir, nesta ordem: banco da Imova, worker de IA da Imova (Fly) e site;
+  - sem o worker novo, a frase ambígua continua contando como espera; a regra e o teto já valem só com o banco;
+  - as duas esperas reais mais antigas ("Só mais uma informação, quais as medidas dele?" e "Gostaria de ver imagens…") param de avisar no celular, mas continuam sem resposta: responder ou concluir;
+  - na KOMUNE nada muda.
