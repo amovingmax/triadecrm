@@ -139,7 +139,7 @@ select results_eq(
   $$values ('Ana Admin'::text), ('Beto Admin')$$, 'nem o gestor, nem quem está inativo');
 select results_eq(
   $$select distinct corpo, caminho from app.push_fila where conversa_id = pg_temp.c(1)$$,
-  $$select 'Cliente quente: Ficha 1 · pediu proposta'::text, '/conversas?org=' || pg_temp.o(1)$$,
+  $$select 'Cliente quente: Ficha 1 · pediu proposta'::text, '/conversas?org=' || pg_temp.o(1) || '&conversa=' || pg_temp.c(1)$$,
   'com o nome, o motivo e a conversa que o toque abre');
 select is(pg_temp.avisa(), 0, 'a rodada seguinte não repete');
 

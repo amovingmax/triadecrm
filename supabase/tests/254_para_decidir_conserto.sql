@@ -126,8 +126,8 @@ set local session_replication_role = origin;
 -- ---------------------------------------------------------------------
 -- 1 e 2. Endereço certo, um item por conversa
 -- ---------------------------------------------------------------------
-select ok(pg_temp.item('pergunta_ia', '/conversas?org=b0000000-0000-4000-8000-000000025401') is not null,
-          'quem tem ficha abre pela ficha (?org=)');
+select ok(pg_temp.item('pergunta_ia', '/conversas?org=b0000000-0000-4000-8000-000000025401&conversa=c0000000-0000-4000-8000-000000025401') is not null,
+          'quem tem ficha abre pela ficha, no número dela (?org=…&conversa=)');
 select ok(pg_temp.item('pergunta_ia', '/conversas?cliente=c0000000-0000-4000-8000-000000025402') is not null,
           'quem não tem ficha abre pela conversa (?cliente=)');
 select is(jsonb_array_length(pg_temp.grupo('admin', 'pergunta_ia') -> 'itens'),
@@ -136,7 +136,7 @@ select is(jsonb_array_length(pg_temp.grupo('admin', 'pergunta_ia') -> 'itens'),
 select is((pg_temp.grupo('admin', 'pergunta_ia') ->> 'pessoas')::int,
           (pg_temp.grupo('admin', 'pergunta_ia') ->> 'n')::int,
           'pessoas: uma por conversa (uma pergunta aberta por conversa)');
-select is(pg_temp.item('pergunta_ia', '/conversas?org=b0000000-0000-4000-8000-000000025401') ->> 'nome', 'Ana',
+select is(pg_temp.item('pergunta_ia', '/conversas?org=b0000000-0000-4000-8000-000000025401&conversa=c0000000-0000-4000-8000-000000025401') ->> 'nome', 'Ana',
           'o item traz o primeiro nome');
 
 -- ---------------------------------------------------------------------
