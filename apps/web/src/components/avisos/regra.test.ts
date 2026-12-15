@@ -490,8 +490,10 @@ describe('a prévia no cartão de dentro do CRM', () => {
 });
 
 describe('para onde o aviso leva', () => {
-  it('uma mensagem de ficha abre a conversa dela', () => {
-    expect(destinoDoAviso([conversa({ organizacaoId: 'org-7' })])).toBe('/conversas?org=org-7');
+  it('uma mensagem de ficha abre a ficha já no número dela (15/12/2026)', () => {
+    expect(destinoDoAviso([conversa({ conversaId: 'fio-3', organizacaoId: 'org-7' })])).toBe(
+      '/conversas?org=org-7&conversa=fio-3',
+    );
   });
 
   it('quem não é ficha abre pela conversa, porque não tem ficha', () => {

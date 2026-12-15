@@ -52,7 +52,10 @@ export default async function Pagina({
 
   // Quem atende abre em "Minhas"; leitura e financeiro, em "Todas".
   const escopoInicial = escopoInicialDe(sessao.papel);
-  const { filtros, organizacaoId, aba, clienteId } = estadoDaUrl(params, escopoInicial);
+  const { filtros, organizacaoId, aba, clienteId, conversaDaFichaId } = estadoDaUrl(
+    params,
+    escopoInicial,
+  );
 
   return (
     // Quem está digitando: o texto por enviar de cada conversa fica guardado no
@@ -67,6 +70,7 @@ export default async function Pagina({
           escopoInicial={escopoInicial}
           organizacaoInicial={organizacaoId}
           clienteInicial={clienteId}
+          conversaDaFichaInicial={conversaDaFichaId}
           abaInicial={aba}
         />
       </ProvedorDoPerfil>

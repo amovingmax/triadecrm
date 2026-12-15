@@ -13215,3 +13215,27 @@ Pedido do usuário: "os pushs de 'cliente esperando resposta' [...] alguns deles
 - **NO AR na Imova em 16/12/2026, ~18h03** ("pode publicar na Imova"): banco `20261216190000` pelo `publicar-banco imova migrar` (só ela pendente; banco com 317 migrações antes, main `3b4cd20`). Conferido no ar: a função nova está no banco; as esperas abertas passaram de 5 para 4 (saiu o Anderson Monteiro); a rodada `avisos_push` das 18h03 terminou sem erro. Site, app e KOMUNE não mudam.
 - **Como desfazer:** reaplicar `app.esperas_de_resposta` da `20261214180000`.
 - **Decisão humana:** quem espera de verdade continua avisando a gestão a cada 4 h, sem fim, por exemplo Ana Maria (desde 01/12) e Keliane (desde 08/12). Nos dois casos a IA prometeu voltar e ninguém respondeu, e cada uma já gerou 65 avisos. Falta decidir se a repetição para depois de alguns dias.
+
+## O aviso diz qual número da ficha espera, e abre nele (Imova) — 15/12/2026
+
+Pedido do dono, com o print da conversa da ficha "Keliane", concluída pelo Corretor em 14/12: "mesmo assim fica aparecendo pushs no app dizendo que é preciso responder ela. Esses pushs devem ser redirecionados somente para pessoas que realmente ainda têm alguma conversa em aberto e esperam resposta."
+
+- **O caso (lido em produção, 15/12):** a ficha tem dois números, de pessoas diferentes. O ...7411 ("Beatriz" no WhatsApp) recebeu 8 fotos da equipe em 08/12 às 10h41 e foi concluído pelo Corretor em 14/12; é a conversa do print. O ...7706 ("Turismar Natal") recebeu o bom-dia em 08/12 às 8h, respondeu, a IA passou para a equipe, e ela escreveu de novo às 8h05. Ninguém respondeu a ela, e o Corretor segurou a conversa ("prometemos voltar"). A espera é real: é a "Turismar (desde 08/12)" do ensaio de 14/12. O erro era o aviso. Ele dizia "Keliane … ainda espera resposta" a cada 4 horas de expediente (o 13º saiu em 15/12 às 11h01, para 2 admins com aparelho), e o toque abria a ficha no número da mensagem mais recente: a conversa concluída da Beatriz. Dali nem dava para responder à Turismar.
+- **Decisão do dono (15/12, "Aviso certo"):** a regra da espera não muda; a regra de 09/12 também não (a resposta a uma pessoa da ficha não responde a outra). Primeiro foi pensado contar a resposta em qualquer número da ficha, e depois "mesma pessoa pelo nome do WhatsApp". As duas foram descartadas: os nomes eram diferentes, e a Turismar ficaria sem resposta e sem aviso.
+- **Banco (`20261215120000_o_aviso_diz_qual_numero_espera.sql`, só Imova):**
+  - `app.nome_da_conversa`: na ficha com mais de um número, quando o nome do WhatsApp deste número não é o da ficha, o nome vira "Turismar Natal, da ficha Keliane Custodio da Silva". Vale para todo aviso e cartão que usa o nome (espera, decisão, ligação, Meu dia).
+  - `app.caminho_da_conversa`: na ficha, `/conversas?org=<ficha>&conversa=<conversa>`.
+- **Site (as duas empresas, só age com `&conversa=` ou com ficha de mais de um número):**
+  - a tela de Conversas lê `&conversa=` e põe aquele número em foco: cabeçalho, faixa de concluída e caixa de resposta. Sem ele, fica o da mensagem mais recente, como antes (`numeros-da-ficha.ts`);
+  - a ficha com mais de um número ganha a fileira "Responder para" com os números (nome do WhatsApp, fim do número, "concluída"); tocar troca o número em foco (`fileira-de-numeros.tsx`);
+  - o aviso do navegador e o cartão de espera também abrem no número (`destinoDoAviso`, abridor dos avisos).
+- **Custo de IA:** zero. WhatsApp não tocado. Worker e app de celular não mudam (o app já aceita `&` no endereço do aviso).
+- **Verificado:**
+  - pgTAP 265 (novo) com 10 de 10, e 4 falham sem a migração; 215 e 254 com o endereço novo (42 e 16); 135, 150, 152, 201, 204, 207, 212, 236, 263 e 264 passando. 157, 160, 171, 182 e 250 falham no banco de teste com as mesmas falhas sem a migração (estado local e relógio);
+  - Vitest 862 (conversas, avisos, Meu dia, relatórios), tsc e eslint;
+  - tela local (banco de teste `conclui-teste`, ficha "Keliane Custodio (teste)"): sem `&conversa=` abre a Beatriz concluída, como antes; com o endereço do aviso abre a Turismar ("esperando a gente", sem faixa de concluída); a fileira troca de número. No celular, o número em foco fica à vista na fileira.
+- **Pendente:**
+  - publicar quando o dono pedir: banco da Imova antes do site (de cópia limpa da main);
+  - a Turismar Natal (...7706) espera resposta desde 08/12: responder ou concluir pela fileira. Isso é o que para os avisos dela;
+  - a troca pela fileira não muda o endereço (recarregar volta ao número do aviso);
+  - na KOMUNE o banco não muda: o aviso do celular segue abrindo pela ficha.

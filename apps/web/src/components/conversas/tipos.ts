@@ -531,6 +531,8 @@ export function estadoDaUrl(
   aba: AbaDaEsquerda;
   /** A conversa de quem não é ficha (`?cliente=<id da conversa>`). */
   clienteId: string | null;
+  /** O número da ficha em foco (`?org=…&conversa=<id da conversa>`, 15/12/2026). */
+  conversaDaFichaId: string | null;
 } {
   const texto = (chave: string): string => {
     const v = params[chave];
@@ -563,6 +565,7 @@ export function estadoDaUrl(
     organizacaoId: texto('org') || null,
     aba: ehAbaDaEsquerda(texto('aba')) ? (texto('aba') as AbaDaEsquerda) : 'conversas',
     clienteId: texto('cliente') || null,
+    conversaDaFichaId: (texto('org') && texto('conversa')) || null,
   };
 }
 
@@ -575,6 +578,8 @@ export function urlDoEstado(
   clienteId: string | null = null,
   /** O recorte que a leitura assume sem `?ver=`: é ele que o endereço omite. */
   escopoPadrao: EscopoDaLista = 'todas',
+  /** O número da ficha em foco, quando foi pedido (15/12/2026): só com `org`. */
+  conversaDaFichaId: string | null = null,
 ): string {
   const p = new URLSearchParams();
   if (f.q.trim()) p.set('q', f.q.trim());
@@ -588,8 +593,10 @@ export function urlDoEstado(
   if (f.concluidas) p.set('concluidas', '1');
   if (f.ordem === 'interesse') p.set('ordem', 'interesse');
   if (aba !== 'conversas') p.set('aba', aba);
-  if (organizacaoId) p.set('org', organizacaoId);
-  else if (clienteId) p.set('cliente', clienteId);
+  if (organizacaoId) {
+    p.set('org', organizacaoId);
+    if (conversaDaFichaId) p.set('conversa', conversaDaFichaId);
+  } else if (clienteId) p.set('cliente', clienteId);
   const busca = p.toString();
   return busca ? `?${busca}` : '';
 }

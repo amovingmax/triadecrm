@@ -184,6 +184,7 @@ export function TelaConversas({
   filtrosIniciais,
   organizacaoInicial,
   clienteInicial,
+  conversaDaFichaInicial = null,
   abaInicial,
   escopoInicial,
 }: {
@@ -199,6 +200,8 @@ export function TelaConversas({
   organizacaoInicial: string | null;
   /** Veio de `?cliente=<id da conversa>`: abre a conversa de quem não é ficha. */
   clienteInicial: string | null;
+  /** Veio de `?org=…&conversa=`: o número da ficha em foco (15/12/2026). */
+  conversaDaFichaInicial?: string | null;
   /** Veio de `?aba=`: `consultoria`, `fora` ou `automaticas` abrem direto nela. */
   abaInicial: AbaDaEsquerda;
 }) {
@@ -217,6 +220,16 @@ export function TelaConversas({
    * aparece.
    */
   const [foraId, setForaId] = useState<string | null>(clienteInicial);
+  /**
+   * O número da ficha pedido pelo aviso (15/12/2026): a ficha pode ter mais de um
+   * número, e o aviso é de um deles. Vale só enquanto essa ficha está aberta;
+   * escolher a ficha pela lista volta ao número mais recente.
+   */
+  const [numeroPedido, setNumeroPedido] = useState<{ org: string; conversa: string } | null>(
+    organizacaoInicial && conversaDaFichaInicial
+      ? { org: organizacaoInicial, conversa: conversaDaFichaInicial }
+      : null,
+  );
   /** A busca e a gaveta das concluídas da caixa Clientes (13/11/2026). */
   const [buscaClientes, setBuscaClientes] = useState('');
   const [clientesConcluidos, setClientesConcluidos] = useState(false);
@@ -424,19 +437,28 @@ export function TelaConversas({
   // Parceiro e cliente não ficam abertos ao mesmo tempo: escolher um fecha o outro.
   const escolherParceiro = useCallback((organizacaoId: string) => {
     setForaId(null);
+    setNumeroPedido(null);
     setEscolhidoId(organizacaoId);
   }, []);
+  /** O aviso abre a ficha já no número dele (15/12/2026). */
+  const escolherNumero = useCallback((organizacaoId: string, conversaId: string) => {
+    setForaId(null);
+    setNumeroPedido({ org: organizacaoId, conversa: conversaId });
+    setEscolhidoId(organizacaoId);
+  }, []);
+  const numeroPedidoDaAberta =
+    numeroPedido && numeroPedido.org === escolhidoId ? numeroPedido.conversa : null;
   const escolherCliente = useCallback((conversaId: string) => {
     setEscolhidoId(null);
     setForaId(conversaId);
   }, []);
 
   useEffect(() => {
-    const alvo = `${window.location.pathname}${urlDoEstado(filtros, escolhidoId, aba, foraId, escopoInicial)}`;
+    const alvo = `${window.location.pathname}${urlDoEstado(filtros, escolhidoId, aba, foraId, escopoInicial, numeroPedidoDaAberta)}`;
     if (alvo !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(null, '', alvo);
     }
-  }, [filtros, escolhidoId, aba, foraId, escopoInicial]);
+  }, [filtros, escolhidoId, aba, foraId, escopoInicial, numeroPedidoDaAberta]);
 
   // O AVISO DE QUEM RESPONDEU SAIU DAQUI (01/10/2026). Quem avisa é a casca
   // (`components/avisos`): em qualquer tela, só a quem atende, com o cartão
@@ -466,11 +488,11 @@ export function TelaConversas({
             ? 'conversas'
             : 'fora',
       );
-      if (organizacaoId) escolherParceiro(organizacaoId);
+      if (organizacaoId) escolherNumero(organizacaoId, conversaId);
       else escolherCliente(conversaId);
     });
     return () => registrarAbridor(null);
-  }, [registrarAbridor, escolherParceiro, escolherCliente]);
+  }, [registrarAbridor, escolherNumero, escolherCliente]);
 
   const eco = useEcoDasConversas({ organizacaoAberta: aberta?.id ?? null });
 
@@ -1061,6 +1083,7 @@ export function TelaConversas({
                 aoChegarNoAlvo={chegouNoAlvo}
                 fichaAberta={fichaAberta}
                 aoAlternarFicha={alternarFicha}
+                fioPedidoId={numeroPedidoDaAberta}
               />
             ) : (
               <TelaDeEntrada

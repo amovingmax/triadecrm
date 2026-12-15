@@ -42,6 +42,8 @@ import { arquivarConversa } from './acoes';
 import { AssumirConversa, useEu } from './assumir-conversa';
 import { CONCLUIR_NA_EMPRESA, ConcluirConversa, FaixaDeConcluida } from './concluir-conversa';
 import { FaixaDoPerfil } from './perfil-da-conversa';
+import { FileiraDeNumeros } from './fileira-de-numeros';
+import { escolherFio, numerosDaFicha } from './numeros-da-ficha';
 import { sugestaoDeTipo } from './perfil-regra';
 import { AvisoDeQuemAtende, TransferirConversa } from './transferir-conversa';
 import { AtitudeDaConversaNoTopo } from './atitude';
@@ -131,6 +133,7 @@ export function Conversa({
   aoChegarNoAlvo,
   fichaAberta,
   aoAlternarFicha,
+  fioPedidoId = null,
 }: {
   item: ItemConversa;
   catalogos: CatalogosConversas;
@@ -148,6 +151,11 @@ export function Conversa({
   /** A coluna "Dados do contato" ao lado, no computador: vale para todas as conversas. */
   fichaAberta: boolean;
   aoAlternarFicha: () => void;
+  /**
+   * O número da ficha a pôr em foco (15/12/2026): o do aviso (`?conversa=`).
+   * Sem ele, o da mensagem mais recente. Ver `numeros-da-ficha.ts`.
+   */
+  fioPedidoId?: string | null;
 }) {
   // O CABEÇALHO PELA LARGURA (protótipo responsivo, 24/11/2026): abaixo de
   // 1024 px ficam à vista só "Pedir para ligar" (ícone) e o "⋮", que abre a
@@ -175,17 +183,25 @@ export function Conversa({
     [catalogos.pessoas],
   );
 
-  // O fio em foco: o que teve mensagem mais recente. Enquanto a leitura da
+  // O número em foco (15/12/2026): o pedido pelo aviso ou pela fileira de
+  // números; sem pedido, o que teve mensagem mais recente. Enquanto a leitura da
   // conversa não volta, vale o que a lista já sabia — assim o relógio da janela
   // não pisca de "nunca" para "aberta" na frente de quem está lendo.
+  const [fioEscolhidoId, setFioEscolhidoId] = useState<string | null>(fioPedidoId);
+  // Um aviso novo da mesma ficha, com ela já aberta, troca o número em foco
+  // (ajuste durante a renderização, sem efeito: ver "you might not need an effect").
+  const [pedidoVisto, setPedidoVisto] = useState<string | null>(fioPedidoId);
+  if (fioPedidoId !== pedidoVisto) {
+    setPedidoVisto(fioPedidoId);
+    if (fioPedidoId) setFioEscolhidoId(fioPedidoId);
+  }
   const fio = useMemo(() => {
     const fios = consulta.data?.fios ?? [];
     if (fios.length === 0) return item.fio;
-    const escolhido = [...fios].sort((a, b) =>
-      (b.last_message_at ?? '').localeCompare(a.last_message_at ?? ''),
-    )[0];
+    const escolhido = escolherFio(fios, fioEscolhidoId);
     return escolhido ? montarFio(escolhido, nomeDaPessoa) : item.fio;
-  }, [consulta.data, item.fio, nomeDaPessoa]);
+  }, [consulta.data, item.fio, nomeDaPessoa, fioEscolhidoId]);
+  const numeros = useMemo(() => numerosDaFicha(consulta.data?.fios ?? []), [consulta.data]);
 
   const janela = useJanela(fio?.janelaExpiraEm ?? null);
 
@@ -710,6 +726,11 @@ export function Conversa({
 
         <BarraDeBuscaNoFio />
 
+        <FileiraDeNumeros
+          numeros={numeros}
+          emFoco={fio?.id ?? null}
+          aoEscolher={setFioEscolhidoId}
+        />
         {fio ? (
           <FaixaDeConcluida
             fioId={fio.id}

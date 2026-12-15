@@ -455,7 +455,8 @@ export function previaDaMensagem(tipo: string | null, corpo: string | null): str
 
 /**
  * Para onde o aviso leva. Uma conversa só abre direto nela: a da ficha por
- * `?org=`, a de quem não é ficha por `?cliente=` (o id da conversa, porque ele
+ * `?org=` com o número dela (`&conversa=`, 15/12/2026: a ficha pode ter mais de
+ * um número), a de quem não é ficha por `?cliente=` (o id da conversa, porque ele
  * não tem ficha). Várias de uma vez levam a uma lista: a aba Clientes quando são
  * todas de clientes, senão a fila de quem respondeu.
  */
@@ -465,7 +466,7 @@ export function destinoDoAviso(
   const primeira = novas[0];
   if (novas.length === 1 && primeira) {
     return primeira.organizacaoId
-      ? `/conversas?org=${primeira.organizacaoId}`
+      ? `/conversas?org=${primeira.organizacaoId}&conversa=${primeira.conversaId}`
       : `/conversas?cliente=${primeira.conversaId}`;
   }
   if (novas.every((c) => c.organizacaoId === null)) return '/conversas?aba=fora';

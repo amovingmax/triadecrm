@@ -133,6 +133,16 @@ describe('a aba na URL', () => {
     // Com uma ficha aberta, quem vale é ela: as duas não ficam abertas juntas.
     expect(urlDoEstado(FILTROS_VAZIOS, 'org-1', 'conversas', 'fio-9')).toBe('?org=org-1');
   });
+
+  it('?org=…&conversa= abre a ficha num número dela, e volta para a URL (15/12/2026)', () => {
+    expect(estadoDaUrl({ org: 'org-1', conversa: 'fio-2' }).conversaDaFichaId).toBe('fio-2');
+    // Sem ficha, o número sozinho não vale.
+    expect(estadoDaUrl({ conversa: 'fio-2' }).conversaDaFichaId).toBeNull();
+    expect(urlDoEstado(FILTROS_VAZIOS, 'org-1', 'conversas', null, 'todas', 'fio-2')).toBe(
+      '?org=org-1&conversa=fio-2',
+    );
+    expect(urlDoEstado(FILTROS_VAZIOS, null, 'conversas', null, 'todas', 'fio-2')).toBe('');
+  });
 });
 
 describe('com que recorte a tela de Conversas abre', () => {
