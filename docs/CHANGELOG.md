@@ -13203,7 +13203,7 @@ Pedido do usuário: "Quando a gente falar a IA não deve ser desligada completam
 - **NO AR na Imova em 16/12/2026, ~16h55** ("pode"): main `a599ffb`. Banco: `20261216170000` pelo `publicar-banco imova migrar` (só ela pendente; banco e main com 316 migrações antes). Conferido no ar: `app.ia_atende` e `app.ia_retomada_impedimento` novas; 25 conversas com a IA atendendo. Site `imova-dd6exf56c` em imova-crm.vercel.app, da cópia limpa (volta: `imova-dv8sr1a64`; entre os dois só mudou isto). KOMUNE não mexida. Robô (`imova-worker-ai`) não muda.
 - **Como desfazer:** reaplicar `app.ia_atende` da `20261124150000` e `app.ia_retomada_impedimento` da `20261130220000`; site: promover `imova-dv8sr1a64`.
 
-## 16/12/2026 · Quem só encerrou a conversa não recebe "Cliente esperando resposta" (só Imova) · não publicado
+## 16/12/2026 · Quem só encerrou a conversa não recebe "Cliente esperando resposta" (só Imova) · NO AR 18h03
 
 Pedido do usuário: "os pushs de 'cliente esperando resposta' [...] alguns deles já foram finalizados e nem estão esperando respostas, mas mesmo assim sai o push".
 
@@ -13212,5 +13212,6 @@ Pedido do usuário: "os pushs de 'cliente esperando resposta' [...] alguns deles
 - **Ensaio em produção** (só leitura, função temporária desfeita no fim): dos 381 avisos de espera dos últimos 14 dias, a regra nova não cria nenhum. Nas conversas que ainda estão abertas, ela corta os 6 do Anderson Monteiro e mantém o do Marcelo Xavier. As conversas já concluídas não entram na conta. Tempo da função: ~34 ms (roda a cada 10 s).
 - **Testes:** pgTAP `267` novo, 12/12. Os pgTAP `264`, `212` e `150` passam inteiros. No `250` falham 5 itens, os mesmos com e sem a migração: dependem da hora do dia. Rodados no banco local `bi-teste`, em transação desfeita.
 - **Publicar (quando pedirem), só na Imova:** só o banco (`node scripts/publicar-banco.mjs imova migrar`). Não mexe no site nem no app.
+- **NO AR na Imova em 16/12/2026, ~18h03** ("pode publicar na Imova"): banco `20261216190000` pelo `publicar-banco imova migrar` (só ela pendente; banco com 317 migrações antes, main `3b4cd20`). Conferido no ar: a função nova está no banco; as esperas abertas passaram de 5 para 4 (saiu o Anderson Monteiro); a rodada `avisos_push` das 18h03 terminou sem erro. Site, app e KOMUNE não mudam.
 - **Como desfazer:** reaplicar `app.esperas_de_resposta` da `20261214180000`.
 - **Decisão humana:** quem espera de verdade continua avisando a gestão a cada 4 h, sem fim, por exemplo Ana Maria (desde 01/12) e Keliane (desde 08/12). Nos dois casos a IA prometeu voltar e ninguém respondeu, e cada uma já gerou 65 avisos. Falta decidir se a repetição para depois de alguns dias.
