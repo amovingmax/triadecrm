@@ -13189,7 +13189,7 @@ Pedido do dono: "um sistema lá no Tríade em que seja possível usar o MCP. Som
 - **Pendente:** o primeiro "Conectar" real no claude.ai (o local foi com o cliente oficial do MCP, não com o claude.ai); ver se o Duet aceita o conector pelo login; quem publicar as 90 migrações da KOMUNE leva a `20261216120000` junto (sem efeito) e deve publicar o site da main, que já tem o login.
 - **Decisão humana:** nenhuma nova. Escolhas minhas, a confirmar: "Mandar WhatsApp" começa desmarcado na tela; quem tem a conexão desligada por outra pessoa pode conectar de novo sozinho (continua sendo admin ou gestor).
 
-## 16/12/2026 · A IA só para pelo ícone (só Imova) · branch `ia-so-o-icone-desliga`, NÃO publicada
+## 16/12/2026 · A IA só para pelo ícone (só Imova) · NO AR
 
 Pedido do usuário: "Quando a gente falar a IA não deve ser desligada completamente, ela só deve ser desligada quando a gente clicar no ícone para desligar ela". Duas decisões dele em 16/12: a passagem que a própria IA faz fica **"Quieta até a equipe responder"**, e a retomada de 1, 3 e 7 dias continua **"só após a IA"**.
 
@@ -13200,3 +13200,5 @@ Pedido do usuário: "Quando a gente falar a IA não deve ser desligada completam
 - **Testes:** pgTAP `266` novo, 13/13 (5 falham sem a migração). `133`, `183` e `202` mudaram nos itens que provavam a regra antiga; `147` mudou no motivo da equipe. Os 50 arquivos do pgTAP que tocam a IA e a retomada, no banco local `bi-teste` (Imova, em transação desfeita): só falham `134`, `146`, `223` e `232`, iguais sem a migração. Na KOMUNE local, a migração só avisa. Vitest 2.778, typecheck e lint limpos.
 - **Publicar (quando pedirem), só na Imova:** a migração (banco) e depois o site. Sem o site, a regra já vale; a tela só continua com o texto antigo, e o motivo novo aparece como "a equipe falou por ultimo".
 - **Atenção depois de publicar:** a IA passa a responder também as conversas em que alguém da equipe está negociando. Quem quiser a conversa só para si usa "Parar a IA".
+- **NO AR na Imova em 16/12/2026, ~16h55** ("pode"): main `a599ffb`. Banco: `20261216170000` pelo `publicar-banco imova migrar` (só ela pendente; banco e main com 316 migrações antes). Conferido no ar: `app.ia_atende` e `app.ia_retomada_impedimento` novas; 25 conversas com a IA atendendo. Site `imova-dd6exf56c` em imova-crm.vercel.app, da cópia limpa (volta: `imova-dv8sr1a64`; entre os dois só mudou isto). KOMUNE não mexida. Robô (`imova-worker-ai`) não muda.
+- **Como desfazer:** reaplicar `app.ia_atende` da `20261124150000` e `app.ia_retomada_impedimento` da `20261130220000`; site: promover `imova-dv8sr1a64`.
