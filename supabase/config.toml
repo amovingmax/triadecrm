@@ -533,3 +533,9 @@ verify_jwt = false
 # toda chamada com 401 antes de chegar à função.
 [functions.api]
 verify_jwt = false
+
+# O MCP do CRM (16/12/2026), nas duas empresas: o conector do Claude (claude.ai,
+# app e Claude Code) entra com a mesma chave da API e cada ferramenta é uma rota
+# da API, atendida por `public.api_atender`. Mesmo motivo da `api` para `false`.
+[functions.mcp]
+verify_jwt = false
