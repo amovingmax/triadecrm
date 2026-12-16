@@ -38,7 +38,8 @@
 --   b. `app.espera_despedida_regra(texto)` e `app.espera_regra_da_mensagem(id)`:
 --      a regra ('encerra', 'pede' ou nulo = a IA decide).
 --   c. `app.mensagem_encerra(id)`: regra ou IA, e sem promessa nossa pendente.
---   d. `app.esperas_de_resposta`: a despedida não abre espera (uma linha).
+--   d. `app.esperas_de_resposta`: a da 20261216190000 (o silêncio do Corretor
+--      não abre espera), com a despedida julgada por app.mensagem_encerra.
 --   e. `app.espera_ilegivel(conversa, desde)`.
 --   f. `app.avisos_push_varrer_espera`: o teto e o aviso único do ilegível.
 --   g. `app.esperas_da_pessoa`: o mesmo no computador.
@@ -57,7 +58,7 @@
 --                where key = 'primeira_resposta';
 --   * o caso 4: update public.app_settings set value = jsonb_set(value,
 --                '{despedida_ligado}', 'false') where key = 'corretor.conclui';
--- COMO DESFAZER: reaplicar `app.esperas_de_resposta` da 20261214180000,
+-- COMO DESFAZER: reaplicar `app.esperas_de_resposta` da 20261216190000,
 --   `app.avisos_push_varrer_espera` e `app.esperas_da_pessoa` da
 --   20261209230000, `app.corretor_concluir` e a restrição
 --   corretor_conclusoes_caso da 20261214170000, `app.diario_tarefa` da
@@ -257,7 +258,26 @@ AS $function$
            and a.created_at > coalesce(resp.em, '-infinity'::timestamptz)
            and a.new_data ->> 'arquivada_em' is not null
       ) concl
-      -- A primeira mensagem do cliente depois da resposta e da conclusão.
+      -- 16/12/2026: o último silêncio do Corretor depois da resposta (o cliente só
+      -- encerrou; a conversa é concluída 1 h depois). Não vale se a IA passou a
+      -- conversa para a equipe depois da resposta, nem se a nossa última mensagem
+      -- antes do que o cliente escreveu promete voltar: aí a vez continua sendo nossa.
+      cross join lateral (
+        select max(s.criada_em) as em
+          from public.ia_respostas s
+         where s.conversation_id = c.id
+           and s.acao = 'nao_respondeu'
+           and s.criada_em > coalesce(resp.em, '-infinity'::timestamptz)
+           and s.criada_em <= p_agora
+           and not exists (select 1 from public.ia_respostas q
+                            where q.conversation_id = c.id
+                              and q.acao = 'passou_para_pessoa'
+                              and q.criada_em > coalesce(resp.em, '-infinity'::timestamptz)
+                              and q.criada_em <= s.criada_em)
+           and not app.corretor_prometeu_voltar(c.id, s.em_resposta_a)
+      ) silencio
+      -- A primeira mensagem do cliente depois da resposta, da conclusão e do
+      -- silêncio do Corretor, que não seja só uma despedida curta.
       cross join lateral (
         select min(m.created_at) as desde
           from public.messages m
@@ -266,10 +286,16 @@ AS $function$
            and m.created_at <= p_agora
            and m.type <> 'reaction'::app.msg_type
            and coalesce(m.tipo_na_meta, '') <> 'request_welcome'
-           and m.created_at > greatest(coalesce(resp.em, '-infinity'::timestamptz),
-                                       coalesce(concl.em, '-infinity'::timestamptz))
-           -- 15/12/2026: a despedida ("obg", "já resolvi, obrigado") não abre espera.
+           -- 16/12/2026 (20261216190000): "ok", "obrigado", 👍 sozinhos não pedem
+           -- resposta, a não ser que a gente tenha prometido voltar. Desde a
+           -- 20261216210000 quem decide é app.mensagem_encerra: a mesma regra
+           -- (app.corretor_despedida, sem promessa nossa pendente), mais a IA para a
+           -- frase ambígua ("Nada não, já resolvi") e o "ok" que responde a uma
+           -- pergunta nossa (vai à IA, que vê a conversa; sem julgamento, é espera).
            and not app.mensagem_encerra(m.id)
+           and m.created_at > greatest(coalesce(resp.em, '-infinity'::timestamptz),
+                                       coalesce(concl.em, '-infinity'::timestamptz),
+                                       coalesce(silencio.em, '-infinity'::timestamptz))
       ) x
   )
   select e.id, e.organization_id, e.assignee_id, e.desde,
@@ -278,6 +304,10 @@ AS $function$
    where e.desde is not null
      and app.wa_motivo_de_recusa(e.organization_id, e.contact_id, e.peer_phone_e164) is null
 $function$;
+$ddl$;
+  execute $ddl$
+comment on function app.esperas_de_resposta(timestamptz) is
+  'As conversas em que o cliente espera a nossa resposta, desde quando e há quantos minutos de expediente. Resposta: mensagem da equipe ou da IA (não a fala de passagem; modelo só se uma pessoa mandou). Não abrem espera: o que veio antes de concluir, o que o Corretor julgou como fim (silêncio nao_respondeu, menos com passagem ou promessa de voltar) e a mensagem que só encerra (app.mensagem_encerra: regra ou IA, sem promessa nossa pendente). Só na Imova.'
 $ddl$;
 
   -- -------------------------------------------------------------------
