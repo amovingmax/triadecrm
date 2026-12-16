@@ -143,12 +143,12 @@ select is(app.ia_atende(pg_temp.id('conversa_dono')), true,
 -- ---------------------------------------------------------------------
 -- 4. As outras regras continuam valendo para o Colaborador
 -- ---------------------------------------------------------------------
--- O time respondeu o Colaborador: a conversa é do time por 24 h.
+-- O time respondeu o Colaborador: desde 16/12/2026 a IA continua.
 insert into public.messages (conversation_id, direction, type, status, body, author_kind, origin, created_at, sent_by)
 values (pg_temp.id('conversa_colab'), 'out'::app.msg_direction, 'text'::app.msg_type, 'sent'::app.msg_status,
         'Oi, Cleo! Já te respondo.', 'human', 'crm', now() - interval '30 seconds', pg_temp.gil());
-select is(app.ia_atende(pg_temp.id('conversa_colab')), false,
-          'o time escreveu ao Colaborador há pouco: a IA fica quieta');
+select is(app.ia_atende(pg_temp.id('conversa_colab')), true,
+          'o time escreveu ao Colaborador há pouco: a IA continua (16/12/2026)');
 select is((select count(*) from public.consultoria where organization_id = pg_temp.id('colab'))::int, 1,
           'e a marca de Colaborador continua lá');
 

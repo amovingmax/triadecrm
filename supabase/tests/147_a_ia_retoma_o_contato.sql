@@ -340,7 +340,8 @@ select is(pg_temp.plano('a3') -> 'pular' -> 0 ->> 'motivo', 'sem_horario_permiti
           'o dia 1 que passou sem sair fica para registrar');
 select is(pg_temp.plano('fala') ->> 'motivo', 'o_cliente_falou_por_ultimo',
           'o cliente falou por último: a IA que atende é quem responde, não a retomada');
-select is(pg_temp.plano('time') ->> 'motivo', 'a_ia_nao_atende', 'a equipe escreveu: a IA parou ali, e a retomada também');
+select is(pg_temp.plano('time') ->> 'motivo', 'a_equipe_falou_por_ultimo',
+          'a equipe escreveu: a retomada não age ali (16/12/2026: a IA continua, a retomada não)');
 select is(pg_temp.plano('sup') ->> 'motivo', 'numero_suprimido', 'quem pediu para sair não recebe retomada');
 select is(pg_temp.plano('vis') ->> 'motivo', 'visita_marcada', 'visita marcada: nada de retomada');
 select is(pg_temp.plano('arq') ->> 'motivo', 'conversa_concluida', 'conversa concluída: nada de retomada');

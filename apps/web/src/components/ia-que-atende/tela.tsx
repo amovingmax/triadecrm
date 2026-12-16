@@ -1053,8 +1053,9 @@ function Configuracao({ painel }: { painel: PainelDaIa }) {
           />
         </div>
         <p className="text-xs text-muted-foreground">
-          Com clientes, ela responde as conversas em que ninguém do time escreveu. Quando alguém do
-          time escreve, a IA para naquela conversa.
+          Com clientes, ela responde toda conversa, mesmo quando alguém do time escreve. Ela só
+          para numa conversa pelo botão &ldquo;Parar a IA&rdquo;, ou quando ela mesma passa para
+          a equipe (aí volta assim que alguém do time responder).
         </p>
       </div>
 

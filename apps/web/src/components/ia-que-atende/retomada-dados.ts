@@ -58,6 +58,7 @@ const ROTULOS_DOS_MOTIVOS: Readonly<Record<string, string>> = {
   fora_do_horario_permitido: 'fora do horário de envio',
   porteira: 'recusada pela porteira do WhatsApp',
   a_ia_nao_atende: 'a IA não atende mais a conversa',
+  a_equipe_falou_por_ultimo: 'alguém da equipe falou com o cliente por último',
   visita_marcada: 'visita marcada',
   esperando_decisao: 'o cliente espera uma decisão dos admins',
   esperando_visita: 'o cliente espera a resposta do pedido de visita',

@@ -48,7 +48,7 @@ export function situacaoDaIa(
       tom: 'atendendo',
       titulo: 'Ligada para os clientes',
       selo: 'IA atendendo',
-      frase: 'Responde toda conversa em que ninguém do time escreveu.',
+      frase: 'Responde toda conversa; só para pelo botão "Parar a IA".',
     };
   }
   if (treino) {

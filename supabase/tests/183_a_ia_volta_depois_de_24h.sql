@@ -4,6 +4,9 @@
 -- Decisão do usuário em 17/11/2026: a IA atende quando a mensagem do cliente
 -- chega 24 h ou mais depois da última mensagem do time (ou da passagem da IA
 -- para a equipe). "Parar a IA" por uma pessoa continua valendo até religar.
+-- Desde 16/12/2026 (20261216170000) a mensagem do time NÃO cala mais a IA: só
+-- o ícone "Parar a IA" e a passagem da IA para a equipe. Os itens 1, 3, 4 e 8
+-- foram virados para a regra nova; o detalhe dela está no pgTAP 266.
 -- Este arquivo prova:
 --
 --   1. O time escreveu há pouco: a IA fica quieta (como antes);
@@ -92,8 +95,8 @@ select pg_temp.conversa('recente', '+5584988818301', 'Rita Recente');
 select pg_temp.dele(pg_temp.id('recente'), 3, 'Oi, o terreno ainda está à venda?');
 select pg_temp.nossa(pg_temp.id('recente'), 2);
 select pg_temp.dele(pg_temp.id('recente'), 0.01, 'E aceita proposta?');
-select is(app.ia_atende(pg_temp.id('recente')), false,
-          'o time escreveu há 2 h e o cliente respondeu: a conversa é do time');
+select is(app.ia_atende(pg_temp.id('recente')), true,
+          'o time escreveu há 2 h e o cliente respondeu: a IA atende (16/12/2026)');
 
 -- ---------------------------------------------------------------------
 -- 2. O time escreveu há mais de 24 h; o cliente volta agora
@@ -109,8 +112,8 @@ select is(app.ia_atende(pg_temp.id('volta')), true,
 select pg_temp.conversa('beira', '+5584988818303', 'Bia Beira');
 select pg_temp.nossa(pg_temp.id('beira'), 24);
 select pg_temp.dele(pg_temp.id('beira'), 0.2, 'Obrigada, vou pensar');
-select is(app.ia_atende(pg_temp.id('beira')), false,
-          '23 h 48 min depois do time: ainda é do time');
+select is(app.ia_atende(pg_temp.id('beira')), true,
+          '23 h 48 min depois do time: a IA atende (16/12/2026)');
 
 -- ---------------------------------------------------------------------
 -- 3. O cliente respondeu dentro das 24 h, e as 24 h passaram depois
@@ -118,8 +121,8 @@ select is(app.ia_atende(pg_temp.id('beira')), false,
 select pg_temp.conversa('esperou', '+5584988818304', 'Edu Esperou');
 select pg_temp.nossa(pg_temp.id('esperou'), 30);
 select pg_temp.dele(pg_temp.id('esperou'), 29, 'Combinado, fico no aguardo');
-select is(app.ia_atende(pg_temp.id('esperou')), false,
-          'resposta do cliente 1 h depois do time fica com o time, mesmo 29 h depois');
+select is(app.ia_atende(pg_temp.id('esperou')), true,
+          'resposta do cliente 1 h depois do time: a IA atende (16/12/2026)');
 select pg_temp.dele(pg_temp.id('esperou'), 0.01, 'Alguma novidade?');
 select is(app.ia_atende(pg_temp.id('esperou')), true,
           'o cliente escreve de novo 30 h depois do time: a IA atende');
@@ -130,8 +133,8 @@ select is(app.ia_atende(pg_temp.id('esperou')), true,
 select pg_temp.conversa('quieta', '+5584988818305', 'Quim Quieta');
 select pg_temp.dele(pg_temp.id('quieta'), 3, 'Bom dia');
 select pg_temp.nossa(pg_temp.id('quieta'), 2);
-select is(app.ia_atende(pg_temp.id('quieta')), false,
-          'o time foi o último a escrever, há 2 h: a tela diz parada');
+select is(app.ia_atende(pg_temp.id('quieta')), true,
+          'o time foi o último a escrever, há 2 h: a IA responderia o próximo (16/12/2026)');
 select pg_temp.conversa('antiga', '+5584988818306', 'Ana Antiga');
 select pg_temp.dele(pg_temp.id('antiga'), 80, 'Bom dia');
 select pg_temp.nossa(pg_temp.id('antiga'), 79);
@@ -191,8 +194,8 @@ select ok(exists (select 1 from pgmq.q_ai_jobs q
           'o cliente que voltou depois de 24 h entra na fila da IA');
 select ok(not exists (select 1 from pgmq.q_ai_jobs q
                        where (q.message ->> 'conversation_id')::uuid
-                             in (pg_temp.id('recente'), pg_temp.id('beira'), pg_temp.id('passou'))),
-          'quem é do time, ou foi passado pela IA há pouco, fica fora da fila');
+                             = pg_temp.id('passou')),
+          'quem foi passado pela IA há pouco, sem resposta da equipe, fica fora da fila');
 
 select * from finish();
 rollback;

@@ -241,14 +241,13 @@ select ok(exists (select 1 from public.ia_caderno k
 -- 5. Gente assume; parar e ligar pela tela
 -- ---------------------------------------------------------------------
 select pg_temp.nossa(pg_temp.id('treino'), 5);
-select is(app.ia_atende(pg_temp.id('treino')), false, 'quando alguém do time escreve, a IA para de responder');
+select is(app.ia_atende(pg_temp.id('treino')), true, 'alguém do time escreve e a IA continua (16/12/2026: só o ícone para)');
 select pg_temp.entrar('a0000000-0000-4000-8000-000000013302'::uuid, 'sdr');
 select is((public.ia_conversa_ligar(pg_temp.id('treino')) ->> 'ok')::boolean, true, 'o SDR liga a IA de volta na conversa');
 select pg_temp.sair();
--- Ligar marca "agora" (o início da transação); a mensagem do time ficou 5 s
--- depois e ainda conta: só mensagem de gente DEPOIS de ligar para a IA.
-select is(app.ia_atende(pg_temp.id('treino')), false,
-          'mensagem do time depois do momento em que ligaram continua valendo');
+-- Desde 16/12/2026 a mensagem do time não cala a IA, antes nem depois de ligar.
+select is(app.ia_atende(pg_temp.id('treino')), true,
+          'mensagem do time depois do momento em que ligaram não cala a IA (16/12/2026)');
 update public.ia_atendimento set mudou_em = now() + interval '10 seconds' where conversation_id = pg_temp.id('treino');
 select is(app.ia_atende(pg_temp.id('treino')), true, 'ligada depois da mensagem do time, a IA volta a atender');
 
@@ -265,7 +264,7 @@ select is(app.ia_atende(pg_temp.id('treino')), false, 'parada, a IA não atende'
 -- ---------------------------------------------------------------------
 update public.app_settings set value = value || '{"modo": "clientes"}'::jsonb where key = 'ia.atendente';
 select is(app.ia_atende(pg_temp.id('cliente')), true, 'clientes: a IA atende quem o time ainda não atendeu');
-select is(app.ia_atende(pg_temp.id('atendida')), false, 'clientes: conversa em que o time já falava fica com o time');
+select is(app.ia_atende(pg_temp.id('atendida')), true, 'clientes: conversa em que o time já falava, a IA atende também (16/12/2026)');
 
 -- ---------------------------------------------------------------------
 -- 7 e 6. A fila e o pedido de corretor
