@@ -62,9 +62,11 @@ import {
 } from './integracoes-dados';
 import {
   enderecoDaApi,
+  enderecoDoMcp,
   problemaDaUrl,
   resumoDosEscopos,
   rotuloDaEntrega,
+  separarConexoes,
   situacaoDaChave,
   situacaoDoWebhook,
   type Chave,
@@ -84,8 +86,14 @@ import {
  *
  * O manual de quem integra é docs/operacao/api-externa.md; a tela mostra o
  * endereço desta empresa e o essencial.
+ *
+ * Claude (16/12/2026): o endereço do conector MCP e as conexões de quem entrou
+ * pelo login (OAuth). Cada conexão é uma linha de `app.api_chaves` com
+ * `login = true`; desligar é o mesmo Revogar, que também desfaz o login no
+ * Supabase Auth. O manual é docs/operacao/mcp.md.
  */
 const ENDERECO = enderecoDaApi(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '');
+const ENDERECO_DO_MCP = enderecoDoMcp(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '');
 
 export function PainelIntegracoes({ eu }: { eu: string }) {
   const cliente = useQueryClient();
@@ -105,9 +113,15 @@ export function PainelIntegracoes({ eu }: { eu: string }) {
   const revogar = useMutation({
     mutationFn: (chave: Chave) => revogarChave(chave.id),
     onSuccess: (_r, chave) => {
-      toast.success(`A chave “${chave.nome}” foi revogada.`, {
-        description: 'A próxima chamada com ela recebe 401.',
-      });
+      if (chave.login) {
+        toast.success(`A conexão de ${chave.em_nome_de?.nome ?? 'quem conectou'} foi desligada.`, {
+          description: 'O Claude dessa pessoa para de entrar no CRM na hora.',
+        });
+      } else {
+        toast.success(`A chave “${chave.nome}” foi revogada.`, {
+          description: 'A próxima chamada com ela recebe 401.',
+        });
+      }
       setRevogando(null);
       recarregar();
     },
@@ -157,8 +171,61 @@ export function PainelIntegracoes({ eu }: { eu: string }) {
     );
   }
 
-  const { chaves, webhooks, escopos, eventos, pessoas } = consulta.data;
+  const { webhooks, escopos, eventos, pessoas } = consulta.data;
+  const { chaves, conexoes } = separarConexoes(consulta.data.chaves);
   const ativas = chaves.filter((c) => !c.revogada_em).length;
+  const conectadas = conexoes.filter((c) => !c.revogada_em).length;
+
+  const colunasDasConexoes: ColunaAdmin<Chave>[] = [
+    {
+      id: 'quem',
+      rotulo: 'Quem conectou',
+      principal: true,
+      largura: 'w-[26%]',
+      celula: (c) => (
+        <span className="flex min-w-0 flex-col">
+          <span
+            className={cn(
+              'truncate font-medium',
+              c.revogada_em && 'text-muted-foreground line-through',
+            )}
+          >
+            {c.em_nome_de?.nome ?? '—'}
+          </span>
+          <span className="truncate text-xs text-muted-foreground">
+            {c.cliente_nome ?? 'Aplicativo'} · desde {formatarDataHora(c.criada_em)}
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: 'escopos',
+      rotulo: 'Pode',
+      largura: 'w-[30%]',
+      celula: (c) => <span className="text-sm">{resumoDosEscopos(c.escopos, escopos)}</span>,
+    },
+    {
+      id: 'uso',
+      rotulo: 'Uso',
+      largura: 'w-[20%]',
+      celula: (c) => (
+        <span className="flex flex-col gap-0.5 text-sm">
+          <span>{c.usada_em ? `Última: ${formatarDataHora(c.usada_em)}` : 'Ainda sem uso'}</span>
+          {c.chamadas_24h > 0 ? (
+            <span className="text-xs text-muted-foreground">
+              {formatarNumero(c.chamadas_24h)} em 24 h
+              {c.erros_24h > 0 ? ` · ${formatarNumero(c.erros_24h)} com erro` : ''}
+            </span>
+          ) : null}
+        </span>
+      ),
+    },
+    {
+      id: 'situacao',
+      rotulo: 'Situação',
+      celula: (c) => <Situacao {...situacaoDaChave(c)} />,
+    },
+  ];
 
   const colunasDasChaves: ColunaAdmin<Chave>[] = [
     {
@@ -343,6 +410,53 @@ export function PainelIntegracoes({ eu }: { eu: string }) {
         )}
       </section>
 
+      <section className="flex flex-col gap-4" aria-label="Claude">
+        <CabecalhoDeSecao
+          titulo="Claude (conector MCP)"
+          descricao="Para usar o CRM dentro do Claude (site, app do computador e do celular, Claude Code). No Claude: Configurações → Conectores → Adicionar conector personalizado, cole o endereço e clique em Conectar. O Tríade pede o login e a pessoa escolhe o que o Claude pode. Só admin e gestor conectam."
+          contagem={
+            conexoes.length > 0 ? (
+              <Contagem n={conectadas} rotulo={conectadas === 1 ? 'conectada' : 'conectadas'} />
+            ) : undefined
+          }
+        />
+        <div className="flex flex-col gap-1.5 rounded-lg bg-muted/40 p-3 text-sm">
+          <span className="text-xs text-muted-foreground">Endereço do conector desta empresa</span>
+          <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center">
+            <code className="min-w-0 flex-1 font-mono text-[13px] break-all">
+              {ENDERECO_DO_MCP}
+            </code>
+            <Copiar texto={ENDERECO_DO_MCP} rotulo="Copiar o endereço do conector" />
+          </div>
+        </div>
+        {conexoes.length === 0 ? (
+          <Vazio
+            titulo="Ninguém conectou o Claude ainda"
+            texto="Quem conectar aparece aqui, com o que pode fazer. Desligar é na hora."
+          />
+        ) : (
+          <ListaAdmin
+            colunas={colunasDasConexoes}
+            linhas={conexoes}
+            chave={(c) => c.id}
+            rotuloDaLista="Conexões do Claude"
+            larguraDasAcoes="w-28"
+            acoes={(c) =>
+              c.revogada_em ? null : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="toque h-11 md:h-8"
+                  onClick={() => setRevogando(c)}
+                >
+                  Desligar
+                </Button>
+              )
+            }
+          />
+        )}
+      </section>
+
       <section className="flex flex-col gap-4" aria-label="Avisos para fora">
         <CabecalhoDeSecao
           titulo="Avisos para fora (webhooks)"
@@ -458,19 +572,34 @@ export function PainelIntegracoes({ eu }: { eu: string }) {
       <DialogoConfirmar
         aberto={revogando !== null}
         aoFechar={() => setRevogando(null)}
-        titulo={`Revogar a chave “${revogando?.nome ?? ''}”?`}
+        titulo={
+          revogando?.login
+            ? `Desligar o Claude de ${revogando.em_nome_de?.nome ?? 'quem conectou'}?`
+            : `Revogar a chave “${revogando?.nome ?? ''}”?`
+        }
         descricao={
           <>
-            <p>
-              O sistema que usa esta chave para de falar com o CRM na próxima chamada (recebe 401).
-              Não dá para desfazer: para voltar, crie uma chave nova e troque no sistema.
-            </p>
+            {revogando?.login ? (
+              <p>
+                O Claude dessa pessoa para de entrar no CRM na hora, e o login dela no conector é
+                desfeito. Para voltar, ela conecta de novo pelo Claude e o Tríade pergunta outra vez
+                o que ele pode.
+              </p>
+            ) : (
+              <p>
+                O sistema que usa esta chave para de falar com o CRM na próxima chamada (recebe
+                401). Não dá para desfazer: para voltar, crie uma chave nova e troque no sistema.
+              </p>
+            )}
             {revogando?.usada_em ? (
-              <p>Ela foi usada pela última vez em {formatarDataHora(revogando.usada_em)}.</p>
+              <p>
+                {revogando.login ? 'Foi usada' : 'Ela foi usada'} pela última vez em{' '}
+                {formatarDataHora(revogando.usada_em)}.
+              </p>
             ) : null}
           </>
         }
-        rotuloConfirmar="Revogar"
+        rotuloConfirmar={revogando?.login ? 'Desligar' : 'Revogar'}
         perigo
         ocupado={revogar.isPending}
         aoConfirmar={() => revogando && revogar.mutate(revogando)}

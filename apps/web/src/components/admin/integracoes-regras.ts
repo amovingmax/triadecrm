@@ -27,6 +27,14 @@ export type Chave = {
   limite_por_minuto: number;
   chamadas_24h: number;
   erros_24h: number;
+  /**
+   * Conexão do Claude pelo login (OAuth, 16/12/2026): não é chave colada, é a
+   * pessoa que permitiu na tela `/oauth/consent`. Vem do banco desde a migração
+   * 20261216120000; `?` porque a tela pode chegar antes do banco na publicação.
+   */
+  login?: boolean;
+  cliente?: string | null;
+  cliente_nome?: string | null;
 };
 
 export type Webhook = {
@@ -76,13 +84,29 @@ export function enderecoDaApi(urlDoSupabase: string): string {
   return `${urlDoSupabase.replace(/\/+$/, '')}/functions/v1/api`;
 }
 
+/** O endereço do conector MCP desta empresa (o que se cola no Claude). */
+export function enderecoDoMcp(urlDoSupabase: string): string {
+  return `${urlDoSupabase.replace(/\/+$/, '')}/functions/v1/mcp`;
+}
+
+/** As chaves coladas de um lado; as conexões do Claude pelo login do outro. */
+export function separarConexoes(chaves: readonly Chave[]): { chaves: Chave[]; conexoes: Chave[] } {
+  return {
+    chaves: chaves.filter((c) => !c.login),
+    conexoes: chaves.filter((c) => c.login === true),
+  };
+}
+
 export type SituacaoDaChave = { texto: string; tom: 'ok' | 'apagado' | 'problema' };
 
 /** Revogada vence tudo; depois, a pessoa da chave sem acesso (a chave já não abre). */
 export function situacaoDaChave(chave: Chave): SituacaoDaChave {
-  if (chave.revogada_em) return { texto: 'Revogada', tom: 'apagado' };
+  if (chave.revogada_em) return { texto: chave.login ? 'Desligada' : 'Revogada', tom: 'apagado' };
   if (!chave.em_nome_de_tem_acesso) {
     return { texto: 'Parada: a pessoa da chave não é mais admin ou gestor', tom: 'problema' };
+  }
+  if (chave.login) {
+    return { texto: chave.usada_em ? 'Conectada' : 'Conectada, ainda sem uso', tom: 'ok' };
   }
   if (!chave.usada_em) return { texto: 'Ativa, nunca usada', tom: 'ok' };
   return { texto: 'Ativa', tom: 'ok' };

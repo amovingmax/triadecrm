@@ -13,13 +13,20 @@
 //   5. que a recusa do banco (escopo, envio recusado) chegue ao Claude como erro legível;
 //   6. que as ferramentas de envio venham marcadas como irreversíveis e para fora;
 //   7. que o log não leve a chave inteira, os argumentos nem a resposta.
+//   8–11. o login (OAuth): ver a seção do fim.
 // =============================================================================
 
 import { assert, assertEquals, assertFalse, assertStringIncludes } from 'jsr:@std/assert@1';
 import type { Pedido, RespostaDoBanco } from '../api/atender.ts';
 import { resumoDaChave } from '../api/pedido.ts';
 import { FERRAMENTAS, ORIGEM_PADRAO } from './ferramentas.ts';
-import { criarServidorMcp, TETO_DA_RESPOSTA } from './servidor.ts';
+import {
+  criarServidorMcp,
+  declaracoesDoJwt,
+  resumoDaConexao,
+  TETO_DA_RESPOSTA,
+  type TokenConferido,
+} from './servidor.ts';
 
 const CHAVE = 'trd_imova_' + 'ab12'.repeat(12);
 const URL_MCP = 'https://kkqadgxvmzulcamuakzk.supabase.co/functions/v1/mcp';
@@ -489,3 +496,184 @@ Deno.test(
     }
   },
 );
+
+// --- entrar pelo login (OAuth, 16/12/2026) -----------------------------------
+//   8. que sem nada no Authorization o 401 aponte o login (RFC 9728);
+//   9. que o endereço do login diga o recurso e o servidor de autorização certos;
+//  10. que o token conferido vire o resumo da conexão (o mesmo do banco) e o
+//      token em si nunca chegue ao banco nem ao log;
+//  11. que token recusado, sem aplicativo ou conexão desligada levem ao login de novo.
+
+const PUBLICO = 'https://kkqadgxvmzulcamuakzk.supabase.co';
+const USUARIO = '6f1c1b2e-0000-4000-8000-00000000000a';
+const CLIENTE = '9b0d7c3a-0000-4000-8000-00000000000b';
+
+function jwtDeMentira(declaracoes: Record<string, unknown>): string {
+  const b64 = (o: unknown) =>
+    btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${b64({ alg: 'ES256', typ: 'JWT' })}.${b64(declaracoes)}.assinatura-de-mentira`;
+}
+const TOKEN = jwtDeMentira({ sub: USUARIO, client_id: CLIENTE, role: 'authenticated' });
+
+function montarComLogin(
+  conferir: (t: string) => TokenConferido | Error,
+  responder: (p: Pedido) => RespostaDoBanco = (p) =>
+    p.p_caminho === 'v1' ? QUEM : { status: 200, dados: [] },
+) {
+  const pedidos: Pedido[] = [];
+  const conferidos: string[] = [];
+  const logs: Record<string, unknown>[] = [];
+  const atender = criarServidorMcp({
+    atender: (p) => {
+      pedidos.push(p);
+      return Promise.resolve(responder(p));
+    },
+    registrar: (_n, d) => logs.push(d),
+    enderecoPublico: PUBLICO,
+    conferirToken: (t) => {
+      conferidos.push(t);
+      const r = conferir(t);
+      return r instanceof Error ? Promise.reject(r) : Promise.resolve(r);
+    },
+  });
+  const pedir = (corpo: unknown, autorizacao: string | null, url = URL_MCP, metodo = 'POST') => {
+    const headers = new Headers({
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+    });
+    if (autorizacao) headers.set('Authorization', autorizacao);
+    return atender(
+      new Request(url, {
+        method: metodo,
+        headers,
+        body: metodo === 'POST' ? JSON.stringify(corpo) : undefined,
+      }),
+    );
+  };
+  return { pedir, pedidos, conferidos, logs };
+}
+
+const OK: TokenConferido = { ok: true, usuario: USUARIO, cliente: CLIENTE };
+
+Deno.test('login: sem nada no Authorization, o 401 aponta onde fica o login', async () => {
+  const m = montarComLogin(() => OK);
+  const r = await m.pedir(INITIALIZE, null);
+  assertEquals(r.status, 401);
+  assertEquals(
+    r.headers.get('WWW-Authenticate'),
+    `Bearer resource_metadata="${PUBLICO}/functions/v1/mcp/.well-known/oauth-protected-resource"`,
+  );
+  assertEquals((await r.json()).erro.codigo, 'chave_ausente');
+  assertEquals(m.pedidos.length + m.conferidos.length, 0);
+});
+
+Deno.test('login: o endereço do login diz o recurso e o servidor de autorização', async () => {
+  const m = montarComLogin(() => OK);
+  // Pelo gateway chega `/mcp/...`; pela URL pública, `/functions/v1/mcp/...`.
+  for (const url of [
+    `${PUBLICO}/functions/v1/mcp/.well-known/oauth-protected-resource`,
+    'http://kong:8000/mcp/.well-known/oauth-protected-resource',
+  ]) {
+    const r = await m.pedir(null, null, url, 'GET');
+    assertEquals(r.status, 200);
+    assertEquals(r.headers.get('Access-Control-Allow-Origin'), '*');
+    const d = await r.json();
+    assertEquals(d.resource, `${PUBLICO}/functions/v1/mcp`);
+    assertEquals(d.authorization_servers, [`${PUBLICO}/auth/v1`]);
+  }
+  assertEquals(m.pedidos.length, 0);
+});
+
+Deno.test('login: sem endereço público, nada de login (só a chave, como antes)', async () => {
+  const atender = criarServidorMcp({ atender: () => Promise.resolve(QUEM), registrar: () => {} });
+  const r = await atender(
+    new Request(`${URL_MCP}/.well-known/oauth-protected-resource`, { method: 'GET' }),
+  );
+  assertEquals(r.status, 405);
+  const s = await atender(
+    new Request(URL_MCP, { method: 'POST', body: JSON.stringify(INITIALIZE) }),
+  );
+  assertEquals(s.status, 401);
+  assertEquals(s.headers.get('WWW-Authenticate'), null);
+});
+
+Deno.test('login: token conferido vira o resumo da conexão, igual ao do banco', async () => {
+  const m = montarComLogin(() => OK);
+  const res = await resultado(await m.pedir(INITIALIZE, `Bearer ${TOKEN}`));
+  assertStringIncludes(res.instructions, 'Rafael Abreu (admin)');
+  assertEquals(m.conferidos, [TOKEN]);
+  assertEquals(m.pedidos[0].p_resumo, await resumoDaConexao(USUARIO, CLIENTE));
+  // O mesmo exemplo do pgTAP (supabase/tests/265_o_claude_entra_pelo_login.sql).
+  assertEquals(
+    await resumoDaConexao('00000000-0000-4000-8000-000000000001', 'cliente-de-teste'),
+    await resumoDaChave('oauth:00000000-0000-4000-8000-000000000001:cliente-de-teste'),
+  );
+  assertFalse(JSON.stringify(m.pedidos).includes(TOKEN));
+  assertFalse(JSON.stringify(m.logs).includes(TOKEN));
+  assert(m.logs.some((l) => l.chave === 'login'));
+});
+
+Deno.test('login: a chave trd_ continua entrando, sem passar pelo login', async () => {
+  const m = montarComLogin(() => OK);
+  await resultado(await m.pedir(INITIALIZE, `Bearer ${CHAVE}`));
+  assertEquals(m.conferidos.length, 0);
+  assertEquals(m.pedidos[0].p_resumo, await resumoDaChave(CHAVE));
+});
+
+Deno.test('login: token recusado ou sem aplicativo pede o login de novo', async () => {
+  for (const motivo of ['invalido', 'sem_cliente'] as const) {
+    const m = montarComLogin(() => ({ ok: false, motivo }));
+    const r = await m.pedir(INITIALIZE, `Bearer ${TOKEN}`);
+    assertEquals(r.status, 401);
+    assertStringIncludes(r.headers.get('WWW-Authenticate') ?? '', 'error="invalid_token"');
+    assertStringIncludes(r.headers.get('WWW-Authenticate') ?? '', 'resource_metadata=');
+    assertEquals(m.pedidos.length, 0);
+  }
+});
+
+Deno.test('login: o Auth fora do ar dá 503, não "entre de novo"', async () => {
+  for (const conferir of [
+    () => ({ ok: false, motivo: 'indisponivel' }) as TokenConferido,
+    () => new Error('rede'),
+  ]) {
+    const m = montarComLogin(conferir);
+    const r = await m.pedir(INITIALIZE, `Bearer ${TOKEN}`);
+    assertEquals(r.status, 503);
+    assertEquals(r.headers.get('WWW-Authenticate'), null);
+  }
+});
+
+Deno.test(
+  'login: conexão desligada em Integrações leva ao login (a tela pergunta de novo)',
+  async () => {
+    for (const codigo of ['chave_revogada', 'chave_invalida']) {
+      const m = montarComLogin(
+        () => OK,
+        () => ({ status: 401, erro: { codigo, mensagem: 'x' } }),
+      );
+      const r = await m.pedir(INITIALIZE, `Bearer ${TOKEN}`);
+      assertEquals(r.status, 401);
+      assertStringIncludes(r.headers.get('WWW-Authenticate') ?? '', 'error="invalid_token"');
+      assertEquals((await r.json()).erro.codigo, 'conexao_desligada');
+    }
+  },
+);
+
+Deno.test(
+  'login: dono que perdeu o acesso recebe a frase do banco (403), sem laço de login',
+  async () => {
+    const m = montarComLogin(
+      () => OK,
+      () => ({ status: 403, erro: { codigo: 'dono_sem_acesso', mensagem: 'Só admin e gestor.' } }),
+    );
+    const r = await m.pedir(INITIALIZE, `Bearer ${TOKEN}`);
+    assertEquals(r.status, 403);
+    assertEquals(r.headers.get('WWW-Authenticate'), null);
+  },
+);
+
+Deno.test('declaracoesDoJwt: lê o meio do token e não quebra com lixo', () => {
+  assertEquals(declaracoesDoJwt(TOKEN)?.client_id, CLIENTE);
+  assertEquals(declaracoesDoJwt('a.b.c'), null);
+  assertEquals(declaracoesDoJwt('sem-pontos'), null);
+});

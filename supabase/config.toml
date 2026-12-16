@@ -396,12 +396,16 @@ enabled = false
 
 # OAuth server configuration
 [auth.oauth_server]
-# Enable OAuth server functionality
-enabled = false
+# O Claude entra pelo login (16/12/2026): o Supabase Auth vira servidor OAuth 2.1
+# e manda a pessoa para a tela /oauth/consent do site. Isto liga só no banco
+# local; em produção liga-se no painel do projeto (Authentication → OAuth Server),
+# com o mesmo caminho e o registro dinâmico (o Claude se registra sozinho).
+# Manual: docs/operacao/mcp.md.
+enabled = true
 # Path for OAuth consent flow UI
 authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
-allow_dynamic_registration = false
+allow_dynamic_registration = true
 
 [edge_runtime]
 enabled = true

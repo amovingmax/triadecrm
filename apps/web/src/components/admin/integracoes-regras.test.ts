@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   enderecoDaApi,
+  enderecoDoMcp,
   fraseDaRecusa,
   problemaDaUrl,
   resumoDosEscopos,
   rotuloDaEntrega,
+  separarConexoes,
   situacaoDaChave,
   situacaoDoWebhook,
   type Chave,
@@ -163,5 +165,37 @@ describe('as recusas', () => {
   it('têm frase, e o motivo desconhecido tem uma genérica', () => {
     expect(fraseDaRecusa('em_nome_de_invalido')).toMatch(/admin ou gestor/);
     expect(fraseDaRecusa('qualquer_coisa')).toMatch(/recusou/);
+  });
+});
+
+describe('o Claude pelo login (16/12/2026)', () => {
+  it('o endereço do conector é o da função mcp desta empresa', () => {
+    expect(enderecoDoMcp('https://kkqadgxvmzulcamuakzk.supabase.co/')).toBe(
+      'https://kkqadgxvmzulcamuakzk.supabase.co/functions/v1/mcp',
+    );
+  });
+
+  it('as conexões pelo login saem da lista de chaves e vão para a do Claude', () => {
+    const lista = [
+      chave(),
+      chave({ id: 'c2', login: true, cliente_nome: 'Claude' }),
+      chave({ id: 'c3', login: false }),
+    ];
+    const { chaves, conexoes } = separarConexoes(lista);
+    expect(chaves.map((c) => c.id)).toEqual(['c1', 'c3']);
+    expect(conexoes.map((c) => c.id)).toEqual(['c2']);
+  });
+
+  it('a conexão fala de conectada e desligada, não de chave', () => {
+    expect(situacaoDaChave(chave({ login: true })).texto).toBe('Conectada');
+    expect(situacaoDaChave(chave({ login: true, usada_em: null })).texto).toBe(
+      'Conectada, ainda sem uso',
+    );
+    expect(situacaoDaChave(chave({ login: true, revogada_em: '2026-12-16T12:00:00Z' })).texto).toBe(
+      'Desligada',
+    );
+    expect(situacaoDaChave(chave({ login: true, em_nome_de_tem_acesso: false })).tom).toBe(
+      'problema',
+    );
   });
 });
