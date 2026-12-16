@@ -1,6 +1,6 @@
 -- =====================================================================
 -- pgTAP — O aviso diz qual número da ficha espera, e abre nele
--- (migração 20261215120000)
+-- (migração 20261216180000)
 --
 -- Pedido do dono em 15/12/2026 (ficha "Keliane"): dois números de pessoas
 -- diferentes na mesma ficha; o da Beatriz foi respondido e concluído, o da
@@ -21,14 +21,14 @@ begin;
 do $$
 begin
   if (select i.empresa from app.identidade i) = 'komune' then
-    raise exception 'pgTAP 265 é da Imova: rode no banco local da Imova';
+    raise exception 'pgTAP 267 é da Imova: rode no banco local da Imova';
   end if;
 end $$;
 
 select plan(10);
 
 insert into public.allowed_users (email, role, note) values
-  ('h265.j@teste.local', 'admin', 'pgTAP 265');
+  ('h265.j@teste.local', 'admin', 'pgTAP 267');
 insert into auth.users (id, email, raw_user_meta_data) values
   ('a0000000-0000-4000-8000-000000026501'::uuid, 'h265.j@teste.local', '{"full_name":"Janio Teste"}');
 

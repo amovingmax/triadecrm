@@ -1,5 +1,5 @@
 -- =====================================================================
--- pgTAP — Só avisa quem espera de verdade (migração 20261215130000)
+-- pgTAP — Só avisa quem espera de verdade (migração 20261216190000)
 --
 -- Pedido do dono em 15/12/2026: "somente receber aquilo que é necessário".
 -- Este arquivo prova:
@@ -23,15 +23,15 @@ begin;
 do $$
 begin
   if (select i.empresa from app.identidade i) = 'komune' then
-    raise exception 'pgTAP 266 é da Imova: rode no banco local da Imova';
+    raise exception 'pgTAP 268 é da Imova: rode no banco local da Imova';
   end if;
 end $$;
 
 select plan(41);
 
 insert into public.allowed_users (email, role, note) values
-  ('a266@teste.local', 'admin', 'pgTAP 266'),
-  ('g266@teste.local', 'gestor', 'pgTAP 266');
+  ('a266@teste.local', 'admin', 'pgTAP 268'),
+  ('g266@teste.local', 'gestor', 'pgTAP 268');
 insert into auth.users (id, email, raw_user_meta_data) values
   ('a0000000-0000-4000-8000-000000026601'::uuid, 'a266@teste.local', '{"full_name":"Ana Admin"}'),
   ('a0000000-0000-4000-8000-000000026602'::uuid, 'g266@teste.local', '{"full_name":"Gil Gestor"}');

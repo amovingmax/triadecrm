@@ -13222,7 +13222,7 @@ Pedido do dono, com o print da conversa da ficha "Keliane", concluída pelo Corr
 
 - **O caso (lido em produção, 15/12):** a ficha tem dois números, de pessoas diferentes. O ...7411 ("Beatriz" no WhatsApp) recebeu 8 fotos da equipe em 08/12 às 10h41 e foi concluído pelo Corretor em 14/12; é a conversa do print. O ...7706 ("Turismar Natal") recebeu o bom-dia em 08/12 às 8h, respondeu, a IA passou para a equipe, e ela escreveu de novo às 8h05. Ninguém respondeu a ela, e o Corretor segurou a conversa ("prometemos voltar"). A espera é real: é a "Turismar (desde 08/12)" do ensaio de 14/12. O erro era o aviso. Ele dizia "Keliane … ainda espera resposta" a cada 4 horas de expediente (o 13º saiu em 15/12 às 11h01, para 2 admins com aparelho), e o toque abria a ficha no número da mensagem mais recente: a conversa concluída da Beatriz. Dali nem dava para responder à Turismar.
 - **Decisão do dono (15/12, "Aviso certo"):** a regra da espera não muda; a regra de 09/12 também não (a resposta a uma pessoa da ficha não responde a outra). Primeiro foi pensado contar a resposta em qualquer número da ficha, e depois "mesma pessoa pelo nome do WhatsApp". As duas foram descartadas: os nomes eram diferentes, e a Turismar ficaria sem resposta e sem aviso.
-- **Banco (`20261215120000_o_aviso_diz_qual_numero_espera.sql`, só Imova):**
+- **Banco (`20261216180000_o_aviso_diz_qual_numero_espera.sql`, só Imova):**
   - `app.nome_da_conversa`: na ficha com mais de um número, quando o nome do WhatsApp deste número não é o da ficha, o nome vira "Turismar Natal, da ficha Keliane Custodio da Silva". Vale para todo aviso e cartão que usa o nome (espera, decisão, ligação, Meu dia).
   - `app.caminho_da_conversa`: na ficha, `/conversas?org=<ficha>&conversa=<conversa>`.
 - **Site (as duas empresas, só age com `&conversa=` ou com ficha de mais de um número):**
@@ -13231,7 +13231,7 @@ Pedido do dono, com o print da conversa da ficha "Keliane", concluída pelo Corr
   - o aviso do navegador e o cartão de espera também abrem no número (`destinoDoAviso`, abridor dos avisos).
 - **Custo de IA:** zero. WhatsApp não tocado. Worker e app de celular não mudam (o app já aceita `&` no endereço do aviso).
 - **Verificado:**
-  - pgTAP 265 (novo) com 10 de 10, e 4 falham sem a migração; 215 e 254 com o endereço novo (42 e 16); 135, 150, 152, 201, 204, 207, 212, 236, 263 e 264 passando. 157, 160, 171, 182 e 250 falham no banco de teste com as mesmas falhas sem a migração (estado local e relógio);
+  - pgTAP 267 (novo) com 10 de 10, e 4 falham sem a migração; 215 e 254 com o endereço novo (42 e 16); 135, 150, 152, 201, 204, 207, 212, 236, 263 e 264 passando. 157, 160, 171, 182 e 250 falham no banco de teste com as mesmas falhas sem a migração (estado local e relógio);
   - Vitest 862 (conversas, avisos, Meu dia, relatórios), tsc e eslint;
   - tela local (banco de teste `conclui-teste`, ficha "Keliane Custodio (teste)"): sem `&conversa=` abre a Beatriz concluída, como antes; com o endereço do aviso abre a Turismar ("esperando a gente", sem faixa de concluída); a fileira troca de número. No celular, o número em foco fica à vista na fileira.
 - **Pendente:**
@@ -13259,7 +13259,7 @@ Pedido do dono (15/12), depois do caso da Keliane: "A ideia é realmente somente
   - qualquer agradecimento depois de uma promessa nossa ("vou verificar e te retorno");
   - a pergunta mandada antes do "obg": a espera conta dela;
   - a frase que a IA ainda não julgou ou não conseguiu julgar. Na falha, o aviso sai como antes.
-- **Banco (`20261215130000_so_avisa_quem_espera.sql`, só Imova):**
+- **Banco (`20261216190000_so_avisa_quem_espera.sql`, só Imova):**
   - `public.espera_julgamentos`;
   - `app.espera_despedida_regra` e `app.espera_regra_da_mensagem`;
   - `app.mensagem_encerra`;
@@ -13280,7 +13280,7 @@ Pedido do dono (15/12), depois do caso da Keliane: "A ideia é realmente somente
   - 6 ("Nada não, já resolvi") pela IA.
   - Sobram cerca de 85, todos de espera real.
 - **Verificado:**
-  - pgTAP 266 (novo) com 41 de 41;
+  - pgTAP 268 (novo) com 41 de 41;
   - continuam passando: 135, 142, 144, 150, 152, 154, 155, 156, 158, 159, 170, 172, 173, 174, 201, 204, 207, 212, 215, 225, 226, 236, 237, 240, 246, 250_a, 251, 252, 254, 255, 260, 261, 262, 263, 264 e 265;
   - 157, 160, 171, 182 e 250_ninguem falham no banco local como antes da migração. No 250 é o admin a mais do banco local: o teste espera 2 avisos por rodada e sai 3;
   - Vitest: worker 1046, prompts 672, aba Agentes 48. tsc e eslint limpos.
@@ -13289,3 +13289,13 @@ Pedido do dono (15/12), depois do caso da Keliane: "A ideia é realmente somente
   - sem o worker novo, a frase ambígua continua contando como espera; a regra e o teto já valem só com o banco;
   - as duas esperas reais mais antigas ("Só mais uma informação, quais as medidas dele?" e "Gostaria de ver imagens…") param de avisar no celular, mas continuam sem resposta: responder ou concluir;
   - na KOMUNE nada muda.
+
+## 16/12/2026 · Os avisos de "cliente esperando resposta" sobre a main de hoje (só Imova)
+
+Pedido do usuário: "os pushs de cliente esperando resposta estão sendo enviados de forma incorreta; alguns já foram finalizados e nem estão esperando resposta". As duas entradas de 15/12 acima (o aviso diz qual número espera; só avisa quem espera de verdade) vieram da branch `espera-pela-ficha` para a branch `avisos-so-quem-espera`, sobre a main `3b4cd20`.
+
+- **O que se viu em produção (só leitura, últimas 30 h):** Luciana Bezerra ("Tá certo. Sem pressa. Muito obrigada ☺️") recebeu 6 avisos em 27 h; Anderson Monteiro ("Deixa só eu terminar algo aqui") e Denise ("Vou solicitar") também; Ana Maria, "....." e Turismar, 20 a 22 avisos cada, de hora em hora, por esperas de dias; Turismar avisava com o nome "Keliane", o outro número da ficha. São os três casos que a branch resolve (despedida, teto no 3º aviso, número certo).
+- **Renumerado para depois das migrações de hoje:** `20261215120000` → `20261216180000` e `20261215130000` → `20261216190000`; pgTAP `265` → `267` e `266` → `268` (os números 265 e 266 são do login do Claude e da IA que só para pelo ícone). Nenhuma das funções trocadas aqui foi mexida pelas migrações de hoje.
+- **Testes, no banco local `bi-teste` (Imova), com as migrações de hoje aplicadas antes, em transação desfeita:** 267 10/10 e 268 41/41. Sem e com a correção, 44 arquivos vizinhos (avisos, espera, IA, Corretor, login, ícone): iguais, menos 215 e 254, que passam a passar (eram os ajustados pela branch). 157, 160, 171 e 250_ninguem falham igual nos dois (estado do banco local). Vitest: site 2.786, worker 1.046, prompts 672; tsc e eslint limpos.
+- **Publicar (quando pedirem), só na Imova, nesta ordem:** banco (`20261216180000` e `20261216190000`), robô de IA `imova-worker-ai` (trabalho `julgar_despedida`) e o site. Sem o robô, a regra e o teto já valem; só a frase ambígua continua gerando aviso.
+- **Pendente:** as esperas reais antigas (Ana Maria, "....." e Turismar) param de apitar depois do 3º aviso, mas continuam sem resposta: alguém precisa responder ou concluir.
