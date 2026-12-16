@@ -11627,6 +11627,11 @@ export type Database = {
         }
         Returns: Json
       }
+      mcp_conexao_autorizar: {
+        Args: { p_cliente: string; p_cliente_nome: string; p_escopos: string[] }
+        Returns: Json
+      }
+      mcp_conexao_opcoes: { Args: never; Returns: Json }
       mensagem_apagar: { Args: { p_message_id: string }; Returns: Json }
       mensagem_corrigir: {
         Args: { p_message_id: string; p_texto: string }
