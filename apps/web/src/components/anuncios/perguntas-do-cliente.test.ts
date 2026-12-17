@@ -1,3 +1,4 @@
+import { ROTULOS_DA_FICHA } from '@komune/prompts';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -9,6 +10,7 @@ import {
   perguntasDoBloco,
   respondida,
 } from './perguntas-do-cliente';
+import { TIPOS_DE_IMOVEL } from './tipos';
 
 const chaves = (tipo: string, negocio: 'venda' | 'aluguel' | 'venda_aluguel') =>
   perguntasDaTela(tipo, negocio).map((p) => p.chave);
@@ -43,7 +45,9 @@ describe('as perguntas da tela', () => {
     expect(chaves('casa', 'venda')).toContain('pagamento');
     expect(chaves('casa', 'venda')).not.toContain('garantia');
     expect(chaves('casa', 'aluguel')).not.toContain('pagamento');
-    expect(chaves('casa', 'aluguel')).toEqual(expect.arrayContaining(['garantia', 'prazo_contrato']));
+    expect(chaves('casa', 'aluguel')).toEqual(
+      expect.arrayContaining(['garantia', 'prazo_contrato']),
+    );
     expect(chaves('casa', 'venda_aluguel')).toEqual(
       expect.arrayContaining(['pagamento', 'garantia', 'prazo_contrato']),
     );
@@ -109,5 +113,15 @@ describe('marcar uma opção', () => {
     expect(respondida(undefined)).toBe(false);
     expect(respondida('Sim')).toBe(true);
     expect(respondida(['Água'])).toBe(true);
+  });
+});
+
+describe('a IA que atende lê toda pergunta da ficha', () => {
+  it('toda pergunta da tela, de todo tipo e negócio, tem rótulo para a IA', () => {
+    const chaves = new Set(
+      TIPOS_DE_IMOVEL.flatMap((t) => perguntasDaTela(t.id, 'venda_aluguel').map((p) => p.chave)),
+    );
+    const semRotulo = [...chaves].filter((c) => !(c in ROTULOS_DA_FICHA));
+    expect(semRotulo).toEqual([]);
   });
 });

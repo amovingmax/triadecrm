@@ -67,6 +67,7 @@ export {
   montarBaseV2,
   sistemaComBaseV2,
 } from './prompts/atendente-imova/v2';
+export { ROTULOS_DA_FICHA, linhaDaFicha, medidasDoTerreno } from './prompts/atendente-imova/ficha-do-anuncio';
 
 export {
   ACOES_DO_ATENDENTE_V3,

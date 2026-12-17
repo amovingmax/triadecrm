@@ -9,6 +9,7 @@ import {
   saidaDoAtendenteV1,
   semTelefone,
 } from './v1';
+import { linhaDaFicha, medidasDoTerreno } from './ficha-do-anuncio';
 
 /**
  * `atendente-imova@v2` — a IA que atende o cliente da Imova, falando como a equipe
@@ -213,6 +214,11 @@ A SAÍDA:
 /** O imóvel da base, com o que a v2 passou a ler (09/11/2026). */
 export interface ImovelDaBaseV2 extends ImovelDaBase {
   readonly complemento?: string | null;
+  /** Largura (frente) e comprimento (fundo) do terreno, em metros (17/12/2026). */
+  readonly largura_terreno?: number | null;
+  readonly comprimento_terreno?: number | null;
+  /** O que a equipe preencheu na ficha do anúncio: chave → resposta (17/12/2026). */
+  readonly ficha?: Readonly<Record<string, unknown>> | null;
 }
 
 export interface BaseDoAtendenteV2 {
@@ -287,6 +293,9 @@ export function linhaDoImovelV2(i: ImovelDaBaseV2): string {
     if (typeof i.area_util === 'number') partes.push(`área útil ${metros(i.area_util)}`);
     if (typeof i.area_total === 'number' && i.area_total !== i.area_util) partes.push(`área total ${metros(i.area_total)}`);
   }
+  // As medidas e a ficha (17/12/2026): só aparecem quando a equipe preencheu.
+  const medidas = medidasDoTerreno(i.largura_terreno, i.comprimento_terreno);
+  if (medidas !== null) partes.push(medidas);
 
   const lugar = [
     [i.rua, i.numero, i.complemento].filter(Boolean).join(', '),
@@ -303,6 +312,8 @@ export function linhaDoImovelV2(i: ImovelDaBaseV2): string {
   if (i.caracteristicas && i.caracteristicas.length > 0) {
     linhas.push(`  Características: ${i.caracteristicas.slice(0, 40).join(', ')}`);
   }
+  const ficha = linhaDaFicha(i.ficha);
+  if (ficha !== null) linhas.push(`  Detalhes do anúncio: ${ficha}`);
   if (i.descricao) linhas.push(`  Descrição: ${semTelefone(i.descricao.replace(/\s+/g, ' ').trim())}`);
   return linhas.join('\n');
 }
