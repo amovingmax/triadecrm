@@ -38,7 +38,13 @@ import {
   salvarAnuncio,
   tirarDoAr,
 } from './dados';
-import { CamposDaFicha, type LinhaDoPainel, linhasDaFicha, PainelDoCliente } from './ficha-do-cliente';
+import { camposDoTipo, caracteristicasDoTipo, caracteristicasParaSalvar } from './campos-do-tipo';
+import {
+  CamposDaFicha,
+  type LinhaDoPainel,
+  linhasDaFicha,
+  PainelDoCliente,
+} from './ficha-do-cliente';
 import { FotosDoAnuncio } from './fotos-do-anuncio';
 import { SituacaoNoPortal } from './no-portal';
 import {
@@ -57,7 +63,6 @@ import {
 import {
   type Anuncio,
   areaDasMedidas,
-  CARACTERISTICAS,
   type DadosDoAnuncio,
   type Destaque,
   DESTAQUES,
@@ -201,6 +206,7 @@ function valoresDe(a: Anuncio): Valores {
 }
 
 function dadosDe(v: Valores): DadosDoAnuncio {
+  const c = camposDoTipo(v.tipo);
   return {
     tipo: v.tipo,
     negocio: v.negocio,
@@ -212,15 +218,17 @@ function dadosDe(v: Valores): DadosDoAnuncio {
     condominio: lerValor(v.condominio, true),
     iptu: lerValor(v.iptu, true),
     iptu_periodo: v.iptu_periodo,
-    area_util: lerInteiro(v.area_util) || null,
+    // O que o tipo não mostra vai vazio (17/12/2026): um terreno não leva ao portal
+    // os quartos que sobraram de quando o anúncio era casa.
+    area_util: c.areaUtil ? lerInteiro(v.area_util) || null : null,
     area_total: lerInteiro(v.area_total) || null,
-    largura_terreno: lerMetros(v.largura_terreno) ?? null,
-    comprimento_terreno: lerMetros(v.comprimento_terreno) ?? null,
-    quartos: lerInteiro(v.quartos),
-    suites: lerInteiro(v.suites),
-    banheiros: lerInteiro(v.banheiros),
-    vagas: lerInteiro(v.vagas),
-    caracteristicas: v.caracteristicas,
+    largura_terreno: c.medidas ? (lerMetros(v.largura_terreno) ?? null) : null,
+    comprimento_terreno: c.medidas ? (lerMetros(v.comprimento_terreno) ?? null) : null,
+    quartos: c.quartos ? lerInteiro(v.quartos) : null,
+    suites: c.suites ? lerInteiro(v.suites) : null,
+    banheiros: c.banheiros ? lerInteiro(v.banheiros) : null,
+    vagas: c.vagas ? lerInteiro(v.vagas) : null,
+    caracteristicas: caracteristicasParaSalvar(v.caracteristicas, v.tipo),
     cep: ouNulo(v.cep.replace(/\D/g, '')),
     estado: ouNulo(v.estado.toUpperCase()),
     cidade: ouNulo(v.cidade),
@@ -241,9 +249,10 @@ function conferir(v: Valores): { campo: keyof Valores; mensagem: string } | null
   if (cep !== '' && cep.length !== 8) return { campo: 'cep', mensagem: 'O CEP tem 8 números.' };
   if (v.estado.trim() !== '' && !/^[A-Za-z]{2}$/.test(v.estado.trim()))
     return { campo: 'estado', mensagem: 'Use a sigla do estado, como RN.' };
-  if (lerMetros(v.largura_terreno) === undefined)
+  const medidas = camposDoTipo(v.tipo).medidas;
+  if (medidas && lerMetros(v.largura_terreno) === undefined)
     return { campo: 'largura_terreno', mensagem: 'Escreva em metros, como 12 ou 12,5.' };
-  if (lerMetros(v.comprimento_terreno) === undefined)
+  if (medidas && lerMetros(v.comprimento_terreno) === undefined)
     return { campo: 'comprimento_terreno', mensagem: 'Escreva em metros, como 30 ou 30,5.' };
   if (v.titulo.length > 100)
     return { campo: 'titulo', mensagem: 'O título vai até 100 caracteres.' };
@@ -349,6 +358,7 @@ function Editor({
   // que o cliente pergunta, e depois as perguntas da ficha deste tipo.
   const visto = useWatch({ control: form.control });
   const tipoVisto = tipoDeImovel(visto.tipo ?? 'apartamento');
+  const camposVistos = camposDoTipo(tipoVisto.id);
   const familiaVista = familiaDoTipo(tipoVisto.id);
   const linhaDoCampo = (curta: string, campo: keyof Valores): LinhaDoPainel => ({
     curta,
@@ -363,10 +373,10 @@ function Editor({
     linhaDoCampo('IPTU', 'iptu'),
     linhaDoCampo('Tamanho', tipoVisto.area === 'total' ? 'area_total' : 'area_util'),
     ...(familiaVista === 'terreno' ? [linhaDoCampo('Medidas', 'largura_terreno')] : []),
-    ...(familiaVista === 'casa' || familiaVista === 'apartamento'
+    ...(camposVistos.quartos && familiaVista !== 'comercial'
       ? [linhaDoCampo('Quartos e suítes', 'quartos')]
       : []),
-    ...(familiaVista !== 'terreno' ? [linhaDoCampo('Vagas', 'vagas')] : []),
+    ...(camposVistos.vagas ? [linhaDoCampo('Vagas', 'vagas')] : []),
     linhaDoCampo('Bairro', 'bairro'),
     ...linhasDaFicha(
       perguntasDaTela(tipoVisto.id, visto.negocio ?? 'venda'),
@@ -538,7 +548,11 @@ function Editor({
               traço em cima, para não parecer um campo a mais do formulário. */}
           {editavel ? (
             <div className="sticky bottom-[calc(var(--altura-barra-inferior)+var(--area-segura-inferior))] z-20 -mx-4 flex gap-2 border-t border-hairline bg-background/95 px-4 py-3 backdrop-blur md:bottom-0 md:z-10 md:-mx-1 md:border-t-0 md:bg-background/90 md:px-1">
-              <Button type="submit" disabled={salvando} className="toque h-11 flex-1 md:h-9 md:flex-none">
+              <Button
+                type="submit"
+                disabled={salvando}
+                className="toque h-11 flex-1 md:h-9 md:flex-none"
+              >
                 {salvando ? 'Salvando...' : anuncio ? 'Salvar' : 'Salvar e pôr as fotos'}
               </Button>
               {formState.isDirty && anuncio ? (
@@ -899,6 +913,7 @@ function Formulario({
   const id = useId();
   const { register, control, watch, formState, setValue, getValues } = form;
   const tipo = tipoDeImovel(watch('tipo'));
+  const campos = camposDoTipo(tipo.id);
   const negocio = watch('negocio');
   const titulo = watch('titulo');
   const descricao = watch('descricao');
@@ -1107,21 +1122,23 @@ function Formulario({
 
       <Secao titulo="Tamanho">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          <Campo
-            id={`${id}-util`}
-            rotulo="Área útil (m²)"
-            dica={tipo.area === 'util' ? 'O portal pede.' : 'Opcional neste tipo.'}
-          >
-            <Input
+          {campos.areaUtil ? (
+            <Campo
               id={`${id}-util`}
-              inputMode="numeric"
-              className={ENTRADA}
-              {...register('area_util')}
-            />
-          </Campo>
+              rotulo={campos.medidas ? 'Área construída (m²)' : 'Área útil (m²)'}
+              dica={tipo.area === 'util' ? 'O portal pede.' : 'Opcional neste tipo.'}
+            >
+              <Input
+                id={`${id}-util`}
+                inputMode="numeric"
+                className={ENTRADA}
+                {...register('area_util')}
+              />
+            </Campo>
+          ) : null}
           <Campo
             id={`${id}-total`}
-            rotulo="Área total (m²)"
+            rotulo={campos.medidas ? 'Área do terreno (m²)' : 'Área total (m²)'}
             dica={tipo.area === 'total' ? 'O portal pede.' : 'Opcional.'}
           >
             <Input
@@ -1131,7 +1148,7 @@ function Formulario({
               {...register('area_total')}
             />
           </Campo>
-          {tipo.id !== 'kitnet' ? (
+          {campos.quartos ? (
             <Campo
               id={`${id}-quartos`}
               rotulo="Quartos"
@@ -1145,94 +1162,105 @@ function Formulario({
               />
             </Campo>
           ) : null}
-          <Campo id={`${id}-suites`} rotulo="Suítes">
-            <Input
-              id={`${id}-suites`}
-              inputMode="numeric"
-              className={ENTRADA}
-              {...register('suites')}
-            />
-          </Campo>
-          <Campo
-            id={`${id}-banheiros`}
-            rotulo="Banheiros"
-            dica={tipo.pedeBanheiros ? 'O portal pede.' : undefined}
-          >
-            <Input
+          {campos.suites ? (
+            <Campo id={`${id}-suites`} rotulo="Suítes">
+              <Input
+                id={`${id}-suites`}
+                inputMode="numeric"
+                className={ENTRADA}
+                {...register('suites')}
+              />
+            </Campo>
+          ) : null}
+          {campos.banheiros ? (
+            <Campo
               id={`${id}-banheiros`}
-              inputMode="numeric"
-              className={ENTRADA}
-              {...register('banheiros')}
-            />
-          </Campo>
-          <Campo id={`${id}-vagas`} rotulo="Vagas">
-            <Input
-              id={`${id}-vagas`}
-              inputMode="numeric"
-              className={ENTRADA}
-              {...register('vagas')}
-            />
-          </Campo>
-        </div>
-        {/* As medidas do terreno (16/11/2026): ficam no CRM, não vão ao portal. */}
-        <div role="group" aria-labelledby={`${id}-terreno`} className="flex flex-col gap-3">
-          <p id={`${id}-terreno`} className="text-sm font-medium">
-            Medidas do terreno
-          </p>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <Campo
-              id={`${id}-largura`}
-              rotulo="Largura (m)"
-              erro={erros.largura_terreno?.message}
-              dica="A frente. Opcional."
+              rotulo="Banheiros"
+              dica={tipo.pedeBanheiros ? 'O portal pede.' : undefined}
             >
               <Input
+                id={`${id}-banheiros`}
+                inputMode="numeric"
+                className={ENTRADA}
+                {...register('banheiros')}
+              />
+            </Campo>
+          ) : null}
+          {campos.vagas ? (
+            <Campo id={`${id}-vagas`} rotulo={tipo.id === 'garagem' ? 'Vagas na garagem' : 'Vagas'}>
+              <Input
+                id={`${id}-vagas`}
+                inputMode="numeric"
+                className={ENTRADA}
+                {...register('vagas')}
+              />
+            </Campo>
+          ) : null}
+        </div>
+        {/* As medidas do terreno (16/11/2026): ficam no CRM, não vão ao portal. Só nos
+            tipos que ficam sobre um lote (17/12/2026). */}
+        {campos.medidas ? (
+          <div role="group" aria-labelledby={`${id}-terreno`} className="flex flex-col gap-3">
+            <p id={`${id}-terreno`} className="text-sm font-medium">
+              Medidas do terreno
+            </p>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <Campo
                 id={`${id}-largura`}
-                inputMode="decimal"
-                placeholder="Ex.: 12,5"
-                className={ENTRADA}
-                {...register('largura_terreno')}
-              />
-            </Campo>
-            <Campo
-              id={`${id}-comprimento`}
-              rotulo="Comprimento (m)"
-              erro={erros.comprimento_terreno?.message}
-              dica="Da frente ao fundo. Opcional."
-            >
-              <Input
+                rotulo="Largura (m)"
+                erro={erros.largura_terreno?.message}
+                dica="A frente. Opcional."
+              >
+                <Input
+                  id={`${id}-largura`}
+                  inputMode="decimal"
+                  placeholder="Ex.: 12,5"
+                  className={ENTRADA}
+                  {...register('largura_terreno')}
+                />
+              </Campo>
+              <Campo
                 id={`${id}-comprimento`}
-                inputMode="decimal"
-                placeholder="Ex.: 30"
-                className={ENTRADA}
-                {...register('comprimento_terreno')}
-              />
-            </Campo>
-            {areaPelasMedidas !== null && largura !== null && comprimento !== null ? (
-              <div className="col-span-2 flex min-w-0 flex-col items-start gap-1.5 sm:col-span-1 sm:pt-6">
-                <p className="text-sm">
-                  {formatarMetros(largura)} × {formatarMetros(comprimento)} m ={' '}
-                  <span className="font-medium">{areaPelasMedidas} m²</span>
-                </p>
-                {areaTotal === areaPelasMedidas ? (
-                  <p className="text-xs text-muted-foreground">É a área total do anúncio.</p>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="toque h-10 px-3.5 md:h-7 md:px-2.5"
-                    onClick={() =>
-                      setValue('area_total', String(areaPelasMedidas), { shouldDirty: true })
-                    }
-                  >
-                    {areaTotal === null ? 'Usar na área total' : 'Trocar a área total por esta'}
-                  </Button>
-                )}
-              </div>
-            ) : null}
+                rotulo="Comprimento (m)"
+                erro={erros.comprimento_terreno?.message}
+                dica="Da frente ao fundo. Opcional."
+              >
+                <Input
+                  id={`${id}-comprimento`}
+                  inputMode="decimal"
+                  placeholder="Ex.: 30"
+                  className={ENTRADA}
+                  {...register('comprimento_terreno')}
+                />
+              </Campo>
+              {areaPelasMedidas !== null && largura !== null && comprimento !== null ? (
+                <div className="col-span-2 flex min-w-0 flex-col items-start gap-1.5 sm:col-span-1 sm:pt-6">
+                  <p className="text-sm">
+                    {formatarMetros(largura)} × {formatarMetros(comprimento)} m ={' '}
+                    <span className="font-medium">{areaPelasMedidas} m²</span>
+                  </p>
+                  {areaTotal === areaPelasMedidas ? (
+                    <p className="text-xs text-muted-foreground">Já é a área do terreno.</p>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="toque h-10 px-3.5 md:h-7 md:px-2.5"
+                      onClick={() =>
+                        setValue('area_total', String(areaPelasMedidas), { shouldDirty: true })
+                      }
+                    >
+                      {areaTotal === null
+                        ? 'Usar na área do terreno'
+                        : 'Trocar a área do terreno por esta'}
+                    </Button>
+                  )}
+                </div>
+              ) : null}
+            </div>
           </div>
-        </div>
+        ) : null}
       </Secao>
 
       {/* No celular a grade também tem 6 colunas (16/11/2026): Cidade e Estado, e
@@ -1401,7 +1429,7 @@ function Formulario({
           name="caracteristicas"
           render={({ field }) => (
             <div className="flex flex-col gap-4">
-              {CARACTERISTICAS.map((grupo) => (
+              {caracteristicasDoTipo(tipo.id).map((grupo) => (
                 <fieldset key={grupo.grupo} className="flex flex-col gap-2">
                   <legend className="mb-2 text-sm text-muted-foreground">{grupo.grupo}</legend>
                   <div className="flex flex-wrap gap-2">
