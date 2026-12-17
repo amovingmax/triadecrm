@@ -13372,3 +13372,5 @@ Pedido do usuário: as instruções da IA estavam num caderno só, bagunçado; c
 - Automático (o CRM atualiza a lista na Meta sozinho): precisa de chave com `ads_management` e o id da conta de anúncios.
 
 **Como desfazer:** o cabeçalho da migração; no site, tirar o botão.
+
+**NO AR na Imova em 17/12/2026 (o dono: "Pode subir pro ar"), as duas entradas acima ("A Meta fica sabendo quem virou visita" e "A lista para a Meta"):** main `2f14aaf` (avanço direto de `a0bc685`). Conferido o ar antes: site `imova-2x2yk32ht` = main `872a309` (já na main), banco com 322 migrações e nenhuma pendente. Banco: `20261217190000` e `20261217200000` pelo `publicar-banco imova migrar` na cópia limpa `~/triadecrm-publicar-imova` (324 migrações); conferido no ar: `meta.conversoes` desligada e `meta_conversoes` vazia. Site `imova-gf06fol1g` em imova-crm.vercel.app (volta: `imova-2x2yk32ht`); de fora: `data-empresa="imova"`, `/login` 200, `/anuncios-da-meta` pede login, `/auth/dev` 404. Worker e WhatsApp não mexidos. KOMUNE não mexida (as duas migrações são vazias lá e entram na próxima publicação dela).
