@@ -82,7 +82,7 @@ export function CartaoDaNota({
       description: doAcerto
         ? 'A partir de agora, a IA conversa assim com os próximos clientes.'
         : 'Da próxima vez, a IA responde isso direto, sem perguntar a vocês.',
-      action: { label: 'Ver no caderno', onClick: () => router.push('/ia?aba=caderno') },
+      action: { label: 'Ver nas fichas', onClick: () => router.push('/ia?aba=caderno') },
     });
     aoMudar();
   }

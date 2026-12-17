@@ -10,7 +10,6 @@ import {
   ChevronRight,
   ExternalLink,
   Pencil,
-  Plus,
   ThumbsUp,
   Trash2,
 } from 'lucide-react';
@@ -28,22 +27,17 @@ import { SeletorDeAba } from '@/components/ui/abas';
 import {
   CHAVE_DA_IA,
   CHAVE_DAS_RECENTES,
-  CHAVE_DO_CADERNO,
   CHAVE_DO_PAINEL,
   ErroDaIa,
   avaliarResposta,
-  carregarCaderno,
   carregarPainel,
   carregarRespostasRecentes,
   carregarSetores,
   configurarIa,
-  escreverNoCaderno,
   linkDaConversa,
   marcarConversaDeTeste,
   procurarConversas,
-  tirarDoCaderno,
   type ConversaAchada,
-  type LinhaDoCaderno,
   type ModeloDaIa,
   type PainelDaIa,
   type RespostaDaIa,
@@ -52,15 +46,14 @@ import {
   FILTROS_DAS_RESPOSTAS,
   RESPOSTAS_POR_VEZ,
   filtrarRespostas,
-  partirNota,
   situacaoDaIa,
   type FiltroDasRespostas,
   type TomDaSituacao,
 } from './formas';
 import { DialogoDeCorrecao } from './na-conversa';
+import { VitrineDeFichas } from './fichas-tela';
 import { CartaoDaNota } from './cartao-da-nota';
 import { CHAVE_DAS_NOTAS_SUGERIDAS, lerNotasSugeridas } from './notas-sugeridas';
-import { fraseDaTrava, problemaDoCaderno } from './trava-do-caderno';
 import { ConfiguracaoDaRetomada, PlacarDaRetomada } from './retomada';
 
 /**
@@ -91,7 +84,7 @@ export type Aba = 'respostas' | 'caderno' | 'configuracao';
 function abas(sugeridas: number): readonly { id: Aba; rotulo: string }[] {
   return [
     { id: 'respostas', rotulo: 'Respostas' },
-    { id: 'caderno', rotulo: sugeridas > 0 ? `Caderno · ${sugeridas}` : 'Caderno' },
+    { id: 'caderno', rotulo: sugeridas > 0 ? `Fichas · ${sugeridas}` : 'Fichas' },
     { id: 'configuracao', rotulo: 'Configuração' },
   ];
 }
@@ -198,7 +191,7 @@ export function TelaDaIa({ abaInicial = 'respostas' }: { abaInicial?: Aba } = {}
         />
       ) : null}
       {aba === 'caderno' ? <SugeridasPelaIa /> : null}
-      {aba === 'caderno' ? <Caderno /> : null}
+      {aba === 'caderno' ? <VitrineDeFichas /> : null}
       {aba === 'configuracao' && p ? <Configuracao painel={p} /> : null}
     </div>
   );
@@ -544,13 +537,6 @@ function CartaoDaResposta({
 // Caderno
 // ---------------------------------------------------------------------------
 
-const ROTULO_DA_ORIGEM: Readonly<Record<LinhaDoCaderno['origem'], string>> = {
-  treino: 'do treino',
-  correcao: 'correção',
-  tela: 'escrito pela equipe',
-  resposta: 'aprendida de uma resposta',
-  acerto: 'aprendida de um acerto',
-};
 
 /**
  * As respostas que a IA sugeriu guardar e que ninguém decidiu no aviso (27/11/2026): o
@@ -585,259 +571,6 @@ function SugeridasPelaIa() {
           <CartaoDaNota key={n.id} nota={n} aoMudar={atualizar} />
         ))}
       </ul>
-    </section>
-  );
-}
-
-/** Acima disto a nota passa de duas linhas no celular e ganha o "abrir" ao toque. */
-const NOTA_LONGA = 90;
-
-function Caderno() {
-  const clientes = useQueryClient();
-  const consulta = useQuery({ queryKey: CHAVE_DO_CADERNO, queryFn: carregarCaderno });
-  const [ensinando, setEnsinando] = useState(false);
-  const [novo, setNovo] = useState('');
-  const [editando, setEditando] = useState<{ id: number; texto: string } | null>(null);
-  const [abertas, setAbertas] = useState<ReadonlySet<number>>(new Set());
-  const idNovo = useId();
-  const idCaixa = useId();
-  // A trava do caderno (27/11/2026): o que faria a IA parar não é salvo.
-  const travaDoNovo = problemaDoCaderno(novo);
-  const travaDaEdicao = editando === null ? null : problemaDoCaderno(editando.texto);
-  const atualizar = () => void clientes.invalidateQueries({ queryKey: CHAVE_DA_IA });
-
-  const escrever = useMutation({
-    mutationFn: ({ texto, id }: { texto: string; id: number | null }) =>
-      escreverNoCaderno(texto, id),
-    onSuccess: (_r, { id }) => {
-      atualizar();
-      if (id === null) {
-        setNovo('');
-        setEnsinando(false);
-      } else setEditando(null);
-      toast.success(id === null ? 'Anotado no caderno.' : 'Linha do caderno atualizada.');
-    },
-    onError: (e) => toast.error(mensagemDoErro(e)),
-  });
-  const tirar = useMutation({
-    mutationFn: (id: number) => tirarDoCaderno(id),
-    onSuccess: () => {
-      atualizar();
-      setEditando(null);
-      toast.success('Tirado do caderno. A IA deixa de seguir isso.');
-    },
-    onError: (e) => toast.error(mensagemDoErro(e)),
-  });
-
-  const alternar = (id: number) =>
-    setAbertas((atual) => {
-      const nova = new Set(atual);
-      if (nova.has(id)) nova.delete(id);
-      else nova.add(id);
-      return nova;
-    });
-
-  return (
-    <section aria-label="Caderno da IA" className={CARTAO}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-64">
-          <h2 className={TITULO_DO_CARTAO}>
-            Caderno da IA
-            {consulta.data ? (
-              <span className="numerico inline-grid h-[22px] min-w-[22px] place-items-center rounded-full bg-muted px-1.5 text-xs font-semibold text-muted-foreground">
-                {consulta.data.length}
-              </span>
-            ) : null}
-          </h2>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
-            O que a IA sabe da Imova além dos anúncios. Ela lê tudo daqui a cada resposta. Entra
-            pelo treino (o Janio escreve &ldquo;IA, anota: …&rdquo; na conversa dele), pelas
-            correções, pelas respostas guardadas e por aqui. Não escreva telefone, e-mail nem @,
-            nem 10 algarismos seguidos sem palavra no meio: a nota não é salva, porque faria a
-            IA parar de responder.
-          </p>
-        </div>
-        <Button
-          type="button"
-          className={BOTAO_PRINCIPAL}
-          aria-expanded={ensinando}
-          aria-controls={idCaixa}
-          onClick={() => setEnsinando((v) => !v)}
-        >
-          <Plus aria-hidden="true" /> Ensinar
-        </Button>
-      </header>
-
-      {ensinando ? (
-        <div id={idCaixa} className="flex flex-col gap-2 rounded-xl bg-muted/50 p-3">
-          <label htmlFor={idNovo} className="text-sm font-medium">
-            Ensinar uma coisa nova
-          </label>
-          <textarea
-            id={idNovo}
-            rows={3}
-            maxLength={2000}
-            value={novo}
-            onChange={(e) => setNovo(e.target.value)}
-            placeholder="Ex.: A visita aos imóveis é de segunda a sábado, das 8h às 17h."
-            className={CAIXA_DE_TEXTO}
-            aria-invalid={travaDoNovo !== null}
-            aria-describedby={travaDoNovo !== null ? `${idNovo}-trava` : undefined}
-          />
-          {travaDoNovo !== null ? (
-            <p id={`${idNovo}-trava`} role="alert" className="text-xs font-medium text-destructive-texto">
-              {fraseDaTrava(travaDoNovo)}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              className={BOTAO_PRINCIPAL}
-              disabled={escrever.isPending || novo.trim().length < 3 || travaDoNovo !== null}
-              onClick={() => escrever.mutate({ texto: novo.trim(), id: null })}
-            >
-              Anotar no caderno
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className={BOTAO_PRINCIPAL}
-              onClick={() => setEnsinando(false)}
-            >
-              Cancelar
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {consulta.isPending ? (
-        <p className="text-sm text-muted-foreground">Carregando o caderno…</p>
-      ) : consulta.isError ? (
-        <p className="text-sm text-destructive-texto">Não deu para carregar o caderno.</p>
-      ) : consulta.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">O caderno ainda está vazio.</p>
-      ) : (
-        <ul>
-          {consulta.data.map((l) => {
-            const nota = partirNota(l.texto);
-            const numero = nota.numero ?? String(l.id);
-            if (editando?.id === l.id) {
-              return (
-                <li
-                  key={l.id}
-                  className="flex flex-col gap-2 border-t border-hairline py-3.5 first:border-t-0"
-                >
-                  <textarea
-                    aria-label={`Texto da nota ${numero}`}
-                    rows={5}
-                    maxLength={2000}
-                    value={editando.texto}
-                    onChange={(e) => setEditando({ id: l.id, texto: e.target.value })}
-                    className={CAIXA_DE_TEXTO}
-                    aria-invalid={travaDaEdicao !== null}
-                  />
-                  {travaDaEdicao !== null ? (
-                    <p role="alert" className="text-xs font-medium text-destructive-texto">
-                      {fraseDaTrava(travaDaEdicao)}
-                    </p>
-                  ) : null}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      className={BOTAO_DA_LINHA}
-                      disabled={escrever.isPending || editando.texto.trim().length < 3 || travaDaEdicao !== null}
-                      onClick={() => escrever.mutate({ texto: editando.texto.trim(), id: l.id })}
-                    >
-                      Salvar
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={BOTAO_DA_LINHA}
-                      onClick={() => setEditando(null)}
-                    >
-                      Cancelar
-                    </Button>
-                    {/* "Tirar" mora dentro da edição: na lista, o lápis é o único botão
-                        da nota, e tirar uma nota sem querer ficou mais difícil. */}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className={cn(BOTAO_DA_LINHA, 'ml-auto text-destructive-texto')}
-                      disabled={tirar.isPending}
-                      onClick={() => tirar.mutate(l.id)}
-                    >
-                      <Trash2 aria-hidden="true" /> Tirar do caderno
-                    </Button>
-                  </div>
-                </li>
-              );
-            }
-            const aberta = abertas.has(l.id);
-            const longa = nota.corpo.length > NOTA_LONGA || (nota.titulo?.length ?? 0) > 40;
-            const conteudo = (
-              <>
-                {nota.titulo ? (
-                  <span className={cn('block font-semibold', !aberta && 'truncate')}>
-                    {nota.titulo}
-                  </span>
-                ) : null}
-                <span
-                  className={cn(
-                    'block whitespace-pre-line',
-                    nota.titulo ? 'text-[13px] text-muted-foreground' : 'text-sm',
-                    !aberta && 'line-clamp-2',
-                  )}
-                >
-                  {nota.corpo}
-                </span>
-                <span className="mt-1 block text-xs text-muted-foreground">
-                  {ROTULO_DA_ORIGEM[l.origem]} ·{' '}
-                  <time dateTime={l.criadoEm} className="numerico">
-                    {QUANDO.format(new Date(l.criadoEm))}
-                  </time>
-                </span>
-              </>
-            );
-            return (
-              <li
-                key={l.id}
-                className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 border-t border-hairline py-3.5 first:border-t-0"
-              >
-                <span
-                  className="numerico mt-0.5 grid h-7 min-w-10 place-items-center rounded-lg bg-muted px-1.5 text-xs font-bold whitespace-nowrap text-muted-foreground"
-                  title={nota.numero ? undefined : 'Número da nota no caderno'}
-                >
-                  {numero}
-                </span>
-                {longa ? (
-                  // A nota longa mostra duas linhas; tocar abre o texto inteiro (e fecha).
-                  <button
-                    type="button"
-                    aria-expanded={aberta}
-                    onClick={() => alternar(l.id)}
-                    className="min-w-0 rounded-lg text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                  >
-                    {conteudo}
-                  </button>
-                ) : (
-                  <div className="min-w-0">{conteudo}</div>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="toque -mt-1.5 -mr-2 size-11 md:size-10"
-                  aria-label={`Editar a nota ${numero}`}
-                  onClick={() => setEditando({ id: l.id, texto: l.texto })}
-                >
-                  <Pencil aria-hidden="true" />
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </section>
   );
 }

@@ -1,5 +1,13 @@
 import { createClient } from '@/lib/supabase/client';
 
+import {
+  montarFichas,
+  type AnuncioDaFicha,
+  type CadernoEmFichas,
+  type NotaDoCaderno,
+  type PapelDaNota,
+} from './fichas';
+import { fraseDoMotivoDaNota } from './notas-sugeridas';
 import { fraseDaTrava } from './trava-do-caderno';
 
 /**
@@ -20,6 +28,7 @@ export function chaveDasRespostas(fioId: string) {
 
 export const CHAVE_DO_PAINEL = [...CHAVE_DA_IA, 'painel'] as const;
 export const CHAVE_DO_CADERNO = [...CHAVE_DA_IA, 'caderno'] as const;
+export const CHAVE_DAS_FICHAS = [...CHAVE_DA_IA, 'fichas'] as const;
 export const CHAVE_DAS_RECENTES = [...CHAVE_DA_IA, 'recentes'] as const;
 
 /** Frase para a pessoa, a partir do motivo que o banco devolveu. */
@@ -39,13 +48,21 @@ const MOTIVOS: Readonly<Record<string, string>> = {
   assinatura_longa: 'A assinatura passou de 40 caracteres.',
   e_a_conversa_do_treino: 'Essa é a conversa do treino: lá a IA aprende. Escolha outra para testar.',
   muitas_conversas_de_teste: 'Já são 5 conversas de teste. Tire uma antes de pôr outra.',
+  anuncio_inexistente: 'Esse anúncio não existe mais. Recarregue a página.',
+  nota_marcada: 'Esta nota não muda de lugar: é nela que as respostas guardadas entram.',
 };
 
 export class ErroDaIa extends Error {
   readonly motivo: string;
   constructor(motivo: string, detalhe: { tipo?: string | null; trecho?: string | null } = {}) {
     // A trava do caderno (27/11/2026) diz o trecho que faria a IA parar.
-    super(motivo === 'trava_a_ia' ? fraseDaTrava(detalhe) : (MOTIVOS[motivo] ?? 'O servidor recusou o pedido.'));
+    super(
+      motivo === 'trava_a_ia'
+        ? fraseDaTrava(detalhe)
+        : motivo.startsWith('texto_') && !MOTIVOS[motivo]
+          ? fraseDoMotivoDaNota(motivo)
+          : (MOTIVOS[motivo] ?? 'O servidor recusou o pedido.'),
+    );
     this.name = 'ErroDaIa';
     this.motivo = motivo;
   }
@@ -329,21 +346,17 @@ export async function carregarRespostasRecentes(limite = 40): Promise<RespostaDa
   return ((data ?? []) as Record<string, unknown>[]).map(respostaDe);
 }
 
-export interface LinhaDoCaderno {
-  readonly id: number;
-  readonly texto: string;
-  /**
-   * `resposta`: nasceu de uma resposta guardada no aviso de decisão (27/11/2026).
-   * `acerto`: a nota das lições, com o que a Avaliadora viu dar certo (01/12/2026).
-   */
-  readonly origem: 'treino' | 'correcao' | 'tela' | 'resposta' | 'acerto';
-  readonly criadoEm: string;
+/** Uma nota do caderno, com o endereço da ficha (17/12/2026). */
+export type LinhaDoCaderno = NotaDoCaderno;
+
+function papelDaNota(v: unknown): PapelDaNota {
+  return v === 'ficha' || v === 'geral' || v === 'licoes' ? v : null;
 }
 
 export async function carregarCaderno(): Promise<LinhaDoCaderno[]> {
   const { data, error } = await createClient()
     .from('ia_caderno' as never)
-    .select('id, texto, origem, criado_em')
+    .select('id, texto, origem, criado_em, anuncio_ids, papel')
     .eq('ativo', true)
     .order('id', { ascending: false });
   if (error) throw new Error(error.message);
@@ -355,7 +368,57 @@ export async function carregarCaderno(): Promise<LinhaDoCaderno[]> {
         ? l.origem
         : 'tela',
     criadoEm: String(l.criado_em),
+    anuncioIds: Array.isArray(l.anuncio_ids) ? (l.anuncio_ids as unknown[]).map(String) : null,
+    papel: papelDaNota(l.papel),
   }));
+}
+
+/**
+ * O caderno em fichas (17/12/2026): as notas e os anúncios da lista (sem os
+ * excluídos), juntos por imóvel. A IA continua lendo o caderno inteiro, como antes.
+ */
+export async function carregarCadernoEmFichas(): Promise<CadernoEmFichas> {
+  const supabase = createClient();
+  const [notas, anuncios] = await Promise.all([
+    carregarCaderno(),
+    supabase
+      .from('anuncios_na_lista')
+      .select(
+        'id, codigo, titulo, situacao, tipo, negocio, preco_venda, preco_aluguel, periodo_aluguel, area_util, area_total, quartos, suites, banheiros, vagas, condominio, iptu, bairro, cidade, endereco, capa',
+      )
+      .is('excluido_em', null),
+  ]);
+  if (anuncios.error) throw new Error(anuncios.error.message);
+  return montarFichas(notas, (anuncios.data ?? []) as unknown as AnuncioDaFicha[]);
+}
+
+/** As fotos da ficha, na ordem do portal: as do primeiro anúncio, depois as dos outros. */
+export async function carregarFotosDaFicha(ids: readonly string[], quantas = 5): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await createClient()
+    .from('anuncio_fotos')
+    .select('anuncio_id, caminho')
+    .in('anuncio_id', [...ids])
+    .order('posicao')
+    .order('criada_em')
+    .limit(quantas * ids.length);
+  if (error) throw new Error(error.message);
+  const ordem = new Map(ids.map((id, i) => [id, i]));
+  return [...(data ?? [])]
+    .sort((a, b) => (ordem.get(a.anuncio_id) ?? 0) - (ordem.get(b.anuncio_id) ?? 0))
+    .slice(0, quantas)
+    .map((f) => f.caminho);
+}
+
+/** "Ensinar" de dentro da ficha: entra como o próximo item dela (`public.ia_ficha_ensinar`). */
+export async function ensinarNaFicha(anuncioIds: readonly string[], textoNovo: string): Promise<{ nova: boolean }> {
+  const r = await pedir('ia_ficha_ensinar', { p_anuncio_ids: [...anuncioIds], p_texto: textoNovo });
+  return { nova: r.nova === true };
+}
+
+/** Muda a nota de ficha (ou a devolve às gerais, com nulo). O texto não muda. */
+export async function moverNota(id: number, anuncioIds: readonly string[] | null): Promise<void> {
+  await pedir('ia_caderno_arquivar', { p_id: id, p_anuncio_ids: anuncioIds ? [...anuncioIds] : null });
 }
 
 export async function escreverNoCaderno(textoNovo: string, id: number | null = null): Promise<void> {
