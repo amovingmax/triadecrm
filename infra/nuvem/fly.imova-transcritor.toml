@@ -32,9 +32,11 @@
 app = "imova-transcritor"
 primary_region = "gru"
 
+# O proxy do Fly (Flycast e o teste de saúde) entrega pelo IPv4 da máquina; com "::"
+# o uvicorn escuta só IPv6 e recusa (visto na 1ª publicação, 17/12/2026).
 [env]
   TRANSCRITOR_THREADS = "2"
-  TRANSCRITOR_HOST = "::"
+  TRANSCRITOR_HOST = "0.0.0.0"
 
 [http_service]
   internal_port = 8080

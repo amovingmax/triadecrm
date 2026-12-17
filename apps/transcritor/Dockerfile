@@ -22,6 +22,7 @@ COPY servidor.py .
 RUN useradd --create-home --uid 10001 transcritor
 USER transcritor
 EXPOSE 8080
-# "::" é a rede privada do Fly (IPv6); no computador, TRANSCRITOR_HOST=0.0.0.0.
-ENV TRANSCRITOR_HOST="::"
+# 0.0.0.0: o proxy do Fly (Flycast e teste de saúde) entrega pelo IPv4 da máquina; com
+# "::" o uvicorn escuta só IPv6 e recusa (1ª publicação, 17/12/2026).
+ENV TRANSCRITOR_HOST="0.0.0.0"
 CMD ["sh", "-c", "exec uvicorn servidor:app --host \"$TRANSCRITOR_HOST\" --port 8080 --workers 1"]
