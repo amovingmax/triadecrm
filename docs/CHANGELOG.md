@@ -13399,7 +13399,7 @@ Pedido do usuário: "quero deixar a IA ainda mais autônoma e cada vez deixando 
 
 **NO AR na Imova em 17/12/2026 ~17h20 (o dono: "Quero que publique"), as duas entradas acima ("A IA que atende lê a ficha de todos os anúncios" e "A IA que atende mais independente"):** main `1316603` (avanço direto de `6d2363a`). Conferido o ar antes: `imova-worker-ai` v38 com a imagem de `13cfa1a` (desde ela, só estes dois commits mexem em workers e prompts), banco com 324 migrações e só as 2 desta entrega pendentes. Banco: `20261217210000` e `20261217220000` pelo `publicar-banco imova migrar` (326 migrações); conferido no ar: os 15 anúncios chegam à IA com `ficha`, `ia.decisao_lembrete` = `{"minutos": [60], "cliente_min": 120, "depois_a_cada": 525600}`. Robô: `imova-worker-ai` v39 (imagem `ia-v15-1316603`, da cópia limpa `~/triadecrm-publicar-imova`; volta: v38), "worker-ai pronto". Site não muda. KOMUNE não mexida (as duas migrações são vazias lá). Pendente: acompanhar as primeiras respostas da v15 (convite demais?) e o número de decisões por dia; preencher a ficha dos terrenos de Pipa; decisão do dono sobre os modelos pagos do 3º e 7º dia.
 
-## 17/12/2026 · A IA ouve o áudio do cliente, com transcritor próprio (só Imova, NÃO publicado)
+## 17/12/2026 · A IA ouve o áudio do cliente, com transcritor próprio (só Imova, NO AR desde 17/12 ~18h)
 
 **Pedido do dono:** a IA deve entender o áudio que o cliente manda, sem usar a API de outra empresa (Groq, OpenAI…). A API da Anthropic não recebe áudio (conferido na documentação de 17/12), então quem ouve é o Whisper aberto, numa máquina nossa.
 
@@ -13426,6 +13426,13 @@ Pedido do usuário: "quero deixar a IA ainda mais autônoma e cada vez deixando 
 - Ponta a ponta (local, Haiku 5.5, ~US$ 0,003 por resposta): áudio normal ("quanto tá, se parcela, se é longe da praia") → respondeu às três; áudio encaminhado ("Ô Marcos… vê se aceitam carro") → "Entendi o recado" e respondeu ao cliente; "[inaudível]" no valor da entrada → "não peguei o valor da entrada que você falou, pode me dizer de novo?" (a v6, sem a regra, passava para o corretor). Com a v16 sobre a v15 da outra sessão: "Não consegui ouvir o valor da entrada que você falou, pode me dizer de novo?". Do áudio à resposta: ~28 s.
 
 **Como desfazer:** tirar `TRANSCRITOR_URL` do `imova-worker-ai` (o áudio volta a ficar sem texto) e `espera_audio_seg` = 0; a IA volta à v15 trocando `VIGENTES` e o import do worker; inteiro, o cabeçalho da migração.
+
+**NO AR na Imova em 17/12/2026 ~18h (o dono: "Pode publicar"):** main `0a46b37` (mais `89c481e`, o transcritor em 0.0.0.0). Conferido o ar antes: `imova-worker-ai` v39 = main `1316603` (a v15 da outra sessão), banco com 326 migrações e só a `20261217230000` pendente. A v16 foi refeita sobre a v15 da outra sessão (antes era "v15"); pgTAP renumerado para `276`.
+- **Banco:** `20261217230000` pelo `publicar-banco imova migrar` (a troca da linha do áudio conferida pela própria migração).
+- **Transcritor:** app `imova-transcritor` (conta personal, gru, `performance-2x` 4 GB, só Flycast `fdaa:c5:537d:0:1::2`, sem IP público), imagem `transcritor-0a46b37`. Na 1ª subida o teste de saúde recusava (o uvicorn em "::" escuta só IPv6 e o proxy do Fly entrega pelo IPv4): corrigido para `0.0.0.0` (`89c481e`), republicado com a mesma imagem. Medido: acordar dormindo 39 s (o modelo carrega em 26 s); sem chave, 401.
+- **Robô:** `imova-worker-ai` v40 (imagem `audio-v16-0a46b37`, da cópia limpa `~/triadecrm-publicar-audio`; volta: v39), com `TRANSCRITOR_URL`/`TRANSCRITOR_CHAVE`; sobe sem o aviso "áudio não vira transcrição". De dentro dele, o áudio de teste (9,7 s, voz sintética) voltou certo palavra por palavra em **20 s** (o processador do Fly é ~3× mais lento que o M4 do teste local).
+- **A v17 da outra sessão (`b40044d`, "nunca o código do imóvel") NÃO foi junto:** o robô saiu do commit `0a46b37`; a migração dela já estava no banco. Publicar o robô da main leva a v17.
+- **Pendente:** o 1º áudio de verdade de um cliente (ou de alguém da equipe para o número da Imova): conferir o tempo até a resposta e o texto. Se o tempo incomodar, `TRANSCRITOR_FEIXE=1` (feixe menor, ~2× mais rápido, um pouco menos preciso) ou `performance-4x`; medir antes.
 
 ## 17/12/2026 · Os modelos da retomada do 3º e do 7º dia (só Imova)
 
