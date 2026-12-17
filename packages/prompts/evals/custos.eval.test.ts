@@ -245,11 +245,12 @@ describe('preços e conta por chamada', () => {
         // vantagem aprovada na conversa; sem elas, o sistema da v11 fica perto de 6.800.
         // 9.383 desde a v13 (08/12/2026): o bloco AS FOTOS DO IMÓVEL (com a lista vazia; o
         // terreno de Pipa soma umas 20) e 6 de saída (`fotosDoImovel`). 9.419 desde a v14
-        // (14/12/2026): a regra das fotos que vão de novo.
-        tokensDeSistema: 9419,
+        // (14/12/2026): a regra das fotos que vão de novo. 10.140 desde a v15 (17/12/2026):
+        // os Detalhes do anúncio, o próximo passo e o imóvel parecido (+721, em cache).
+        tokensDeSistema: 10140,
         tokensDaMensagem: 165,
         tokensDeSaida: 129,
-        semCache: 0.00102,
+        semCache: 0.0011,
         comCache: 0.00018,
       },
       {

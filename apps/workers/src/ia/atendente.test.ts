@@ -1237,14 +1237,14 @@ describe('as fotos do imóvel (v13, 08/12/2026)', () => {
     return { ...montado, contexto, sistemas };
   }
 
-  it('com a lista no banco: a v14 (a v13 com as fotos de novo), com AS FOTOS DO IMÓVEL e o TE0008 levando as fotos do TE0007', async () => {
+  it('com a lista no banco: a v15 (a v14 com mais independência), com AS FOTOS DO IMÓVEL e o TE0008 levando as fotos do TE0007', async () => {
     const m = comV13(saidaComFotos(null));
     const r = await atenderCliente(m.contexto, PAYLOAD);
     expect(r).toMatchObject({ feito: true, motivo: 'responder' });
     expect(m.sistemas[0]).toContain('AS FOTOS DO IMÓVEL (acao = responder)');
     expect(m.sistemas[0]).toContain('- TE0007\n- TE0008 (vão as fotos do TE0007)');
     const runs = m.banco.tabelas.ai_runs as Record<string, unknown>[];
-    expect(runs.map((x) => x.prompt_version)).toEqual(['atendente-imova@v14']);
+    expect(runs.map((x) => x.prompt_version)).toEqual(['atendente-imova@v15']);
     // Sem fotos pedidas, ninguém pergunta ao banco pelas fotos.
     expect(m.chamadas('ia_atendente_fotos_do_imovel')).toEqual([]);
     expect(m.chamadas('ia_atendente_mandar_fotos')).toEqual([]);
@@ -1293,7 +1293,7 @@ describe('as fotos do imóvel (v13, 08/12/2026)', () => {
       p_em_resposta_a: ULTIMA,
       p_imovel_codigo: 'TE0008',
       p_caminhos: m.banco.uploads.map((u) => u.caminho),
-      p_prompt_version: 'atendente-imova@v14',
+      p_prompt_version: 'atendente-imova@v15',
     });
     expect(m.banco.apagados).toEqual([]);
   });

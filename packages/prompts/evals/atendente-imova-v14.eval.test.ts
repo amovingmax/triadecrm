@@ -64,7 +64,7 @@ describe('a v14: as fotos vão de novo quando o cliente pede de novo', () => {
     expect(atendenteImovaV14.ferramentas).toEqual(atendenteImovaV13.ferramentas);
   });
 
-  it('é a vigente', () => {
-    expect(VIGENTES['atendente-imova']).toBe(14);
+  it('foi a vigente até a v15', () => {
+    expect(VIGENTES['atendente-imova']).toBe(15);
   });
 });

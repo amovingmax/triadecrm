@@ -571,6 +571,14 @@ export {
   montarSistemaV14,
   sistemaComBaseV14,
 } from './prompts/atendente-imova/v14';
+export {
+  BLOCOS_NOVOS_DA_V15,
+  TROCAS_DA_V15,
+  atendenteImovaV15,
+  comMaisIndependencia,
+  montarSistemaV15,
+  sistemaComBaseV15,
+} from './prompts/atendente-imova/v15';
 export { retomarConversaV4 } from './prompts/retomar-conversa/v4';
 export { retomarConversaV5 } from './prompts/retomar-conversa/v5';
 export { respostaDaDecisaoV2 } from './prompts/resposta-da-decisao/v2';
