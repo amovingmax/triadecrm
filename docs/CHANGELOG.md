@@ -13332,3 +13332,24 @@ Pedido do usuário: as instruções da IA estavam num caderno só, bagunçado; c
 - **Decisão do dono, que a tela não resolve:** a localização de Pipa diz "onde fica a Rua do Cordeiro" na FICHA 4 (d) e "na esquina com a Rua do Cordeiro" na continuação (e), de 17/12. Repetições que ficaram como estavam: os 10% (79 c e e) e o pagamento à vista (85 a e f).
 - **NO AR na Imova em 17/12/2026** ("pode subir"): main `872a309`. Conferido o ar antes: site `imova-lj380xxko` (main `fbd00d3`, a ficha do anúncio de outra sessão), banco com 321 migrações. A branch foi rebaseada sobre essa main; a migração foi renumerada de `20261217120000` para `20261217180000` (depois da `20261217170000` do ar) e o pgTAP de `270` para `271`; testes refeitos com as duas migrações (270 17/17, 271 25/25, 123/126/141 verdes; Vitest do site 2.821). Banco: `publicar-banco imova migrar` (322 migrações); conferido no ar: 25 notas em fichas, como no teste. Site `imova-2x2yk32ht` em imova-crm.vercel.app, da cópia limpa `~/triadecrm-publicar-imova`. Robô de IA não mexido. KOMUNE não mexida.
 - **Como desfazer:** site: promover `imova-lj380xxko`; banco: `update ia_caderno set anuncio_ids = null where papel is null and id between 60 and 88`, as fichas de Pipa (54, 79, 85) voltam a só TE0007 e TE0008, e `drop function public.ia_ficha_ensinar, public.ia_caderno_arquivar`. A IA não percebe nenhuma das duas direções.
+
+## 17/12/2026 · A Meta fica sabendo quem virou visita e quem fechou (só Imova, NÃO publicado)
+
+**Pedido do dono:** "Quero começar pelo item 1. Isso somente vale para o ambiente da Imova." É a metade que faltava do "pixel" de 07/12: devolver à Meta o que aconteceu com quem chegou pelo anúncio de clique para o WhatsApp, pelo código do clique (`ctwa_clid`) que o CRM já guarda.
+
+**Como a Meta pede** (Conversions API for Business Messaging, Graph v27.0, lido em 17/12): `POST /{dataset_id}/events` com `action_source = business_messaging`, `messaging_channel = whatsapp` e `user_data = {whatsapp_business_account_id, ctwa_clid}`. O conjunto de dados nasce de `POST /{waba_id}/dataset` (devolve o que já existir). A chave precisa de `whatsapp_business_management` e `whatsapp_business_manage_events` (não precisa de `ads_management`). `event_time` de até 7 dias atrás; a Meta não tira repetição nesse caminho.
+
+**O que muda:**
+- **Banco (migração `20261217190000`, só Imova; na KOMUNE nada é criado):** tabela `public.meta_conversoes` (a fila, com a situação e a resposta da Meta), gatilho `zz_deal_stage_history_meta` no histórico de etapa (funil Clientes): **Visita marcada → `QualifiedLead`**, **Negócio fechado → `Purchase`**, uma vez por negócio e evento, só para negócio cuja conversa veio por anúncio não marcado "de fora" e com código do clique (vale o último clique). `app.meta_conversoes_rodar()` a cada minuto (pg_cron `meta_conversoes`): confere as respostas (pg_net) e manda um evento por pedido, com a chave no cabeçalho; o que passa de 7 dias vira `vencido`. `public.meta_conversoes_resumo()` (quem vê tudo): por anúncio, visitas, fechamentos, enviados, na fila, recusados e a última recusa.
+- **Nasce desligada** (`app_settings` `meta.conversoes`): a fila enche e nada sai até ter `dataset_id`, `waba_id`, o segredo `meta_conversoes_token` no Vault e `ligado = true`. O campo `teste` manda com o código de "Testar eventos" do Gerenciador de Eventos.
+- **WhatsApp não é tocado:** nada escreve em `messages`/`conversations` nem manda mensagem; sem custo.
+
+**Conferido:** pgTAP `272_a_meta_sabe_quem_virou_visita.sql` 37/37 no banco local da Imova (`fichas-teste`, em transação desfeita): fila, o que não entra, desligada/sem chave/conjunto inválido, o corpo exato do pedido, aceito/recusado/sem resposta/vencido, quem vê. Duas sabotagens pegas (filtro do anúncio "de fora" e a etapa trocada). 237 (46/46), 238 (33/33) e 245 (21/21) passam com a migração.
+
+**Pendente:**
+- **Do lado da Meta (Gerenciador de Negócios da Imova):** a chave de usuário do sistema com `whatsapp_business_manage_events`; criar o conjunto de dados pela conta do WhatsApp (1138044745793411); o 1º teste com o código de "Testar eventos".
+- **Tela:** mostrar o resumo em `/anuncios-da-meta` ("devolvido à Meta: N visitas, N fechados").
+- **Decisões do dono:** `Purchase` sai sem valor (o negócio não tem valor no CRM); "Visita realizada" e "Proposta" não têm evento na lista da Meta e ficam de fora. Mudança de etapa desfeita depois não desmanda o evento (a Meta não tem como desfazer).
+- Os negócios de hoje que vieram por anúncio estão todos antes de Visita marcada: os eventos começam a sair das próximas visitas.
+
+**Como desfazer:** o cabeçalho da migração.
