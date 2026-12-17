@@ -13353,3 +13353,22 @@ Pedido do usuário: as instruções da IA estavam num caderno só, bagunçado; c
 - Os negócios de hoje que vieram por anúncio estão todos antes de Visita marcada: os eventos começam a sair das próximas visitas.
 
 **Como desfazer:** o cabeçalho da migração.
+
+## 17/12/2026 · A lista para a Meta: os melhores leads para o público semelhante (só Imova, NÃO publicado)
+
+**Pedido do dono:** "guardar o nome e numero daquele lead no crm e entregar a meta uma forma de mostrar para os melhores leads o nosso anuncio"; depois da explicação (lista de clientes → público personalizado → público semelhante): "Faça isso!". Guardar nome e número já estava no ar desde 07/12 (27 pessoas dos anúncios da Imova em 17/12).
+
+**O que muda:**
+- **Banco (migração `20261217200000`, só Imova):** `app.lista_para_a_meta_pessoas()` — clientes do Funil (`funil_clientes`, menos 'fora') e quem veio por anúncio não marcado "de fora", um por número, com o nome da ficha (ou do perfil) e se é dos **melhores** (quente, ou negócio de cliente de Visita marcada a Negócio fechado, não perdido). Fora: conversa do treino, número suprimido, ficha "não contatar" ou excluída, conversa bloqueada. `public.lista_para_a_meta_previa()` (só as contas) e `public.lista_para_a_meta('melhores'|'todos')`, que registra cada pedido em `pii_access_log` (`export_csv`, `entity_type = lista_para_a_meta`, `scope.destino = meta`). Acesso da tela (quem vê tudo).
+- **Tela Anúncios da Meta:** botão **"Lista para a Meta"** no alto, que abre o painel: escolher "Os melhores" ou "Todos os clientes" (com quantas pessoas), aviso quando a lista tem menos de 100 (a Meta já mostra o anúncio a elas, mas não cria o público semelhante), "Baixar o arquivo" e o passo a passo no Gerenciador de Anúncios. O arquivo (`imova-lista-meta-<quais>-<dia>.csv`) tem `phone,fn,ln,country`: telefone só com dígitos e código do país, nome limpo (sem o que vem depois de "|", sem emoji; sem letra fica vazio), `BR` para +55. `components/anuncios-da-meta/lista-para-a-meta.ts` e `painel-lista-para-a-meta.tsx`.
+- Nada sai do CRM sozinho: quem sobe o arquivo na Meta é a pessoa. O WhatsApp não é tocado.
+
+**Conferido:** pgTAP `273_a_lista_para_a_meta.sql` 22/22 (quem entra e quem é dos melhores, os seis que não entram, número repetido em dois números da Imova, prévia, lista, registro, escolha inválida, embaixador e sem login); sabotagem (sem o filtro de suprimidos) pega. Vitest `lista-para-a-meta.test.ts` (10) e a pasta (47); tsc e eslint limpos. Localhost 3178 (banco `fichas-teste`): painel em 1280 e 390, sem rolagem para o lado; o download de "Todos" baixou o CSV com os 3 da demonstração e o registro ficou em `pii_access_log`.
+
+**Pendente:**
+- Hoje a Imova tem 72 clientes no Funil (6 quentes, 11 mornos): a lista dos melhores fica bem abaixo de 100 e a de todos também; no ritmo dos anúncios (~3 leads por dia) a de todos passa de 100 em cerca de um mês.
+- Conferir que a campanha de Pipa **não** está na categoria especial "Moradia" (nela a Meta não deixa usar público semelhante).
+- LGPD: a página de privacidade da Imova deve prever o uso do número para anúncio (Dennis).
+- Automático (o CRM atualiza a lista na Meta sozinho): precisa de chave com `ads_management` e o id da conta de anúncios.
+
+**Como desfazer:** o cabeçalho da migração; no site, tirar o botão.

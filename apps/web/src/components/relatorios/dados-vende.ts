@@ -735,6 +735,16 @@ export type ConversoesDaMeta = {
 
 export const carregarConversoesDaMeta = () => rpc<ConversoesDaMeta>('meta_conversoes_resumo', {});
 
+/** Quantas pessoas iriam na lista para a Meta (17/12/2026): só as contas, sem número. */
+export const carregarPreviaDaListaParaAMeta = () =>
+  rpc<{ melhores: number; todos: number }>('lista_para_a_meta_previa', {});
+
+/** A lista para subir no Gerenciador de Anúncios; cada pedido fica registrado no banco. */
+export const baixarListaParaAMeta = (quais: 'melhores' | 'todos') =>
+  rpc<{ quais: string; pessoas: { telefone: string; nome: string | null }[] }>('lista_para_a_meta', {
+    p_quais: quais,
+  });
+
 /** Admin e gestor dão nome e imóveis ao anúncio (08/12/2026). Dar nome diz que é da Imova. */
 export const nomearAnuncioDaMeta = (anuncioId: string, nome: string, imoveis: readonly string[]) =>
   rpc<{ ok: boolean }>('anuncio_da_meta_nomear', { p_anuncio_id: anuncioId, p_nome: nome, p_imoveis: [...imoveis] });

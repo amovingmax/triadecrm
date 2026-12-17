@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Copy } from 'lucide-react';
+import { Copy, Users } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
@@ -34,6 +34,7 @@ import { contar, diaMes, diaMesAno, haQuantoCurto, horaEmNatal, inteiro, plural 
 
 import { useAnunciosAoVivo, type EstadoAoVivo } from './ao-vivo';
 import { devolvidoDoAnuncio, faixaDoDevolvido } from './devolvido';
+import { PainelListaParaAMeta } from './painel-lista-para-a-meta';
 import {
   avisoDaCampanha,
   codigoDoAnuncio,
@@ -92,6 +93,7 @@ export function TelaAnunciosDaMeta() {
   const podeMarcar = Boolean(dados?.pode_marcar);
   const lidoEm = dados?.lido_da_meta_em ?? null;
   const [adicionando, setAdicionando] = useState(false);
+  const [lista, setLista] = useState(false);
   const conversasNaTela = useMemo(
     () =>
       new Set([
@@ -140,12 +142,27 @@ export function TelaAnunciosDaMeta() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
+          <Button
+            variant="outline"
+            className={BOTAO}
+            aria-expanded={lista}
+            onClick={() => {
+              setLista((v) => !v);
+              setAdicionando(false);
+            }}
+          >
+            <Users aria-hidden="true" className="size-4" />
+            Lista para a Meta
+          </Button>
           {podeMarcar ? (
             <Button
               variant="outline"
               className={BOTAO}
               aria-expanded={adicionando}
-              onClick={() => setAdicionando((v) => !v)}
+              onClick={() => {
+                setAdicionando((v) => !v);
+                setLista(false);
+              }}
             >
               Adicionar anúncio
             </Button>
@@ -155,6 +172,11 @@ export function TelaAnunciosDaMeta() {
             Copiar todos os números ({inteiro(nTodos)})
           </Button>
         </div>
+        {lista ? (
+          <div className="basis-full">
+            <PainelListaParaAMeta aoFechar={() => setLista(false)} />
+          </div>
+        ) : null}
         {adicionando ? (
           <div className="basis-full">
             <FormularioDoAnuncio anuncio={null} imoveisDoCrm={imoveisDoCrm} aoFechar={() => setAdicionando(false)} />
