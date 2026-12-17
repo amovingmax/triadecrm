@@ -68,7 +68,7 @@ export function nomeDoArquivoParaAMeta(quais: QuaisParaAMeta, agora: Date = new 
 export function avisoDoTamanho(n: number): string | null {
   if (n === 0) return 'Ninguém nesta lista ainda.';
   if (n < MINIMO_DO_SEMELHANTE) {
-    return `Com ${n} ${n === 1 ? 'pessoa' : 'pessoas'}, a Meta já mostra o anúncio para quem está na lista, mas ainda não cria o público semelhante: ela pede pelo menos ${MINIMO_DO_SEMELHANTE} pessoas encontradas.`;
+    return `Com ${n} ${n === 1 ? 'pessoa' : 'pessoas'}, a lista ainda é pequena: a Meta pede pelo menos ${MINIMO_DO_SEMELHANTE} pessoas encontradas para criar o público semelhante (e costuma não entregar anúncio para público menor que isso). Dá para subir agora e atualizar a lista quando ela crescer.`;
   }
   return null;
 }

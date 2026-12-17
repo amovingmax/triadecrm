@@ -63,7 +63,7 @@ describe('nomeDoArquivoParaAMeta', () => {
 
 describe('avisoDoTamanho', () => {
   it('abaixo de 100: só o público personalizado', () => {
-    expect(avisoDoTamanho(17)).toContain('ainda não cria o público semelhante');
+    expect(avisoDoTamanho(17)).toContain('pelo menos 100 pessoas encontradas para criar o público semelhante');
     expect(avisoDoTamanho(1)).toContain('Com 1 pessoa,');
   });
   it('100 ou mais: nada a avisar', () => {
