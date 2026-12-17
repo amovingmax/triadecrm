@@ -247,10 +247,11 @@ describe('preços e conta por chamada', () => {
         // terreno de Pipa soma umas 20) e 6 de saída (`fotosDoImovel`). 9.419 desde a v14
         // (14/12/2026): a regra das fotos que vão de novo. 10.140 desde a v15 (17/12/2026):
         // os Detalhes do anúncio, o próximo passo e o imóvel parecido (+721, em cache).
-        tokensDeSistema: 10140,
+        // 10.356 desde a v16 (17/12/2026): o bloco do áudio do cliente (+216, em cache).
+        tokensDeSistema: 10356,
         tokensDaMensagem: 165,
         tokensDeSaida: 129,
-        semCache: 0.0011,
+        semCache: 0.00112,
         comCache: 0.00018,
       },
       {

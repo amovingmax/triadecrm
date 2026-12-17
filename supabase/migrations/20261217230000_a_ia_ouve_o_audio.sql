@@ -12,18 +12,32 @@
 -- trabalho `transcribe_audio` (fora da lista da empresa) — isso muda no worker.
 --
 -- O QUE MUDA NO BANCO
---   `app.ia_atendente_enfileirar`: enquanto há áudio do cliente sem
---   transcrição, mais novo que `espera_audio_seg` (120 s) e ainda sem resposta,
---   a conversa não entra na fila da IA. Quando o texto chega (ou o tempo passa),
---   ela entra como sempre, e a IA lê tudo junto. O resto da função é o da
---   20261214150000, sem mudança.
+--   1. `app.ia_atendente_enfileirar`: enquanto há áudio do cliente sem
+--      transcrição e ainda sem resposta, a conversa não entra na fila da IA. A
+--      espera segue o trabalho de transcrição daquele áudio (a chave
+--      `transcribe_audio:<wamid>` em `ingest_dedup`):
+--        · ainda na fila (o transcritor ouvindo, ou tentando de novo): espera,
+--          até `espera_audio_max_seg` (300 s);
+--        · ainda não pedido (o worker-wa baixando o áudio): espera até
+--          `espera_audio_seg` (60 s);
+--        · saiu da fila sem texto (falhou de vez): não espera; a IA lê
+--          "[áudio sem transcrição]" e pede para ele escrever, na hora.
+--      Assim a IA não responde "não consegui ouvir" a um áudio cujo texto chega
+--      segundos depois. O resto da função é o da 20261214150000, sem mudança.
+--   2. `public.ia_entrada_do_atendente`: o áudio que o cliente encaminhou (a
+--      Meta marca `forwarded`, gravado em `messages.encaminhada`) chega à IA como
+--      "[áudio encaminhado] …", para ela não tratar a fala de outra pessoa como
+--      se fosse do cliente. Uma linha trocada no texto da função do banco (a da
+--      20261208170000), conferida: se a linha não estiver lá, a migração para.
 --
--- AJUSTE SEM DEPLOY: `ia.atendente` → `espera_audio_seg` (0 = não espera).
+-- AJUSTE SEM DEPLOY: `ia.atendente` → `espera_audio_seg` (0 = não espera nada)
+-- e `espera_audio_max_seg`.
 --
 -- COMO DESFAZER
 --   Rápido: update public.app_settings set value = jsonb_set(value,
 --   '{espera_audio_seg}', '0') where key = 'ia.atendente';
---   Inteiro: recriar `app.ia_atendente_enfileirar` como está na 20261214150000.
+--   Inteiro: recriar `app.ia_atendente_enfileirar` como está na 20261214150000
+--   e `public.ia_entrada_do_atendente` como está na 20261208170000.
 --
 -- Só na Imova: no banco da KOMUNE esta migração não faz nada.
 -- =====================================================================
@@ -50,9 +64,15 @@ declare
     make_interval(secs => greatest(coalesce((v_cfg ->> 'espera_cumprimento_seg')::int, 35),
                                    coalesce((v_cfg ->> 'espera_seg')::int, 15), 5));
   v_ritmo  boolean := coalesce((app.ia_ritmo_config() ->> 'ligado')::boolean, true);
-  -- O áudio do cliente sendo transcrito (17/12/2026): até quanto a IA espera o texto.
+  -- O áudio do cliente sendo transcrito (17/12/2026): quanto a IA espera o pedido
+  -- de transcrição aparecer, e até quanto espera o transcritor (0 = não espera).
   v_espera_audio interval :=
-    make_interval(secs => greatest(coalesce((v_cfg ->> 'espera_audio_seg')::int, 120), 0));
+    make_interval(secs => greatest(coalesce((v_cfg ->> 'espera_audio_seg')::int, 60), 0));
+  v_espera_audio_max interval :=
+    case when greatest(coalesce((v_cfg ->> 'espera_audio_seg')::int, 60), 0) = 0 then interval '0'
+         else make_interval(secs => greatest(coalesce((v_cfg ->> 'espera_audio_max_seg')::int, 300),
+                                             coalesce((v_cfg ->> 'espera_audio_seg')::int, 60)))
+    end;
   v_freio  jsonb;
   v_n      int := 0;
   x        record;
@@ -103,15 +123,25 @@ begin
                            and t.created_at < u.created_at))))
        -- O áudio do cliente ainda sem texto (17/12/2026): o transcritor próprio está
        -- ouvindo. A IA espera a transcrição, para ler "[áudio] …" e não "[áudio sem
-       -- transcrição]", até espera_audio_seg; passado isso, responde como antes.
+       -- transcrição]". Segue o trabalho daquele áudio: na fila, espera até
+       -- espera_audio_max_seg; ainda não pedido, até espera_audio_seg; saiu da fila
+       -- sem texto (falhou), não espera.
        and not exists (
              select 1 from public.messages a
               where a.conversation_id = c.id
                 and a.direction = 'in'::app.msg_direction
                 and a.type = 'audio'::app.msg_type
                 and nullif(btrim(a.transcript), '') is null
-                and a.created_at > now() - v_espera_audio
-                and not exists (select 1 from public.ia_respostas r where r.em_resposta_a = a.id))
+                and a.created_at > now() - v_espera_audio_max
+                and not exists (select 1 from public.ia_respostas r where r.em_resposta_a = a.id)
+                and case (select d.processed_at is null
+                            from public.ingest_dedup d
+                           where d.queue = 'ai_jobs'
+                             and d.idempotency_key = 'transcribe_audio:' || a.wa_message_id)
+                      when true  then true
+                      when false then false
+                      else a.created_at > now() - v_espera_audio
+                    end)
        and app.ia_atende(c.id)
      order by u.created_at
      limit greatest(coalesce(p_limite, 20), 1)
@@ -147,7 +177,25 @@ begin
   return v_n;
 end $$;
 comment on function app.ia_atendente_enfileirar(int) is
-  'A fila da IA que atende (Imova): conversas em que a IA atende, cuja última mensagem do cliente está parada há espera_seg (só cumprimento: espera_cumprimento_seg) e ainda sem resposta. Desde 03/12/2026 a mensagem que chegou por baixo de uma resposta da IA (escrita para uma mensagem mais velha) também entra; desde 14/12/2026, também por baixo das outras partes dela, e a IA mostra "digitando…" ao começar. Desde 17/12/2026, espera a transcrição do áudio do cliente (transcritor próprio) até espera_audio_seg (120 s). Pedido de corretor passa por regra; orçamento no limite passa para gente. Agendada pelo seed da Imova (bloco 12h).';
+  'A fila da IA que atende (Imova): conversas em que a IA atende, cuja última mensagem do cliente está parada há espera_seg (só cumprimento: espera_cumprimento_seg) e ainda sem resposta. Desde 03/12/2026 a mensagem que chegou por baixo de uma resposta da IA (escrita para uma mensagem mais velha) também entra; desde 14/12/2026, também por baixo das outras partes dela, e a IA mostra "digitando…" ao começar. Desde 17/12/2026, espera a transcrição do áudio do cliente (transcritor próprio): enquanto o trabalho está na fila, até espera_audio_max_seg (300 s); ainda não pedido, até espera_audio_seg (60 s); falhou, não espera. Pedido de corretor passa por regra; orçamento no limite passa para gente. Agendada pelo seed da Imova (bloco 12h).';
 revoke all on function app.ia_atendente_enfileirar(int) from public, anon, authenticated;
 $ddl$;
+
+  -- ===================================================================
+  -- 2. O áudio encaminhado chega à IA como "[áudio encaminhado] …"
+  -- ===================================================================
+  -- A função tem 180 linhas (a conversa, a agenda, o anúncio da Meta, o canal de
+  -- chegada): em vez de copiá-la, troca-se a única linha do áudio no texto que
+  -- está no banco, e a migração para se a linha não estiver lá.
+  declare
+    v_antes  text := $l$coalesce('[áudio] ' || nullif(btrim(m.transcript), ''), '[áudio sem transcrição: não dá para ouvir]')$l$;
+    v_depois text := $l$coalesce(case when m.encaminhada then '[áudio encaminhado] ' else '[áudio] ' end
+                   || nullif(btrim(m.transcript), ''), '[áudio sem transcrição: não dá para ouvir]')$l$;
+    v_def    text := pg_get_functiondef('public.ia_entrada_do_atendente(uuid)'::regprocedure);
+  begin
+    if position(v_antes in v_def) = 0 then
+      raise exception 'ia_entrada_do_atendente mudou: a linha do áudio não está lá (20261217230000)';
+    end if;
+    execute replace(v_def, v_antes, v_depois);
+  end;
 end $imova$;

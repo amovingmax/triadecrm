@@ -39,6 +39,7 @@ import { atendenteImovaV12 } from './prompts/atendente-imova/v12';
 import { atendenteImovaV13 } from './prompts/atendente-imova/v13';
 import { atendenteImovaV14 } from './prompts/atendente-imova/v14';
 import { atendenteImovaV15 } from './prompts/atendente-imova/v15';
+import { atendenteImovaV16 } from './prompts/atendente-imova/v16';
 import { retomarConversaV4 } from './prompts/retomar-conversa/v4';
 import { retomarConversaV5 } from './prompts/retomar-conversa/v5';
 import { respostaDaDecisaoV2 } from './prompts/resposta-da-decisao/v2';
@@ -106,6 +107,7 @@ export const CATALOGO = {
     13: atendenteImovaV13,
     14: atendenteImovaV14,
     15: atendenteImovaV15,
+    16: atendenteImovaV16,
   },
   // Só da Imova (09/11/2026): de qual anúncio é a foto que o cliente mandou.
   'foto-do-anuncio': { 1: fotoDoAnuncioV1 },
@@ -231,7 +233,10 @@ export const VIGENTES = {
   // v15 desde 17/12/2026: a v14 com mais independência (os Detalhes do anúncio valem como
   // fato escrito, pagamento escrito não vira decisão) e o lead mais quente (o próximo passo
   // e o imóvel parecido). Voltar à v14 é trocar este número e o import do worker.
-  'atendente-imova': 15,
+  // v16 desde 17/12/2026: a v15 com o áudio do cliente lido como conversa ("[áudio] …",
+  // "[inaudível]", "[áudio encaminhado] …"), agora que o transcritor próprio escreve o
+  // texto do áudio (20261217230000). Voltar à v15 é trocar este número e o import do worker.
+  'atendente-imova': 16,
   'foto-do-anuncio': 1,
   // v2 desde 09/11/2026: a juíza diz também a lacuna, onde a IA que atende falhou no
   // dia, para o relatório contar por tema. Voltar é trocar este número.

@@ -25,7 +25,7 @@ import {
  * - proposta e desconto continuam decisão (escolha do dono);
  * - o próximo passo e o imóvel parecido estão nas regras, com os limites;
  * - uma nota do caderno com o mesmo trecho não derruba a montagem;
- * - a v15 é a vigente.
+ * - a v15 foi a vigente até 17/12/2026 (seguiu para a v16, o áudio do cliente).
  */
 
 const PIPA = [{ codigo: 'TE0007', fotos_de: 'TE0007', quantas: 9 }];
@@ -115,7 +115,7 @@ describe('a v15: mais independência e o lead mais quente', () => {
     expect(atendenteImovaV15.saida).toBe(atendenteImovaV14.saida);
   });
 
-  it('é a vigente', () => {
-    expect(VIGENTES['atendente-imova']).toBe(15);
+  it('foi a vigente até 17/12/2026; a v16 a seguiu', () => {
+    expect(VIGENTES['atendente-imova']).toBe(16);
   });
 });

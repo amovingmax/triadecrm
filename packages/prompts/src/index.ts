@@ -581,6 +581,14 @@ export {
   montarSistemaV15,
   sistemaComBaseV15,
 } from './prompts/atendente-imova/v15';
+export {
+  AUDIO_ATE_A_V15,
+  AUDIO_NA_V16,
+  atendenteImovaV16,
+  comOAudio,
+  montarSistemaV16,
+  sistemaComBaseV16,
+} from './prompts/atendente-imova/v16';
 export { retomarConversaV4 } from './prompts/retomar-conversa/v4';
 export { retomarConversaV5 } from './prompts/retomar-conversa/v5';
 export { respostaDaDecisaoV2 } from './prompts/resposta-da-decisao/v2';

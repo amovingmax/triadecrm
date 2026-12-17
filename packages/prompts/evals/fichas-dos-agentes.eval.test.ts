@@ -20,7 +20,7 @@ import {
   sistemaSemVantagens,
 } from '../src/prompts/atendente-imova/v11';
 import { atendenteImovaV12, montarSistemaV12 } from '../src/prompts/atendente-imova/v12';
-import { atendenteImovaV15 } from '../src/prompts/atendente-imova/v15';
+import { atendenteImovaV16 } from '../src/prompts/atendente-imova/v16';
 import { lerVantagensDoBanco } from '../src/prompts/atendente-imova/vantagens-de-mercado';
 
 /**
@@ -131,7 +131,7 @@ describe('as fichas dos agentes: o texto', () => {
 
 describe('as fichas dos agentes: as versões novas', () => {
   it('as vigentes são as com a ficha', () => {
-    expect(VIGENTES['atendente-imova']).toBe(15);
+    expect(VIGENTES['atendente-imova']).toBe(16);
     expect(VIGENTES['retomar-conversa']).toBe(4);
     for (const [id, , nova] of VERSOES) {
       // A IA que atende seguiu para a v13 (08/12/2026, as fotos do imóvel), que leva a ficha
@@ -139,8 +139,8 @@ describe('as fichas dos agentes: as versões novas', () => {
       if (id === 'retomar-conversa' || id === 'atendente-imova') continue;
       expect(VIGENTES[id], id).toBe(nova);
     }
-    expect(promptVigente('atendente-imova')).toBe(atendenteImovaV15);
-    expect(atendenteImovaV15.sistema).toContain(blocoDaFicha('corretor'));
+    expect(promptVigente('atendente-imova')).toBe(atendenteImovaV16);
+    expect(atendenteImovaV16.sistema).toContain(blocoDaFicha('corretor'));
   });
 
   it('cada versão nova é a de antes com a ficha do seu agente no fim, e nada mais muda', () => {
