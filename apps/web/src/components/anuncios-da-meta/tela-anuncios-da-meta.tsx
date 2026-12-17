@@ -18,10 +18,13 @@ import { linkDaConversa } from '@/components/relatorios/dados-imova';
 import {
   adicionarAnuncioDaMeta,
   carregarAnunciosDaMeta,
+  carregarConversoesDaMeta,
   escolherNaAbaDaMeta,
   nomearAnuncioDaMeta,
   tirarAnuncioDaMeta,
   type AnuncioDaMetaComPessoas,
+  type ConversoesDaMeta,
+  type ConversoesDoAnuncio,
   type ImovelDoAnuncioDaMeta,
   type ImovelParaEscolher,
   type PessoaDoAnuncioDaMeta,
@@ -30,6 +33,7 @@ import {
 import { contar, diaMes, diaMesAno, haQuantoCurto, horaEmNatal, inteiro, plural } from '@/components/relatorios/formatos-vende';
 
 import { useAnunciosAoVivo, type EstadoAoVivo } from './ao-vivo';
+import { devolvidoDoAnuncio, faixaDoDevolvido } from './devolvido';
 import {
   avisoDaCampanha,
   codigoDoAnuncio,
@@ -75,6 +79,8 @@ import {
  */
 
 export const CHAVE_DOS_ANUNCIOS_DA_META = ['relatorios', 'anuncios-da-meta'] as const;
+/** Debaixo da chave da tela: o que invalida a tela invalida isto também. */
+const CHAVE_DO_DEVOLVIDO = [...CHAVE_DOS_ANUNCIOS_DA_META, 'devolvido'] as const;
 
 export function TelaAnunciosDaMeta() {
   const consulta = useQuery({ queryKey: CHAVE_DOS_ANUNCIOS_DA_META, queryFn: carregarAnunciosDaMeta });
@@ -95,6 +101,12 @@ export function TelaAnunciosDaMeta() {
     [anuncios, videos],
   );
   const aoVivo = useAnunciosAoVivo(CHAVE_DOS_ANUNCIOS_DA_META, conversasNaTela);
+  // O que o CRM devolveu à Meta (17/12/2026). Se falhar, a tela segue sem a faixa.
+  const devolvido = useQuery({ queryKey: CHAVE_DO_DEVOLVIDO, queryFn: carregarConversoesDaMeta });
+  const devolvidoPorAnuncio = useMemo(
+    () => new Map((devolvido.data?.anuncios ?? []).map((c) => [c.anuncio_id, c] as const)),
+    [devolvido.data],
+  );
 
   const todos = todosOsNumeros(partes.naAba, videos);
   const nTodos = todos ? todos.split('\n').length : 0;
@@ -171,13 +183,21 @@ export function TelaAnunciosDaMeta() {
             />
           </div>
 
+          {devolvido.data ? <FaixaDoDevolvido resumo={devolvido.data} /> : null}
+
           {partes.paraDecidir.length > 0 ? (
             <ParaDecidir anuncios={partes.paraDecidir} podeMarcar={podeMarcar} />
           ) : null}
 
           <div className="flex flex-col gap-4">
             {partes.naAba.map((a) => (
-              <CartaoDoAnuncio key={a.id} anuncio={a} podeMarcar={podeMarcar} imoveisDoCrm={imoveisDoCrm} />
+              <CartaoDoAnuncio
+                key={a.id}
+                anuncio={a}
+                podeMarcar={podeMarcar}
+                imoveisDoCrm={imoveisDoCrm}
+                devolvido={devolvidoPorAnuncio.get(a.id)}
+              />
             ))}
             {videos.map((v) => (
               <CartaoDoVideo key={v.video} video={v} />
@@ -239,6 +259,32 @@ function SeloAoVivo({ estado, lidoEm }: { estado: EstadoAoVivo; lidoEm: string |
       />
       ao vivo{lido}
     </span>
+  );
+}
+
+/**
+ * A faixa "Devolver à Meta" (17/12/2026): se a chave está ligada, quantas visitas e
+ * quantos fechamentos de quem veio por anúncio a Meta já recebeu, e o que pede gente
+ * (a Meta recusou, ou algo passou de 7 dias sem sair).
+ */
+function FaixaDoDevolvido({ resumo }: { resumo: ConversoesDaMeta }) {
+  const f = faixaDoDevolvido(resumo);
+  return (
+    <section
+      aria-label="Devolver à Meta"
+      className={cn(
+        'mb-5 flex flex-col gap-1 rounded-[18px] border px-4 py-3.5 md:px-[22px]',
+        f.tom === 'alerta'
+          ? cn('border-transparent', LARANJA_FUNDO)
+          : f.tom === 'ligado'
+            ? 'border-border bg-card'
+            : 'border-dashed border-border bg-muted/40',
+      )}
+    >
+      <h2 className={cn('text-[15px] font-bold', f.tom === 'alerta' ? LARANJA_TEXTO : null)}>{f.titulo}</h2>
+      <p className="max-w-[80ch] text-[15px] leading-relaxed text-muted-foreground">{f.texto}</p>
+      {f.alerta ? <p className={cn('max-w-[80ch] text-[15px] font-semibold', LARANJA_TEXTO)}>{f.alerta}</p> : null}
+    </section>
   );
 }
 
@@ -529,10 +575,12 @@ function CartaoDoAnuncio({
   anuncio: a,
   podeMarcar,
   imoveisDoCrm,
+  devolvido,
 }: {
   anuncio: AnuncioDaMetaComPessoas;
   podeMarcar: boolean;
   imoveisDoCrm: readonly ImovelParaEscolher[];
+  devolvido?: ConversoesDoAnuncio;
 }) {
   const [nomeando, setNomeando] = useState(false);
   const [tirando, setTirando] = useState(false);
@@ -551,6 +599,7 @@ function CartaoDoAnuncio({
 
   const nome = nomeDoAnuncio(a);
   const n = a.pessoas.length;
+  const textoDevolvido = devolvidoDoAnuncio(devolvido);
   const idTitulo = `anuncio-da-meta-${a.id}`;
   const idChave = `na-aba-${a.id}`;
 
@@ -604,6 +653,7 @@ function CartaoDoAnuncio({
           a.conjunto ? { rotulo: 'Conjunto', valor: a.conjunto } : null,
           { rotulo: 'Código', valor: <span className="numerico">{a.id}</span> },
           { rotulo: 'Imóveis do CRM', valor: <CodigosDosImoveis imoveis={a.imoveis} /> },
+          textoDevolvido ? { rotulo: 'Devolvido à Meta', valor: textoDevolvido } : null,
         ]}
       />
       <AvisoDoImovel a={a} />

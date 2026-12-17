@@ -382,7 +382,10 @@ begin
   select a.value into v_cfg from public.app_settings a where a.key = 'meta.conversoes';
   return jsonb_build_object(
     'ligado',     coalesce((v_cfg ->> 'ligado')::boolean, false),
-    'pronto',     coalesce(v_cfg ->> 'dataset_id', '') <> '' and coalesce(v_cfg ->> 'waba_id', '') <> '',
+    -- Pronto = o envio sairia: conjunto de dados, conta do WhatsApp e a chave no Vault.
+    'pronto',     coalesce(v_cfg ->> 'dataset_id', '') ~ '^[0-9]{5,30}$'
+                  and coalesce(v_cfg ->> 'waba_id', '') ~ '^[0-9]{5,30}$'
+                  and coalesce(app.segredo('meta_conversoes_token'), '') <> '',
     'em_teste',   nullif(trim(coalesce(v_cfg ->> 'teste', '')), '') is not null,
     'anuncios', coalesce((
       select jsonb_agg(jsonb_build_object(

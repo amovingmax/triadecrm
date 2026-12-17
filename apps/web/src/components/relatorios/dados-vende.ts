@@ -711,6 +711,30 @@ export type AnunciosDaMeta = {
  */
 export const carregarAnunciosDaMeta = () => rpc<AnunciosDaMeta>('relatorio_imova_anuncios_da_meta', {});
 
+/** O que o CRM devolveu à Meta de um anúncio (17/12/2026): visitas e fechamentos. */
+export type ConversoesDoAnuncio = {
+  anuncio_id: string;
+  visitas: number;
+  fechados: number;
+  /** Aceitos pela Meta, fora os que saíram como teste. */
+  enviados: number;
+  na_fila: number;
+  recusados: number;
+  vencidos: number;
+};
+
+/** `meta_conversoes_resumo()`: a chave e os números por anúncio (Imova, 17/12/2026). */
+export type ConversoesDaMeta = {
+  ligado: boolean;
+  /** Tem o conjunto de dados e a conta do WhatsApp. */
+  pronto: boolean;
+  em_teste: boolean;
+  anuncios: ConversoesDoAnuncio[];
+  ultima_recusa: { em: string | null; evento: string; motivo: string | null } | null;
+};
+
+export const carregarConversoesDaMeta = () => rpc<ConversoesDaMeta>('meta_conversoes_resumo', {});
+
 /** Admin e gestor dão nome e imóveis ao anúncio (08/12/2026). Dar nome diz que é da Imova. */
 export const nomearAnuncioDaMeta = (anuncioId: string, nome: string, imoveis: readonly string[]) =>
   rpc<{ ok: boolean }>('anuncio_da_meta_nomear', { p_anuncio_id: anuncioId, p_nome: nome, p_imoveis: [...imoveis] });

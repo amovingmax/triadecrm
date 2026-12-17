@@ -29,7 +29,7 @@ begin
   end if;
 end $$;
 
-select plan(37);
+select plan(39);
 
 insert into public.allowed_users (email, role, note) values
   ('h250.g@teste.local', 'gestor', 'pgTAP 272'),
@@ -84,6 +84,9 @@ $$;
 create function pg_temp.fila(n int, p_evento text) returns public.meta_conversoes language sql stable as $$
   select * from public.meta_conversoes where deal_id = pg_temp.d(n) and evento = p_evento
 $$;
+
+-- A fila começa vazia (o banco local pode ter avisos de demonstração; a transação desfaz).
+delete from public.meta_conversoes;
 
 -- Os anúncios: um da Imova, um sem marca (conta) e um "de fora".
 insert into public.anuncios_da_meta (anuncio_id, da_imova, titulo, tipo, primeira_em, ultima_em) values
@@ -164,6 +167,7 @@ update public.app_settings
    set value = value || '{"ligado": true, "dataset_id": "1234567890", "waba_id": "1138044745793411"}'::jsonb
  where key = 'meta.conversoes';
 select is(app.meta_conversoes_enviar(), 0, 'ligada sem a chave no Vault: nada sai');
+select is((public.meta_conversoes_resumo() ->> 'pronto')::boolean, false, 'e o resumo não diz que está pronta');
 select is((select count(*)::int from public.meta_conversoes where situacao = 'na_fila'
              and deal_id in (pg_temp.d(1), pg_temp.d(2))), 3, 'e a fila espera');
 
@@ -177,6 +181,7 @@ update public.app_settings set value = value || '{"dataset_id": "1234567890", "t
 insert into public.meta_conversoes (deal_id, evento, clique, aconteceu_em, event_id)
 values (pg_temp.d(3), 'QualifiedLead', 'CLQ-VELHO-3', now() - interval '8 days', 'triade-velho-250');
 
+select is((public.meta_conversoes_resumo() ->> 'pronto')::boolean, true, 'com a chave, o resumo diz que está pronta');
 select is(app.meta_conversoes_enviar(), 3, 'ligada: um pedido por evento');
 select is((select situacao from public.meta_conversoes where event_id = 'triade-velho-250'), 'vencido',
   'o que passou de 7 dias vence e não sai');
