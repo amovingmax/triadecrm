@@ -433,6 +433,12 @@ export type DadosDoAnuncio = {
   mostrar_endereco: MostrarEndereco;
   video_youtube: string | null;
   proprietario_id: string | null;
+  /**
+   * O que o cliente pergunta (17/12/2026): chave = a pergunta, valor = texto ou
+   * lista (`perguntas-do-cliente.ts`). Fica no CRM, não vai ao portal. Sem ela,
+   * o banco mantém a que está gravada.
+   */
+  ficha?: Record<string, string | string[]>;
 };
 
 /** O anúncio aberto no editor: o formulário e o que só a tela mostra. */

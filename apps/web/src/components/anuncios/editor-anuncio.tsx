@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, CircleCheck, CloudUpload, CloudOff, Trash2, X } from 'lucide-react';
-import { Controller, useForm, type UseFormReturn } from 'react-hook-form';
+import { Controller, useForm, type UseFormReturn, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
@@ -38,8 +38,17 @@ import {
   salvarAnuncio,
   tirarDoAr,
 } from './dados';
+import { CamposDaFicha, type LinhaDoPainel, linhasDaFicha, PainelDoCliente } from './ficha-do-cliente';
 import { FotosDoAnuncio } from './fotos-do-anuncio';
 import { SituacaoNoPortal } from './no-portal';
+import {
+  type FichaDoAnuncio,
+  fichaDoBanco,
+  fichaParaSalvar,
+  familiaDoTipo,
+  NOME_DA_FAMILIA,
+  perguntasDaTela,
+} from './perguntas-do-cliente';
 import {
   consequenciaForaDoArquivo,
   DESTACADOR_AUTOMATICO,
@@ -115,6 +124,7 @@ type Valores = {
   mostrar_endereco: MostrarEndereco;
   video_youtube: string;
   proprietario: { id: string; nome: string } | null;
+  ficha: FichaDoAnuncio;
 };
 
 const VAZIO: Valores = {
@@ -147,6 +157,7 @@ const VAZIO: Valores = {
   mostrar_endereco: 'rua',
   video_youtube: '',
   proprietario: null,
+  ficha: {},
 };
 
 const texto = (n: number | null) => (n === null ? '' : String(n));
@@ -185,6 +196,7 @@ function valoresDe(a: Anuncio): Valores {
     proprietario: a.proprietario_id
       ? { id: a.proprietario_id, nome: a.proprietario_nome ?? 'Proprietário' }
       : null,
+    ficha: fichaDoBanco(a.ficha),
   };
 }
 
@@ -219,6 +231,7 @@ function dadosDe(v: Valores): DadosDoAnuncio {
     mostrar_endereco: v.mostrar_endereco,
     video_youtube: ouNulo(v.video_youtube),
     proprietario_id: v.proprietario?.id ?? null,
+    ficha: fichaParaSalvar(v.ficha, v.tipo, v.negocio),
   };
 }
 
@@ -331,6 +344,35 @@ function Editor({
   const pendencias = dados?.pendencias ?? [];
   const excluido = anuncio?.excluido_em != null;
   const editavel = !excluido && (anuncio?.situacao !== 'no_ar' || podePublicar);
+
+  // O painel "O que o cliente vai perguntar" (17/12/2026): os campos de sempre
+  // que o cliente pergunta, e depois as perguntas da ficha deste tipo.
+  const visto = useWatch({ control: form.control });
+  const tipoVisto = tipoDeImovel(visto.tipo ?? 'apartamento');
+  const familiaVista = familiaDoTipo(tipoVisto.id);
+  const linhaDoCampo = (curta: string, campo: keyof Valores): LinhaDoPainel => ({
+    curta,
+    feita: String(visto[campo] ?? '').trim() !== '',
+    ir: () => form.setFocus(campo),
+  });
+  const linhasDoPainel: LinhaDoPainel[] = [
+    visto.negocio === 'aluguel'
+      ? linhaDoCampo('Valor do aluguel', 'preco_aluguel')
+      : linhaDoCampo('Preço', 'preco_venda'),
+    linhaDoCampo('Condomínio', 'condominio'),
+    linhaDoCampo('IPTU', 'iptu'),
+    linhaDoCampo('Tamanho', tipoVisto.area === 'total' ? 'area_total' : 'area_util'),
+    ...(familiaVista === 'terreno' ? [linhaDoCampo('Medidas', 'largura_terreno')] : []),
+    ...(familiaVista === 'casa' || familiaVista === 'apartamento'
+      ? [linhaDoCampo('Quartos e suítes', 'quartos')]
+      : []),
+    ...(familiaVista !== 'terreno' ? [linhaDoCampo('Vagas', 'vagas')] : []),
+    linhaDoCampo('Bairro', 'bairro'),
+    ...linhasDaFicha(
+      perguntasDaTela(tipoVisto.id, visto.negocio ?? 'venda'),
+      (visto.ficha ?? {}) as FichaDoAnuncio,
+    ),
+  ];
 
   // O plano do Canal Pro (migração 20261104180000): quem recusa é o banco; a
   // tela só avisa antes do clique. No ar, este anúncio já está na conta; fora
@@ -683,6 +725,9 @@ function Editor({
               </>
             )}
           </div>
+          <div className="hidden lg:block">
+            <PainelDoCliente linhas={linhasDoPainel} />
+          </div>
         </aside>
       </div>
 
@@ -864,6 +909,25 @@ function Formulario({
   const comprimento = lerMetros(watch('comprimento_terreno')) ?? null;
   const areaPelasMedidas = areaDasMedidas(largura, comprimento);
   const areaTotal = lerInteiro(watch('area_total'));
+  const ficha = watch('ficha');
+  const familia = familiaDoTipo(tipo.id);
+  const mudarFicha = (chave: string, valor: string | string[]) =>
+    setValue('ficha', { ...getValues('ficha'), [chave]: valor }, { shouldDirty: true });
+  const blocoDaFicha = (bloco: 'valores' | 'endereco' | 'imovel' | 'situacao' | 'aluguel') => (
+    <CamposDaFicha
+      bloco={bloco}
+      tipo={tipo.id}
+      negocio={negocio}
+      ficha={ficha}
+      aoMudar={mudarFicha}
+    />
+  );
+  const totalDoInquilino =
+    (lerValor(watch('preco_aluguel')) ?? 0) +
+    (lerValor(watch('condominio'), true) ?? 0) +
+    (watch('iptu_periodo') === 'mensal'
+      ? (lerValor(watch('iptu'), true) ?? 0)
+      : (lerValor(watch('iptu'), true) ?? 0) / 12);
 
   // O CEP preenche rua, bairro, cidade e estado pelo ViaCEP (serviço público dos
   // Correios, só com o CEP), sem apagar o que a pessoa já escreveu.
@@ -1038,6 +1102,7 @@ function Formulario({
             </Campo>
           </div>
         </div>
+        {blocoDaFicha('valores')}
       </Secao>
 
       <Secao titulo="Tamanho">
@@ -1251,7 +1316,39 @@ function Formulario({
             />
           </Campo>
         </div>
+        {blocoDaFicha('endereco')}
       </Secao>
+
+      <Secao
+        titulo={`O que o cliente pergunta sobre ${NOME_DA_FAMILIA[familia]}`}
+        dica="O que o cliente quer saber antes de visitar. Muda com o tipo e fica no CRM."
+      >
+        {blocoDaFicha('imovel')}
+      </Secao>
+
+      <Secao
+        titulo="Documentação e situação"
+        dica="Fica no CRM, não vai ao portal: o corretor responde na conversa."
+      >
+        {blocoDaFicha('situacao')}
+      </Secao>
+
+      {negocio !== 'venda' ? (
+        <Secao titulo="Para quem aluga">
+          {blocoDaFicha('aluguel')}
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-medium">Total por mês para o inquilino</p>
+            <p className="text-lg numerico">
+              {totalDoInquilino > 0
+                ? formatarPreco(Math.round(totalDoInquilino))
+                : 'Preencha aluguel, condomínio e IPTU'}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Aluguel + condomínio + IPTU (o anual dividido por 12).
+            </p>
+          </div>
+        </Secao>
+      ) : null}
 
       <Secao titulo="O texto do anúncio">
         <Campo
