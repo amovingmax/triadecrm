@@ -81,8 +81,8 @@ describe('a v16: o áudio do cliente lido como conversa', () => {
     expect(atendenteImovaV16.ferramentas).toEqual(atendenteImovaV15.ferramentas);
   });
 
-  it('é a vigente', () => {
-    expect(VIGENTES['atendente-imova']).toBe(16);
-    expect(promptVigente('atendente-imova')).toBe(atendenteImovaV16);
+  it('foi a vigente até 17/12/2026; a v17 a seguiu', () => {
+    expect(VIGENTES['atendente-imova']).toBe(17);
+    expect(promptVigente('atendente-imova')).not.toBe(atendenteImovaV16);
   });
 });

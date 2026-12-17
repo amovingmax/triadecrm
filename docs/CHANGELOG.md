@@ -13440,3 +13440,14 @@ Pedido do dono ("Quero", 17/12/2026, depois da pergunta sobre chamar de novo que
 - **Custo esperado:** ~22 silêncios por semana → até ~44 envios pagos por semana (~R$ 14/semana), menos os que respondem antes ou que a IA encerra.
 
 **Como desfazer:** o cabeçalho da migração (desligar os dois modelos) e tirar os dias 3 e 7 na tela.
+
+## 17/12/2026 · A IA nunca fala o código do imóvel ao cliente (só Imova, NÃO publicado)
+
+Pedido do dono: "Já conversamos que a IA não deve falar o código do imóvel ao lead, pois ele não saberá de qual anúncio é. Grave isso na instrução."
+
+- **Os modelos da retomada (banco, migração `20261217234000_o_imovel_sem_codigo_na_retomada`):** o `{{imovel}}` de `IMV-RETOMADA-DIA3`/`DIA7` vinha de `app.ia_retomada_imovel` como "de Ponta Negra (código AP0012)"; passa a ser "de Ponta Negra" (sem bairro: o texto genérico "que você estava vendo"). O texto aprovado pela Meta não muda. pgTAP 147 (102/102, a expectativa da frase trocada) e 277 (9/9). O exemplo de `imovel` em `EXEMPLOS_POR_VARIAVEL` (o que vai à Meta num pedido de aprovação) também ficou sem código.
+- **A IA que atende (`atendente-imova@v17`, vigente na main):** a v16 com duas trocas, só nas regras: "Oferece imóveis… com o código" vira "pelo tipo, bairro ou referência, nunca pelo código"; e JEITO DE FALAR ganha a regra fixa "Nunca escreva para o cliente o código do imóvel (como TE0004 ou AP0012), nem quando ele citar um ou quando o código aparecer na conversa… O código é só para os campos da SAÍDA." Até a v16 a regra estava só na nota 9 (c) do caderno, marcada como provisória. +101 tokens de sistema (em cache). Eval `atendente-imova-v17` novo; prompts 701, workers 1.049; lint e tipos limpos.
+- **Publicar (com pedido):** main → `publicar-banco imova migrar` (só esta migração). O robô (`imova-worker-ai`) segue na v15 até a próxima publicação dele: publicar o worker da main leva junto a IA que ouve o áudio (v16 e o transcritor), ainda não publicada. Enquanto isso, a regra vale no ar pela nota 9 (c) do caderno, que a IA lê em toda resposta. Os modelos do 3º e 7º dia não estão ligados, então nenhum código saiu.
+- **Fora daqui:** a mensagem do 1º dia (`retomar-conversa`) já proibia o código desde 25/11.
+
+**Como desfazer:** a v16 de volta em `VIGENTES` e no import do worker; a função como na `20261125150000`.

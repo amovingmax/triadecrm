@@ -399,7 +399,7 @@ select is((select m.type::text || '/' || m.author_kind::text || '/' || (m.templa
           'template/bot_fixed/Bruna', 'como modelo do robô, com o primeiro nome');
 select is((select m.template_params ->> 'imovel' from public.messages m
             where m.id = (pg_temp.etapa('a3', 3)).message_id),
-          'de Ponta Negra (código T147AP)', 'e o imóvel de que falavam');
+          'de Ponta Negra', 'e o imóvel de que falavam, pelo bairro e sem o código');
 select ok((select m.body from public.messages m where m.id = (pg_temp.etapa('a3', 3)).message_id)
             like 'Oi, Bruna! Aqui é da Imova. Você ainda tem interesse no imóvel de Ponta Negra%',
           'o corpo é o modelo preenchido');

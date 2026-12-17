@@ -53,11 +53,11 @@ import {
   MAX_VOLTAS_DO_ATENDENTE_V11,
   atendenteImovaV6,
   atendenteImovaV12,
-  atendenteImovaV16,
+  atendenteImovaV17,
   lerFotosQueAIaManda,
   lerVantagensDoBanco,
   montarSistemaV12,
-  montarSistemaV16,
+  montarSistemaV17,
   reidratar,
   sistemaComBaseV6,
   vantagemDoMotivo,
@@ -625,7 +625,7 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       ? null
       : fotosLiberadas === null
         ? montarSistemaV12(fontes.base, fontes.vantagens, opcoesDoBloco)
-        : montarSistemaV16(fontes.base, fotosLiberadas, fontes.vantagens, opcoesDoBloco);
+        : montarSistemaV17(fontes.base, fotosLiberadas, fontes.vantagens, opcoesDoBloco);
     const prompt: PromptVersionado<
       EntradaDoAtendenteV6,
       | SaidaDoAtendenteV6
@@ -637,7 +637,7 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       ? { ...atendenteImovaV6, modelo, sistema: sistemaComBaseV6(fontes.base) }
       : fotosLiberadas === null
         ? { ...atendenteImovaV12, modelo, sistema: daV12.sistema }
-        : { ...atendenteImovaV16, modelo, sistema: daV12.sistema };
+        : { ...atendenteImovaV17, modelo, sistema: daV12.sistema };
     // "Já coloquei no caderno" (08/12/2026): o mesmo prompt, com a releitura no fim da
     // mensagem. As regras e o caderno são os de sempre.
     const montar = prompt.montarMensagem;

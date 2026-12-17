@@ -589,6 +589,15 @@ export {
   montarSistemaV16,
   sistemaComBaseV16,
 } from './prompts/atendente-imova/v16';
+export {
+  OFERTA_ATE_A_V16,
+  OFERTA_NA_V17,
+  SEM_CODIGO_NA_V17,
+  atendenteImovaV17,
+  montarSistemaV17,
+  semOCodigo,
+  sistemaComBaseV17,
+} from './prompts/atendente-imova/v17';
 export { retomarConversaV4 } from './prompts/retomar-conversa/v4';
 export { retomarConversaV5 } from './prompts/retomar-conversa/v5';
 export { respostaDaDecisaoV2 } from './prompts/resposta-da-decisao/v2';

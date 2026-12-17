@@ -46,6 +46,7 @@ import {
   atendenteImovaV14,
   atendenteImovaV15,
   atendenteImovaV16,
+  atendenteImovaV17,
   avaliacaoDoAtendimentoV2,
   casosDaBateria,
   conferirCasoDaBateria,
@@ -65,6 +66,7 @@ import {
   sistemaComBaseV14,
   sistemaComBaseV15,
   sistemaComBaseV16,
+  sistemaComBaseV17,
 } from '@komune/prompts';
 
 import { ErroDaEsteira } from '../fila/esteira';
@@ -100,7 +102,7 @@ export interface OpcoesDaBateria {
    * (o que o cliente busca, a valorização e as vantagens de mercado), 10 (o
    * aviso de decisão), 9 (pedido de visita), 8 (foto), 7 (mapa) ou 6 (sem mapa).
    */
-  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
   /** Quantas vezes cada caso roda (a IA não responde sempre igual). */
   readonly repeticoes: number;
   /** Teto da rodada inteira, em US$, conferido antes de cada caso. */
@@ -342,7 +344,9 @@ export async function rodarBateria(
     | SaidaDoAtendenteV10
     | SaidaDoAtendenteV13
   > = comFotos
-    ? opcoes.versao >= 16
+    ? opcoes.versao >= 17
+      ? { ...atendenteImovaV17, modelo, sistema: sistemaComBaseV17(base, fotosLiberadas) }
+      : opcoes.versao >= 16
       ? { ...atendenteImovaV16, modelo, sistema: sistemaComBaseV16(base, fotosLiberadas) }
       : opcoes.versao >= 15
       ? { ...atendenteImovaV15, modelo, sistema: sistemaComBaseV15(base, fotosLiberadas) }
@@ -386,7 +390,7 @@ export async function rodarBateria(
           ? {
               ...prompt,
               sistema: comFotos
-                ? (opcoes.versao >= 16 ? sistemaComBaseV16 : opcoes.versao >= 15 ? sistemaComBaseV15 : opcoes.versao >= 14 ? sistemaComBaseV14 : sistemaComBaseV13)(base, fotosLiberadas, lerVantagensDoBanco(caso.vantagens), {
+                ? (opcoes.versao >= 17 ? sistemaComBaseV17 : opcoes.versao >= 16 ? sistemaComBaseV16 : opcoes.versao >= 15 ? sistemaComBaseV15 : opcoes.versao >= 14 ? sistemaComBaseV14 : sistemaComBaseV13)(base, fotosLiberadas, lerVantagensDoBanco(caso.vantagens), {
                     hoje: caso.agora.slice(0, 10),
                   })
                 : (opcoes.versao >= 12 ? sistemaComBaseV12 : sistemaComBaseV11)(

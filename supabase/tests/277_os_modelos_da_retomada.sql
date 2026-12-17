@@ -26,10 +26,10 @@ select ok(coalesce(bool_and(body !~ '\?\s*$'), true),
           'terminam no gancho, sem pergunta (decisão de 25/11)')
   from public.message_templates where template_code like 'IMV-RETOMADA-DIA%';
 
-select is((select app.modelo_renderizar(body, '{"nome": "Mariana", "imovel": "de Ponta Negra (código AP0012)"}'::jsonb)
+select is((select app.modelo_renderizar(body, '{"nome": "Mariana", "imovel": "de Ponta Negra"}'::jsonb)
              from public.message_templates where template_code = 'IMV-RETOMADA-DIA3'),
           case when (select i.empresa from app.identidade i) = 'komune' then null
-               else 'Olá, Mariana! Aqui é da Imova. Passando para saber se você ainda tem interesse no imóvel de Ponta Negra (código AP0012). Se quiser, te mando mais fotos e detalhes ou combinamos uma visita.' end,
+               else 'Olá, Mariana! Aqui é da Imova. Passando para saber se você ainda tem interesse no imóvel de Ponta Negra. Se quiser, te mando mais fotos e detalhes ou combinamos uma visita.' end,
           'o 3º dia, preenchido');
 
 select is((select app.modelo_renderizar(body, '{"nome": "tudo bem", "imovel": "que você estava vendo"}'::jsonb)
