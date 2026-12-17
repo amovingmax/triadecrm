@@ -13398,3 +13398,28 @@ Pedido do usuário: "quero deixar a IA ainda mais autônoma e cada vez deixando 
 - **Acompanhar depois de publicar:** as primeiras respostas com o próximo passo (se convida demais) e o número de decisões por dia.
 
 **NO AR na Imova em 17/12/2026 ~17h20 (o dono: "Quero que publique"), as duas entradas acima ("A IA que atende lê a ficha de todos os anúncios" e "A IA que atende mais independente"):** main `1316603` (avanço direto de `6d2363a`). Conferido o ar antes: `imova-worker-ai` v38 com a imagem de `13cfa1a` (desde ela, só estes dois commits mexem em workers e prompts), banco com 324 migrações e só as 2 desta entrega pendentes. Banco: `20261217210000` e `20261217220000` pelo `publicar-banco imova migrar` (326 migrações); conferido no ar: os 15 anúncios chegam à IA com `ficha`, `ia.decisao_lembrete` = `{"minutos": [60], "cliente_min": 120, "depois_a_cada": 525600}`. Robô: `imova-worker-ai` v39 (imagem `ia-v15-1316603`, da cópia limpa `~/triadecrm-publicar-imova`; volta: v38), "worker-ai pronto". Site não muda. KOMUNE não mexida (as duas migrações são vazias lá). Pendente: acompanhar as primeiras respostas da v15 (convite demais?) e o número de decisões por dia; preencher a ficha dos terrenos de Pipa; decisão do dono sobre os modelos pagos do 3º e 7º dia.
+
+## 17/12/2026 · A IA ouve o áudio do cliente, com transcritor próprio (só Imova, NÃO publicado)
+
+**Pedido do dono:** a IA deve entender o áudio que o cliente manda, sem usar a API de outra empresa (Groq, OpenAI…). A API da Anthropic não recebe áudio (conferido na documentação de 17/12), então quem ouve é o Whisper aberto, numa máquina nossa.
+
+**Medido antes (19/11 a 17/12):** 6 áudios de clientes, nenhum transcrito; a IA respondia "Daqui não consigo ouvir áudio". Três motivos somados: sem transcritor no `imova-worker-ai` (só a Groq, sem chave); o worker da Imova descartava o trabalho `transcribe_audio` ("fora da IA da empresa"); e, se transcrevesse, a regra da KOMUNE (áudio sempre para gente, RF-CON-27) poria `bot_paused`, que desliga a IA da Imova.
+
+**O que muda:**
+- **`apps/transcritor` (novo):** serviço Python com faster-whisper `large-v3-turbo` (int8, processador), rota `POST /v1/audio/transcriptions` no formato da OpenAI (`verbose_json`) e `GET /saude`. O modelo vai dentro da imagem; cada pedido exige `TRANSCRITOR_CHAVE`; um áudio por vez; o texto do cliente não vai para o log. Na nuvem: `infra/nuvem/fly.imova-transcritor.toml` (app `imova-transcritor`, só rede privada pela Flycast, liga sob demanda e dorme sem áudio, `performance-2x` 4 GB).
+- **Worker (`asr.ts`, `workers/ai.ts`):** provedor `proprio`. Com `TRANSCRITOR_URL` o áudio vai ao transcritor nosso e a Groq nem é chamada; vocabulário da Imova (Pipa, Parnamirim, terreno, lote, escritura…); 3 min de limite por pedido (passou, volta pela fila).
+- **Worker (`tarefas.ts`):** `transcribe_audio` entra na lista de trabalhos da Imova; na Imova a limpeza é a `transcricao-audio-imova@v1` (Haiku 5.5, de imobiliária, US$ 0,0001 por áudio) e a conversa **não** é pausada: a IA lê "[áudio] …" e responde. Na KOMUNE nada muda (`transcricao-audio@v1` e RF-CON-27).
+- **Banco (migração `20261217230000`, só Imova):** `app.ia_atendente_enfileirar` espera a transcrição do áudio do cliente até `ia.atendente.espera_audio_seg` (120 s); passou disso, responde como antes. Áudio que a IA já respondeu não segura a fila.
+
+**Conferido:**
+- pgTAP `274_a_ia_ouve_o_audio.sql` 8/8 e os da fila (233, 261, 266) no banco local da Imova `audio-teste` (config.toml local, sem commit).
+- Vitest: prompts 672, workers 1.049 (novos: provedor próprio, sem endereço/sem chave, Imova não pausa). Lint e tipos limpos.
+- Transcritor no Docker com 2 processadores (Mac M4): 9 s de áudio em 6,8 s, 14 s em 7,2 s; o modelo `small` foi 3× mais rápido mas errou frases inteiras.
+- Ponta a ponta no local (chave da Imova, ~US$ 0,003): áudio "Vi o anúncio do terreno em Pipa… se aceita parcelamento" → transcrito em 6,8 s → limpo pelo Haiku → a IA esperou o texto e respondeu ao conteúdo 29 s depois do áudio.
+
+**Pendente:**
+- Publicar (com pedido): criar `imova-transcritor` no Fly e a chave; `fly deploy` com `--no-public-ips` e IP privado; segredos `TRANSCRITOR_URL`/`TRANSCRITOR_CHAVE` no `imova-worker-ai` e `fly deploy` dele; migração na Imova pelo `publicar-banco`. Passos no cabeçalho do `fly.imova-transcritor.toml`.
+- Medir no Fly (processador AMD, não o M4): tempo da 1ª chamada com a máquina dormindo e de um áudio de 1 min.
+- O prompt da IA que atende continua igual (v14): ele já lê "[áudio] …" como fala do cliente.
+
+**Como desfazer:** tirar `TRANSCRITOR_URL` do `imova-worker-ai` (o áudio volta a ficar sem texto) e `espera_audio_seg` = 0; inteiro, o cabeçalho da migração.

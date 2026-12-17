@@ -164,6 +164,8 @@ describe('catálogo do Tríade', () => {
       // A mensagem do cliente pede resposta ou só encerra, só da Imova (15/12/2026): o
       // aviso "cliente esperando resposta" só para quem espera de verdade.
       'fim-da-conversa',
+      // A limpeza do áudio do cliente da Imova (17/12/2026), ouvido pelo transcritor próprio.
+      'transcricao-audio-imova',
     ]);
   });
 

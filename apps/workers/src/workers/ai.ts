@@ -39,7 +39,7 @@ import {
 } from '../ia/fila';
 import { criarPulso } from '../lib/pulso';
 
-import { ASR_PADRAO, type ConfiguracaoDoAsr } from '../ia/asr';
+import { ASR_PADRAO, VOCABULARIO_IMOVA, type ConfiguracaoDoAsr } from '../ia/asr';
 import {
   PROMPTS_DA_CHAMADA_DE_TESTE,
   chamadaDeTeste,
@@ -133,12 +133,15 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
     baseUrl: env.ANTHROPIC_BASE_URL,
   });
   // Quem ouve o áudio não é o Claude (a API dele não transcreve). O transcritor é
-  // opcional: sem `GROQ_API_KEY` o worker sobe e trabalha todo o resto, e só a
-  // tarefa de áudio recusa — com nome, no log (CRM Inteligente, Fase 1).
-  const transcricao = await lerConfigDaTranscricao(cliente);
-  if (env.GROQ_API_KEY === undefined) {
-    logger.warn('sem GROQ_API_KEY: áudio recebido não vira transcrição', {
-      provedor: transcricao.provedor,
+  // opcional: sem ele o worker sobe e trabalha todo o resto, e só a tarefa de áudio
+  // recusa — com nome, no log (CRM Inteligente, Fase 1). Desde 17/12/2026, com
+  // `TRANSCRITOR_URL` quem ouve é o transcritor próprio (Whisper aberto numa máquina
+  // nossa) e a voz do cliente não sai para outra empresa; sem ele, a Groq.
+  const transcricaoDoBanco = await lerConfigDaTranscricao(cliente);
+  const proprio = env.TRANSCRITOR_URL !== undefined;
+  if (!proprio && env.GROQ_API_KEY === undefined) {
+    logger.warn('sem TRANSCRITOR_URL nem GROQ_API_KEY: áudio recebido não vira transcrição', {
+      provedor: transcricaoDoBanco.provedor,
     });
   }
   // De que empresa é o banco: na Imova a leitura da conversa é a do cliente de
@@ -174,8 +177,13 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
     baldeDeMidias: BALDE_DE_MIDIAS,
     transcritor: {
       balde: BALDE_DE_MIDIAS,
-      config: transcricao,
-      chave: env.GROQ_API_KEY,
+      config: {
+        ...(proprio
+          ? { ...transcricaoDoBanco, provedor: 'proprio', modelo: 'large-v3-turbo', url: env.TRANSCRITOR_URL }
+          : transcricaoDoBanco),
+        ...(empresa === 'imova' ? { vocabulario: VOCABULARIO_IMOVA } : {}),
+      },
+      chave: proprio ? env.TRANSCRITOR_CHAVE : env.GROQ_API_KEY,
     },
   };
 

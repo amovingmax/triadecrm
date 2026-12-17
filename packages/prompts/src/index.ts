@@ -210,6 +210,8 @@ export {
   fimDaConversaV1,
 } from './prompts/fim-da-conversa/v1';
 
+export { transcricaoAudioImovaV1 } from './prompts/transcricao-audio-imova/v1';
+
 export {
   type EntradaDaLicaoDoAcerto,
   type SaidaDaLicaoDoAcerto,

@@ -29,6 +29,7 @@
  *                                     determinístico, e a linha de `ai_runs` leva
  *                                     os tokens, porque a recusa é cobrada.
  */
+import type { ConfiguracaoDoAsr } from './asr';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -169,7 +170,7 @@ export interface OpcoesDaExecucao {
 /** Tudo que a tarefa de áudio precisa saber sobre quem ouve. */
 export interface TranscritorDeAudio {
   readonly balde: string;
-  readonly config: { provedor: string; modelo: string; duracaoMaximaSeg: number };
+  readonly config: ConfiguracaoDoAsr;
   readonly chave: string | undefined;
 }
 

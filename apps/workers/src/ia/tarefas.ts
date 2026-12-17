@@ -51,6 +51,7 @@ import {
   triagemDoRadarV2,
   reidratar,
   resumoLigacaoV1,
+  transcricaoAudioImovaV1,
   transcricaoAudioV1,
   validarPromessas,
   viradaProvavel,
@@ -315,9 +316,12 @@ async function transcrever(contexto: ContextoDaIa, bruto: unknown): Promise<Resu
         }
       : await ouvirOAudio(contexto, payload.media_path ?? null, payload.media_mime ?? null);
 
+  // Na Imova o texto vai para a IA que atende, com a limpeza de imobiliária (17/12/2026);
+  // na KOMUNE, a de sempre.
+  const imova = contexto.empresa === 'imova';
   const executada = await executar(
     contexto,
-    transcricaoAudioV1,
+    imova ? transcricaoAudioImovaV1 : transcricaoAudioV1,
     {
       leadId: leadIdCurto(ficha.organizationId),
       canal: 'whatsapp',
@@ -340,6 +344,27 @@ async function transcrever(contexto: ContextoDaIa, bruto: unknown): Promise<Resu
     mensagem.id,
     reidratar(executada.saida.textoLimpo, executada.mapa),
   );
+
+  // Na Imova a IA atende o cliente sozinha (06/11/2026) e lê a transcrição como
+  // "[áudio] …": o áudio não para o robô, ou cada áudio desligaria a IA
+  // (`bot_paused` = IA parada). Ela decide, como decide com o texto; com pedaço
+  // [inaudível], pede para repetir. A regra "áudio vai sempre para gente"
+  // (RF-CON-27) continua na KOMUNE.
+  if (imova) {
+    contexto.logger.info('áudio transcrito', {
+      message_id: mensagem.id,
+      confianca: executada.saida.confianca,
+      inaudiveis: executada.saida.trechosInaudiveis,
+      destino: 'ia_que_atende',
+    });
+    return {
+      proposito: 'transcribe_audio',
+      feito: true,
+      aiRunId: executada.aiRunId,
+      custoUsd: executada.custoUsd,
+      detalhes: { destino: 'ia_que_atende', confianca: executada.saida.confianca },
+    };
+  }
 
   const roteamento = decidirRoteamento(executada.saida, { modoMvp: AUDIO_SEMPRE_HUMANO });
   if (roteamento.destino === 'humano') {
@@ -405,7 +430,7 @@ async function ouvirOAudio(
   const transcritor = contexto.transcritor;
   if (transcritor === undefined) {
     throw new ErroDeterministico(
-      'este worker subiu sem transcritor de áudio: configure GROQ_API_KEY (ia.transcricao em app_settings)',
+      'este worker subiu sem transcritor de áudio: configure TRANSCRITOR_URL (ou GROQ_API_KEY)',
     );
   }
   if (caminho === null) {
@@ -1408,6 +1433,9 @@ const TRABALHOS: Readonly<
 const TRABALHOS_DA_IMOVA: ReadonlySet<PropositoConhecido> = new Set<PropositoConhecido>([
   // A leitura do cliente (03/11/2026): `analisar_conversa` vira `lerCliente` lá.
   'analisar_conversa',
+  // O áudio do cliente, ouvido pelo transcritor próprio e limpo pela
+  // `transcricao-audio-imova` (17/12/2026). Antes saía da fila sem transcrição.
+  'transcribe_audio',
   // A IA que atende o cliente (06/11/2026).
   'draft_reply',
   // A IA juíza, que dá nota ao atendimento da de cima (06/11/2026).

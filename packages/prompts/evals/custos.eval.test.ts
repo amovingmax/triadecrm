@@ -437,6 +437,18 @@ describe('preços e conta por chamada', () => {
         semCache: 0.00006,
         comCache: 0.00002,
       },
+      {
+        // A limpeza do áudio do cliente da Imova (17/12/2026): o Whisper aberto, numa
+        // máquina nossa, ouve; o Haiku 5.5 só pontua e marca o [inaudível]. Uma chamada por
+        // áudio recebido: centavos por mês.
+        id: 'transcricao-audio-imova',
+        modelo: 'claude-haiku-5-5',
+        tokensDeSistema: 511,
+        tokensDaMensagem: 65,
+        tokensDeSaida: 99,
+        semCache: 0.00011,
+        comCache: 0.00006,
+      },
     ]);
   });
 });

@@ -58,6 +58,15 @@ const baseEnvSchema = z.object({
    * Trocar de provedor é `app_settings.ia.crm_inteligente.transcricao`.
    */
   GROQ_API_KEY: optionalString,
+  /**
+   * O transcritor próprio (`apps/transcritor`, 17/12/2026): o Whisper aberto numa máquina
+   * nossa, na rede privada do Fly (ex.: http://imova-transcritor.flycast). Com ele, o áudio
+   * do cliente não vai para outra empresa, e a Groq nem é chamada. Vazio = Groq, se houver
+   * `GROQ_API_KEY`.
+   */
+  TRANSCRITOR_URL: optionalString,
+  /** A chave que o transcritor próprio confere em cada pedido (`Authorization: Bearer`). */
+  TRANSCRITOR_CHAVE: optionalString,
 });
 
 const waEnvSchema = baseEnvSchema.extend({

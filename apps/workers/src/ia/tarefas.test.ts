@@ -176,6 +176,34 @@ describe('1. transcrever o áudio recebido (R13, RF-CON-27)', () => {
     expect(banco.chamadasDeRpc.filter((c) => c.nome === 'ia_fila_enfileirar')).toHaveLength(0);
   });
 
+  it('na Imova, o áudio transcrito vai para a IA que atende: a conversa não pausa', async () => {
+    const { banco, contexto, duble } = montar();
+    const daImova: ContextoDaIa = { ...contexto, empresa: 'imova' };
+
+    const resultado = await tratarTrabalho(daImova, {
+      purpose: 'transcribe_audio',
+      chave: `msg:${MENSAGEM}`,
+      message_id: MENSAGEM,
+      transcricao_bruta: 'oi é... vi o terreno de Pipa e queria saber o valor do lote',
+      confianca_asr: 0.9,
+      duracao_seg: 9,
+      contexto: null,
+    });
+
+    expect(resultado.feito).toBe(true);
+    expect(duble.chamadas).toEqual(['transcricao']);
+    expect(resultado.detalhes?.destino).toBe('ia_que_atende');
+    // A transcrição fica gravada para a IA ler como "[áudio] …".
+    const mensagem = banco.tabelas.messages?.[0] as LinhaFalsa;
+    expect(String(mensagem.transcript)).not.toBe('null');
+    // E o robô não para: bot_paused = IA parada, e cada áudio desligaria a IA.
+    const conversa = banco.tabelas.conversations?.[0] as LinhaFalsa;
+    expect(conversa.bot_paused).toBe(false);
+    // A limpeza é a de imobiliária, não a da KOMUNE.
+    const corrida = banco.tabelas.ai_runs?.[0] as LinhaFalsa;
+    expect(String(corrida.prompt_version)).toBe('transcricao-audio-imova@v1');
+  });
+
   it('mensagem que não existe é erro determinístico, não tentativa perdida', async () => {
     const { contexto } = montar();
     await expect(

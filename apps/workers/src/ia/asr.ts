@@ -16,6 +16,11 @@
  * texto do ASR continua indo para o mesmo prompt, que continua sendo quem entrega
  * texto legível e a lista de trechos inaudíveis.
  *
+ * Desde 17/12/2026 há o provedor "proprio": o transcritor nosso (`apps/transcritor`,
+ * faster-whisper `large-v3-turbo` numa máquina da Imova no Fly, só na rede privada).
+ * Com `TRANSCRITOR_URL`, a voz do cliente não vai a outra empresa e a Groq nem é
+ * chamada. O formato da resposta é o mesmo (`verbose_json` da OpenAI).
+ *
  * ===========================================================================
  * O QUE ELE RECUSA
  * ===========================================================================
@@ -51,7 +56,21 @@ export interface ConfiguracaoDoAsr {
   readonly provedor: string;
   readonly modelo: string;
   readonly duracaoMaximaSeg: number;
+  /**
+   * O endereço do transcritor próprio (`apps/transcritor`, provedor "proprio",
+   * 17/12/2026): o Whisper aberto numa máquina nossa, sem mandar a voz a outra empresa.
+   */
+  readonly url?: string;
+  /** Nomes que o ASR erraria (contexto de vocabulário, não instrução). */
+  readonly vocabulario?: string;
 }
+
+/** O vocabulário de sempre (KOMUNE). */
+export const VOCABULARIO_KOMUNE = 'Komune, Natal, RN, buffet, cerimonialista, orçamento, evento.';
+
+/** O vocabulário da Imova: os lugares e as palavras dos imóveis. */
+export const VOCABULARIO_IMOVA =
+  'Imova, Natal, RN, Pipa, Tibau do Sul, Parnamirim, Ponta Negra, Capim Macio, Tabatinga, Nísia Floresta, terreno, lote, escritura, condomínio, IPTU, FGTS, financiamento.';
 
 export const ASR_PADRAO: ConfiguracaoDoAsr = {
   provedor: 'groq',
@@ -60,6 +79,34 @@ export const ASR_PADRAO: ConfiguracaoDoAsr = {
 };
 
 const GROQ = 'https://api.groq.com/openai/v1/audio/transcriptions';
+
+/** Quanto o worker espera o transcritor responder antes de devolver o trabalho à fila. */
+const TEMPO_MAXIMO_MS = 180_000;
+
+/** Os provedores que este worker sabe chamar. */
+export const PROVEDORES_DO_ASR = ['groq', 'proprio'] as const;
+
+/** O caminho da rota no transcritor próprio (o mesmo formato da OpenAI e da Groq). */
+const ROTA_DO_PROPRIO = '/v1/audio/transcriptions';
+
+/** Para onde vai o áudio e o nome da chave que falta, por provedor. */
+function destinoDoAsr(config: ConfiguracaoDoAsr): { url: string; nomeDaChave: string } {
+  if (config.provedor === 'groq') return { url: GROQ, nomeDaChave: 'GROQ_API_KEY' };
+  if (config.provedor === 'proprio') {
+    const base = (config.url ?? '').trim().replace(/\/+$/, '');
+    if (base === '') {
+      throw new ErroDeTranscricao(
+        'TRANSCRITOR_URL ausente: o transcritor próprio não tem endereço',
+        false,
+      );
+    }
+    return { url: base + ROTA_DO_PROPRIO, nomeDaChave: 'TRANSCRITOR_CHAVE' };
+  }
+  throw new ErroDeTranscricao(
+    `provedor de transcrição "${config.provedor}" não está implementado neste worker`,
+    false,
+  );
+}
 
 /**
  * A confiança a partir do `avg_logprob` de cada segmento: `e^logprob`, média ponderada
@@ -88,33 +135,30 @@ export async function transcrever(
   chave: string | undefined,
   buscar: typeof fetch = fetch,
 ): Promise<TranscricaoBruta> {
-  if (config.provedor !== 'groq') {
-    throw new ErroDeTranscricao(
-      `provedor de transcrição "${config.provedor}" não está implementado neste worker`,
-      false,
-    );
-  }
+  const destino = destinoDoAsr(config);
   if (!chave) {
     throw new ErroDeTranscricao(
-      'GROQ_API_KEY ausente: o áudio não vira transcrição e a IA fica sem metade da conversa',
+      `${destino.nomeDaChave} ausente: o áudio não vira transcrição e a IA fica sem metade da conversa`,
       false,
     );
   }
-
   const form = new FormData();
   form.append('file', new Blob([audio.bytes], { type: audio.mime }), audio.nome);
   form.append('model', config.modelo);
   form.append('language', 'pt');
   form.append('response_format', 'verbose_json');
   // O prompt do ASR é contexto de vocabulário, não instrução: nomes que ele erraria.
-  form.append('prompt', 'Komune, Natal, RN, buffet, cerimonialista, orçamento, evento.');
+  form.append('prompt', config.vocabulario ?? VOCABULARIO_KOMUNE);
 
   let resposta: Response;
   try {
-    resposta = await buscar(GROQ, {
+    resposta = await buscar(destino.url, {
       method: 'POST',
       headers: { authorization: `Bearer ${chave}` },
       body: form,
+      // A máquina do transcritor próprio liga sob demanda (alguns segundos) e ouve
+      // devagar no processador: 3 minutos cobrem um áudio longo. Passou, volta pela fila.
+      signal: AbortSignal.timeout(TEMPO_MAXIMO_MS),
     });
   } catch (erro) {
     throw new ErroDeTranscricao(`rede falhou ao transcrever: ${(erro as Error).message}`, true);

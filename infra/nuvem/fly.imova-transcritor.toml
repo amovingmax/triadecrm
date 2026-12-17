@@ -1,0 +1,61 @@
+# =============================================================================
+# imova-transcritor no Fly.io — quem ouve o áudio do cliente da Imova (17/12/2026)
+# =============================================================================
+#
+# O Whisper aberto (faster-whisper, modelo large-v3-turbo, int8, no processador),
+# numa máquina nossa. A API da Anthropic não recebe áudio, e o dono não quer a voz
+# do cliente indo para outra empresa (Groq, OpenAI): o áudio vira texto aqui, e só
+# o texto segue para a IA. Código e imagem em apps/transcritor.
+#
+# SÓ NA REDE PRIVADA. Nada de IP público: quem chama é o imova-worker-ai, pela
+# Flycast (http://imova-transcritor.flycast), na mesma organização do Fly. E ainda
+# assim cada pedido leva a chave TRANSCRITOR_CHAVE.
+#
+# LIGA SOB DEMANDA. Com min_machines_running = 0, a máquina dorme sem áudio e o
+# proxy do Fly a acorda no primeiro pedido (alguns segundos, o modelo já está na
+# imagem). Áudio é raro (6 em um mês), então quase não há hora de máquina ligada.
+#
+# Publicar, pela primeira vez (da RAIZ do repositório):
+#   fly apps create imova-transcritor
+#   fly secrets set -a imova-transcritor TRANSCRITOR_CHAVE=<a mesma do worker>
+#   fly deploy apps/transcritor --config infra/nuvem/fly.imova-transcritor.toml \
+#     --dockerfile apps/transcritor/Dockerfile --no-public-ips
+#   fly ips allocate-v6 --private -a imova-transcritor
+# E no robô de IA da Imova:
+#   fly secrets set -a imova-worker-ai TRANSCRITOR_URL=http://imova-transcritor.flycast \
+#     TRANSCRITOR_CHAVE=<a mesma>
+#
+# Desligar sem deploy: tirar TRANSCRITOR_URL do imova-worker-ai (o áudio volta a
+# ficar sem texto, como antes) e `fly scale count 0 -a imova-transcritor`.
+# =============================================================================
+
+app = "imova-transcritor"
+primary_region = "gru"
+
+[env]
+  TRANSCRITOR_THREADS = "2"
+  TRANSCRITOR_HOST = "::"
+
+[http_service]
+  internal_port = 8080
+  force_https = false
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  [http_service.concurrency]
+    type = "requests"
+    hard_limit = 4
+    soft_limit = 1
+
+[[http_service.checks]]
+  grace_period = "30s"
+  interval = "60s"
+  method = "GET"
+  path = "/saude"
+  timeout = "5s"
+
+# 2 processadores dedicados: o Whisper usa os dois o tempo todo enquanto ouve, e
+# o processador compartilhado seria freado. 4 GB: o modelo int8 usa ~1,5 GB.
+[[vm]]
+  size = "performance-2x"
+  memory = "4gb"

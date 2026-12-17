@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { ASR_PADRAO, ErroDeTranscricao, confiancaDosSegmentos, transcrever } from './asr';
+import {
+  ASR_PADRAO,
+  ErroDeTranscricao,
+  VOCABULARIO_IMOVA,
+  confiancaDosSegmentos,
+  transcrever,
+} from './asr';
 
 /**
  * O ASR é o passo que faz a IA enxergar o áudio — e é também o passo que pode
@@ -99,6 +105,40 @@ describe('transcrever', () => {
         buscar as unknown as typeof fetch,
       ),
     ).rejects.toMatchObject({ transitorio: false });
+    expect(buscar).not.toHaveBeenCalled();
+  });
+
+  it('o transcritor próprio: o áudio vai ao endereço nosso, com a nossa chave, e nunca à Groq', async () => {
+    const buscar = vi.fn(async (_url: string, _init?: RequestInit) =>
+      resposta({ text: 'Vi o terreno em Pipa', duration: 4.2, segments: [{ avg_logprob: -0.1, start: 0, end: 4.2 }] }),
+    );
+    const t = await transcrever(
+      audio,
+      { ...ASR_PADRAO, provedor: 'proprio', url: 'http://imova-transcritor.flycast/', vocabulario: VOCABULARIO_IMOVA },
+      'chave-propria',
+      buscar as unknown as typeof fetch,
+    );
+    expect(t.texto).toBe('Vi o terreno em Pipa');
+    const [url, init] = buscar.mock.calls[0] ?? [];
+    expect(url).toBe('http://imova-transcritor.flycast/v1/audio/transcriptions');
+    expect(String(url)).not.toContain('groq');
+    expect((init?.headers as Record<string, string>).authorization).toBe('Bearer chave-propria');
+    expect((init?.body as FormData).get('prompt')).toBe(VOCABULARIO_IMOVA);
+  });
+
+  it('o transcritor próprio sem endereço ou sem chave falha sem chamar rede', async () => {
+    const buscar = vi.fn();
+    await expect(
+      transcrever(audio, { ...ASR_PADRAO, provedor: 'proprio' }, 'chave', buscar as unknown as typeof fetch),
+    ).rejects.toMatchObject({ transitorio: false });
+    await expect(
+      transcrever(
+        audio,
+        { ...ASR_PADRAO, provedor: 'proprio', url: 'http://imova-transcritor.flycast' },
+        undefined,
+        buscar as unknown as typeof fetch,
+      ),
+    ).rejects.toThrow('TRANSCRITOR_CHAVE ausente');
     expect(buscar).not.toHaveBeenCalled();
   });
 });
