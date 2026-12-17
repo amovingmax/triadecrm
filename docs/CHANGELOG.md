@@ -13426,3 +13426,17 @@ Pedido do usuário: "quero deixar a IA ainda mais autônoma e cada vez deixando 
 - Ponta a ponta (local, Haiku 5.5, ~US$ 0,003 por resposta): áudio normal ("quanto tá, se parcela, se é longe da praia") → respondeu às três; áudio encaminhado ("Ô Marcos… vê se aceitam carro") → "Entendi o recado" e respondeu ao cliente; "[inaudível]" no valor da entrada → "não peguei o valor da entrada que você falou, pode me dizer de novo?" (a v6, sem a regra, passava para o corretor). Com a v16 sobre a v15 da outra sessão: "Não consegui ouvir o valor da entrada que você falou, pode me dizer de novo?". Do áudio à resposta: ~28 s.
 
 **Como desfazer:** tirar `TRANSCRITOR_URL` do `imova-worker-ai` (o áudio volta a ficar sem texto) e `espera_audio_seg` = 0; a IA volta à v15 trocando `VIGENTES` e o import do worker; inteiro, o cabeçalho da migração.
+
+## 17/12/2026 · Os modelos da retomada do 3º e do 7º dia (só Imova)
+
+Pedido do dono ("Quero", 17/12/2026, depois da pergunta sobre chamar de novo quem esfriou). Migração `20261217233000_os_modelos_da_retomada` (vazia na KOMUNE) e pgTAP `277` (9/9 no banco local com o seed da Imova).
+
+- **Os dois modelos** (MARKETING, pt_BR, ~R$ 0,32 por envio, variáveis que a retomada já preenche):
+  - `IMV-RETOMADA-DIA3` / `imv_retomada_dia3_v1`: "Olá, {{nome}}! Aqui é da Imova. Passando para saber se você ainda tem interesse no imóvel {{imovel}}. Se quiser, te mando mais fotos e detalhes ou combinamos uma visita."
+  - `IMV-RETOMADA-DIA7` / `imv_retomada_dia7_v1`: "Olá, {{nome}}! Aqui é da Imova. Lembrei de você por causa do imóvel {{imovel}}. Se ainda estiver procurando, me conta o que é mais importante para você que eu separo outras opções parecidas."
+  - Sem nome: "Olá, tudo bem!"; sem imóvel definido: "no imóvel que você estava vendo". Terminam no gancho, sem pergunta, como o dia 1 (decisão de 25/11).
+- **Pedido de aprovação à Meta** pela sincronização de sempre (`workers wa --sincronizar-modelos` no `imova-worker-wa`), com os exemplos de `EXEMPLOS_POR_VARIAVEL`.
+- **Nada sai só com isso:** a retomada continua com `dias` = [1]. Depois da aprovação, ligar na tela da IA que atende (Retomada): dias 1, 3 e 7, com o DIA3 no 3 e o DIA7 no 7. Antes do primeiro modelo de um silêncio a IA lê a conversa e pode encerrar (falha fechada), e a porteira de sempre vale (horário, supressão, tetos).
+- **Custo esperado:** ~22 silêncios por semana → até ~44 envios pagos por semana (~R$ 14/semana), menos os que respondem antes ou que a IA encerra.
+
+**Como desfazer:** o cabeçalho da migração (desligar os dois modelos) e tirar os dias 3 e 7 na tela.
