@@ -13470,6 +13470,8 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 
 **Como desfazer:** no toml, `"stop"` e `0`, e publicar o transcritor com a mesma imagem; a função como na `20261217230000`.
 
+**Mesmo dia, ~11h — o transcritor volta a ligar sob demanda.** Perguntado o custo, o dono decidiu: "Deixe desligado então, não quero essa cobrança por fora". O toml volta a `auto_stop_machines = "stop"` e `min_machines_running = 0`, publicado com a mesma imagem `transcritor-0a46b37`. Simulação com os 19 áudios recebidos desde 28/10 (todos transcritos de novo, sem gravar nada): partida a frio 45 s, transcrição ~20 s; ~11 áudios/mês → ~85 min de máquina → ~US$ 0,21/mês (gru = base × 1,615), mais o disco parado; sempre ligado seria US$ 106,62/mês. O dono confirmou: "Pode deixar assim, sob demanda". A correção da falha (`20261218103000`) continua no ar.
+
 ## 18/12/2026 · A IA confere o preço que o cliente compara (só Imova, atendente v18, NO AR)
 - **Pedido do dono:** em "Tá caro. Outros terrenos na região custam uns R$ 940 o metro", a IA confere se o dado é real com o que o Cientista pesquisou e, se não for, entrega uma vantagem do terreno para aquecer o lead.
 - **Ferramenta nova `conferir_preco_do_mercado`** (`packages/prompts/.../preco-do-mercado.ts` a conta; `apps/workers/src/ia/preco-do-mercado.ts` a leitura): pega o conjunto de parecidos que o Cientista guardou para o imóvel (`mercado_argumentos` P1.m2, senão T1.area, qualquer situação menos recusada) e o m² pedido de cada um ainda no ar (`mercado_anuncios`). Vereditos: NÃO CONFERE (até 15% pedem o valor dito +5% ou menos), CONFERE, O DESTE JÁ PEDE MENOS, SEM DADOS (menos de 8 parecidos ou falha). Só lê; sem migração.
