@@ -13469,3 +13469,12 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 - **Custo:** a máquina `performance-2x` (4 GB) ligada 24 h, em vez de só durante os áudios.
 
 **Como desfazer:** no toml, `"stop"` e `0`, e publicar o transcritor com a mesma imagem; a função como na `20261217230000`.
+
+## 18/12/2026 · A IA confere o preço que o cliente compara (só Imova, atendente v18, NÃO publicada)
+- **Pedido do dono:** em "Tá caro. Outros terrenos na região custam uns R$ 940 o metro", a IA confere se o dado é real com o que o Cientista pesquisou e, se não for, entrega uma vantagem do terreno para aquecer o lead.
+- **Ferramenta nova `conferir_preco_do_mercado`** (`packages/prompts/.../preco-do-mercado.ts` a conta; `apps/workers/src/ia/preco-do-mercado.ts` a leitura): pega o conjunto de parecidos que o Cientista guardou para o imóvel (`mercado_argumentos` P1.m2, senão T1.area, qualquer situação menos recusada) e o m² pedido de cada um ainda no ar (`mercado_anuncios`). Vereditos: NÃO CONFERE (até 15% pedem o valor dito +5% ou menos), CONFERE, O DESTE JÁ PEDE MENOS, SEM DADOS (menos de 8 parecidos ou falha). Só lê; sem migração.
+- **atendente-imova@v18:** bloco O PREÇO QUE O CLIENTE COMPARA antes de O AVISO DE DECISÃO. Não confere ou o deste já pede menos → o dado com tato (nunca "você está errado"), uma vantagem (a aprovada, senão uma qualidade escrita) e o convite à proposta, **sem pedir decisão**; confere ou sem dados → como na v17. Proposta com valor continua indo aos admins.
+- **Bateria:** casos PC1–PC3 (Pipa: R$ 150, R$ 940 e preço total). Rodada real em 18/12 (imagem `preco-v18-8560ff0`, máquina temporária, sem release): 8 de 8 certas, US$ 0,59.
+- **Testes:** prompts 714/714, workers 1053/1053, tsc e eslint limpos.
+- **Achado:** das 22 vantagens do Cientista, só 3 aprovadas; 18 esperam aprovação na aba Vantagens. A IA só fala as aprovadas.
+- **Pendente / decisão humana:** publicar (worker da Imova a partir desta branch); a IA diz números da conferência que não passaram pela aprovação de vantagens (preços pedidos de anúncios públicos) — confirmar que o dono aceita.
