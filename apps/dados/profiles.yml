@@ -4,7 +4,7 @@ triade_analytics:
   outputs:
     local:
       type: duckdb
-      path: dados/triade.duckdb
+      path: "{{ env_var('DADOS_ARMAZEM', 'dados/triade.duckdb') }}"
       threads: 4
       settings:
         TimeZone: America/Fortaleza

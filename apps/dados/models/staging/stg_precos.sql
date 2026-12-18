@@ -1,7 +1,6 @@
 -- Prata: cada preço que um anúncio pediu, em ordem, com o preço anterior ao lado.
 with ultima as (
     select * from {{ source('bronze', 'mercado_anuncio_precos') }}
-    where extraido = (select max(extraido) from {{ source('bronze', 'mercado_anuncio_precos') }})
 )
 select
     id                          as preco_id,

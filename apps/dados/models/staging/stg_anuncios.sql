@@ -2,7 +2,6 @@
 -- Fica com um por grupo de repetidos (representante) e tira os da própria Imova.
 with ultima as (
     select * from {{ source('bronze', 'mercado_anuncios') }}
-    where extraido = (select max(extraido) from {{ source('bronze', 'mercado_anuncios') }})
 )
 select
     id                                  as anuncio_id,
@@ -23,8 +22,7 @@ select
     saiu_do_ar_em::timestamptz          as saiu_do_ar_em,
     primeira_coleta_id,
     ultima_coleta_id,
-    coalesce(consulta_completa, false)  as busca_completa,
-    extraido                            as extraido_em
+    coalesce(consulta_completa, false)  as busca_completa
 from ultima
 where representante
   and not coalesce(nosso_imovel, false)

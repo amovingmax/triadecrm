@@ -2,3 +2,4 @@
 dados/
 relatorio/*.html
 __pycache__/
+.env

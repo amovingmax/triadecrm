@@ -1,10 +1,10 @@
 version: 2
 
-# Bronze: as cópias cruas que extrair/extrair.py grava, uma pasta por dia (extraido=AAAA-MM-DD).
+# Bronze: o que a extração (extrair/do_banco.py, ou extrair/pelo_conector.py na reserva) carregou
+# no esquema `bronze` do armazém. Sempre o estado atual de cada view; o histórico vem dos snapshots.
 sources:
   - name: bronze
-    meta:
-      external_location: "read_parquet('dados/bronze/{name}/*/*.parquet', hive_partitioning = true)"
+    schema: bronze
     tables:
       - name: mercado_anuncios
       - name: mercado_anuncio_precos

@@ -5,12 +5,13 @@
 from __future__ import annotations
 
 import html
+import os
 import pathlib
 
 import duckdb
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
-BANCO = RAIZ / "dados" / "triade.duckdb"
+BANCO = RAIZ / os.environ.get("DADOS_ARMAZEM", "dados/triade.duckdb")
 SAIDA = RAIZ / "relatorio" / "mercado.html"
 
 NOME_TIPO = {
