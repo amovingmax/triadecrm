@@ -13516,7 +13516,7 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
   - A equipe marcar como Parceiro (Colaborador) os corretores que ainda chegam como Cliente: Fátima Oliveira Corretora, @corretoraclaudiagomes, Victor Farias e Tabatinga Imobiliária parecem ser (conferir antes).
 - **Decisão humana:** combinar com a equipe o registro de visitas e do desfecho "fechou" (sem isso, as métricas de visita e fechamento da Imova saem perto de zero).
 
-## 18/12/2026 · A bateria do "vou verificar" do que já está escrito (só Imova, só teste, NÃO publicado)
+## 18/12/2026 · A bateria do "vou verificar" do que já está escrito (só Imova, só teste; na `main` desde 18/12)
 
 **Pedido do usuário:** começar pelo "vou verificar" (22% das falas da IA na varredura de 17/12) e por uma bateria de casos reais. Branch `ia-vou-verificar`, sem push.
 
@@ -13525,11 +13525,11 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 - **Testes:** `evals/bateria-do-atendente.eval.test.ts`, 9 testes novos: cada erro real reprova e a resposta certa passa (45 de 45). Tipos e lint verdes nos arquivos mexidos.
 - **Rodada real (18/12, imagem `vv-3bd910d` com `--build-only`, máquina temporária `ensaio-vv` apagada no fim; nada publicado, nenhuma mensagem saiu):** v18 no Sonnet 5.5 com o caderno de produção (88 notas, 46 ativas): 11 de 11 depois de dois acertos na régua (VV1 aceitava o "não aceita financiamento" só numa ordem; VV6 lia "Não fica no térreo" como "fica no térreo"). US$ 0,27. A v18 com o caderno de hoje já não diz "vou verificar" do que está escrito; os erros de 16 e 17/12 eram da v13/v14 e do caderno de antes das notas 85 e 88.
 - **Rodar de novo antes de cada versão:** `workers ai --ensaio=bateria --versao=18 --juiza=nao --teto=0.8 --casos=VV1,VV2,VV3,VV4,VV5,VV6,VV7,VV8,VV9,VV10,VVC1,VVCERT1,VVCERT2`. Os casos dependem do caderno de produção: se uma das notas citadas sair, o caso passa a cobrar o que não está mais escrito.
-- **Pendente / decisão humana:** (1) a nota 82 (certidão de uso e ocupação do solo): reescrever com o que a IA pode fazer (passar com "certidão" no motivo, ou o documento entrar nas fotos do anúncio); (2) a resposta da equipe depois de uma PASSAGEM ainda não vira nota sugerida (só a do aviso de decisão vira); em 4 semanas foram 15 passagens com "vou verificar", e só 3 a 5 traziam um fato que serviria a outro cliente (o resto: fotos, horário de visita, imóvel parecido).
+- **Pendente / decisão humana:** (1) ~~a nota 82~~: reescrita em 18/12 (ver abaixo); (2) a resposta da equipe depois de uma PASSAGEM ainda não vira nota sugerida (só a do aviso de decisão vira); em 4 semanas foram 15 passagens com "vou verificar", e só 3 a 5 traziam um fato que serviria a outro cliente (o resto: fotos, horário de visita, imóvel parecido).
 
 ### 18/12/2026 · A nota 82 (certidão de Pipa) reescrita, no caderno de produção da Imova
 
 - **Por quê:** a nota antiga mandava a IA "pegar da conversa com Daniel Rocha e Marcelo Xavier" a certidão e enviar aos outros clientes. A IA não consegue fazer isso, então dizia "vou verificar". O dono não quis a certidão junto das fotos do anúncio: elas vão para o feed do Canal Pro e para o álbum que a IA manda.
-- **O que mudou (só texto, mesmos 3 anúncios de Pipa):** a equipe é quem envia a certidão. Quando pedirem, a IA diz que a equipe vai enviar por aqui e passa a conversa com "certidão" no motivo, sem dizer que vai verificar nem que ela mesma manda (exceção à nota 6 b). Gravada às 12h28 pela conta da Imova (`ia_caderno_escrever`). Antes e depois em `~/Documents/imova-caderno-ia-2026-12-18-certidao/`; para voltar, gravar o `nota82-ANTES.txt` na 82.
+- **O que mudou (só texto, mesmos 3 anúncios de Pipa):** a equipe é quem envia a certidão. Quando pedirem, a IA diz que a equipe vai enviar por aqui e passa a conversa com "certidão" no motivo, sem dizer que vai verificar nem que ela mesma manda (exceção à nota 6 b). Gravada às 12h28 pela conta da Imova (`ia_caderno_escrever`); às 12h33, a pedido do dono, "existe" virou "Temos a certidão" (reteste 4/4). Antes e depois em `~/Documents/imova-caderno-ia-2026-12-18-certidao/`; para voltar, gravar o `nota82-ANTES.txt` na 82.
 - **Teste:** casos VVCERT1 e VVCERT2 na bateria (commit bdc6c8d), 2 rodadas cada na v18 com o caderno novo: 4/4, todas passando a conversa com "Certidão" no motivo. US$ 0,17, nenhuma mensagem enviada.
-
+- **Levado à `main` (18/12, a pedido do usuário):** só a bateria, os testes e este registro (nada de worker, banco ou site muda; o caderno já estava no ar).
