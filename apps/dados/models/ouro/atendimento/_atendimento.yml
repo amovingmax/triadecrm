@@ -24,6 +24,12 @@ models:
     columns:
       - name: chegada_id
         data_tests: [unique, not_null]
+      - name: perfil
+        description: "'cliente', ou a tag de Parceiro (proprietario, colaborador, inquilino, sem_tag). As métricas contam só cliente."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['cliente', 'proprietario', 'colaborador', 'inquilino', 'sem_tag']}
       - name: canal
         data_tests:
           - not_null

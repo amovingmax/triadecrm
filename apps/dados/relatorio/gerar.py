@@ -126,6 +126,17 @@ def atendimento(con) -> None:
         from ouro.dias_ate_fechar order by ordem
     """).fetchall()
     janela = 14
+    parceiros = con.sql("""
+        select perfil, count(*) from ouro.fato_lead where not e_cliente group by 1 order by 2 desc
+    """).fetchall()
+    nome_perfil = {"colaborador": "corretor ou colaborador", "proprietario": "proprietário",
+                   "inquilino": "inquilino", "sem_tag": "parceiro sem tag"}
+    fora = sum(n for _, n in parceiros)
+    detalhe = ", ".join(f"{n} {nome_perfil.get(p, p)}" for p, n in parceiros)
+    sub_parceiros = (
+        f" Fora das métricas: {fora} chegada{'s' if fora > 1 else ''} de Parceiros ({detalhe})." if fora else
+        " Nenhum Parceiro entre os leads: marque corretor, proprietário e inquilino como Parceiro no CRM."
+    )
     base = con.sql("""
         select metrica, recorte, unidade, valor_base, dia_base, valor_atual, dia_atual, medicoes
         from ouro.linha_de_base
@@ -203,6 +214,7 @@ da chegada. Só contam os leads que já tiveram os {janela} dias inteiros.</p>
 <h2>Como ler</h2>
 <div class="aviso"><ul>
 <li><b>Lead é cada chegada</b> de uma conversa (a mesma pessoa pode chegar duas vezes). Conversas de teste ficam de fora.</li>
+<li><b>Só Clientes contam.</b> Quem está como Parceiro no CRM (corretor ou colaborador, proprietário, inquilino) fica fora das métricas.</li>
 <li><b>Visita só conta se estiver no CRM:</b> pedido aprovado, tarefa de visita na Agenda ou reunião presencial. Visita combinada só no celular não aparece.</li>
 <li><b>A faixa rápida é quase toda da IA.</b> Comparar faixas compara jeitos de atender, não pessoas.</li>
 <li><b>Leads*</b> nos gráficos são só os que já tiveram os {janela} dias inteiros.</li>
@@ -218,7 +230,7 @@ da chegada. Só contam os leads que já tiveram os {janela} dias inteiros.</p>
 <body class="viz-root"><main>
 <nav><a href="mercado.html">Mercado</a> · Atendimento</nav>
 <h1>Atendimento da Imova: do lead à visita</h1>
-<p class="sub">{num(total[1])} leads no armazém.</p>
+<p class="sub">{num(total[1])} leads de clientes no armazém.{e(sub_parceiros)}</p>
 {corpo}
 </main></body></html>
 """

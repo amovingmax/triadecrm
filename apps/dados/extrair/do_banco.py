@@ -52,6 +52,7 @@ TABELAS: dict[str, Regra] = {
     "mensagens": Regra("merge", "created_at", atraso_s=7 * UM_DIA),
     "chegadas": Regra("replace"),
     "desfechos": Regra("replace"),
+    "perfis": Regra("replace"),                 # Parceiro (e a tag) por ficha; sem linha = Cliente
     # Funil
     "funis": Regra("replace"),
     "etapas": Regra("replace"),
@@ -77,8 +78,15 @@ def conexao(url: str) -> sa.engine.Engine:
     return sa.create_engine(url, pool_size=1, max_overflow=0, pool_pre_ping=True)
 
 
-def recursos(motor: sa.engine.Engine):
+def presentes(motor: sa.engine.Engine) -> set[str]:
+    """As views que o banco já tem. Uma view nova chega ao banco depois do código: até lá, pula."""
+    return set(sa.inspect(motor).get_view_names(schema="analitica"))
+
+
+def recursos(motor: sa.engine.Engine, existem: set[str]):
     for nome, r in TABELAS.items():
+        if nome not in existem:
+            continue
         inc = None
         if r.cursor:
             inc = dlt.sources.incremental(r.cursor, lag=r.atraso_s or None)
@@ -103,7 +111,11 @@ def main() -> None:
     motor = conexao(url)
     pipe = destino("banco")
     try:
-        info = pipe.run(list(recursos(motor)))
+        existem = presentes(motor)
+        for nome in TABELAS:
+            if nome not in existem:
+                print(f"{nome}: ainda não existe no banco (migração por publicar); fica de fora")
+        info = pipe.run(list(recursos(motor, existem)))
     finally:
         motor.dispose()
     linhas = pipe.last_trace.last_normalize_info.row_counts

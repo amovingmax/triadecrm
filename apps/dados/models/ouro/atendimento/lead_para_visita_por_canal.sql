@@ -9,6 +9,7 @@ with g as (
     count(*) filter (where teve_visita) as leads_com_visita,
     median(dias_ate_visita) as mediana_dias_ate_visita
   from {{ ref('fato_lead') }}
+  where e_cliente  -- Parceiro (corretor, proprietário, inquilino) não é lead
   group by grouping sets ((canal), ())
 )
 select

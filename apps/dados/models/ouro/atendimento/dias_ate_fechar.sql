@@ -11,6 +11,7 @@ with g as (
     median(dias_ate_fechar) as mediana_dias,
     quantile_cont(dias_ate_fechar, 0.75) as p75_dias
   from {{ ref('fato_lead') }}
+  where e_cliente  -- Parceiro (corretor, proprietário, inquilino) não é lead
   group by grouping sets ((canal), ())
 )
 select

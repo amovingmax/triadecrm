@@ -12,6 +12,7 @@ with g as (
     count(*) filter (where quem_respondeu = 'IA') / count(*) as pct_ia,
     count(*) filter (where no_horario) / count(*) as pct_no_horario
   from {{ ref('fato_lead') }}
+  where e_cliente  -- Parceiro (corretor, proprietário, inquilino) não é lead
   group by grouping sets ((faixa_resposta), ())
 )
 select

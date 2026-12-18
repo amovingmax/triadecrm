@@ -38,6 +38,13 @@ models:
       - name: desfecho
         data_tests:
           - accepted_values: {arguments: {values: ['fechou', 'desistiu', 'pode_voltar']}}
+  - name: stg_perfis
+    columns:
+      - name: organization_id
+        data_tests: [unique, not_null]
+      - name: perfil
+        data_tests:
+          - accepted_values: {arguments: {values: ['proprietario', 'colaborador', 'inquilino', 'sem_tag']}}
   - name: stg_negocios
     columns:
       - name: id

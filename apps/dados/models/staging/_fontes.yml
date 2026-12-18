@@ -17,6 +17,7 @@ sources:
       - name: mensagens
       - name: chegadas
       - name: desfechos
+      - name: perfis
       - name: funis
       - name: etapas
       - name: negocios

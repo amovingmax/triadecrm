@@ -2,6 +2,9 @@
 -- O que se mede (resposta, visita, fechamento) fica dentro da janela da chegada: do início dela
 -- até a próxima chegada da mesma conversa.
 --
+-- `perfil`: 'cliente', ou a tag de Parceiro da ficha (proprietario, colaborador, inquilino, sem_tag).
+-- As métricas contam só cliente; o Parceiro fica aqui, contado à parte.
+--
 -- Lead "maduro" é o que já teve `janela_visita_dias` dias para marcar visita. Só ele entra na taxa
 -- de visita: um lead de ontem ainda não teve tempo e puxaria a taxa para baixo.
 {% set janela = var('janela_visita_dias', 14) %}
@@ -10,9 +13,10 @@ with chegadas as (
     ch.id, ch.conversation_id, coalesce(ch.canal, 'nao_identificado') as canal, ch.subcanal,
     ch.decidido_por, ch.inicio_em,
     coalesce(ch.proxima_chegada_em, timestamptz '9999-12-31 00:00:00+00') as fim_janela,
-    c.deal_id
+    c.deal_id, c.organization_id, coalesce(pf.perfil, 'cliente') as perfil
   from {{ ref('stg_chegadas') }} ch
   join {{ ref('stg_conversas') }} c on c.id = ch.conversation_id
+  left join {{ ref('stg_perfis') }} pf on pf.organization_id = c.organization_id
   where not coalesce(c.de_teste, false)
 ), resposta as (
   select
@@ -46,7 +50,8 @@ with chegadas as (
     on n.id = ch.deal_id and n.ganho_em >= ch.inicio_em and n.ganho_em < ch.fim_janela
 ), juntos as (
   select
-    ch.id as chegada_id, ch.conversation_id, ch.deal_id, ch.canal, ch.subcanal, ch.decidido_por,
+    ch.id as chegada_id, ch.conversation_id, ch.deal_id, ch.organization_id, ch.perfil,
+    ch.canal, ch.subcanal, ch.decidido_por,
     ch.inicio_em,
     timezone('America/Fortaleza', ch.inicio_em) as inicio_local,
     r.primeira_resposta_em, r.quem_respondeu, r.primeira_resposta_equipe_em,
@@ -68,7 +73,8 @@ with chegadas as (
   from juntos
 )
 select
-  chegada_id, conversation_id, deal_id, canal, subcanal, decidido_por,
+  chegada_id, conversation_id, deal_id, organization_id, perfil, perfil = 'cliente' as e_cliente,
+  canal, subcanal, decidido_por,
   inicio_em,
   cast(inicio_local as date) as dia,
   cast(date_trunc('week', inicio_local) as date) as semana,

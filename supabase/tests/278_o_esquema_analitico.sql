@@ -1,5 +1,5 @@
 -- =====================================================================
--- pgTAP — O esquema analítico (migração 20261218150000)
+-- pgTAP — O esquema analítico (migrações 20261218150000 e 20261218170000)
 --
 -- Prova que o laboratório de dados lê só o que deve: o papel
 -- analitica_leitura lê as views de `analitica` e nada de `public`; não
@@ -7,7 +7,7 @@
 -- das views carrega telefone, nome de pessoa, texto de mensagem ou endereço.
 -- =====================================================================
 begin;
-select plan(17);
+select plan(19);
 
 select has_schema('analitica', 'o esquema analitica existe');
 select has_role('analitica_leitura', 'o papel analitica_leitura existe');
@@ -76,6 +76,15 @@ select throws_ok('select count(*) from public.contacts', '42501', null,
 select throws_ok('update analitica.imoveis set preco_venda = 1', '42501', null,
                  'não escreve, nem pela view');
 
+select lives_ok('select count(*) from analitica.perfis',
+                'lê o perfil (Parceiro e a tag) pelo id');
+
 reset role;
+
+select is((select string_agg(column_name::text, ',' order by ordinal_position)
+             from information_schema.columns
+            where table_schema = 'analitica' and table_name = 'perfis'),
+          'organization_id,tipo,desde', 'o perfil tem só o id, a tag e a data');
+
 select * from finish();
 rollback;

@@ -45,6 +45,12 @@ O launchd roda `agendado.sh`, que chama o `rodar-tudo.sh` com:
 Rodada boa não avisa. Com o Mac dormindo na hora marcada, a rodada acontece quando ele acorda;
 com o Mac desligado, ela se perde, e a seguinte avisa que voltou depois de quantos dias.
 
+## Quem conta como lead
+
+Só Clientes. Quem está como **Parceiro** no CRM da Imova (corretor ou colaborador, proprietário,
+inquilino; `analitica.perfis`) fica no `ouro.fato_lead` com o `perfil`, mas fora das métricas.
+Para tirar alguém das métricas, marque a ficha como Parceiro no CRM.
+
 ## Linha de base
 
 `ouro.serie_das_metricas` guarda o valor de cada métrica em cada dia em que o pipeline rodou.

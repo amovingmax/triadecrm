@@ -24,12 +24,13 @@ def carregar_env() -> None:
 
 
 def destino(origem: str) -> dlt.Pipeline:
-    """O pipeline do dlt: grava no esquema `bronze` do armazém; o estado fica em dados/dlt/."""
+    """O pipeline do dlt: grava no esquema `bronze` do armazém; o estado fica ao lado dele, em dlt/
+    (dados/dlt/ no armazém de sempre). Um armazém de teste tem o próprio estado e não mexe no outro."""
     ARMAZEM.parent.mkdir(parents=True, exist_ok=True)
     return dlt.pipeline(
         pipeline_name=f"triade_{origem}",
         destination=dlt.destinations.duckdb(str(ARMAZEM)),
         dataset_name="bronze",
-        pipelines_dir=str(RAIZ / "dados" / "dlt"),
+        pipelines_dir=str(ARMAZEM.parent / "dlt"),
         progress="log" if os.environ.get("DADOS_PROGRESSO") else None,
     )

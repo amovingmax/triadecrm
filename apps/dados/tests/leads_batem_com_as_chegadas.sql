@@ -1,6 +1,6 @@
--- Cada métrica, na linha `total`, tem de somar exatamente os leads do fato_lead:
--- nenhum lead some nem conta duas vezes ao virar número.
-with total as (select count(*) as leads from {{ ref('fato_lead') }})
+-- Cada métrica, na linha `total`, tem de somar exatamente os leads de cliente do fato_lead:
+-- nenhum lead some nem conta duas vezes ao virar número (o Parceiro fica de fora de todas).
+with total as (select count(*) as leads from {{ ref('fato_lead') }} where e_cliente)
 select 'lead_para_visita_por_canal' as onde, m.leads, t.leads as esperado
 from {{ ref('lead_para_visita_por_canal') }} m, total t where m.canal = 'total' and m.leads <> t.leads
 union all
