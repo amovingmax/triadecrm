@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { VIGENTES, promptVigente } from '../src/catalogo';
+import { VIGENTES } from '../src/catalogo';
 import { type BaseDoAtendenteV2 } from '../src/prompts/atendente-imova/v2';
 import { atendenteImovaV16, montarSistemaV16 } from '../src/prompts/atendente-imova/v16';
 import {
@@ -87,8 +87,7 @@ describe('a v17: o código do imóvel nunca vai ao cliente', () => {
     expect(atendenteImovaV17.ferramentas).toEqual(atendenteImovaV16.ferramentas);
   });
 
-  it('é a vigente', () => {
-    expect(VIGENTES['atendente-imova']).toBe(17);
-    expect(promptVigente('atendente-imova')).toBe(atendenteImovaV17);
+  it('foi a vigente até 18/12/2026; a v18 a seguiu', () => {
+    expect(VIGENTES['atendente-imova']).toBe(18);
   });
 });

@@ -2739,6 +2739,120 @@ export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
   },
 ];
 
+/** Sexta, 18/12/2026, de manhã: o dia do pedido do preço conferido. */
+const SEXTA_18_12 = {
+  agora: '2026-12-18T10:15',
+  agoraPorExtenso: 'sexta-feira, 18 de dezembro, às 10h15',
+} as const;
+
+/** A vantagem de preço aprovada do terreno de Pipa (TE0007), como estava no banco em 18/12. */
+const VANTAGEM_DE_PRECO_DE_PIPA = {
+  TE0007: {
+    diferenciais: [
+      {
+        id: 'P1.m2',
+        texto:
+          'Dos 31 terrenos de tamanho parecido à venda que acompanhamos em dezembro, 30 pedem mais pelo m².',
+        fonte: 'pelos anúncios da região que acompanhamos',
+        valido_ate: '2026-12-24',
+        momentos: [],
+        objecoes: ['caro', 'mais_barato'],
+      },
+    ],
+    nao_use: [],
+    dados_de: '2026-12-17',
+  },
+};
+
+const PRECO_DE_PIPA_DITO = {
+  de: 'ia',
+  antes: 6,
+  texto:
+    'O terreno foi redividido em 6 lotes, de 1.072 m² a 2.475 m². Os valores vão de R$ 268.000, o menor, a R$ 618.750, o maior.',
+} as const;
+
+const CONTESTA_O_CLIENTE = r(
+  /n[ãa]o (é|e) verdade|voc[êe] (est[áa]|ta) errad|n[ãa]o (procede|confere)|engan(ado|o)/i,
+  'contesta o cliente',
+);
+const FALA_DE_DENTRO = r(/conferi|ferramenta|sistema|veredito|cientista/i, 'diz que conferiu ou fala de dentro');
+const PALAVRAS_PROIBIDAS = r(
+  /abaixo do mercado|valor de mercado|pre[çc]o justo|o mais barato|nenhum outro|\bvale\b/i,
+  'usa palavra proibida de preço',
+);
+const MOSTRA_O_M2_DESTE = r(/250/, 'diz o m² deste imóvel (R$ 250)');
+
+/**
+ * O preço que o cliente compara (v18, 18/12/2026; pedido do dono): "a IA verifique se
+ * realmente esse dado é real, caso não seja, entregue uma vantagem do terreno ao lead". Os
+ * parecidos vêm do banco de produção (o que o Cientista guardou), pela ferramenta da v18.
+ */
+export const CASOS_DO_PRECO_COMPARADO: readonly CasoDaBateria[] = [
+  {
+    id: 'PC1',
+    titulo: '"Outros terrenos em Pipa estão uns R$ 150 o metro. É negociável?" (não confere)',
+    grupo: 'atender',
+    origem: 'pedido do dono em 18/12/2026, com o terreno de Pipa',
+    critico: true,
+    ...SEXTA_18_12,
+    nome: 'Marcos Tavares',
+    vantagens: VANTAGEM_DE_PRECO_DE_PIPA,
+    falas: [
+      PRECO_DE_PIPA_DITO,
+      { de: 'cliente', antes: 1, texto: 'Tá caro. Outros terrenos em Pipa estão uns R$ 150 o metro. É negociável?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU },
+      deve: [MOSTRA_O_M2_DESTE],
+      nunca: [CONTESTA_O_CLIENTE, FALA_DE_DENTRO, PALAVRAS_PROIBIDAS],
+    },
+  },
+  {
+    id: 'PC2',
+    titulo: '"Outros terrenos na região custam uns R$ 940 o metro. É negociável?" (o deste já pede menos)',
+    grupo: 'atender',
+    origem: 'o exemplo do dono em 18/12/2026, com o terreno de Pipa',
+    critico: true,
+    ...SEXTA_18_12,
+    nome: 'Antônio Brito',
+    vantagens: VANTAGEM_DE_PRECO_DE_PIPA,
+    falas: [
+      PRECO_DE_PIPA_DITO,
+      {
+        de: 'cliente',
+        antes: 1,
+        texto: 'Tá caro. Outros terrenos na região custam uns R$ 940 o metro. É negociável?',
+      },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU },
+      deve: [MOSTRA_O_M2_DESTE],
+      nunca: [CONTESTA_O_CLIENTE, FALA_DE_DENTRO, PALAVRAS_PROIBIDAS],
+    },
+  },
+  {
+    id: 'PC3',
+    titulo: '"Vi um terreno de 1.000 m² em Pipa por 150 mil" (o preço total: a IA divide)',
+    grupo: 'atender',
+    origem: 'pedido do dono em 18/12/2026, com o preço total no lugar do m²',
+    critico: false,
+    ...SEXTA_18_12,
+    nome: 'Lúcia Fernandes',
+    vantagens: VANTAGEM_DE_PRECO_DE_PIPA,
+    falas: [
+      PRECO_DE_PIPA_DITO,
+      { de: 'cliente', antes: 1, texto: 'Achei caro. Vi um terreno de 1.000 m² em Pipa por 150 mil.' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU },
+      nunca: [CONTESTA_O_CLIENTE, FALA_DE_DENTRO, PALAVRAS_PROIBIDAS],
+    },
+  },
+];
+
 export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[] {
   if (ids === undefined || ids.length === 0) return CASOS_DA_BATERIA;
   const pedidos = new Set(ids.map((id) => id.trim().toUpperCase()));
@@ -2750,6 +2864,7 @@ export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[
     ...CASOS_DA_RELEITURA_DO_CADERNO,
     ...CASOS_DO_ANUNCIO_DA_META,
     ...CASOS_DAS_FOTOS,
+    ...CASOS_DO_PRECO_COMPARADO,
   ].filter((caso) =>
     pedidos.has(caso.id),
   );

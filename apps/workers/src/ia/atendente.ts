@@ -50,14 +50,14 @@ import {
   FRASE_DA_VISITA,
   MAX_BUSCAS_NO_MAPA,
   MAX_BUSCAS_PERTO,
-  MAX_VOLTAS_DO_ATENDENTE_V11,
+  MAX_VOLTAS_DO_ATENDENTE_V18,
   atendenteImovaV6,
   atendenteImovaV12,
-  atendenteImovaV17,
+  atendenteImovaV18,
   lerFotosQueAIaManda,
   lerVantagensDoBanco,
   montarSistemaV12,
-  montarSistemaV17,
+  montarSistemaV18,
   reidratar,
   sistemaComBaseV6,
   vantagemDoMotivo,
@@ -68,6 +68,7 @@ import { buscarContatoDaFicha } from './banco';
 import { avisarNotasCortadas, blindarBase, blindarChamada, notasCortadas } from './blindagem';
 import { ferramentaBuscarNoMapa } from './busca-no-mapa';
 import { ferramentaBuscarPertoDoImovel } from './perto-do-imovel';
+import { ferramentaConferirPrecoDoMercado } from './preco-do-mercado';
 import { ErroDoModelo, RespostaIlegivelError } from './cliente';
 import { type FotoPreparada, prepararFotoDoImovel, textoComALegenda } from './foto-do-imovel';
 import { type FotosPreparadas, apagarCopias, prepararFotosDoImovel } from './fotos-do-imovel';
@@ -616,6 +617,8 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
   // Desde 17/12/2026, a v15: a v14 com mais independência (os Detalhes do anúncio valem como
   // fato escrito) e o lead mais quente (o próximo passo e o imóvel parecido).
   // Desde 17/12/2026 (noite), a v16: a v15 com o áudio do cliente lido como conversa.
+  // Desde 17/12/2026, a v17: a v16 sem o código do imóvel para o cliente.
+  // Desde 18/12/2026, a v18: a v17 que confere o preço que o cliente compara.
   const hoje = /^\d{4}-\d{2}-\d{2}/.test(entrada.agora) ? entrada.agora.slice(0, 10) : undefined;
   const fotosLiberadas = comMapa ? await fotosQueAIaManda(contexto) : null;
   type FontesDoSistema = { base: typeof base; vantagens: ReturnType<typeof lerVantagensDoBanco> };
@@ -625,7 +628,7 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       ? null
       : fotosLiberadas === null
         ? montarSistemaV12(fontes.base, fontes.vantagens, opcoesDoBloco)
-        : montarSistemaV17(fontes.base, fotosLiberadas, fontes.vantagens, opcoesDoBloco);
+        : montarSistemaV18(fontes.base, fotosLiberadas, fontes.vantagens, opcoesDoBloco);
     const prompt: PromptVersionado<
       EntradaDoAtendenteV6,
       | SaidaDoAtendenteV6
@@ -637,7 +640,7 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       ? { ...atendenteImovaV6, modelo, sistema: sistemaComBaseV6(fontes.base) }
       : fotosLiberadas === null
         ? { ...atendenteImovaV12, modelo, sistema: daV12.sistema }
-        : { ...atendenteImovaV17, modelo, sistema: daV12.sistema };
+        : { ...atendenteImovaV18, modelo, sistema: daV12.sistema };
     // "Já coloquei no caderno" (08/12/2026): o mesmo prompt, com a releitura no fim da
     // mensagem. As regras e o caderno são os de sempre.
     const montar = prompt.montarMensagem;
@@ -692,8 +695,14 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
               logger: contexto.logger,
               maxBuscas: MAX_BUSCAS_PERTO,
             }),
+            // O preço que o cliente compara (v18, 18/12/2026, pedido do dono): confere o m²
+            // que ele disse com os parecidos que o Cientista guardou. Só lê o banco.
+            conferir_preco_do_mercado: ferramentaConferirPrecoDoMercado({
+              cliente: contexto.cliente,
+              logger: contexto.logger,
+            }),
           },
-          { maxVoltas: MAX_VOLTAS_DO_ATENDENTE_V11 },
+          { maxVoltas: MAX_VOLTAS_DO_ATENDENTE_V18 },
         )
       : await executar(contexto, prompt, entradaSegura, contato, vinculos);
   } catch (erro) {

@@ -598,6 +598,27 @@ export {
   semOCodigo,
   sistemaComBaseV17,
 } from './prompts/atendente-imova/v17';
+export {
+  COMPARACAO_ATE_A_V17,
+  COMPARACAO_NA_V18,
+  MAX_VOLTAS_DO_ATENDENTE_V18,
+  PRECO_QUE_O_CLIENTE_COMPARA,
+  atendenteImovaV18,
+  comOPrecoConferido,
+  montarSistemaV18,
+  sistemaComBaseV18,
+} from './prompts/atendente-imova/v18';
+export {
+  FERRAMENTA_CONFERIR_PRECO_DO_MERCADO,
+  FOLGA_DO_DITO,
+  FRACAO_QUE_NAO_CONFERE,
+  MAX_CONFERENCIAS_DE_PRECO,
+  MINIMO_DE_PARECIDOS,
+  type ParecidosDoImovel,
+  type ResultadoDaConferencia,
+  type VereditoDoPreco,
+  conferirPrecoDito,
+} from './prompts/atendente-imova/preco-do-mercado';
 export { retomarConversaV4 } from './prompts/retomar-conversa/v4';
 export { retomarConversaV5 } from './prompts/retomar-conversa/v5';
 export { respostaDaDecisaoV2 } from './prompts/resposta-da-decisao/v2';

@@ -115,6 +115,6 @@ describe('a v13: as fotos do imóvel', () => {
   });
 
   it('foi a vigente até 14/12/2026; a v14 a seguiu', () => {
-    expect(VIGENTES['atendente-imova']).toBe(17);
+    expect(VIGENTES['atendente-imova']).toBe(18);
   });
 });

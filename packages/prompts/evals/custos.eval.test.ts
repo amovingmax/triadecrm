@@ -249,10 +249,12 @@ describe('preços e conta por chamada', () => {
         // os Detalhes do anúncio, o próximo passo e o imóvel parecido (+721, em cache).
         // 10.356 desde a v16 (17/12/2026): o bloco do áudio do cliente (+216, em cache).
         // 10.457 desde a v17 (17/12/2026): a regra do código do imóvel (+101, em cache).
-        tokensDeSistema: 10457,
+        // 11.398 desde a v18 (18/12/2026): o preço que o cliente compara e a ferramenta
+        // que o confere (+941, em cache).
+        tokensDeSistema: 11398,
         tokensDaMensagem: 165,
         tokensDeSaida: 129,
-        semCache: 0.00113,
+        semCache: 0.00122,
         comCache: 0.00019,
       },
       {

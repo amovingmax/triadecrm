@@ -82,7 +82,7 @@ describe('a v16: o áudio do cliente lido como conversa', () => {
   });
 
   it('foi a vigente até 17/12/2026; a v17 a seguiu', () => {
-    expect(VIGENTES['atendente-imova']).toBe(17);
+    expect(VIGENTES['atendente-imova']).toBe(18);
     expect(promptVigente('atendente-imova')).not.toBe(atendenteImovaV16);
   });
 });

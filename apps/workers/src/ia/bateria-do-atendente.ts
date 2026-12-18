@@ -47,6 +47,7 @@ import {
   atendenteImovaV15,
   atendenteImovaV16,
   atendenteImovaV17,
+  atendenteImovaV18,
   avaliacaoDoAtendimentoV2,
   casosDaBateria,
   conferirCasoDaBateria,
@@ -67,6 +68,8 @@ import {
   sistemaComBaseV15,
   sistemaComBaseV16,
   sistemaComBaseV17,
+  sistemaComBaseV18,
+  MAX_VOLTAS_DO_ATENDENTE_V18,
 } from '@komune/prompts';
 
 import { ErroDaEsteira } from '../fila/esteira';
@@ -82,6 +85,7 @@ import {
 import { type UsoDaBusca, ferramentaBuscarNoMapa } from './busca-no-mapa';
 import { blocoDaReleitura } from './do-caderno';
 import { type UsoDoPerto, ferramentaBuscarPertoDoImovel } from './perto-do-imovel';
+import { type UsoDaConferencia, ferramentaConferirPrecoDoMercado } from './preco-do-mercado';
 import {
   type ContextoDaIa,
   OrcamentoEsgotadoError,
@@ -102,7 +106,7 @@ export interface OpcoesDaBateria {
    * (o que o cliente busca, a valorização e as vantagens de mercado), 10 (o
    * aviso de decisão), 9 (pedido de visita), 8 (foto), 7 (mapa) ou 6 (sem mapa).
    */
-  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
+  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18;
   /** Quantas vezes cada caso roda (a IA não responde sempre igual). */
   readonly repeticoes: number;
   /** Teto da rodada inteira, em US$, conferido antes de cada caso. */
@@ -344,7 +348,9 @@ export async function rodarBateria(
     | SaidaDoAtendenteV10
     | SaidaDoAtendenteV13
   > = comFotos
-    ? opcoes.versao >= 17
+    ? opcoes.versao >= 18
+      ? { ...atendenteImovaV18, modelo, sistema: sistemaComBaseV18(base, fotosLiberadas) }
+      : opcoes.versao >= 17
       ? { ...atendenteImovaV17, modelo, sistema: sistemaComBaseV17(base, fotosLiberadas) }
       : opcoes.versao >= 16
       ? { ...atendenteImovaV16, modelo, sistema: sistemaComBaseV16(base, fotosLiberadas) }
@@ -390,7 +396,7 @@ export async function rodarBateria(
           ? {
               ...prompt,
               sistema: comFotos
-                ? (opcoes.versao >= 17 ? sistemaComBaseV17 : opcoes.versao >= 16 ? sistemaComBaseV16 : opcoes.versao >= 15 ? sistemaComBaseV15 : opcoes.versao >= 14 ? sistemaComBaseV14 : sistemaComBaseV13)(base, fotosLiberadas, lerVantagensDoBanco(caso.vantagens), {
+                ? (opcoes.versao >= 18 ? sistemaComBaseV18 : opcoes.versao >= 17 ? sistemaComBaseV17 : opcoes.versao >= 16 ? sistemaComBaseV16 : opcoes.versao >= 15 ? sistemaComBaseV15 : opcoes.versao >= 14 ? sistemaComBaseV14 : sistemaComBaseV13)(base, fotosLiberadas, lerVantagensDoBanco(caso.vantagens), {
                     hoje: caso.agora.slice(0, 10),
                   })
                 : (opcoes.versao >= 12 ? sistemaComBaseV12 : sistemaComBaseV11)(
@@ -413,6 +419,8 @@ export async function rodarBateria(
       const uso: UsoDaBusca = { buscas: 0, consultas: [] };
       // O que a IA procurou perto do imóvel (v11, 27/11/2026).
       const usoPerto: UsoDoPerto = { buscas: 0, pedidos: [] };
+      // O preço que o cliente compara (v18, 18/12/2026).
+      const usoPreco: UsoDaConferencia = { conferencias: 0, pedidos: [] };
       try {
         const executada =
           busca !== undefined
@@ -445,8 +453,24 @@ export async function rodarBateria(
                         }),
                       }
                     : {}),
+                  ...(opcoes.versao >= 18
+                    ? {
+                        conferir_preco_do_mercado: ferramentaConferirPrecoDoMercado({
+                          cliente: contexto.cliente,
+                          logger: contexto.logger,
+                          uso: usoPreco,
+                        }),
+                      }
+                    : {}),
                 },
-                { maxVoltas: comPerto ? MAX_VOLTAS_DO_ATENDENTE_V11 : MAX_VOLTAS_DO_ATENDENTE },
+                {
+                  maxVoltas:
+                    opcoes.versao >= 18
+                      ? MAX_VOLTAS_DO_ATENDENTE_V18
+                      : comPerto
+                        ? MAX_VOLTAS_DO_ATENDENTE_V11
+                        : MAX_VOLTAS_DO_ATENDENTE,
+                },
               )
             : await executar(contexto, doCasoComReleitura, entrada, contato, {});
         custo += executada.custoUsd;
@@ -454,7 +478,11 @@ export async function rodarBateria(
         const mensagem = semOCalendlyNoTexto(
           soOPrimeiroNome(limparTexto(reidratar(saida.mensagem, executada.mapa)), caso.nome),
         );
-        const buscas = [...uso.consultas, ...usoPerto.pedidos.map((p) => `perto: ${p}`)];
+        const buscas = [
+          ...uso.consultas,
+          ...usoPerto.pedidos.map((p) => `perto: ${p}`),
+          ...usoPreco.pedidos.map((p) => `preço: ${p}`),
+        ];
         // A foto (v8): a legenda limpa como o worker faz, e se o banco acha a capa (só
         // leitura; a bateria nunca copia nem manda a foto).
         const pedida = 'fotoParaConfirmar' in saida ? saida.fotoParaConfirmar : null;
