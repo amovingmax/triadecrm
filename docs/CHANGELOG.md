@@ -13503,6 +13503,7 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
   - **Pelo launchd:** uma rodada boa (código 0) e uma com falha (código 1, motivo certo). O `aviso.log` mostra a janela aberta às 11:42:14 e fechada pelo usuário em OK às 11:42:16. A janela espera no fim da rodada, depois de gravar a situação e soltar a trava, porque o launchd encerra o que sobra quando a rodada acaba.
   - **Série:** a rodada do mesmo dia troca a medição, um dia novo acrescenta, `--full-refresh` não apaga.
   - **Desligado depois do teste:** o `.env` aponta para o banco local de mentira, e ligado ele gravaria números inventados na linha de base.
+- **Agendamento ligado com dado real (18/12, a pedido do usuário):** só o mercado da Imova, pelo conector. O armazém do teste saiu de `dados/` e a `ANALITICA_URL` do banco local saiu do `.env`. Rodada à mão e uma pelo launchd: 6.430 anúncios, 6.616 preços, 101 coletas, todos os testes do dbt passando, ~50 s, código 0. Próximas: segunda e quinta às 7h30. O relatório de atendimento fica vazio até o esquema `analitica` estar na produção.
 - **Pendente:**
-  - Ligar o agendamento de vez quando houver dado real (produção ou só o mercado pelo conector), apagando `dados/` antes.
+  - Quando a migração estiver na produção: pôr `ANALITICA_URL` (produção) no `.env` e apagar `dados/` de novo, para o armazém não misturar o mercado copiado com o incremental.
 - **Decisão humana:** publicar a migração na Imova (e definir a senha do `analitica_leitura`); combinar com a equipe o registro de visitas e do desfecho "fechou" (sem isso, as métricas de visita e fechamento da Imova saem perto de zero).
