@@ -13458,3 +13458,14 @@ Pedido do dono: "Já conversamos que a IA não deve falar o código do imóvel a
 - **Fora daqui:** a mensagem do 1º dia (`retomar-conversa`) já proibia o código desde 25/11.
 
 **Como desfazer:** a v16 de volta em `VIGENTES` e no import do worker; a função como na `20261125150000`.
+
+## 18/12/2026 · O áudio: a falha não segura a IA, e o transcritor sempre ligado (só Imova)
+
+Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conversa?". Conferido na produção: **não** — os dois áudios desde a publicação (testes do Janio) foram respondidos sozinhos, em 43 s e 72 s; a tela não pede transcrição nem chama a IA. O tempo de 18/12 10h09: ~10 s até o transcritor (dormindo) aceitar o pedido, 26 s para carregar o Whisper, 20 s para transcrever 8 s de áudio, ~10 s da IA. Pedidos: "Faz a correção da falha" e "Deixe o transcritor sempre ligado para que quando chegar alguma mensagem de áudio a IA consiga ler a transcrição e responder o lead normalmente".
+
+- **A falha da transcrição não segura mais a IA (migração `20261218103000_a_falha_do_audio_nao_segura_a_ia`, vazia na KOMUNE):** a espera do áudio da `20261217230000` seguia `ingest_dedup.processed_at` da chave `transcribe_audio:<wamid>`, que nunca é gravada (o worker-wa pede sem `chave` no payload e o worker-ai conclui por `msg:<msg_id>`; 0 de 4 na produção). Uma transcrição que falhasse deixava o cliente 5 min sem resposta. Agora "ainda na fila" é a mensagem em `pgmq.q_ai_jobs` (`purpose` `transcribe_audio`, `message_id` do áudio); pedido e fora da fila sem texto = falhou, a IA pede na hora para escrever. Troca só o trecho no texto da função (a migração para se ele não estiver lá). O worker-wa não muda (entrada congelada).
+- **O transcritor sempre ligado (`infra/nuvem/fly.imova-transcritor.toml`):** `auto_stop_machines = "off"` e `min_machines_running = 1`; o Whisper fica carregado e o áudio não paga os ~40 s de a máquina ligar. Uma versão intermediária (o worker-ai chamando `/saude` no horário comercial) foi feita e descartada antes de publicar, a pedido.
+- **Testes:** pgTAP `276` com o caso real (chave sem `processed_at`) — 13/13 com a migração; o caso "falhou" quebra sem ela.
+- **Custo:** a máquina `performance-2x` (4 GB) ligada 24 h, em vez de só durante os áudios.
+
+**Como desfazer:** no toml, `"stop"` e `0`, e publicar o transcritor com a mesma imagem; a função como na `20261217230000`.

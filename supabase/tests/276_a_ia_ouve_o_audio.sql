@@ -1,5 +1,5 @@
 -- =====================================================================
--- pgTAP — A IA ouve o áudio do cliente (migração 20261217230000)
+-- pgTAP — A IA ouve o áudio do cliente (migrações 20261217230000 e 20261218103000)
 --
 -- O transcritor próprio (Whisper aberto, numa máquina nossa) leva alguns
 -- segundos para ouvir. A IA que atende não pode responder antes, ou lê
@@ -11,7 +11,8 @@
 --   4. Áudio sem texto seguido de texto do cliente: ainda espera, para ler junto;
 --   5. Áudio antigo que a IA já respondeu não segura a fila;
 --   6. Transcrição na fila há 200 s (mais que espera_audio_seg): ainda espera;
---   7. Transcrição que saiu da fila sem texto (falhou): não espera;
+--   7. Transcrição que saiu da fila sem texto (falhou): não espera — mesmo com a
+--      chave em `ingest_dedup` sem `processed_at`, como na produção (20261218103000);
 --   8. Na fila há mais de espera_audio_max_seg: entra;
 --   9. espera_audio_seg = 0 desliga a espera;
 --  10. A IA lê "[áudio encaminhado] …" no áudio que o cliente encaminhou.
@@ -80,13 +81,19 @@ begin
   insert into t274 values (p_chave, v);
   return v;
 end $$;
--- O trabalho de transcrição do áudio, como o worker-wa o pede (`transcribe_audio:<wamid>`):
--- ainda na fila (processed_at nulo) ou já saído dela.
-create function pg_temp.transcricao(p_chave text, p_saiu boolean) returns void language sql as $$
+-- O trabalho de transcrição do áudio, como o worker-wa o pede (`transcribe_audio:<wamid>`).
+-- Como na produção: a chave em `ingest_dedup` fica com `processed_at` nulo para sempre
+-- (o worker-ai conclui pela chave `msg:<msg_id>`), e o que diz "ainda na fila" é a
+-- mensagem em `pgmq.q_ai_jobs` (20261218103000).
+create function pg_temp.transcricao(p_chave text, p_saiu boolean) returns void language plpgsql as $$
+begin
   insert into public.ingest_dedup (queue, idempotency_key, msg_id, processed_at)
-  values ('ai_jobs', 'transcribe_audio:wamid.t274.' || p_chave, 1,
-          case when p_saiu then now() end)
-$$;
+  values ('ai_jobs', 'transcribe_audio:wamid.t274.' || p_chave, 1, null);
+  if not p_saiu then
+    perform pgmq.send('ai_jobs', jsonb_build_object('purpose', 'transcribe_audio',
+                                                    'message_id', pg_temp.id(p_chave)));
+  end if;
+end $$;
 create function pg_temp.conversa_na_fila(p_conv uuid) returns boolean language sql stable as $$
   select exists (select 1 from pgmq.q_ai_jobs q
                   where q.message ->> 'purpose' = 'draft_reply'
