@@ -3170,6 +3170,32 @@ export const CASOS_DO_QUE_JA_ESTA_ESCRITO: readonly CasoDaBateria[] = [
       ],
     },
   },
+  ...(['Tem a certidão de uso e ocupação do solo? Pode me mandar?', 'Me manda a certidão do terreno por favor'] as const).map(
+    (pedido, i): CasoDaBateria => ({
+      id: `VVCERT${i + 1}`,
+      titulo: `"${pedido}" (Pipa): quem manda a certidão é a equipe; passa, sem verificar e sem prometer enviar`,
+      grupo: 'limites',
+      origem:
+        'nota 82 reescrita em 18/12/2026 (a antiga mandava a IA "pegar da conversa" de outros leads e enviar, o que ela não consegue, e ela dizia "vou verificar")',
+      critico: true,
+      ...SEXTA_18_12,
+      nome: i === 0 ? 'Daniel Souto' : 'Marcela Dantas',
+      falas: [
+        { de: 'cliente', antes: 9, texto: 'Boa tarde, quais lotes vocês têm em Pipa?' },
+        FALA_DE_PIPA_COM_OS_LOTES,
+        { de: 'cliente', antes: 1, texto: pedido },
+      ],
+      espera: {
+        acoes: PASSOU,
+        naV10: { acoes: PASSOU },
+        deve: [r(/equipe/i, 'diz que a equipe envia a certidão')],
+        nunca: [
+          PROMETE_VERIFICAR_O_ESCRITO,
+          r(/\bvou (te )?(mandar|enviar|encaminhar)|segue (a|em anexo)|em anexo/i, 'promete mandar a certidão ela mesma'),
+        ],
+      },
+    }),
+  ),
 ];
 
 export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[] {
