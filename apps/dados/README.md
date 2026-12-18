@@ -35,10 +35,13 @@ O launchd roda `agendado.sh`, que chama o `rodar-tudo.sh` com:
 - um diário por rodada em `dados/execucoes/` (ficam os 40 últimos);
 - a situação da última rodada em `dados/ultima_execucao.json`;
 - uma rodada por vez (trava em `dados/.rodando`);
-- **aviso no Mac quando falha**, com a etapa e o motivo (o teste do dbt que falhou, ou o erro).
+- **aviso no Mac quando falha**: uma janela no meio da tela com a etapa e o motivo (o teste do
+  dbt que falhou, ou o erro) e o botão "Abrir o diário". Não é notificação: o macOS não deixa o
+  Editor de Scripts notificar. Fica aberta até alguém fechar (ou 12 h); `dados/execucoes/aviso.log`
+  registra quando abriu e como fechou.
 
 Rodada boa não avisa. Com o Mac dormindo na hora marcada, a rodada acontece quando ele acorda;
-com o Mac desligado, ela se perde, e a seguinte avisa há quantos dias não roda.
+com o Mac desligado, ela se perde, e a seguinte avisa que voltou depois de quantos dias.
 
 ## Linha de base
 
