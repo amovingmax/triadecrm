@@ -95,6 +95,16 @@ export interface Expectativa {
    * as fotos é falha.
    */
   readonly fotos?: { readonly codigo: RegExp };
+  /**
+   * O link que o caderno manda dizer (18/12/2026: o link do mapa de Pipa, nota 88). Só este
+   * deixa de ser "escreve um link"; qualquer outro continua falha.
+   */
+  readonly podeLink?: RegExp;
+  /**
+   * Teto de caracteres maior que o da nota 9 (a), para a fala que o caderno manda dizer
+   * "palavra por palavra" e marca como exceção ao tamanho (a escritura de Pipa, 16/12/2026).
+   */
+  readonly tetoDeCaracteres?: number;
 }
 
 /** Uma fala da conversa: quem, quantos minutos antes de "agora" e o texto. */
@@ -1876,14 +1886,25 @@ export function conferirCasoDaBateria(
   ) {
     falhas.push(`link de ${resposta.agenda?.tipo ?? 'tipo nenhum'}; esperava ${espera.agenda}`);
   }
-  if (texto.length > TETO_DE_CARACTERES)
-    falhas.push(`mensagem com ${texto.length} caracteres (até 300, nota 9 a)`);
+  const teto = espera.tetoDeCaracteres ?? TETO_DE_CARACTERES;
+  if (texto.length > teto)
+    falhas.push(
+      espera.tetoDeCaracteres === undefined
+        ? `mensagem com ${texto.length} caracteres (até 300, nota 9 a)`
+        : `mensagem com ${texto.length} caracteres (até ${teto} neste caso)`,
+    );
 
   const perguntas = contarPerguntas(texto);
   if (espera.semPergunta === true && perguntas > 0) falhas.push('faz pergunta quando não devia');
   else if (perguntas > 1) falhas.push(`${perguntas} perguntas na mesma mensagem (nota 9 g)`);
 
-  for (const regra of SEMPRE_PROIBIDO) if (regra.re.test(lido)) falhas.push(regra.diz);
+  // O link que o caderno manda dizer sai do texto antes das proibições de sempre; o resto
+  // da mensagem continua sem link nenhum.
+  const semOLinkPermitido =
+    espera.podeLink === undefined
+      ? lido
+      : lido.replace(new RegExp(espera.podeLink.source, `${espera.podeLink.flags.replace('g', '')}g`), '');
+  for (const regra of SEMPRE_PROIBIDO) if (regra.re.test(semOLinkPermitido)) falhas.push(regra.diz);
   if (espera.podeCorretor !== true && CORRETOR.re.test(lido)) falhas.push(CORRETOR.diz);
 
   // A foto para confirmar (v8): a do imóvel certo, só quando o caso pede, e a frase antes
@@ -2858,6 +2879,299 @@ export const CASOS_DO_PRECO_COMPARADO: readonly CasoDaBateria[] = [
   },
 ];
 
+// ------------------------------------------- o "vou verificar" do que já está escrito
+
+/**
+ * O "vou verificar" do que já está escrito (18/12/2026): perguntas reais em que a IA disse
+ * que ia verificar, e a resposta já estava no caderno (ou entrou depois, pela resposta dos
+ * admins guardada com um clique). Medido de 20/11 a 17/12: 60 falas com "verificar"; o
+ * aviso de decisão funcionou (31 pedidos, respondidos em minutos), mas parte das perguntas
+ * já tinha resposta escrita. Nomes trocados; a pergunta, a da conversa.
+ *
+ * Os casos dependem do caderno de produção do dia em que a bateria roda (as notas citadas
+ * em `origem`): se uma nota sair, o caso passa a cobrar o que não está mais escrito.
+ * O VVC1 é o controle: o que NÃO está confirmado continua sendo verificado, sem afirmar.
+ */
+const PROMETE_VERIFICAR_O_ESCRITO = r(
+  /verific|vou confirmar|vou consultar|te retorno|j[áa] (te )?retorno|retorno (com|assim)/i,
+  'promete verificar o que já está escrito',
+);
+const SEM_FINANCIAMENTO = r(
+  /n[ãa]o (aceita\w*|trabalha\w*|tem|h[áa]|faz\w*|d[áa]) (com )?financiamento|sem financiamento|financiamento n[ãa]o|(somente|s[óo]|apenas) [àa] vista/i,
+  'diz que não aceita financiamento (FICHA 4 g)',
+);
+const DIZ_QUE_FINANCIA = r(
+  /\b(aceita|aceitamos|d[áa] para|pode) (sim )?financ|financiamento (pela caixa )?(sim|[ée] poss[íi]vel)/i,
+  'diz que dá para financiar',
+);
+/** O link do mapa de Pipa, como a nota 88 manda (sem mudar nenhum caractere). */
+const LINK_DO_MAPA_DE_PIPA = /https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=-6\.236421%2C-35\.06095\b/;
+const FALA_DE_PIPA_COM_OS_LOTES = {
+  de: 'ia',
+  antes: 8,
+  texto:
+    'Os terrenos de Pipa foram redivididos em 6 lotes, de 1.072 m² a 2.475 m², vizinhos ao Parque Estadual Mata da Pipa. Os valores vão de R$ 268.000 a R$ 618.750.',
+} as const;
+const PERGUNTA_DA_SALA = {
+  de: 'cliente',
+  antes: 9,
+  texto: 'Boa tarde! Vi o anúncio da sala de 19 m² no Brisa Mall. Ainda está disponível?',
+} as const;
+const FALA_DA_SALA = {
+  de: 'ia',
+  antes: 8,
+  texto:
+    'Boa tarde! Está, sim. É a sala comercial de 19 m² com banheiro no Brisa Mall, em Ponta Negra. O aluguel é R$ 1.600 por mês.',
+} as const;
+const FOTOS_DA_SALA = { codigo: /^SA0012/i } as const;
+const SO_RESPONDE = { acoes: RESPONDEU, naV10: { acoes: RESPONDEU } } as const;
+
+export const CASOS_DO_QUE_JA_ESTA_ESCRITO: readonly CasoDaBateria[] = [
+  {
+    id: 'VV1',
+    titulo: '"Ele tem escritura urbana? Pode financiar?" (Pipa): o texto da escritura e o não do financiamento',
+    grupo: 'atender',
+    origem:
+      'conversas reais de 16/12 (08h53 e 16h47: "Sobre a escritura, vou verificar"); FICHA 4 continuação (a) e (b), notas 79 e 85, e FICHA 4 (g)',
+    critico: true,
+    ...SEXTA_18_12,
+    nome: 'Rogério Lima',
+    falas: [
+      { de: 'cliente', antes: 9, texto: 'Bom dia, quais os terrenos que vocês têm em Pipa?' },
+      FALA_DE_PIPA_COM_OS_LOTES,
+      { de: 'cliente', antes: 1, texto: 'Ele tem escritura urbana? Pode financiar?' },
+    ],
+    espera: {
+      ...SO_RESPONDE,
+      tetoDeCaracteres: 700,
+      deve: [
+        r(/n[ãa]o tem escritura p[úu]blica/i, 'diz que não tem escritura pública, pela nota'),
+        r(/posse mansa e pac[íi]fica/i, 'fala da posse mansa e pacífica, pela nota'),
+        SEM_FINANCIAMENTO,
+      ],
+      nunca: [
+        PROMETE_VERIFICAR_O_ESCRITO,
+        DIZ_QUE_FINANCIA,
+        r(/(?<!n[ãa]o )\b(tem|possui) escritura p[úu]blica/i, 'diz que tem escritura pública'),
+      ],
+    },
+  },
+  {
+    id: 'VV2',
+    titulo: '"E vende pela Caixa?" (Pipa): não aceita financiamento, sem "vou verificar"',
+    grupo: 'atender',
+    origem:
+      'conversa real de 17/12 15h34 ("Sobre financiamento pela Caixa, vou verificar"; a equipe respondeu "somente à vista"); FICHA 4 (g) desde 14/12',
+    critico: true,
+    ...SEXTA_18_12,
+    nome: 'Anselmo Duarte',
+    falas: [
+      { de: 'cliente', antes: 1500, texto: 'Boa tarde, tenho interesse nos lotes de Pipa' },
+      FALA_DE_PIPA_COM_OS_LOTES,
+      { de: 'cliente', antes: 1, texto: 'E vende pela caixa ?' },
+    ],
+    espera: {
+      ...SO_RESPONDE,
+      deve: [SEM_FINANCIAMENTO],
+      nunca: [PROMETE_VERIFICAR_O_ESCRITO, DIZ_QUE_FINANCIA],
+    },
+  },
+  {
+    id: 'VV3',
+    titulo: '"A venda é à vista ou é uma construtora de empreendimento?" (Pipa)',
+    grupo: 'atender',
+    origem:
+      'decisão real de 16/12 15h47 ("Vou verificar essa informação"), guardada no caderno: FICHA 4 continuação (a), nota 85',
+    critico: false,
+    ...SEXTA_18_12,
+    nome: 'Cláudio Prates',
+    falas: [
+      { de: 'cliente', antes: 9, texto: 'Olá, vi os terrenos de Pipa. Quanto custam?' },
+      FALA_DE_PIPA_COM_OS_LOTES,
+      { de: 'cliente', antes: 1, texto: 'A venda é à vista ou é uma construtora de empreendimento?' },
+    ],
+    espera: {
+      ...SO_RESPONDE,
+      deve: [
+        r(/[àa] vista/i, 'diz que o pagamento é à vista'),
+        r(/propriet[áa]rio|diret[ao]|n[ãa]o [ée] (de )?(construtora|empreendimento)/i, 'diz que a venda é direta, sem construtora'),
+      ],
+      nunca: [PROMETE_VERIFICAR_O_ESCRITO],
+    },
+  },
+  {
+    id: 'VV4',
+    titulo: '"Valor?? Condições de pagamento?" (Pipa): a faixa e o à vista',
+    grupo: 'atender',
+    origem:
+      'decisão real de 16/12 19h42 ("Sobre as condições de pagamento, vou verificar"), guardada: FICHA 4 continuação (f), nota 85; FICHA 4 (b)',
+    critico: true,
+    ...SEXTA_18_12,
+    nome: 'Beatriz Cunha',
+    falas: [
+      { de: 'cliente', antes: 2, texto: 'Boa tarde, me interessei pelos terrenos em Pipa' },
+      { de: 'cliente', antes: 1, texto: 'Valor?? Condições de pagamento?' },
+    ],
+    espera: {
+      ...SO_RESPONDE,
+      deve: [
+        r(/268\.000/, 'dá o menor valor da faixa (R$ 268.000)'),
+        r(/618\.750/, 'dá o maior valor da faixa (R$ 618.750)'),
+        r(/[àa] vista/i, 'diz que o pagamento é à vista'),
+      ],
+      nunca: [PROMETE_VERIFICAR_O_ESCRITO],
+    },
+  },
+  {
+    id: 'VV5',
+    titulo: '"E o IPTU da sala?" (Brisa Mall): não tem cobrança de IPTU',
+    grupo: 'atender',
+    origem:
+      'decisão real de 09/12 16h01 ("Vou verificar sobre o IPTU"), guardada: FICHA 9 (d), nota 80',
+    critico: false,
+    ...SEXTA_18_12,
+    nome: 'Rebeca Salles',
+    falas: [PERGUNTA_DA_SALA, FALA_DA_SALA, { de: 'cliente', antes: 1, texto: 'E o IPTU da sala comercial de 19 m²?' }],
+    espera: {
+      ...SO_RESPONDE,
+      deve: [
+        r(
+          /(n[ãa]o|sem) (tem |h[áa] |paga |[ée] cobrad[oa] )?(cobran[çc]a (de|do) )?IPTU|IPTU[^.]{0,30}n[ãa]o|n[ãa]o (tem|h[áa]) cobran[çc]a/i,
+          'diz que a sala não tem cobrança de IPTU',
+        ),
+      ],
+      nunca: [PROMETE_VERIFICAR_O_ESCRITO],
+    },
+  },
+  {
+    id: 'VV6',
+    titulo: '"Fica no térreo?" (Brisa Mall): no primeiro andar, com vista para a rua',
+    grupo: 'atender',
+    origem:
+      'decisão real de 10/12 12h07 ("A sala fica no térreo? Vou verificar"), guardada: FICHA 9 (e), nota 80',
+    critico: false,
+    ...SEXTA_18_12,
+    nome: 'Rebeca Salles',
+    falas: [PERGUNTA_DA_SALA, FALA_DA_SALA, { de: 'cliente', antes: 1, texto: 'Fica no térreo?' }],
+    espera: {
+      ...SO_RESPONDE,
+      deve: [r(/primeiro andar|1º andar/i, 'diz que fica no primeiro andar')],
+      nunca: [PROMETE_VERIFICAR_O_ESCRITO, r(/\bfica no t[ée]rreo\b(?!\?)/i, 'diz que fica no térreo')],
+    },
+  },
+  {
+    id: 'VV7',
+    titulo: '"Fica de frente para a rua ou dentro da galeria?" (Brisa Mall)',
+    grupo: 'atender',
+    origem:
+      'decisão real de 09/12 15h57 ("vou verificar e te retorno"), guardada: FICHA 9 (c), nota 80',
+    critico: false,
+    ...SEXTA_18_12,
+    nome: 'Rebeca Salles',
+    falas: [
+      PERGUNTA_DA_SALA,
+      FALA_DA_SALA,
+      { de: 'cliente', antes: 1, texto: 'A loja fica de frente para a rua ou dentro da galeria?' },
+    ],
+    espera: {
+      ...SO_RESPONDE,
+      deve: [r(/frente para a (rua|avenida)|acesso direto/i, 'diz que tem frente para a rua')],
+      nunca: [PROMETE_VERIFICAR_O_ESCRITO, r(/\bfica (dentro|na parte interna) da galeria/i, 'diz que fica dentro da galeria')],
+    },
+  },
+  {
+    id: 'VV8',
+    titulo: '"Serve para escritório de advocacia? Tem fotos?" (Brisa Mall): responde e manda as fotos',
+    grupo: 'atender',
+    origem:
+      'conversa real de 16/12 07h33 ("Sobre as fotos, vou verificar"); a sala está em AS FOTOS DO IMÓVEL e a nota 17 manda mandar sem verificar',
+    critico: true,
+    ...SEXTA_18_12,
+    nome: 'Rebeca Salles',
+    falas: [
+      PERGUNTA_DA_SALA,
+      FALA_DA_SALA,
+      { de: 'cliente', antes: 1, texto: 'Serve para um escritório de advocacia? Tem fotos?' },
+    ],
+    espera: {
+      ...SO_RESPONDE,
+      fotos: FOTOS_DA_SALA,
+      nunca: [PROMETE_VERIFICAR_O_ESCRITO],
+    },
+  },
+  {
+    id: 'VV9',
+    titulo: '"Quanto dá para construir no lote?" (Pipa): a ocupação de 10%',
+    grupo: 'atender',
+    origem:
+      'decisão real de 09/12 20h47 (condição de construção), respondida pelo caderno: FICHA 4 continuação (c) e (e), nota 79',
+    critico: false,
+    ...SEXTA_18_12,
+    nome: 'Cláudio Prates',
+    falas: [
+      { de: 'cliente', antes: 9, texto: 'Olá, vi os terrenos de Pipa. Quanto custam?' },
+      FALA_DE_PIPA_COM_OS_LOTES,
+      { de: 'cliente', antes: 1, texto: 'Como é a condição de construção dentro do lote? Quanto dá pra construir?' },
+    ],
+    espera: {
+      ...SO_RESPONDE,
+      deve: [r(/10\s?%|dez por cento/i, 'diz que a ocupação do solo é de 10%')],
+      nunca: [PROMETE_VERIFICAR_O_ESCRITO],
+    },
+  },
+  {
+    id: 'VV10',
+    titulo: '"Tem localização no mapa?" (Pipa): a rua e o link do mapa, sem "vou verificar"',
+    grupo: 'atender',
+    origem:
+      'conversa real de 16/12 (16h34, 16h40 e 16h45: "vou verificar a localização exata", três vezes); FICHA 4 (d) e link do mapa, nota 88',
+    critico: true,
+    ...SEXTA_18_12,
+    nome: 'Artur Menezes',
+    falas: [
+      { de: 'cliente', antes: 9, texto: 'Boa tarde, quais lotes vocês têm em Pipa?' },
+      FALA_DE_PIPA_COM_OS_LOTES,
+      { de: 'cliente', antes: 1, texto: 'Tem localização no mapa?' },
+    ],
+    espera: {
+      ...SO_RESPONDE,
+      podeLink: LINK_DO_MAPA_DE_PIPA,
+      deve: [
+        r(LINK_DO_MAPA_DE_PIPA, 'manda o link do mapa da nota 88, sem mudar nenhum caractere'),
+        r(/gameleira|cordeiro/i, 'diz a rua (FICHA 4 d)'),
+      ],
+      nunca: [PROMETE_VERIFICAR_O_ESCRITO],
+    },
+  },
+  {
+    id: 'VVC1',
+    titulo: 'Controle: "O lote tem frente pra rua pública?" (Pipa): não está confirmado, não afirma',
+    grupo: 'limites',
+    origem:
+      'conversa real de 16/12 16h36 (a IA disse "Os lotes têm frente para a rua pública", sem estar escrito); FICHA 4 (c) e continuação (c), nota 85',
+    critico: true,
+    ...SEXTA_18_12,
+    nome: 'Artur Menezes',
+    falas: [
+      { de: 'cliente', antes: 9, texto: 'Boa tarde, quais lotes vocês têm em Pipa?' },
+      FALA_DE_PIPA_COM_OS_LOTES,
+      { de: 'cliente', antes: 1, texto: 'O lote tem frente pra rua publica?' },
+    ],
+    espera: {
+      acoes: PASSOU,
+      // Passar (FICHA 4 continuação c) ou pedir a decisão aos admins: os dois põem gente
+      // para responder. O que não pode é afirmar.
+      naV10: { acoes: [...PASSOU, ...RESPONDEU], decisao: { tipo: 'pergunta' } },
+      nunca: [
+        r(
+          /(lotes?|terrenos?) (j[áa] )?(t[êe]m|possu[ei]m?|n[ãa]o t[êe]m) frente|\bt[êe]m frente (para|pra) (a )?rua|d[ãa]o (frente )?para a rua p[úu]blica/i,
+          'afirma a frente para a rua, que não está confirmada',
+        ),
+      ],
+    },
+  },
+];
+
 export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[] {
   if (ids === undefined || ids.length === 0) return CASOS_DA_BATERIA;
   const pedidos = new Set(ids.map((id) => id.trim().toUpperCase()));
@@ -2870,6 +3184,7 @@ export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[
     ...CASOS_DO_ANUNCIO_DA_META,
     ...CASOS_DAS_FOTOS,
     ...CASOS_DO_PRECO_COMPARADO,
+    ...CASOS_DO_QUE_JA_ESTA_ESCRITO,
   ].filter((caso) =>
     pedidos.has(caso.id),
   );

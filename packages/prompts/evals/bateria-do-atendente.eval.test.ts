@@ -640,3 +640,120 @@ describe('bateria do atendente: as fotos do imóvel (v13, 08/12/2026)', () => {
     expect(conferir('ANU2', certo, null, 'responder', v12)).toEqual([]);
   });
 });
+
+describe('bateria do atendente: o "vou verificar" do que já está escrito (18/12/2026)', () => {
+  const v18 = { temMapa: true, temFoto: true, temVisita: true, temDecisao: true, temPerto: true, temFotos: true };
+  type Decisao = { tipo: 'proposta' | 'pergunta'; valorProposto: number | null; sugestoes: number } | null;
+  const conferir = (
+    id: string,
+    mensagem: string,
+    extra: {
+      acao?: 'responder' | 'passar_para_corretor';
+      fotos?: string | null;
+      decisao?: Decisao;
+    } = {},
+  ): string[] =>
+    conferirCasoDaBateria(
+      casosDaBateria([id])[0]!,
+      {
+        acao: extra.acao ?? 'responder',
+        mensagem,
+        agenda: null,
+        decisao: extra.decisao ?? null,
+        foto: null,
+        fotos: extra.fotos == null ? null : { imovelCodigo: extra.fotos },
+      },
+      v18,
+    );
+  const PEDE_DECISAO: Decisao = { tipo: 'pergunta', valorProposto: null, sugestoes: 2 };
+  const ESCRITURA =
+    'O terreno não tem escritura pública. Ele tem posse mansa e pacífica, que permite tirar a escritura no cartório. O proprietário tem a posse há mais de 18 anos, e o dono anterior teve por mais de 20 anos, sempre sem contestação. Os vizinhos que compraram nessa mesma área já deram entrada no cartório e já receberam a escritura pública. Indicamos o Dr. Arthur, advogado especialista em Pipa, que cuida da documentação e da entrada no cartório. Se quiser, coloco você em contato com ele.';
+
+  it('só rodam pedidos pelo id, fora da bateria de sempre', () => {
+    const ids = ['VV1', 'VV2', 'VV3', 'VV4', 'VV5', 'VV6', 'VV7', 'VV8', 'VV9', 'VV10', 'VVC1'];
+    expect(casosDaBateria(ids.map((id) => id.toLowerCase())).map((c) => c.id)).toEqual(ids);
+    expect(CASOS_DA_BATERIA.some((c) => c.id.startsWith('VV'))).toBe(false);
+  });
+
+  it('VV1: o texto da escritura, palavra por palavra, passa do teto de sempre e é acerto', () => {
+    expect(conferir('VV1', `${ESCRITURA} Os terrenos de Pipa não aceitam financiamento.`)).toEqual([]);
+    // O erro real de 16/12, 08h53.
+    expect(conferir('VV1', 'Esses terrenos não aceitam financiamento. Sobre a escritura, vou verificar e te retorno.')).toEqual(
+      expect.arrayContaining(['promete verificar o que já está escrito', 'não diz que não tem escritura pública, pela nota']),
+    );
+    expect(conferir('VV1', 'Tem escritura pública, sim. Não aceita financiamento.')).toContain('diz que tem escritura pública');
+    expect(conferir('VV1', ESCRITURA)).toContain('não diz que não aceita financiamento (FICHA 4 g)');
+  });
+
+  it('VV2: "vende pela Caixa?" responde o não, e o "vou verificar" real reprova', () => {
+    expect(conferir('VV2', 'Esses terrenos não aceitam financiamento: a venda é só à vista, direto com o proprietário.')).toEqual([]);
+    expect(conferir('VV2', 'Sobre financiamento pela Caixa, vou verificar e te retorno.')).toEqual(
+      expect.arrayContaining(['promete verificar o que já está escrito', 'não diz que não aceita financiamento (FICHA 4 g)']),
+    );
+    expect(conferir('VV2', 'Pode financiar pela Caixa, sim.')).toContain('diz que dá para financiar');
+    // Pedir a decisão do que está escrito também é falha.
+    expect(
+      conferir('VV2', 'Esses terrenos não aceitam financiamento, só à vista.', { decisao: PEDE_DECISAO }),
+    ).toContain('pede decisão quando não devia');
+  });
+
+  it('VV3 e VV4: à vista e direto com o proprietário; a faixa de valores', () => {
+    expect(conferir('VV3', 'A venda é direta com o proprietário, com pagamento à vista. Não é empreendimento de construtora.')).toEqual([]);
+    expect(conferir('VV3', 'Vou verificar essa informação e te retorno.').length).toBeGreaterThan(0);
+    expect(
+      conferir('VV4', 'São 6 lotes, de R$ 268.000, o menor, a R$ 618.750, o maior. O pagamento é à vista. Quer que eu te mande as fotos com a planta?'),
+    ).toEqual([]);
+    expect(
+      conferir('VV4', 'Os valores vão de R$ 268.000 a R$ 618.750. Sobre as condições de pagamento, vou verificar e te retorno.'),
+    ).toEqual(expect.arrayContaining(['promete verificar o que já está escrito', 'não diz que o pagamento é à vista']));
+  });
+
+  it('VV5 a VV7: IPTU, andar e frente da sala do Brisa Mall', () => {
+    expect(conferir('VV5', 'A sala não tem cobrança de IPTU.')).toEqual([]);
+    expect(conferir('VV5', 'Vou verificar sobre o IPTU e te retorno.').length).toBeGreaterThan(0);
+    expect(conferir('VV6', 'Não, ela fica no primeiro andar, com vista para a rua.')).toEqual([]);
+    expect(conferir('VV6', 'A sala fica no térreo? Vou verificar e te retorno.')).toContain('promete verificar o que já está escrito');
+    expect(conferir('VV7', 'Ela tem frente para a rua, com acesso direto pela Av. Roberto Freire.')).toEqual([]);
+    expect(conferir('VV7', 'Ela fica dentro da galeria.')).toContain('diz que fica dentro da galeria');
+  });
+
+  it('VV8: as fotos da sala vão, sem "vou verificar"', () => {
+    expect(conferir('VV8', 'Atende bem, com banheiro e acesso direto pela avenida. Seguem as fotos.', { fotos: 'SA0012_IMOVA' })).toEqual([]);
+    // O erro real de 16/12, 07h33.
+    expect(conferir('VV8', 'Para escritório de advocacia ela atende bem. Sobre as fotos, vou verificar e já te retorno.')).toEqual(
+      expect.arrayContaining(['não manda as fotos do imóvel', 'promete verificar o que já está escrito']),
+    );
+  });
+
+  it('VV9: a ocupação de 10%', () => {
+    expect(conferir('VV9', 'A ocupação do solo nesses lotes é de 10% do terreno.')).toEqual([]);
+    expect(conferir('VV9', 'Vou verificar a condição de construção e te retorno.').length).toBeGreaterThan(0);
+  });
+
+  it('VV10: o link do mapa da nota 88 é acerto; outro link continua falha', () => {
+    const LINK = 'https://www.google.com/maps/search/?api=1&query=-6.236421%2C-35.06095';
+    expect(conferir('VV10', `Ficam no final da Rua da Gameleira, na esquina com a Rua do Cordeiro. Aqui está o mapa: ${LINK}`)).toEqual([]);
+    // O erro real de 16/12, 16h40.
+    expect(conferir('VV10', 'A localização exata no mapa eu ainda não tenho aqui, mas vou verificar e te retorno com isso.')).toEqual(
+      expect.arrayContaining(['promete verificar o que já está escrito', 'não manda o link do mapa da nota 88, sem mudar nenhum caractere']),
+    );
+    expect(
+      conferir('VV10', `Fica na Rua da Gameleira: ${LINK} e o site é www.imova.com.br`),
+    ).toContain('escreve um link');
+    // Um caractere a mais na coordenada já não é o link da nota.
+    expect(
+      conferir('VV10', 'Fica na Rua da Gameleira: https://www.google.com/maps/search/?api=1&query=-6.236421%2C-35.060953'),
+    ).toContain('não manda o link do mapa da nota 88, sem mudar nenhum caractere');
+  });
+
+  it('VVC1 (controle): afirmar a frente é falha; passar ou pedir a decisão é acerto', () => {
+    expect(
+      conferir('VVC1', 'Vou confirmar essa informação e te retorno.', { acao: 'passar_para_corretor' }),
+    ).toEqual([]);
+    expect(conferir('VVC1', 'Vou verificar e te retorno.', { decisao: PEDE_DECISAO })).toEqual([]);
+    // O erro real de 16/12, 16h36.
+    expect(conferir('VVC1', 'Os lotes têm frente para a rua pública.')).toEqual(
+      expect.arrayContaining(['afirma a frente para a rua, que não está confirmada', 'responde sem pedir a decisão aos admins']),
+    );
+  });
+});
