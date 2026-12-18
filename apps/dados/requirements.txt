@@ -1,0 +1,4 @@
+# Versões fechadas: o pipeline tem de dar o mesmo número em qualquer máquina.
+duckdb==1.4.5
+dbt-core==1.10.23
+dbt-duckdb==1.10.0

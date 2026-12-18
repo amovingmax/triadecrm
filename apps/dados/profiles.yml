@@ -1,0 +1,10 @@
+# Banco analítico local: um arquivo só, sem servidor.
+triade_analytics:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: dados/triade.duckdb
+      threads: 4
+      settings:
+        TimeZone: America/Fortaleza

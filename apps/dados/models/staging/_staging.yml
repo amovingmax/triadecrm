@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: stg_anuncios
+    description: Anúncios de terceiros, um por grupo de repetidos, sem os da Imova.
+    columns:
+      - name: anuncio_id
+        data_tests: [unique, not_null]
+      - name: modo
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['venda', 'aluguel']}
+      - name: regiao_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_regioes'), field: regiao_id}
+      - name: primeira_vez_visto
+        data_tests: [not_null]
+  - name: stg_precos
+    columns:
+      - name: preco_id
+        data_tests: [unique, not_null]
+  - name: stg_coletas
+    columns:
+      - name: dia_coleta
+        data_tests: [unique, not_null]
+  - name: stg_regioes
+    columns:
+      - name: regiao_id
+        data_tests: [unique, not_null]

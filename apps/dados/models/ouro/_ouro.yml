@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: fato_anuncio
+    description: Um anúncio de terceiros por linha, com a comparação com os parecidos e o histórico de preço.
+    columns:
+      - name: anuncio_id
+        data_tests: [unique, not_null]
+      - name: faixa_preco
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['abaixo dos parecidos', 'na média', 'acima dos parecidos', 'sem comparação']}
+      - name: dias_observado
+        data_tests: [not_null]
+  - name: giro_do_mercado
+    description: Dos anúncios no ar no dia de referência, quantos saíram até a última coleta.
+    columns:
+      - name: pct_sairam
+        data_tests: [not_null]
+  - name: quedas_de_preco
+  - name: oferta_por_coleta

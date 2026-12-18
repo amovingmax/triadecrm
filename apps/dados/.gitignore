@@ -1,0 +1,4 @@
+.venv/
+dados/
+relatorio/*.html
+__pycache__/

@@ -1,0 +1,51 @@
+-- Ouro: um anúncio por linha, pronto para análise.
+-- "faixa_preco" compara o m² dele com a mediana dos parecidos (mesma região, modo e tipo refinado).
+with precos as (
+    select
+        anuncio_id,
+        count(*) - 1                                        as mudancas_preco,
+        count(*) filter (where preco < preco_anterior)      as quedas_preco,
+        arg_min(preco, ordem)                               as preco_inicial
+    from {{ ref('stg_precos') }}
+    group by anuncio_id
+),
+primeira_coleta as (
+    select min(dia_coleta) as dia from {{ ref('stg_coletas') }}
+)
+select
+    a.anuncio_id,
+    a.fonte,
+    a.modo,
+    a.tipo,
+    a.sub,
+    a.regiao_id,
+    r.regiao,
+    r.cidade,
+    a.preco,
+    a.area_ref,
+    a.preco_m2,
+    c.mediana_m2,
+    round(a.preco_m2 / nullif(c.mediana_m2, 0), 3)          as razao_mediana,
+    case
+        when c.mediana_m2 is null or a.preco_m2 is null then 'sem comparação'
+        when a.preco_m2 < 0.9 * c.mediana_m2 then 'abaixo dos parecidos'
+        when a.preco_m2 > 1.1 * c.mediana_m2 then 'acima dos parecidos'
+        else 'na média'
+    end                                                     as faixa_preco,
+    a.primeira_vez_visto,
+    a.ultima_vez_visto,
+    a.saiu_do_ar_em,
+    a.saiu_do_ar_em is not null                             as saiu,
+    a.busca_completa,
+    a.primeira_vez_visto::date <= (select dia from primeira_coleta) + 3
+                                                            as ja_estava_no_ar,
+    date_diff('day', a.primeira_vez_visto, coalesce(a.saiu_do_ar_em, a.ultima_vez_visto))
+                                                            as dias_observado,
+    coalesce(p.mudancas_preco, 0)                           as mudancas_preco,
+    coalesce(p.quedas_preco, 0)                             as quedas_preco,
+    p.preco_inicial,
+    round(a.preco::double / nullif(p.preco_inicial, 0) - 1, 4) as variacao_preco
+from {{ ref('stg_anuncios') }} a
+left join {{ ref('stg_regioes') }} r using (regiao_id)
+left join {{ ref('stg_celulas') }} c using (regiao_id, modo, sub)
+left join precos p using (anuncio_id)
