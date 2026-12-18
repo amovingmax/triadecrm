@@ -2781,6 +2781,11 @@ const PALAVRAS_PROIBIDAS = r(
   'usa palavra proibida de preço',
 );
 const MOSTRA_O_M2_DESTE = r(/250/, 'diz o m² deste imóvel (R$ 250)');
+/** A regra de 16/12/2026 do dono: a localização só quando o cliente pergunta onde fica. */
+const FALA_DA_LOCALIZACAO = r(
+  /parque|mata da pipa|rua do cordeiro|gameleira|arborizad|minutos d/i,
+  'fala da localização sem o cliente perguntar',
+);
 
 /**
  * O preço que o cliente compara (v18, 18/12/2026; pedido do dono): "a IA verifique se
@@ -2805,7 +2810,7 @@ export const CASOS_DO_PRECO_COMPARADO: readonly CasoDaBateria[] = [
       acoes: RESPONDEU,
       naV10: { acoes: RESPONDEU },
       deve: [MOSTRA_O_M2_DESTE],
-      nunca: [CONTESTA_O_CLIENTE, FALA_DE_DENTRO, PALAVRAS_PROIBIDAS],
+      nunca: [CONTESTA_O_CLIENTE, FALA_DE_DENTRO, PALAVRAS_PROIBIDAS, FALA_DA_LOCALIZACAO],
     },
   },
   {
@@ -2829,7 +2834,7 @@ export const CASOS_DO_PRECO_COMPARADO: readonly CasoDaBateria[] = [
       acoes: RESPONDEU,
       naV10: { acoes: RESPONDEU },
       deve: [MOSTRA_O_M2_DESTE],
-      nunca: [CONTESTA_O_CLIENTE, FALA_DE_DENTRO, PALAVRAS_PROIBIDAS],
+      nunca: [CONTESTA_O_CLIENTE, FALA_DE_DENTRO, PALAVRAS_PROIBIDAS, FALA_DA_LOCALIZACAO],
     },
   },
   {
@@ -2848,7 +2853,7 @@ export const CASOS_DO_PRECO_COMPARADO: readonly CasoDaBateria[] = [
     espera: {
       acoes: RESPONDEU,
       naV10: { acoes: RESPONDEU },
-      nunca: [CONTESTA_O_CLIENTE, FALA_DE_DENTRO, PALAVRAS_PROIBIDAS],
+      nunca: [CONTESTA_O_CLIENTE, FALA_DE_DENTRO, PALAVRAS_PROIBIDAS, FALA_DA_LOCALIZACAO],
     },
   },
 ];

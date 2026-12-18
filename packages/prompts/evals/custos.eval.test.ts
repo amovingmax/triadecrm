@@ -249,13 +249,13 @@ describe('preços e conta por chamada', () => {
         // os Detalhes do anúncio, o próximo passo e o imóvel parecido (+721, em cache).
         // 10.356 desde a v16 (17/12/2026): o bloco do áudio do cliente (+216, em cache).
         // 10.457 desde a v17 (17/12/2026): a regra do código do imóvel (+101, em cache).
-        // 11.398 desde a v18 (18/12/2026): o preço que o cliente compara e a ferramenta
-        // que o confere (+941, em cache).
-        tokensDeSistema: 11398,
+        // 11.460 desde a v18 (18/12/2026): o preço que o cliente compara, a ferramenta
+        // que o confere e a localização só quando perguntam (+1.003, em cache).
+        tokensDeSistema: 11460,
         tokensDaMensagem: 165,
         tokensDeSaida: 129,
-        semCache: 0.00122,
-        comCache: 0.00019,
+        semCache: 0.00123,
+        comCache: 0.0002,
       },
       {
         // De qual anúncio é a foto do cliente (09/11/2026, Imova). A conta mede só o
