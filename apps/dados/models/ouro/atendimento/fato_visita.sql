@@ -1,5 +1,5 @@
 -- Uma visita combinada por linha, venha de onde vier:
--- - pedido_da_ia: a IA combinou na conversa e a equipe aprovou. Vira tarefa na Agenda, e essa
+-- - pedido_da_ia: a IA combinou na conversa e a equipe aprovou (ou propôs outro dia, que fica reservado). Vira tarefa na Agenda, e essa
 --   tarefa não conta de novo;
 -- - agenda: tarefa de visita marcada direto na Agenda;
 -- - reuniao: reunião presencial.
@@ -17,7 +17,10 @@ with tarefas as (
     p.imovel_codigo
   from {{ ref('stg_visita_pedidos') }} p
   left join tarefas t on t.id = p.task_id
-  where p.situacao = 'aprovada' and coalesce(t.situacao, '') <> 'cancelled'
+  -- outro_dia: a equipe propôs outro horário e ele fica reservado na Agenda; se o cliente
+  -- não puder, a reserva é cancelada. Conta enquanto a tarefa existir e não estiver cancelada.
+  where (p.situacao = 'aprovada' and coalesce(t.situacao, '') <> 'cancelled')
+     or (p.situacao = 'outro_dia' and t.situacao is not null and t.situacao <> 'cancelled')
 ), reunioes as (
   select
     'reuniao:' || r.id, 'reuniao', r.conversation_id, r.deal_id, r.organization_id, r.task_id,

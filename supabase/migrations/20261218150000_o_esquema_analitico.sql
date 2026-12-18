@@ -22,9 +22,19 @@
 -- Só leitura no próprio papel (`default_transaction_read_only`), tempo máximo
 -- por consulta e no máximo 3 conexões.
 --
--- Vale nas duas empresas (o esquema é o mesmo); a extração começa pela Imova.
+-- Só na Imova: as views leem tabelas que a KOMUNE não tem (pedidos de visita,
+-- chegadas, desfechos, imóveis, anúncios, mercado). Na KOMUNE não faz nada; quando
+-- ela entrar no laboratório, uma migração própria cria a porta dela.
 -- =====================================================================
 
+do $imova$
+begin
+  if (select i.empresa from app.identidade i) = 'komune' then
+    raise notice 'O esquema analítico é da Imova: nada muda no banco da KOMUNE.';
+    return;
+  end if;
+
+  execute $ddl$
 create schema if not exists analitica;
 revoke all on schema analitica from public, anon, authenticated;
 comment on schema analitica is
@@ -277,3 +287,5 @@ grant usage on schema analitica to analitica_leitura;
 grant select on all tables in schema analitica to analitica_leitura;
 grant execute on function analitica.conversas_de_teste() to analitica_leitura;
 revoke all on all tables in schema analitica from public, anon, authenticated;
+  $ddl$;
+end $imova$;

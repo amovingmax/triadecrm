@@ -40,7 +40,7 @@ O launchd roda `agendado.sh`, que chama o `rodar-tudo.sh` com:
   Editor de Scripts notificar. Fica aberta até alguém fechar (ou 12 h); `dados/execucoes/aviso.log`
   registra quando abriu e como fechou.
 
-**Hoje (desde 18/12) está ligado só com o mercado, pelo conector** (sem `ANALITICA_URL` no `.env`).
+**Hoje (desde 18/12) está ligado com a produção da Imova**, pelo esquema `analitica` e o usuário `analitica_leitura` (endereço no `.env`, formato no `.env.example`). Sem `ANALITICA_URL`, volta ao conector (só o mercado).
 
 Rodada boa não avisa. Com o Mac dormindo na hora marcada, a rodada acontece quando ele acorda;
 com o Mac desligado, ela se perde, e a seguinte avisa que voltou depois de quantos dias.
