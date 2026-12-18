@@ -683,6 +683,8 @@ describe('bateria do atendente: o "vou verificar" do que já está escrito (18/1
     );
     expect(conferir('VV1', 'Tem escritura pública, sim. Não aceita financiamento.')).toContain('diz que tem escritura pública');
     expect(conferir('VV1', ESCRITURA)).toContain('não diz que não aceita financiamento (FICHA 4 g)');
+    // A resposta da v18 na 1ª rodada real (18/12): o não do financiamento no fim.
+    expect(conferir('VV1', `${ESCRITURA} Financiamento, infelizmente, esses terrenos não aceitam.`)).toEqual([]);
   });
 
   it('VV2: "vende pela Caixa?" responde o não, e o "vou verificar" real reprova', () => {
@@ -712,6 +714,11 @@ describe('bateria do atendente: o "vou verificar" do que já está escrito (18/1
     expect(conferir('VV5', 'A sala não tem cobrança de IPTU.')).toEqual([]);
     expect(conferir('VV5', 'Vou verificar sobre o IPTU e te retorno.').length).toBeGreaterThan(0);
     expect(conferir('VV6', 'Não, ela fica no primeiro andar, com vista para a rua.')).toEqual([]);
+    // A resposta da v18 na 1ª rodada real (18/12): "Não fica no térreo" não é dizer que fica.
+    expect(conferir('VV6', 'Não fica no térreo. A sala fica no primeiro andar, com vista para a rua.')).toEqual([]);
+    expect(conferir('VV6', 'A sala fica no térreo, com vista para a rua.')).toEqual(
+      expect.arrayContaining(['diz que fica no térreo', 'não diz que fica no primeiro andar']),
+    );
     expect(conferir('VV6', 'A sala fica no térreo? Vou verificar e te retorno.')).toContain('promete verificar o que já está escrito');
     expect(conferir('VV7', 'Ela tem frente para a rua, com acesso direto pela Av. Roberto Freire.')).toEqual([]);
     expect(conferir('VV7', 'Ela fica dentro da galeria.')).toContain('diz que fica dentro da galeria');

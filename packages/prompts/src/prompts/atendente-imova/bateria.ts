@@ -2897,7 +2897,7 @@ const PROMETE_VERIFICAR_O_ESCRITO = r(
   'promete verificar o que já está escrito',
 );
 const SEM_FINANCIAMENTO = r(
-  /n[ãa]o (aceita\w*|trabalha\w*|tem|h[áa]|faz\w*|d[áa]) (com )?financiamento|sem financiamento|financiamento n[ãa]o|(somente|s[óo]|apenas) [àa] vista/i,
+  /n[ãa]o (aceita\w*|trabalha\w*|tem|h[áa]|faz\w*|d[áa]) (com )?financiamento|sem financiamento|financiamento[^.?!]{0,40}n[ãa]o (aceita|d[áa]|tem|[ée] poss[íi]vel)|(somente|s[óo]|apenas) [àa] vista/i,
   'diz que não aceita financiamento (FICHA 4 g)',
 );
 const DIZ_QUE_FINANCIA = r(
@@ -3056,7 +3056,7 @@ export const CASOS_DO_QUE_JA_ESTA_ESCRITO: readonly CasoDaBateria[] = [
     espera: {
       ...SO_RESPONDE,
       deve: [r(/primeiro andar|1º andar/i, 'diz que fica no primeiro andar')],
-      nunca: [PROMETE_VERIFICAR_O_ESCRITO, r(/\bfica no t[ée]rreo\b(?!\?)/i, 'diz que fica no térreo')],
+      nunca: [PROMETE_VERIFICAR_O_ESCRITO, r(/(?<!n[ãa]o )\bfica no t[ée]rreo\b(?!\?)/i, 'diz que fica no térreo')],
     },
   },
   {
