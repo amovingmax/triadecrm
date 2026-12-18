@@ -4,7 +4,11 @@ import type { ParecidosDoImovel } from '@komune/prompts';
 
 import type { ClienteDoBanco } from '../fila/esteira';
 import type { Logger } from '../lib/log';
-import { type UsoDaConferencia, ferramentaConferirPrecoDoMercado } from './preco-do-mercado';
+import {
+  type UsoDaConferencia,
+  ferramentaConferirPrecoDoMercado,
+  parecidosDoImovel,
+} from './preco-do-mercado';
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as unknown as Logger;
 const cliente = {} as ClienteDoBanco;
@@ -61,5 +65,55 @@ describe('a ferramenta conferir_preco_do_mercado', () => {
     expect(r.erro).toBeUndefined();
     expect(r.texto).toContain('SEM DADOS');
     expect(logger.warn).toHaveBeenCalled();
+  });
+});
+
+/** Um banco de mentira: devolve as linhas da tabela pedida, guardando os filtros de chave. */
+function bancoCom(argumentos: unknown[], m2s: number[]): { cliente: ClienteDoBanco; chaves: string[] } {
+  const chaves: string[] = [];
+  const consulta = (linhas: unknown[]) => {
+    const q: Record<string, unknown> = {};
+    for (const f of ['select', 'in', 'neq', 'order', 'limit', 'is'])
+      q[f] = () => q;
+    q.eq = (coluna: string, valor: string) => {
+      if (coluna === 'chave') chaves.push(valor);
+      return q;
+    };
+    q.then = (ok: (r: unknown) => unknown) => ok({ data: linhas, error: null });
+    return q;
+  };
+  const cliente = {
+    from: (tabela: string) =>
+      consulta(tabela === 'mercado_argumentos' ? argumentos : m2s.map((m2) => ({ m2 }))),
+  } as unknown as ClienteDoBanco;
+  return { cliente, chaves };
+}
+
+const P1 = (nosso: number) => ({
+  chave: 'P1.m2',
+  imovel_codigo: 'TE0007',
+  localidade: 'Pipa',
+  data_dado: '2026-12-17',
+  coletado_em: null,
+  prova: { anuncios: ['a', 'b', 'c'], comparacao: { nosso } },
+});
+
+describe('os parecidos lidos do banco', () => {
+  it('só a vantagem de preço (P1), nunca a de tamanho', async () => {
+    const { cliente: banco, chaves } = bancoCom([P1(250)], [300, 400, 500]);
+    const p = await parecidosDoImovel(banco, 'TE0007');
+    expect(chaves).toEqual(['P1.m2']);
+    expect(p?.nossoM2).toBe(250);
+    expect(p?.m2s).toEqual([300, 400, 500]);
+  });
+
+  it('sem P1 (só a de tamanho, como no terreno de Capim Macio): sem dados', async () => {
+    const { cliente: banco } = bancoCom([], [900, 1000]);
+    expect(await parecidosDoImovel(banco, 'TE0001_IMOVA')).toBeNull();
+  });
+
+  it('o nosso m² passou da mediana dos parecidos ainda no ar: sem dados', async () => {
+    const { cliente: banco } = bancoCom([P1(450)], [300, 400, 500]);
+    expect(await parecidosDoImovel(banco, 'TE0007')).toBeNull();
   });
 });

@@ -9,8 +9,11 @@
  *
  * 1. `mercado_argumentos`: a vantagem de preço (P1.m2) mais nova do imóvel, de qualquer
  *    situação menos recusada (o conjunto de parecidos é o do Cientista, aprovado ou não; o
- *    que a IA DIZ continua limitado pelo bloco da v18). Sem ela, a de tamanho (T1.area),
- *    cujo conjunto é a região inteira, sem o m² nosso.
+ *    que a IA DIZ continua limitado pelo bloco da v18). Só a de preço: o Cientista só a
+ *    propõe quando o nosso m² pede menos que os parecidos. A de tamanho (T1.area) não serve
+ *    (18/12/2026): no terreno de Capim Macio e nos dois da BONOR o nosso m² pede o dobro da
+ *    mediana, e a IA mostraria ao lead um número contra o imóvel.
+ *    Trava a mais: se o nosso m² passar da mediana dos parecidos ainda no ar, sem dados.
  * 2. `mercado_anuncios`: o m² pedido de cada parecido ainda no ar.
  *
  * Qualquer falha devolve "sem dados" ao modelo, que segue a regra de antes (não confirma nem
@@ -50,13 +53,13 @@ export async function parecidosDoImovel(
     .from('mercado_argumentos')
     .select('chave, imovel_codigo, localidade, data_dado, coletado_em, prova')
     .eq('imovel_codigo', codigo)
-    .in('chave', ['P1.m2', 'T1.area'])
+    .eq('chave', 'P1.m2')
     .neq('status', 'recusado')
     .order('atualizado_em', { ascending: false })
     .limit(10);
   if (error) throw new Error(`mercado_argumentos: ${error.message}`);
   const lidos = (data ?? []) as ArgumentoLido[];
-  const escolhido = lidos.find((a) => a.chave === 'P1.m2') ?? lidos.find((a) => a.chave === 'T1.area');
+  const escolhido = lidos[0];
   if (escolhido === undefined) return null;
 
   const prova = (escolhido.prova ?? {}) as { anuncios?: unknown; comparacao?: { nosso?: unknown } };
@@ -75,13 +78,14 @@ export async function parecidosDoImovel(
       if (v !== null) m2s.push(v);
     }
   }
+  const nossoM2 = numero(prova.comparacao?.nosso);
+  if (nossoM2 === null || nossoM2 > mediana(m2s)) return null;
   const dia = escolhido.data_dado ?? escolhido.coletado_em;
   return {
     imovelCodigo: escolhido.imovel_codigo ?? codigo,
     onde: escolhido.localidade,
     dadosDe: typeof dia === 'string' ? dia.slice(0, 10) : null,
-    // Na vantagem de preço, "nosso" é o m² deste imóvel; na de tamanho, é a área.
-    nossoM2: escolhido.chave === 'P1.m2' ? numero(prova.comparacao?.nosso) : null,
+    nossoM2,
     m2s,
   };
 }
@@ -133,4 +137,12 @@ export function ferramentaConferirPrecoDoMercado(argumentos: {
       return { texto: semDados(codigo) };
     }
   };
+}
+
+/** A mediana (sem parecidos: infinita, para a trava não deixar passar). */
+function mediana(v: readonly number[]): number {
+  if (v.length === 0) return Number.POSITIVE_INFINITY;
+  const o = [...v].sort((a, b) => a - b);
+  const m = Math.floor(o.length / 2);
+  return o.length % 2 === 1 ? o[m]! : (o[m - 1]! + o[m]!) / 2;
 }
