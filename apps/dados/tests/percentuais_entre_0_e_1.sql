@@ -7,3 +7,5 @@ union all
 select 'tempo_de_resposta_x_visita', taxa_visita from {{ ref('tempo_de_resposta_x_visita') }} where taxa_visita not between 0 and 1
 union all
 select 'dias_ate_fechar', taxa_fechamento from {{ ref('dias_ate_fechar') }} where taxa_fechamento not between 0 and 1
+union all
+select 'serie_das_metricas', valor from {{ ref('serie_das_metricas') }} where unidade = 'proporção' and valor not between 0 and 1

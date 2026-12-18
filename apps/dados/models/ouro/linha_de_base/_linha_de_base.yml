@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: serie_das_metricas
+    description: O valor de cada métrica (e de cada recorte) em cada dia em que o pipeline rodou. Só cresce.
+    columns:
+      - name: chave
+        data_tests: [unique, not_null]
+      - name: metrica
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['lead_para_visita', 'tempo_de_resposta_x_visita', 'minutos_ate_resposta',
+                         'dias_ate_fechar', 'taxa_de_fechamento', 'giro_do_mercado']
+  - name: linha_de_base
+    description: Primeiro valor medido de cada métrica (a base) ao lado do último, e a diferença.

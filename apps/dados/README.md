@@ -22,6 +22,34 @@ cp .env.example .env                                                  # e ponha 
 Os dados ficam em `dados/` (fora do git): o armazém `dados/triade.duckdb` e o estado do dlt
 (até onde cada tabela já foi lida) em `dados/dlt/`. Apagar os dois recomeça do zero.
 
+## Agendar no Mac
+
+```sh
+./agendar.sh ligar       # segunda e quinta às 7h30, pelo launchd (a coleta do Cientista é às 6h)
+./agendar.sh situacao    # ligado ou não, e como foi a última rodada
+./agendar.sh agora       # roda já, no mesmo ambiente da rodada marcada
+./agendar.sh desligar
+```
+
+O launchd roda `agendado.sh`, que chama o `rodar-tudo.sh` com:
+- um diário por rodada em `dados/execucoes/` (ficam os 40 últimos);
+- a situação da última rodada em `dados/ultima_execucao.json`;
+- uma rodada por vez (trava em `dados/.rodando`);
+- **aviso no Mac quando falha**, com a etapa e o motivo (o teste do dbt que falhou, ou o erro).
+
+Rodada boa não avisa. Com o Mac dormindo na hora marcada, a rodada acontece quando ele acorda;
+com o Mac desligado, ela se perde, e a seguinte avisa há quantos dias não roda.
+
+## Linha de base
+
+`ouro.serie_das_metricas` guarda o valor de cada métrica em cada dia em que o pipeline rodou.
+É incremental e protegida do `--full-refresh`, porque o passado não se recalcula.
+`ouro.linha_de_base` põe o primeiro valor medido (a base) ao lado do último. O relatório de
+atendimento mostra as duas.
+
+**Ao trocar o banco local pelo da produção, apague `dados/` inteiro** (armazém, estado do dlt e
+série). Senão, os dados inventados do teste viram a linha de base.
+
 ## Pastas
 
 - `extrair/`: o **E**, com o dlt, gravando no esquema `bronze`.

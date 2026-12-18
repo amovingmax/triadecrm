@@ -126,9 +126,31 @@ def atendimento(con) -> None:
         from ouro.dias_ate_fechar order by ordem
     """).fetchall()
     janela = 14
+    base = con.sql("""
+        select metrica, recorte, unidade, valor_base, dia_base, valor_atual, dia_atual, medicoes
+        from ouro.linha_de_base
+        where recorte in ('total', 'venda · apartamento', 'aluguel · apartamento')
+        order by metrica, recorte
+    """).fetchall()
     total = next(c for c in canais if c[6] == "total")
     total_f = next(f for f in faixas if f[0] == "total")
     total_x = next(f for f in fechar if f[7] == "total")
+
+    nome_metrica = {
+        "lead_para_visita": "Lead que marca visita", "tempo_de_resposta_x_visita": "Visita (pelas faixas de resposta)",
+        "minutos_ate_resposta": "Minutos até a 1ª resposta", "dias_ate_fechar": "Dias até fechar",
+        "taxa_de_fechamento": "Lead que fecha", "giro_do_mercado": "Giro do mercado",
+    }
+
+    def valor(v, unidade):
+        return pct(v) if unidade == "proporção" else f"{num(v, 1)} {unidade}"
+
+    linhas_base = "".join(
+        f"<tr><td>{e(nome_metrica.get(m, m))}{'' if r == 'total' else ' · ' + e(r)}</td>"
+        f"<td>{valor(vb, u)} <span class='pequena'>{dia(db)}</span></td>"
+        f"<td>{valor(va, u)} <span class='pequena'>{dia(da)}</span></td><td>{n}</td></tr>"
+        for m, r, u, vb, db, va, da, n in base if m != "tempo_de_resposta_x_visita"
+    )
 
     if total[1] == 0:
         corpo = """<p class="aviso">Ainda não há leads no armazém. A extração pelo conector só traz o mercado;
@@ -171,6 +193,12 @@ da chegada. Só contam os leads que já tiveram os {janela} dias inteiros.</p>
 <h2>Quanto tempo até fechar</h2>
 <table><thead><tr><th>Canal</th><th>Leads</th><th>Fecharam</th><th>Dias (mediana)</th><th>Metade fecha entre</th></tr></thead>
 <tbody>{tabela_fechar}</tbody></table>
+
+<h2>Linha de base</h2>
+<p class="sub">O primeiro valor medido de cada métrica e o de agora. A série inteira fica em
+<code>ouro.serie_das_metricas</code>, uma medição por rodada.</p>
+<table><thead><tr><th>Métrica</th><th>Base</th><th>Agora</th><th>Medições</th></tr></thead>
+<tbody>{linhas_base}</tbody></table>
 
 <h2>Como ler</h2>
 <div class="aviso"><ul>
