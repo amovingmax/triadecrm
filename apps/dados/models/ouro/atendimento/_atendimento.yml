@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: dim_canal
+    description: Os canais de chegada, com o nome da tela e a ordem.
+    columns:
+      - name: canal
+        data_tests: [unique, not_null]
+  - name: dim_etapa
+    description: As etapas dos funis.
+    columns:
+      - name: etapa_id
+        data_tests: [unique, not_null]
+  - name: fato_visita
+    description: Uma visita combinada por linha (pedido aprovado da IA, tarefa da Agenda ou reunião presencial), sem repetir.
+    columns:
+      - name: visita_id
+        data_tests: [unique, not_null]
+      - name: fonte
+        data_tests:
+          - accepted_values: {arguments: {values: ['pedido_da_ia', 'agenda', 'reuniao']}}
+  - name: fato_lead
+    description: Um lead por linha (cada chegada), com o tempo de resposta, a visita e o fechamento dentro da janela da chegada.
+    columns:
+      - name: chegada_id
+        data_tests: [unique, not_null]
+      - name: canal
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_canal'), field: canal}
+      - name: faixa_resposta
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('faixas_de_resposta'), field: faixa_resposta}
+  - name: fato_negocio
+    description: Um negócio por linha, com a etapa de agora, os tempos e o que o histórico registrou.
+    columns:
+      - name: negocio_id
+        data_tests: [unique, not_null]
+  - name: lead_para_visita_por_canal
+    description: "Métrica 1: taxa de lead que marca visita na janela, por canal."
+    columns:
+      - name: canal
+        data_tests: [unique, not_null]
+  - name: tempo_de_resposta_x_visita
+    description: "Métrica 4: taxa de visita por faixa de tempo até a primeira resposta."
+    columns:
+      - name: faixa_resposta
+        data_tests: [unique, not_null]
+  - name: dias_ate_fechar
+    description: "Métrica 2: dias da chegada até fechar, por canal (mediana e quartis)."
+    columns:
+      - name: canal
+        data_tests: [unique, not_null]

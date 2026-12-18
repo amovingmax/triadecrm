@@ -1,0 +1,24 @@
+version: 2
+
+# Snapshots: o banco do CRM guarda só o estado de agora (a temperatura de hoje, o preço de hoje).
+# A cada rodada, o dbt compara com a última foto e, se algo mudou, fecha a linha antiga
+# (`dbt_valid_to`) e abre uma nova. O histórico só tem a resolução das rodadas: uma temperatura
+# que mudou e voltou entre duas rodadas não aparece.
+snapshots:
+  - name: hist_negocios
+    relation: ref('stg_negocios')
+    description: Cada versão de cada negócio (etapa, situação, temperatura, dono) com o período em que valeu.
+    config:
+      unique_key: id
+      strategy: check
+      check_cols: [stage_id, situacao, temperatura, responsavel_id]
+      hard_deletes: invalidate
+
+  - name: hist_imoveis
+    relation: ref('stg_imoveis')
+    description: Cada versão de cada imóvel da casa (situação e preços) com o período em que valeu.
+    config:
+      unique_key: id
+      strategy: check
+      check_cols: [situacao, preco_venda, preco_aluguel, condominio]
+      hard_deletes: invalidate

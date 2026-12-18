@@ -6,8 +6,8 @@ O laboratório analítico do Tríade: tira os dados do CRM, organiza num armazé
 ```
 CRM (Supabase, esquema analitica) ──E──► bronze   [dlt, incremental]
                                   ──T──► prata → ouro (fatos, dimensões, métricas)   [dbt]
-                                  ──L──► relatório (relatorio/mercado.html) e, depois, o CRM
-tudo num arquivo só: dados/triade.duckdb (DuckDB, esquemas bronze, prata e ouro)
+                                  ──L──► relatório (mercado.html, atendimento.html) e, depois, o CRM
+tudo num arquivo só: dados/triade.duckdb (DuckDB, esquemas bronze, prata, historico e ouro)
 ```
 
 ## Rodar
@@ -33,10 +33,24 @@ Os dados ficam em `dados/` (fora do git): o armazém `dados/triade.duckdb` e o e
   - `pelo_conector.py`: a reserva enquanto o esquema não está na produção; só o mercado,
     cópia inteira, pelo conector do Tríade (a chave é lida do `~/.claude.json` e nunca impressa).
 - `models/staging/`: a camada **prata** (a última extração, tipos certos, sem repetidos).
-- `models/ouro/`: a camada **ouro** (`fato_anuncio`, `giro_do_mercado`, `quedas_de_preco`,
-  `oferta_por_coleta`).
-- `tests/` e os `_*.yml`: os testes de qualidade. Se um falhar, o relatório não sai.
-- `relatorio/`: o **L** (gera `relatorio/mercado.html`).
+  O atendimento (`staging/atendimento/`) lê o bronze pela macro `bronze()` (`macros/bronze.sql`):
+  ela fixa colunas e tipos e, se a tabela não existe no armazém (view vazia, ou extração pelo
+  conector), devolve zero linhas. O projeto roda igual, com as métricas vazias.
+- `snapshots/`: o esquema **historico**. O CRM guarda só o estado de agora; a cada rodada o dbt
+  compara e guarda a versão que mudou (`hist_negocios`: etapa, situação, temperatura e dono;
+  `hist_imoveis`: situação e preços dos imóveis da casa). A resolução é a das rodadas.
+- `seeds/`: tabelas pequenas escritas à mão (nomes dos canais, faixas de tempo de resposta).
+- `models/ouro/`: a camada **ouro**.
+  - Mercado: `fato_anuncio`, `giro_do_mercado`, `quedas_de_preco`, `oferta_por_coleta`.
+  - Atendimento: `fato_lead` (cada chegada, com resposta, visita e fechamento dentro da janela
+    da chegada), `fato_visita` (pedido aprovado da IA, Agenda ou reunião presencial, sem contar
+    duas vezes), `fato_negocio`, `dim_canal`, `dim_etapa` e as métricas
+    `lead_para_visita_por_canal`, `tempo_de_resposta_x_visita` e `dias_ate_fechar`.
+    A janela de visita é a variável `janela_visita_dias` (14).
+- `tests/` e os `_*.yml`: os testes de qualidade. Se um falhar, o relatório não sai. Entre eles,
+  `cursor_no_futuro` (data no futuro trava a extração incremental sem erro nenhum) e
+  `leads_batem_com_as_chegadas` (nenhum lead some ao virar número).
+- `relatorio/`: o **L** (gera `relatorio/mercado.html` e `relatorio/atendimento.html`).
 
 ## Testar no banco local
 
@@ -44,12 +58,18 @@ Os dados ficam em `dados/` (fora do git): o armazém `dados/triade.duckdb` e o e
 # no Supabase local (supabase start), com a migração 20261218150000 aplicada:
 docker exec -i supabase_db_<projeto> psql -U postgres -c "alter role analitica_leitura password 'so-no-banco-local';"
 .venv/bin/python testes/semear_banco_local.py --url postgresql://postgres:postgres@127.0.0.1:<porta>/postgres
+.venv/bin/python testes/semear_banco_local.py --url ... --agenda  # visitas, desfechos e imóveis inventados
 ./rodar-tudo.sh                                    # 1ª carga: tudo
 .venv/bin/python testes/semear_banco_local.py --url ... --mais   # conversas novas, negócios e preços mudados
 ./rodar-tudo.sh                                    # só o que mudou (e a janela de segurança)
 ```
 
-O semear recusa qualquer banco que não seja 127.0.0.1/localhost.
+O semear recusa qualquer banco que não seja 127.0.0.1/localhost. Os números que saem dele
+provam as contas, não dizem nada do atendimento de verdade.
+
+Para testar um armazém à parte, use `DADOS_ARMAZEM=outra/pasta/triade.duckdb` com o mesmo nome
+de arquivo, ou rode `dbt build` inteiro antes de `dbt test`: o DuckDB usa o nome do arquivo como
+catálogo, e as views da prata guardam esse nome.
 
 ## Consultar à mão
 

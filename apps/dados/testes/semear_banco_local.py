@@ -3,11 +3,15 @@
 - Mercado: lê os anúncios públicos de terceiros da Imova pelo conector do Tríade (só leitura) e
   copia para as tabelas `mercado_*` do banco local.
 - Atendimento: inventa conversas, mensagens, chegadas e negócios (nada real).
+- Agenda (`--agenda`): inventa, para as conversas já semeadas, pedidos de visita da IA, visitas da
+  Agenda, reuniões presenciais, desfechos (fechou, desistiu, pode voltar) e imóveis da casa.
+  Os ids saem da conversa (uuid5), então rodar de novo não duplica nada.
 
 Com `--mais`, acrescenta um lote novo e mexe em linhas antigas, para provar que a extração
 incremental traz só o que mudou.
 
     .venv/bin/python testes/semear_banco_local.py --url postgresql://postgres:postgres@127.0.0.1:58622/postgres
+    .venv/bin/python testes/semear_banco_local.py --url ... --agenda
     .venv/bin/python testes/semear_banco_local.py --url ... --mais
 """
 from __future__ import annotations
@@ -116,6 +120,99 @@ def atendimento(cur, n: int, rnd: random.Random, ate: dt.datetime, dias: float =
     print(f"atendimento: {n} conversas novas")
 
 
+ESPACO = uuid.UUID("5d0c6a1e-2f63-4c7e-9a51-18122026a9e4")
+
+
+def uid(*partes) -> uuid.UUID:
+    return uuid.uuid5(ESPACO, ":".join(map(str, partes)))
+
+
+def agenda(cur, rnd: random.Random, agora: dt.datetime) -> None:
+    """Visitas, pedidos de visita, reuniões, desfechos e imóveis para as conversas já semeadas.
+
+    O sorteio é independente do tempo de resposta e do canal: os números que saírem daqui só
+    provam que as contas estão certas, não dizem nada sobre o atendimento de verdade.
+    """
+    codigos = [f"AP{n:04d}" for n in range(1, 9)]
+    inserir(cur, "anuncios", [{"id": uid("imovel", c), "codigo": c, "situacao": "no_ar", "tipo": "apartamento",
+                               "negocio": "venda", "preco_venda": rnd.randrange(300, 1500) * 1000,
+                               "area_util": rnd.randrange(50, 180), "quartos": rnd.randint(1, 4),
+                               "cidade": "Natal", "bairro": "Bairro inventado", "origem": "crm",
+                               "criado_em": agora - dt.timedelta(days=40), "publicado_em": agora - dt.timedelta(days=39),
+                               "updated_at": agora - dt.timedelta(days=39)} for c in codigos])
+    cur.execute("select s.id from public.stages s join public.pipelines p on p.id = s.pipeline_id "
+                "where p.slug = 'fornecedor' and s.is_won limit 1")
+    etapa_ganho = cur.fetchone()[0]
+    cur.execute("select s.id from public.stages s join public.pipelines p on p.id = s.pipeline_id "
+                "where p.slug = 'fornecedor' and s.is_lost and s.retired_at is null order by s.position limit 1")
+    etapa_perda = cur.fetchone()[0]
+    cur.execute("select ch.conversation_id, ch.inicio_em, c.deal_id, c.organization_id, c.assignee_id, d.stage_id "
+                "from public.chegadas ch join public.conversations c on c.id = ch.conversation_id "
+                "join public.deals d on d.id = c.deal_id order by ch.inicio_em")
+    pedidos, tarefas, reunioes, desfechos, ganhos = [], [], [], [], []
+    for conv, inicio, deal, org, dono, etapa in cur.fetchall():
+        def depois(h_min: float, h_max: float) -> dt.datetime:
+            return min(inicio + dt.timedelta(hours=rnd.uniform(h_min, h_max)), agora)
+
+        def tarefa(tid, criada, marcada, situacao, origem):
+            return {"id": tid, "title": "Visita (teste local)", "kind": "visit", "status": situacao,
+                    "origin": origem, "deal_id": deal, "organization_id": org, "assignee_id": dono,
+                    "due_at": marcada, "completed_at": marcada if situacao == "done" else None,
+                    "created_at": criada, "updated_at": criada}
+
+        sorte = rnd.random()
+        if sorte < 0.35:  # a IA combinou a visita na conversa
+            criado = depois(0.2, 120)
+            situacao = rnd.choices(["aprovada", "recusada", "pendente", "outro_dia"], [6, 1, 2, 1])[0]
+            marcada = criado + dt.timedelta(days=rnd.uniform(1, 4))
+            tid = None
+            if situacao == "aprovada":
+                tid = uid("tarefa", conv)
+                feita = "done" if marcada < agora and rnd.random() < 0.7 else "todo"
+                tarefas.append(tarefa(tid, criado, marcada, feita, "ai"))
+            pedidos.append({"id": uid("pedido", conv), "conversation_id": conv, "organization_id": org,
+                            "imovel_codigo": rnd.choice(codigos), "data": marcada.date(),
+                            "periodo": rnd.choice(["manha", "tarde"]), "situacao": situacao,
+                            "marcada_para": marcada if situacao == "aprovada" else None,
+                            "decidido_em": criado + dt.timedelta(minutes=20) if situacao != "pendente" else None,
+                            "task_id": tid, "criado_em": criado})
+        elif sorte < 0.45:  # visita marcada à mão na Agenda
+            criada = depois(1, 200)
+            tarefas.append(tarefa(uid("tarefa", conv), criada, criada + dt.timedelta(days=2),
+                                  rnd.choice(["todo", "done", "cancelled"]), "manual"))
+        elif sorte < 0.50:  # reunião presencial (visita pela agenda de reuniões)
+            criada = depois(1, 48)
+            comeca = criada + dt.timedelta(days=rnd.uniform(1, 3))
+            reunioes.append({"id": uid("reuniao", conv), "organization_id": org, "deal_id": deal,
+                             "conversation_id": conv, "dono_id": dono, "titulo": "Visita (teste local)",
+                             "local": "Local inventado", "formato": "presencial", "inicio": comeca,
+                             "fim": comeca + dt.timedelta(hours=1),
+                             "estado": rnd.choice(["marcada", "realizada", "nao_compareceu", "cancelada"]),
+                             "marcada_por": "pessoa", "criada_em": criada, "atualizada_em": criada})
+        d = rnd.random()
+        if d < 0.40:
+            fim = depois(72, 600)
+            desfecho = "fechou" if d < 0.15 else "desistiu" if d < 0.30 else "pode_voltar"
+            desfechos.append({"id": int(uid("desfecho", conv)) % 10**12, "conversation_id": conv, "deal_id": deal,
+                              "desfecho": desfecho, "de_etapa": etapa,
+                              "para_etapa": etapa_ganho if desfecho == "fechou" else etapa_perda,
+                              "quem": dono, "em": fim})
+            if desfecho == "fechou":
+                ganhos.append((fim, deal))
+    inserir(cur, "tasks", tarefas)
+    inserir(cur, "visita_pedidos", pedidos)
+    inserir(cur, "reunioes", reunioes)
+    inserir(cur, "conversa_desfechos", desfechos)
+    # Fechou na conversa = negócio ganho (o banco de verdade faz isso pela etapa de ganho). O gatilho
+    # que carimbaria updated_at está desligado aqui, então o carimbo é à mão: sem ele, a extração
+    # incremental nunca veria o ganho (é o erro que o teste cursor_no_futuro não pega: o do passado).
+    psycopg2.extras.execute_batch(cur, "update public.deals set status = 'won', won_at = %s, stage_id = "
+                                  f"{etapa_ganho}, updated_at = %s where id = %s",
+                                  [(fim, agora, deal) for fim, deal in ganhos])
+    print(f"agenda: {len(pedidos)} pedidos, {len(tarefas)} visitas na Agenda, {len(reunioes)} reuniões, "
+          f"{len(desfechos)} desfechos ({len(ganhos)} fechou), {len(codigos)} imóveis")
+
+
 def mexer_em_antigos(cur, rnd: random.Random, agora: dt.datetime) -> None:
     """Muda negócios e preços antigos, como acontece entre duas extrações."""
     cur.execute("update public.deals set temperature = 'quente', updated_at = %s "
@@ -128,12 +225,16 @@ def mexer_em_antigos(cur, rnd: random.Random, agora: dt.datetime) -> None:
              for i, (a, p) in enumerate(cur.fetchall())]
     inserir(cur, "mercado_anuncio_precos", novos)
     print(f"quedas de preço novas: {len(novos)}")
+    cur.execute("update public.anuncios set preco_venda = (preco_venda * 0.97)::bigint, updated_at = %s "
+                "where codigo in ('AP0001', 'AP0002')", (agora,))
+    print(f"imóveis da casa com preço novo: {cur.rowcount}")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", required=True)
     ap.add_argument("--mais", action="store_true")
+    ap.add_argument("--agenda", action="store_true")
     a = ap.parse_args()
     so_local(a.url)
     # A semente fixa repete a primeira carga; o --mais sorteia de novo a cada vez (ids novos).
@@ -142,7 +243,9 @@ def main() -> None:
     with psycopg2.connect(a.url) as con, con.cursor() as cur:
         # Só no banco local: sem gatilhos nem chaves estrangeiras, para semear rápido.
         cur.execute("set session_replication_role = replica")
-        if a.mais:
+        if a.agenda:
+            agenda(cur, random.Random(20261218), agora)
+        elif a.mais:
             # O que chega entre duas extrações é de agora (como o banco de verdade carimba).
             atendimento(cur, 5, rnd, agora - dt.timedelta(hours=1), dias=0.05, carimbo=agora)
             mexer_em_antigos(cur, rnd, agora)

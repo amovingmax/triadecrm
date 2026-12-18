@@ -1,0 +1,64 @@
+version: 2
+
+models:
+  - name: stg_conversas
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+  - name: stg_mensagens
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+      - name: sentido
+        data_tests:
+          - accepted_values: {arguments: {values: ['in', 'out']}}
+      - name: conversation_id
+        data_tests:
+          # Aviso, não erro: mensagem de conversa nova pode chegar antes da conversa numa rodada.
+          - relationships:
+              arguments: {to: ref('stg_conversas'), field: id}
+              config: {severity: warn}
+  - name: stg_chegadas
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+      - name: conversation_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_conversas'), field: id}
+      - name: canal
+        data_tests:
+          - relationships:
+              arguments: {to: ref('canais'), field: canal}
+  - name: stg_desfechos
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+      - name: desfecho
+        data_tests:
+          - accepted_values: {arguments: {values: ['fechou', 'desistiu', 'pode_voltar']}}
+  - name: stg_negocios
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+  - name: stg_etapas_historico
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+  - name: stg_visitas
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+  - name: stg_visita_pedidos
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+  - name: stg_reunioes
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+  - name: stg_imoveis
+    columns:
+      - name: id
+        data_tests: [unique, not_null]

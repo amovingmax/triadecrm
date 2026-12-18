@@ -1,4 +1,5 @@
-"""L do ETL: lê a camada ouro e escreve relatorio/mercado.html (abre no navegador, sem servidor).
+"""L do ETL: lê a camada ouro e escreve duas páginas que abrem no navegador, sem servidor:
+relatorio/mercado.html (giro e preço) e relatorio/atendimento.html (lead, resposta, visita e fechamento).
 
     .venv/bin/python relatorio/gerar.py
 """
@@ -12,7 +13,7 @@ import duckdb
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 BANCO = RAIZ / os.environ.get("DADOS_ARMAZEM", "dados/triade.duckdb")
-SAIDA = RAIZ / "relatorio" / "mercado.html"
+PASTA = RAIZ / "relatorio"
 
 NOME_TIPO = {
     "apartamento": "Apartamento", "casa": "Casa", "casa_condominio": "Casa em condomínio",
@@ -21,6 +22,53 @@ NOME_TIPO = {
 }
 ORDEM_FAIXA = ["abaixo dos parecidos", "na média", "acima dos parecidos"]
 e = html.escape
+
+ESTILO = """.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f4f4f2; --text-primary: #191919;
+  --text-secondary: #666666; --grid: #e4e4e0; --series-1: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #191919; --surface-2: #232323; --text-primary: #efefef;
+    --text-secondary: #9c9c9c; --grid: #333333; --series-1: #338ced;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-1); color: var(--text-primary);
+  font: 15px/1.5 -apple-system, system-ui, sans-serif; min-height: 100vh; }
+main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 40px 0 4px; }
+h3 { font-size: 14px; margin: 16px 0 6px; font-weight: 600; }
+.sub { color: var(--text-secondary); margin: 0 0 12px; }
+.herois { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 24px; }
+.heroi { background: var(--surface-2); border-radius: 10px; padding: 16px; }
+.heroi b { display: block; font-size: 32px; line-height: 1.1; }
+.heroi span { color: var(--text-secondary); font-size: 13px; }
+.cab, .linha { display: grid; grid-template-columns: minmax(150px, 34%) 1fr 48px 52px; gap: 10px; align-items: center; }
+.cab { color: var(--text-secondary); font-size: 12px; border-bottom: 1px solid var(--grid); padding-bottom: 4px; }
+.linha { padding: 3px 0; position: relative; outline: none; }
+.linha:hover, .linha:focus { background: var(--surface-2); }
+.rotulo { font-size: 13px; }
+.trilho { height: 14px; }
+.barra { display: block; height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.valor { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.n { text-align: right; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.linha:hover::after, .linha:focus::after { content: attr(data-dica); position: absolute; left: 34%; top: 100%;
+  z-index: 2; background: var(--text-primary); color: var(--surface-1); font-size: 12px;
+  padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+td:not(:first-child), th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.aviso { background: var(--surface-2); border-radius: 10px; padding: 12px 16px; font-size: 14px; }
+.aviso li { margin: 4px 0; }
+.pequena { color: var(--text-secondary); font-size: 11px; margin-left: 6px; }
+nav { font-size: 13px; margin-bottom: 20px; }
+nav a { color: var(--series-1); }
+"""
 
 
 def pct(x: float) -> str:
@@ -41,6 +89,112 @@ def barra(rotulo: str, valor: float, n: int, sairam: int, maximo: float) -> str:
         f'<span class="valor">{pct(valor)}</span>'
         f'<span class="n">{n}</span></div>'
     )
+
+
+def num(x: float | None, casas: int = 0) -> str:
+    if x is None:
+        return "–"
+    return f"{x:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def barra_taxa(rotulo: str, taxa: float | None, maduros: int, visitas: int, maximo: float, pequena: bool) -> str:
+    valor = taxa or 0
+    largura = 0 if not maximo else valor / maximo * 100
+    dica = f"{maduros} leads com a janela completa · {visitas} marcaram visita"
+    aviso = '<span class="pequena">amostra pequena</span>' if pequena else ""
+    return (
+        f'<div class="linha" tabindex="0" data-dica="{e(dica)}">'
+        f'<span class="rotulo">{e(rotulo)}{aviso}</span>'
+        f'<span class="trilho"><span class="barra" style="width:{largura:.1f}%"></span></span>'
+        f'<span class="valor">{"–" if taxa is None else pct(taxa)}</span>'
+        f'<span class="n">{maduros}</span></div>'
+    )
+
+
+def atendimento(con) -> None:
+    canais = con.sql("""
+        select canal_nome, leads, leads_maduros, visitas_na_janela, taxa_visita, amostra_pequena, canal
+        from ouro.lead_para_visita_por_canal order by ordem
+    """).fetchall()
+    faixas = con.sql("""
+        select faixa_resposta, leads, leads_maduros, visitas_na_janela, taxa_visita, mediana_minutos,
+               pct_ia, amostra_pequena
+        from ouro.tempo_de_resposta_x_visita order by ordem
+    """).fetchall()
+    fechar = con.sql("""
+        select canal_nome, leads, fechados, taxa_fechamento, p25_dias, mediana_dias, p75_dias, canal
+        from ouro.dias_ate_fechar order by ordem
+    """).fetchall()
+    janela = 14
+    total = next(c for c in canais if c[6] == "total")
+    total_f = next(f for f in faixas if f[0] == "total")
+    total_x = next(f for f in fechar if f[7] == "total")
+
+    if total[1] == 0:
+        corpo = """<p class="aviso">Ainda não há leads no armazém. A extração pelo conector só traz o mercado;
+        o atendimento vem da extração pelo banco (usuário <code>analitica_leitura</code>).</p>"""
+    else:
+        por_canal = [c for c in canais if c[6] != "total"]
+        maximo = max((c[4] or 0 for c in por_canal), default=0)
+        linhas_canal = "".join(barra_taxa(c[0], c[4], c[2], c[3], maximo, c[5]) for c in por_canal)
+        por_faixa = [f for f in faixas if f[0] != "total"]
+        maximo_f = max((f[4] or 0 for f in por_faixa), default=0)
+        linhas_faixa = "".join(barra_taxa(f[0], f[4], f[2], f[3], maximo_f, f[7]) for f in por_faixa)
+        tabela_fechar = "".join(
+            f"<tr><td>{e(x[0])}</td><td>{x[1]}</td><td>{x[2]}</td>"
+            f"<td>{num(x[5], 1)}</td><td>{'–' if x[4] is None else f'{num(x[4], 1)} a {num(x[6], 1)}'}</td></tr>"
+            for x in fechar
+        )
+        heroi_fechar = (
+            f"<b>{num(total_x[5], 1)} dias</b><span>da chegada até fechar (mediana de {total_x[2]} fechamentos)</span>"
+            if total_x[2] else
+            "<b>sem base</b><span>nenhum fechamento registrado ainda: marque o desfecho \"fechou\" na conversa</span>"
+        )
+        corpo = f"""
+<div class="herois">
+  <div class="heroi"><b>{"–" if total[4] is None else pct(total[4])}</b><span>dos leads marcaram visita em até {janela} dias ({total[2]} leads com a janela completa)</span></div>
+  <div class="heroi"><b>{num(total_f[5], 0)} min</b><span>até a primeira resposta (mediana); {pct(total_f[6])} das primeiras respostas foram da IA</span></div>
+  <div class="heroi">{heroi_fechar}</div>
+</div>
+
+<h2>Que canal traz quem visita?</h2>
+<p class="sub">Leads que marcaram visita (pedido aprovado da IA, Agenda ou reunião presencial) em até {janela} dias
+da chegada. Só contam os leads que já tiveram os {janela} dias inteiros.</p>
+<div class="cab"><span>Canal</span><span></span><span>Visita</span><span>Leads*</span></div>
+{linhas_canal}
+
+<h2>Responder rápido faz visitar mais?</h2>
+<p class="sub">A mesma taxa, pelo tempo até a primeira resposta da casa (IA, equipe ou automática).</p>
+<div class="cab"><span>Primeira resposta</span><span></span><span>Visita</span><span>Leads*</span></div>
+{linhas_faixa}
+
+<h2>Quanto tempo até fechar</h2>
+<table><thead><tr><th>Canal</th><th>Leads</th><th>Fecharam</th><th>Dias (mediana)</th><th>Metade fecha entre</th></tr></thead>
+<tbody>{tabela_fechar}</tbody></table>
+
+<h2>Como ler</h2>
+<div class="aviso"><ul>
+<li><b>Lead é cada chegada</b> de uma conversa (a mesma pessoa pode chegar duas vezes). Conversas de teste ficam de fora.</li>
+<li><b>Visita só conta se estiver no CRM:</b> pedido aprovado, tarefa de visita na Agenda ou reunião presencial. Visita combinada só no celular não aparece.</li>
+<li><b>A faixa rápida é quase toda da IA.</b> Comparar faixas compara jeitos de atender, não pessoas.</li>
+<li><b>Leads*</b> nos gráficos são só os que já tiveram os {janela} dias inteiros.</li>
+<li>Grupos com menos de 30 leads com a janela completa vêm marcados como amostra pequena: servem de pista, não de conclusão.</li>
+</ul></div>"""
+
+    pagina = f"""<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atendimento da Imova · lead, visita e fechamento</title>
+<style>
+{ESTILO}</style></head>
+<body class="viz-root"><main>
+<nav><a href="mercado.html">Mercado</a> · Atendimento</nav>
+<h1>Atendimento da Imova: do lead à visita</h1>
+<p class="sub">{num(total[1])} leads no armazém.</p>
+{corpo}
+</main></body></html>
+"""
+    (PASTA / "atendimento.html").write_text(pagina, encoding="utf-8")
 
 
 def main() -> None:
@@ -111,50 +265,9 @@ def main() -> None:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mercado da Imova · giro e preço</title>
 <style>
-.viz-root {{
-  color-scheme: light;
-  --surface-1: #ffffff; --surface-2: #f4f4f2; --text-primary: #191919;
-  --text-secondary: #666666; --grid: #e4e4e0; --series-1: #257de0;
-}}
-@media (prefers-color-scheme: dark) {{
-  .viz-root {{
-    color-scheme: dark;
-    --surface-1: #191919; --surface-2: #232323; --text-primary: #efefef;
-    --text-secondary: #9c9c9c; --grid: #333333; --series-1: #338ced;
-  }}
-}}
-* {{ box-sizing: border-box; }}
-body {{ margin: 0; }}
-.viz-root {{ background: var(--surface-1); color: var(--text-primary);
-  font: 15px/1.5 -apple-system, system-ui, sans-serif; min-height: 100vh; }}
-main {{ max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }}
-h1 {{ font-size: 24px; margin: 0 0 4px; }}
-h2 {{ font-size: 18px; margin: 40px 0 4px; }}
-h3 {{ font-size: 14px; margin: 16px 0 6px; font-weight: 600; }}
-.sub {{ color: var(--text-secondary); margin: 0 0 12px; }}
-.herois {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 24px; }}
-.heroi {{ background: var(--surface-2); border-radius: 10px; padding: 16px; }}
-.heroi b {{ display: block; font-size: 32px; line-height: 1.1; }}
-.heroi span {{ color: var(--text-secondary); font-size: 13px; }}
-.cab, .linha {{ display: grid; grid-template-columns: minmax(150px, 34%) 1fr 48px 52px; gap: 10px; align-items: center; }}
-.cab {{ color: var(--text-secondary); font-size: 12px; border-bottom: 1px solid var(--grid); padding-bottom: 4px; }}
-.linha {{ padding: 3px 0; position: relative; outline: none; }}
-.linha:hover, .linha:focus {{ background: var(--surface-2); }}
-.rotulo {{ font-size: 13px; }}
-.trilho {{ height: 14px; }}
-.barra {{ display: block; height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }}
-.valor {{ text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }}
-.n {{ text-align: right; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }}
-.linha:hover::after, .linha:focus::after {{ content: attr(data-dica); position: absolute; left: 34%; top: 100%;
-  z-index: 2; background: var(--text-primary); color: var(--surface-1); font-size: 12px;
-  padding: 4px 8px; border-radius: 6px; white-space: nowrap; }}
-table {{ border-collapse: collapse; width: 100%; font-size: 14px; }}
-td, th {{ text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); }}
-td:not(:first-child), th:not(:first-child) {{ text-align: right; font-variant-numeric: tabular-nums; }}
-.aviso {{ background: var(--surface-2); border-radius: 10px; padding: 12px 16px; font-size: 14px; }}
-.aviso li {{ margin: 4px 0; }}
-</style></head>
+{ESTILO}</style></head>
 <body class="viz-root"><main>
+<nav>Mercado · <a href="atendimento.html">Atendimento</a></nav>
 <h1>Mercado da Imova: giro e preço</h1>
 <p class="sub">Anúncios de terceiros coletados pelo Cientista. Janela de {dia(de)} a {dia(ate)} de 2026
 ({(ate - de).days} dias). {f"{total:,}".replace(",", ".")} anúncios distintos, sem repetidos e sem os da Imova.</p>
@@ -193,8 +306,9 @@ td:not(:first-child), th:not(:first-child) {{ text-align: right; font-variant-nu
 </ul></div>
 </main></body></html>
 """
-    SAIDA.write_text(pagina, encoding="utf-8")
-    print(f"relatório: {SAIDA}")
+    (PASTA / "mercado.html").write_text(pagina, encoding="utf-8")
+    atendimento(con)
+    print(f"relatório: {PASTA / 'mercado.html'} e {PASTA / 'atendimento.html'}")
 
 
 if __name__ == "__main__":

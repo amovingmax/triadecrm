@@ -1,0 +1,91 @@
+-- Um lead por linha: cada chegada (episódio) de uma conversa que não é de teste.
+-- O que se mede (resposta, visita, fechamento) fica dentro da janela da chegada: do início dela
+-- até a próxima chegada da mesma conversa.
+--
+-- Lead "maduro" é o que já teve `janela_visita_dias` dias para marcar visita. Só ele entra na taxa
+-- de visita: um lead de ontem ainda não teve tempo e puxaria a taxa para baixo.
+{% set janela = var('janela_visita_dias', 14) %}
+with chegadas as (
+  select
+    ch.id, ch.conversation_id, coalesce(ch.canal, 'nao_identificado') as canal, ch.subcanal,
+    ch.decidido_por, ch.inicio_em,
+    coalesce(ch.proxima_chegada_em, timestamptz '9999-12-31 00:00:00+00') as fim_janela,
+    c.deal_id
+  from {{ ref('stg_chegadas') }} ch
+  join {{ ref('stg_conversas') }} c on c.id = ch.conversation_id
+  where not coalesce(c.de_teste, false)
+), resposta as (
+  select
+    ch.id,
+    min(m.em) as primeira_resposta_em,
+    arg_min(m.quem, m.em) as quem_respondeu,
+    min(m.em) filter (where m.autor = 'human') as primeira_resposta_equipe_em
+  from chegadas ch
+  join {{ ref('stg_mensagens') }} m
+    on m.conversation_id = ch.conversation_id and m.resposta
+   and m.em >= ch.inicio_em and m.em < ch.fim_janela
+  group by ch.id
+), visita as (
+  select ch.id, min(v.combinada_em) as primeira_visita_em, count(*) as visitas, bool_or(v.realizada) as visita_realizada
+  from chegadas ch
+  join {{ ref('fato_visita') }} v
+    on v.conversation_id = ch.conversation_id
+   and v.combinada_em >= ch.inicio_em and v.combinada_em < ch.fim_janela
+  group by ch.id
+), desfecho as (
+  select ch.id, arg_max(d.desfecho, d.em) as desfecho, min(d.em) filter (where d.desfecho = 'fechou') as fechou_em
+  from chegadas ch
+  join {{ ref('stg_desfechos') }} d
+    on d.conversation_id = ch.conversation_id and d.desfeito_em is null
+   and d.em >= ch.inicio_em and d.em < ch.fim_janela
+  group by ch.id
+), ganho as (
+  select ch.id, n.ganho_em
+  from chegadas ch
+  join {{ ref('stg_negocios') }} n
+    on n.id = ch.deal_id and n.ganho_em >= ch.inicio_em and n.ganho_em < ch.fim_janela
+), juntos as (
+  select
+    ch.id as chegada_id, ch.conversation_id, ch.deal_id, ch.canal, ch.subcanal, ch.decidido_por,
+    ch.inicio_em,
+    timezone('America/Fortaleza', ch.inicio_em) as inicio_local,
+    r.primeira_resposta_em, r.quem_respondeu, r.primeira_resposta_equipe_em,
+    v.primeira_visita_em, coalesce(v.visitas, 0) as visitas, coalesce(v.visita_realizada, false) as visita_realizada,
+    d.desfecho,
+    least(d.fechou_em, g.ganho_em) as fechou_em
+  from chegadas ch
+  left join resposta r on r.id = ch.id
+  left join visita v on v.id = ch.id
+  left join desfecho d on d.id = ch.id
+  left join ganho g on g.id = ch.id
+), medidas as (
+  select
+    *,
+    epoch(primeira_resposta_em - inicio_em) / 60.0 as minutos_ate_resposta,
+    epoch(primeira_resposta_equipe_em - inicio_em) / 60.0 as minutos_ate_resposta_equipe,
+    epoch(primeira_visita_em - inicio_em) / 86400.0 as dias_ate_visita,
+    epoch(fechou_em - inicio_em) / 86400.0 as dias_ate_fechar
+  from juntos
+)
+select
+  chegada_id, conversation_id, deal_id, canal, subcanal, decidido_por,
+  inicio_em,
+  cast(inicio_local as date) as dia,
+  cast(date_trunc('week', inicio_local) as date) as semana,
+  -- Horário da casa: 8h às 19h, de segunda a sábado (fuso de Fortaleza; feriado não entra na conta).
+  hour(inicio_local) between 8 and 18 and isodow(inicio_local) < 7 as no_horario,
+  primeira_resposta_em, quem_respondeu, minutos_ate_resposta, minutos_ate_resposta_equipe,
+  case
+    when minutos_ate_resposta is null then 'sem resposta'
+    when minutos_ate_resposta <= 5 then 'até 5 min'
+    when minutos_ate_resposta <= 30 then '5 a 30 min'
+    when minutos_ate_resposta <= 120 then '30 min a 2 h'
+    when minutos_ate_resposta <= 1440 then '2 a 24 h'
+    else 'mais de 24 h'
+  end as faixa_resposta,
+  primeira_visita_em, visitas, visita_realizada, dias_ate_visita,
+  primeira_visita_em is not null as teve_visita,
+  coalesce(dias_ate_visita <= {{ janela }}, false) as visita_na_janela,
+  inicio_em <= current_timestamp - interval {{ janela }} day as maduro,
+  desfecho, fechou_em, fechou_em is not null as fechou, dias_ate_fechar
+from medidas

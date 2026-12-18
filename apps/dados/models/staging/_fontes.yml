@@ -11,3 +11,17 @@ sources:
       - name: mercado_coletas
       - name: mercado_regioes
       - name: mercado_celulas
+      # Atendimento (só pela extração do banco, `extrair/do_banco.py`). Uma tabela pode faltar
+      # quando a view estava vazia: os modelos leem pela macro `bronze()`, que devolve zero linhas.
+      - name: conversas
+      - name: mensagens
+      - name: chegadas
+      - name: desfechos
+      - name: funis
+      - name: etapas
+      - name: negocios
+      - name: etapas_historico
+      - name: visitas
+      - name: visita_pedidos
+      - name: reunioes
+      - name: imoveis

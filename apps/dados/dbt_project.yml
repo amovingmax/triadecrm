@@ -4,6 +4,8 @@ config-version: 2
 profile: triade_analytics
 
 model-paths: ["models"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
 test-paths: ["tests"]
 target-path: "dados/dbt/target"
 log-path: "dados/dbt/logs"
@@ -17,3 +19,13 @@ models:
     ouro:
       +materialized: table
       +schema: ouro
+
+# Tabelas pequenas escritas à mão (nomes dos canais, faixas de tempo): entram com o `dbt build`.
+seeds:
+  triade_analytics:
+    +schema: prata
+
+# O histórico (o que o banco do CRM sobrescreve) mora num esquema próprio e nunca é apagado.
+snapshots:
+  triade_analytics:
+    +schema: historico
