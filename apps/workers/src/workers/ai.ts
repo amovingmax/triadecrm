@@ -198,9 +198,9 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
         ? valor
         : padrao;
     };
-    const pedida = numero('versao', 18);
-    const versoes = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] as const;
-    const versao = versoes.find((v) => v === pedida) ?? 18;
+    const pedida = numero('versao', 19);
+    const versoes = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] as const;
+    const versao = versoes.find((v) => v === pedida) ?? 19;
     // `BATERIA_FOTOS_B64` (08/12/2026): a lista das fotos liberadas SÓ no ensaio da v13
     // ([{codigo, fotos_de, quantas}] em JSON, em base64), antes de ela existir no banco.
     const fotosDoEnsaio = fotosLiberadasDoAmbiente(process.env.BATERIA_FOTOS_B64);

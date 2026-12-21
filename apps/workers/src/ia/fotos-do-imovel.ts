@@ -11,6 +11,10 @@
  * para o balde `mensagens`, sob `ia/<conversa>/`, que é de onde o worker-wa manda mídia.
  * Depois que o texto sai, o atendente chama `ia_atendente_mandar_fotos` com os caminhos.
  *
+ * Desde a v19 (21/12/2026) não vão todas de uma vez: a IA diz quais (`fotosQuais`), e só as
+ * da vez são copiadas (`fotosDaVez`): as 3 principais, as primeiras do anúncio, ou as outras.
+ * O anúncio com até 4 fotos vai inteiro. Sem a escolha (a v18), as principais.
+ *
  * Quando não dá (imóvel fora da lista, as fotos já foram nesta conversa, o Storage falhou),
  * nada fica copiado pela metade: o que subiu é apagado, e o motivo volta para o atendente
  * decidir o que fazer com o texto.
@@ -21,6 +25,8 @@
  * banco, pela porta das fotos.
  */
 import { randomUUID } from 'node:crypto';
+
+import { type QuaisFotos, fotosDaVez } from '@komune/prompts';
 
 import type { ContextoDaIa } from './execucao';
 
@@ -35,8 +41,12 @@ export type FotosPreparadas =
       readonly codigo: string;
       /** O anúncio cujas fotos vão. */
       readonly fotosDe: string;
-      /** As cópias no balde das mensagens, na ordem do anúncio. */
+      /** As cópias no balde das mensagens, na ordem do anúncio: só as desta vez. */
       readonly caminhos: readonly string[];
+      /** Quais foram desta vez: as principais, as outras ou todas (até 4 no anúncio). */
+      readonly quais: QuaisFotos | 'todas';
+      /** Quantas fotos o anúncio tem. */
+      readonly doAnuncio: number;
     }
   | {
       readonly pronta: false;
@@ -74,6 +84,7 @@ export async function prepararFotosDoImovel(
   contexto: ContextoDaIa,
   conversationId: string,
   pedido: string,
+  quais: QuaisFotos | null = null,
 ): Promise<FotosPreparadas> {
   const codigo = pedido.trim();
   const semFotos = (motivo: string, fotosDe: string | null = null): FotosPreparadas => ({
@@ -96,8 +107,13 @@ export async function prepararFotosDoImovel(
     if (fotos === null) return semFotos('nao_liberadas');
     if (fotos.jaMandadas) return semFotos('ja_mandadas', fotos.fotosDe);
 
+    // Só as da vez (v19): as principais ou as outras, na ordem do anúncio.
+    const daVez = fotosDaVez(fotos.caminhos, quais);
+    const foram: QuaisFotos | 'todas' =
+      daVez.length === fotos.caminhos.length ? 'todas' : quais === 'outras' ? 'outras' : 'principais';
+
     // Uma por vez, na ordem do anúncio: é a ordem em que entram na fila.
-    for (const origem of fotos.caminhos) {
+    for (const origem of daVez) {
       const baixada = await contexto.cliente.storage.from(BALDE_DOS_ANUNCIOS).download(origem);
       if (baixada.error || !baixada.data) {
         await desfazer();
@@ -113,7 +129,14 @@ export async function prepararFotosDoImovel(
       }
       subidas.push(caminho);
     }
-    return { pronta: true, codigo: fotos.codigo, fotosDe: fotos.fotosDe, caminhos: subidas };
+    return {
+      pronta: true,
+      codigo: fotos.codigo,
+      fotosDe: fotos.fotosDe,
+      caminhos: subidas,
+      quais: foram,
+      doAnuncio: fotos.caminhos.length,
+    };
   } catch (erro) {
     await desfazer();
     return semFotos(erro instanceof Error ? erro.message : String(erro));

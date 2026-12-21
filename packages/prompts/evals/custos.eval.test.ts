@@ -251,11 +251,13 @@ describe('preços e conta por chamada', () => {
         // 10.457 desde a v17 (17/12/2026): a regra do código do imóvel (+101, em cache).
         // 11.460 desde a v18 (18/12/2026): o preço que o cliente compara, a ferramenta
         // que o confere e a localização só quando perguntam (+1.003, em cache).
-        tokensDeSistema: 11460,
+        // 12.267 desde a v19 (21/12/2026): as fotos resumidas, o "tá caro" e o campo
+        // `fotosQuais` na saída (+807, em cache).
+        tokensDeSistema: 12267,
         tokensDaMensagem: 165,
-        tokensDeSaida: 129,
-        semCache: 0.00123,
-        comCache: 0.0002,
+        tokensDeSaida: 134,
+        semCache: 0.00131,
+        comCache: 0.00021,
       },
       {
         // De qual anúncio é a foto do cliente (09/11/2026, Imova). A conta mede só o

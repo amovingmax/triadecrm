@@ -609,6 +609,21 @@ export {
   sistemaComBaseV18,
 } from './prompts/atendente-imova/v18';
 export {
+  FOTOS_DE_UMA_VEZ_ATE,
+  FOTOS_PRINCIPAIS,
+  QUAIS_FOTOS,
+  QUANDO_ELE_ACHA_CARO,
+  atendenteImovaV19,
+  blocoDasFotosAteAV18,
+  blocoDasFotosV19,
+  comAsFotosResumidasEOCaro,
+  fotosDaVez,
+  montarSistemaV19,
+  sistemaComBaseV19,
+  type QuaisFotos,
+  type SaidaDoAtendenteV19,
+} from './prompts/atendente-imova/v19';
+export {
   FERRAMENTA_CONFERIR_PRECO_DO_MERCADO,
   FOLGA_DO_DITO,
   FRACAO_QUE_NAO_CONFERE,

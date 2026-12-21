@@ -49,6 +49,8 @@ const fotosDoImovel = z
 
 const saida = saidaDoAtendenteV10.extend({ fotosDoImovel });
 export type SaidaDoAtendenteV14 = z.infer<typeof saida>;
+/** O schema da saída da v14 (até a v18), para a v19 estender. */
+export const saidaDoAtendenteV14 = saida;
 
 /** As regras da v14 a partir das da v13: só a regra das fotos de novo. */
 function comAsFotosDeNovo(sistemaDaV13: string): string {

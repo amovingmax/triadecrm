@@ -29,7 +29,7 @@ import { lerVantagensDoBanco } from '../src/prompts/atendente-imova/vantagens-de
  * - a v18 é a v17 com o bloco novo antes de O AVISO DE DECISÃO e, quando as vantagens vão,
  *   o ponto da comparação trocado; o CADERNO fica intacto;
  * - a ferramenta nova entra depois das da v17, e o laço ganha uma volta;
- * - a v18 é a vigente.
+ * - a v18 foi a vigente de 18 a 21/12/2026 (a v19 a seguiu).
  */
 
 /** Os m² pedidos dos 31 parecidos do TE0007 (mercado_argumentos P1.m2, coleta de 17/12/2026). */
@@ -168,8 +168,8 @@ describe('a v18: o preço que o cliente compara', () => {
       expect(atendenteImovaV18.saida.safeParse(e.saida).success, e.nome).toBe(true);
   });
 
-  it('é a vigente', () => {
-    expect(VIGENTES['atendente-imova']).toBe(18);
-    expect(promptVigente('atendente-imova')).toBe(atendenteImovaV18);
+  it('foi a vigente até 21/12/2026; a v19 a seguiu', () => {
+    expect(VIGENTES['atendente-imova']).toBe(19);
+    expect(promptVigente('atendente-imova')).not.toBe(atendenteImovaV18);
   });
 });
