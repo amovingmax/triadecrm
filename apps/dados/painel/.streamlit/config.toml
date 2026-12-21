@@ -1,0 +1,17 @@
+# O painel só existe no Mac: escuta em localhost e não manda estatística de uso para fora.
+[browser]
+gatherUsageStats = false
+
+[server]
+address = "localhost"
+port = 8501
+headless = true
+runOnSave = true
+
+[theme]
+base = "light"
+primaryColor = "#2f5fd0"
+
+[client]
+# Sem o botão "Deploy" (publicaria o painel na nuvem do Streamlit) nem o menu de desenvolvedor.
+toolbarMode = "minimal"

@@ -22,6 +22,22 @@ cp .env.example .env                                                  # e ponha 
 Os dados ficam em `dados/` (fora do git): o armazém `dados/triade.duckdb` e o estado do dlt
 (até onde cada tabela já foi lida) em `dados/dlt/`. Apagar os dois recomeça do zero.
 
+## Explorar: caderno, painel e mapa
+
+```sh
+./lab.sh sql      # caderno de SQL do DuckDB no navegador (localhost:4213)
+./lab.sh painel   # painel em Streamlit (localhost:8501)
+./lab.sh mapa     # documentação do dbt, com o desenho das ligações (localhost:8580)
+./lab.sh rodar    # o pipeline agora, pelo launchd
+./lab.sh dbt ...  # qualquer comando do dbt
+```
+
+Os três leem uma **foto** do armazém (`dados/explorar/`, `dados/painel/`, `dados/mapa/`),
+tirada com o armazém aberto só para leitura. Assim, deixar um deles aberto não trava a rodada
+marcada. O que for seu no caderno vai no esquema `meu` (`dados/meu.duckdb`), que nunca é
+apagado. As páginas do painel ficam em `painel/paginas/`, uma por arquivo. Os exercícios para
+aprender mexendo estão no [GUIA.md](GUIA.md).
+
 ## Agendar no Mac
 
 ```sh
