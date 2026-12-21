@@ -20,7 +20,7 @@ params = (modo,) if sub == "todos" else (modo, sub)
 
 r = sql(f"""
     select count(*) filter (where not saiu) no_ar, count(*) filter (where saiu) sairam,
-           median(preco_m2) filter (where not saiu) m2, min(primeira_vez_visto)::date desde
+           median(preco_m2) filter (where not saiu and not preco_m2_suspeito) m2, min(primeira_vez_visto)::date desde
     from ouro.fato_anuncio where modo = ? {filtro_sub}
 """, params).iloc[0]
 c1, c2, c3 = st.columns(3)
@@ -68,7 +68,8 @@ st.subheader("Preço por m² por região")
 m2 = sql(f"""
     select regiao, count(*) anuncios, median(preco_m2) m2
     from ouro.fato_anuncio
-    where modo = ? {filtro_sub} and not saiu and preco_m2 is not null and regiao is not null
+    where modo = ? {filtro_sub} and not saiu and preco_m2 is not null and not preco_m2_suspeito
+      and regiao is not null
     group by 1 having count(*) >= 5 order by m2 desc
 """, params)
 if m2.empty:

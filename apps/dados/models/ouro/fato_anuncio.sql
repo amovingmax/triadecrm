@@ -1,5 +1,12 @@
 -- Ouro: um anúncio por linha, pronto para análise.
 -- "faixa_preco" compara o m² dele com a mediana dos parecidos (mesma região, modo e tipo refinado).
+-- "preco_m2_suspeito": o m² é menos de 1/5 ou mais de 5 vezes a mediana dos parecidos. É erro de
+-- digitação no portal (apartamento à venda por R$ 270, área de 2 m²): ~80 de 5.364 em 21/12/2026.
+-- O anúncio continua (conta no giro), mas sai da comparação de preço ('sem comparação') e das
+-- contas de m² do painel.
+{% set suspeito %}
+    (a.preco_m2 < 0.2 * c.mediana_m2 or a.preco_m2 > 5 * c.mediana_m2)
+{% endset %}
 with precos as (
     select
         anuncio_id,
@@ -26,8 +33,10 @@ select
     a.preco_m2,
     c.mediana_m2,
     round(a.preco_m2 / nullif(c.mediana_m2, 0), 3)          as razao_mediana,
+    coalesce({{ suspeito }}, false)                         as preco_m2_suspeito,
     case
         when c.mediana_m2 is null or a.preco_m2 is null then 'sem comparação'
+        when {{ suspeito }} then 'sem comparação'
         when a.preco_m2 < 0.9 * c.mediana_m2 then 'abaixo dos parecidos'
         when a.preco_m2 > 1.1 * c.mediana_m2 then 'acima dos parecidos'
         else 'na média'

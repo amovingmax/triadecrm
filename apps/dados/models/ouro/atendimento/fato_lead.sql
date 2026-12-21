@@ -13,11 +13,25 @@ with chegadas as (
     ch.id, ch.conversation_id, coalesce(ch.canal, 'nao_identificado') as canal, ch.subcanal,
     ch.decidido_por, ch.inicio_em,
     coalesce(ch.proxima_chegada_em, timestamptz '9999-12-31 00:00:00+00') as fim_janela,
-    c.deal_id, c.organization_id, coalesce(pf.perfil, 'cliente') as perfil
+    c.deal_id as deal_da_conversa, c.organization_id, coalesce(pf.perfil, 'cliente') as perfil
   from {{ ref('stg_chegadas') }} ch
   join {{ ref('stg_conversas') }} c on c.id = ch.conversation_id
   left join {{ ref('stg_perfis') }} pf on pf.organization_id = c.organization_id
   where not coalesce(c.de_teste, false)
+), negocio as (
+  -- O negócio do lead é o da ficha: o CRM não preenche conversations.deal_id (vazio nas 104
+  -- conversas da Imova em 21/12/2026), e por ele nenhum fechamento chegava aqui.
+  -- Se a ficha tiver mais de um, vale o da conversa (se um dia vier), senão o mais recente
+  -- criado antes do fim da janela da chegada.
+  select ch.id, n.id as deal_id, n.ganho_em
+  from chegadas ch
+  join {{ ref('stg_negocios') }} n
+    on n.organization_id = ch.organization_id or n.id = ch.deal_da_conversa
+  qualify row_number() over (
+    partition by ch.id
+    order by coalesce(n.id = ch.deal_da_conversa, false) desc,
+             n.created_at < ch.fim_janela desc, n.created_at desc, n.id
+  ) = 1
 ), resposta as (
   select
     ch.id,
@@ -44,13 +58,13 @@ with chegadas as (
    and d.em >= ch.inicio_em and d.em < ch.fim_janela
   group by ch.id
 ), ganho as (
-  select ch.id, n.ganho_em
+  select ch.id, ng.ganho_em
   from chegadas ch
-  join {{ ref('stg_negocios') }} n
-    on n.id = ch.deal_id and n.ganho_em >= ch.inicio_em and n.ganho_em < ch.fim_janela
+  join negocio ng
+    on ng.id = ch.id and ng.ganho_em >= ch.inicio_em and ng.ganho_em < ch.fim_janela
 ), juntos as (
   select
-    ch.id as chegada_id, ch.conversation_id, ch.deal_id, ch.organization_id, ch.perfil,
+    ch.id as chegada_id, ch.conversation_id, ng.deal_id, ch.organization_id, ch.perfil,
     ch.canal, ch.subcanal, ch.decidido_por,
     ch.inicio_em,
     timezone('America/Fortaleza', ch.inicio_em) as inicio_local,
@@ -59,6 +73,7 @@ with chegadas as (
     d.desfecho,
     least(d.fechou_em, g.ganho_em) as fechou_em
   from chegadas ch
+  left join negocio ng on ng.id = ch.id
   left join resposta r on r.id = ch.id
   left join visita v on v.id = ch.id
   left join desfecho d on d.id = ch.id
