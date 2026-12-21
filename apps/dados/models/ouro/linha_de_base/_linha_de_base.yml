@@ -2,15 +2,53 @@ version: 2
 
 models:
   - name: serie_das_metricas
-    description: O valor de cada métrica (e de cada recorte) em cada dia em que o pipeline rodou. Só cresce.
+    description: "O valor de cada métrica (e de cada recorte) em cada dia em que o pipeline rodou. Só cresce: é a série que mostra se o número melhorou."
     columns:
       - name: chave
+        description: "Dia, métrica e recorte juntos (ex.: 2026-12-21|lead_para_visita|total). Uma linha por chave."
         data_tests: [unique, not_null]
+      - name: dia_medicao
+        description: "Dia em que a métrica foi medida."
       - name: metrica
+        description: "Qual métrica: lead_para_visita, tempo_de_resposta_x_visita, minutos_ate_resposta, dias_ate_fechar, taxa_de_fechamento, giro_do_mercado."
         data_tests:
           - accepted_values:
               arguments:
                 values: ['lead_para_visita', 'tempo_de_resposta_x_visita', 'minutos_ate_resposta',
                          'dias_ate_fechar', 'taxa_de_fechamento', 'giro_do_mercado']
+      - name: recorte
+        description: "O pedaço medido: um canal, uma faixa de resposta, um tipo de imóvel, ou total."
+      - name: unidade
+        description: "Unidade do valor: proporção (0,05 = 5%), minutos ou dias."
+      - name: valor
+        description: "O valor medido. Vazio = sem dados para medir."
+      - name: n
+        description: "Quantos casos entraram na conta (a amostra)."
+      - name: medido_em
+        description: "Data e hora da medição."
+
   - name: linha_de_base
-    description: Primeiro valor medido de cada métrica (a base) ao lado do último, e a diferença.
+    description: "Primeiro valor medido de cada métrica (a base) ao lado do último, e a diferença. Uma linha por métrica e recorte."
+    columns:
+      - name: metrica
+        description: "Qual métrica (as mesmas de serie_das_metricas)."
+      - name: recorte
+        description: "O pedaço medido: um canal, uma faixa, um tipo, ou total."
+      - name: unidade
+        description: "proporção, minutos ou dias."
+      - name: valor_base
+        description: "O primeiro valor medido com amostra."
+      - name: n_base
+        description: "A amostra da primeira medição."
+      - name: dia_base
+        description: "Dia da primeira medição."
+      - name: valor_atual
+        description: "O valor da medição mais recente."
+      - name: n_atual
+        description: "A amostra da medição mais recente."
+      - name: dia_atual
+        description: "Dia da medição mais recente."
+      - name: medicoes
+        description: "Quantos dias foram medidos."
+      - name: diferenca
+        description: "valor_atual - valor_base. Positivo = subiu."

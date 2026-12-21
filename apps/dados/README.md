@@ -130,6 +130,18 @@ catálogo, e as views da prata guardam esse nome.
 
 ## Consultar à mão
 
+Cada tabela e coluna da `ouro` tem explicação dentro do banco (vem dos `.yml`, pelo `persist_docs`):
+
+```sql
+.mode line   -- no lab terminal: mostra o texto inteiro, sem cortar
+select column_name, comment from duckdb_columns()
+where schema_name = 'ouro' and table_name = 'fato_mensagem';
+select table_name, comment from duckdb_tables() where schema_name = 'ouro';
+```
+
+Mensagens estão em `ouro.fato_mensagem` (sem texto): quem falou hoje é
+`select count(distinct conversation_id) from ouro.fato_mensagem where sentido = 'in' and dia = today();`.
+
 ```sh
 .venv/bin/python -c "import duckdb; print(duckdb.connect('dados/triade.duckdb', read_only=True).sql('select * from ouro.giro_do_mercado limit 20'))"
 DBT_PROFILES_DIR=. .venv/bin/dbt docs generate && DBT_PROFILES_DIR=. .venv/bin/dbt docs serve   # mapa de onde vem cada número

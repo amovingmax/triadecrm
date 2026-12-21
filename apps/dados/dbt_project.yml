@@ -19,6 +19,10 @@ models:
     ouro:
       +materialized: table
       +schema: ouro
+      # As descrições dos .yml viram comentário no banco: duckdb_columns() e duckdb_tables() as mostram.
+      +persist_docs:
+        relation: true
+        columns: true
 
 # Tabelas pequenas escritas à mão (nomes dos canais, faixas de tempo): entram com o `dbt build`.
 seeds:

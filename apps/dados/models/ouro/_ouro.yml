@@ -1,21 +1,125 @@
 version: 2
 
+# O mercado: anúncios de terceiros que o Cientista coleta em sites e portais de Natal e região.
+# As descrições também vão para o banco (persist_docs), visíveis em duckdb_columns().
+
 models:
   - name: fato_anuncio
-    description: Um anúncio de terceiros por linha, com a comparação com os parecidos e o histórico de preço.
+    description: "Um anúncio de terceiros por linha (sem os da própria Imova, sem repetidos), com a comparação de preço com os parecidos e o histórico de preço."
     columns:
       - name: anuncio_id
+        description: "Código do anúncio na coleta."
         data_tests: [unique, not_null]
+      - name: fonte
+        description: "Site de onde veio (ex.: chavesnamao-mcp, catalogue-imoveis, lopes)."
+      - name: modo
+        description: "venda ou aluguel."
+      - name: tipo
+        description: "Tipo do imóvel como o site informa (apartamento, casa, terreno...)."
+      - name: sub
+        description: "Tipo refinado, usado para comparar com os parecidos: separa casa de casa_condominio, terreno de terreno_condominio."
+      - name: regiao_id
+        description: "Código da região."
+      - name: regiao
+        description: "Nome da região (bairro ou grupo de bairros)."
+      - name: cidade
+        description: "Cidade da região."
+      - name: preco
+        description: "Preço pedido, em reais (venda) ou reais por mês (aluguel)."
+      - name: area_ref
+        description: "Área em m² usada na conta do preço por m² (a do terreno, no terreno; a útil, no resto)."
+      - name: preco_m2
+        description: "Preço por m²: preco ÷ area_ref."
+      - name: mediana_m2
+        description: "Mediana do preço por m² dos parecidos: mesma região, modo e sub. Calculada pelo Cientista."
+      - name: razao_mediana
+        description: "preco_m2 ÷ mediana_m2. 1 = igual aos parecidos; 0,8 = 20% mais barato; 1,2 = 20% mais caro."
+      - name: preco_m2_suspeito
+        description: "Sim se o m² é menos de 1/5 ou mais de 5 vezes o dos parecidos: quase sempre erro de digitação no site. Fica fora da comparação."
       - name: faixa_preco
+        description: "Comparação com os parecidos: abaixo (mais de 10% mais barato), na média (até 10% de diferença), acima, ou sem comparação (sem parecidos, sem área ou preço suspeito)."
         data_tests:
           - accepted_values:
               arguments: {values: ['abaixo dos parecidos', 'na média', 'acima dos parecidos', 'sem comparação']}
+      - name: primeira_vez_visto
+        description: "Primeira coleta em que o anúncio apareceu."
+      - name: ultima_vez_visto
+        description: "Última coleta em que o anúncio apareceu."
+      - name: saiu_do_ar_em
+        description: "Quando o anúncio saiu do ar (só marcado quando a busca no site veio completa). Sair do ar não quer dizer vendido."
+      - name: saiu
+        description: "Sim se saiu do ar."
+      - name: busca_completa
+        description: "Sim se a busca daquele site veio inteira. Numa busca cortada, sumir não quer dizer sair."
+      - name: ja_estava_no_ar
+        description: "Sim se apareceu até 3 dias depois da primeira coleta: já estava no ar quando a coleta começou (não é anúncio novo)."
       - name: dias_observado
+        description: "Dias entre a primeira vez que foi visto e a saída (ou a última vez visto)."
         data_tests: [not_null]
+      - name: mudancas_preco
+        description: "Quantas vezes o preço mudou."
+      - name: quedas_preco
+        description: "Quantas dessas mudanças foram para baixo."
+      - name: preco_inicial
+        description: "O preço da primeira vez que foi visto."
+      - name: variacao_preco
+        description: "Quanto o preço mudou desde o início: preco ÷ preco_inicial - 1. -0,05 = caiu 5%."
+
   - name: giro_do_mercado
-    description: Dos anúncios no ar no dia de referência, quantos saíram até a última coleta.
+    description: "O giro: dos anúncios que estavam no ar no dia de referência (26/11/2026), quantos saíram do ar até a última coleta. Sair do ar não é venda. Três recortes: por tipo; por região e tipo; por tipo e faixa de preço."
     columns:
+      - name: recorte
+        description: "Como as linhas foram agrupadas: tipo, região e tipo, ou tipo e faixa de preço."
+      - name: modo
+        description: "venda ou aluguel."
+      - name: sub
+        description: "Tipo refinado do imóvel."
+      - name: regiao
+        description: "A região (só no recorte região e tipo)."
+      - name: faixa_preco
+        description: "A faixa de preço (só no recorte tipo e faixa de preço)."
+      - name: no_ar_no_inicio
+        description: "Anúncios no ar no dia de referência."
+      - name: sairam
+        description: "Quantos deles saíram do ar até a última coleta."
       - name: pct_sairam
+        description: "sairam ÷ no_ar_no_inicio (0,18 = 18%)."
         data_tests: [not_null]
+      - name: amostra_pequena
+        description: "Sim se havia menos de 30 anúncios no início."
+      - name: de
+        description: "Dia de referência (início da contagem)."
+      - name: ate
+        description: "Dia da última coleta (fim da contagem)."
+
   - name: quedas_de_preco
+    description: "Quem baixou o preço desde que foi visto pela primeira vez, por modo, tipo e região."
+    columns:
+      - name: modo
+        description: "venda ou aluguel."
+      - name: sub
+        description: "Tipo refinado do imóvel."
+      - name: regiao
+        description: "A região."
+      - name: anuncios
+        description: "Anúncios do grupo."
+      - name: baixaram
+        description: "Quantos baixaram o preço ao menos uma vez."
+      - name: pct_baixaram
+        description: "baixaram ÷ anuncios."
+      - name: queda_mediana
+        description: "Mediana da variação de preço de quem baixou (-0,05 = 5% abaixo do preço inicial)."
+      - name: amostra_pequena
+        description: "Sim se o grupo tem menos de 30 anúncios."
+
   - name: oferta_por_coleta
+    description: "A cada dia de coleta, quantos anúncios entraram e quantos saíram do ar, por região."
+    columns:
+      - name: dia_coleta
+        description: "Dia da coleta."
+      - name: regiao
+        description: "A região."
+      - name: entraram
+        description: "Anúncios vistos pela primeira vez nesse dia."
+      - name: sairam
+        description: "Anúncios que saíram do ar nesse dia."

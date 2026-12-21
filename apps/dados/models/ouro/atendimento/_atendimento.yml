@@ -1,62 +1,341 @@
 version: 2
 
+# As descrições também vão para o banco (persist_docs no dbt_project.yml): no DuckDB,
+#   select column_name, comment from duckdb_columns() where schema_name = 'ouro' and table_name = 'fato_lead';
+# Código (*_id) é o identificador do CRM: serve para ligar tabelas e achar a ficha, não tem nome de pessoa (LGPD).
+
 models:
   - name: dim_canal
-    description: Os canais de chegada, com o nome da tela e a ordem.
+    description: "Lista de referência: os canais por onde o lead chega, com o nome da tela e a ordem de exibição. Uma linha por canal, inclusive os que ainda não tiveram lead."
     columns:
       - name: canal
+        description: "Código do canal: placa, anuncios, redes_sociais, outros, nao_identificado. Liga com fato_lead.canal."
         data_tests: [unique, not_null]
+      - name: canal_nome
+        description: "Nome do canal como aparece na tela (com acento): Placa, Anúncios, Não identificado..."
+      - name: ordem
+        description: "Ordem de exibição nos relatórios (1 = primeiro)."
+
   - name: dim_etapa
-    description: As etapas dos funis.
+    description: "Lista de referência: as etapas dos dois funis da Imova (Clientes e Captação de imóveis). Uma linha por etapa."
     columns:
       - name: etapa_id
+        description: "Código da etapa. Liga com fato_negocio.etapa_id."
         data_tests: [unique, not_null]
-  - name: fato_visita
-    description: Uma visita combinada por linha (pedido aprovado da IA, tarefa da Agenda ou reunião presencial), sem repetir.
-    columns:
-      - name: visita_id
-        data_tests: [unique, not_null]
-      - name: fonte
-        data_tests:
-          - accepted_values: {arguments: {values: ['pedido_da_ia', 'agenda', 'reuniao']}}
+      - name: funil_id
+        description: "Código do funil."
+      - name: funil_slug
+        description: "Funil escrito em código, herdado da KOMUNE: produtor = Clientes; fornecedor = Captação de imóveis."
+      - name: funil_nome
+        description: "Nome do funil na tela: Clientes ou Captação de imóveis."
+      - name: etapa_slug
+        description: "Etapa escrita em código (ex.: visita_marcada)."
+      - name: etapa_nome
+        description: "Nome da etapa na tela (ex.: Visita marcada)."
+      - name: posicao
+        description: "Ordem da etapa no funil (1 = primeira). Nutrição, Perdido e Opt-out ficam no fim (90, 98, 99)."
+      - name: temperatura
+        description: "Temperatura que a etapa dá ao negócio: frio, morno, quente ou cliente."
+      - name: ganho
+        description: "Sim se é a etapa de negócio ganho (Negócio fechado, Imóvel captado)."
+      - name: perda
+        description: "Sim se é etapa de perda (Perdido, Opt-out)."
+      - name: entrada
+        description: "Sim se é onde o negócio nasce (Identificado, Prospectado). Não aparece como coluna no quadro."
+      - name: final
+        description: "Sim se o caminho termina nela."
+      - name: sla_horas
+        description: "Quantas horas o negócio pode ficar parado na etapa antes de atrasar. Vazio = sem prazo."
+      - name: aposentada
+        description: "Sim se a etapa saiu de uso (fica pela história, não recebe negócio)."
+
   - name: fato_lead
-    description: Um lead por linha (cada chegada), com o tempo de resposta, a visita e o fechamento dentro da janela da chegada.
+    description: "Um lead por linha: cada chegada de alguém pelo WhatsApp, com o canal, o tempo até a primeira resposta, a visita e o fechamento, medidos dentro da janela da chegada (do início dela até a próxima chegada da mesma conversa). Tira as conversas de teste."
     columns:
       - name: chegada_id
+        description: "Código da chegada (o lead). Liga com fato_mensagem.chegada_id."
         data_tests: [unique, not_null]
+      - name: conversation_id
+        description: "Código da conversa no CRM. Liga com fato_mensagem e fato_visita."
+      - name: deal_id
+        description: "Código do negócio do lead: o da ficha (desde 21/12/2026). Liga com fato_negocio.negocio_id."
+      - name: organization_id
+        description: "Código da ficha (a pessoa no CRM). Com ele se acha a ficha na tela."
       - name: perfil
-        description: "'cliente', ou a tag de Parceiro (proprietario, colaborador, inquilino, sem_tag). As métricas contam só cliente."
+        description: "'cliente', ou a etiqueta de Parceiro da ficha: colaborador (corretor parceiro), proprietario, inquilino, sem_tag. As métricas contam só cliente."
         data_tests:
           - not_null
           - accepted_values:
               arguments: {values: ['cliente', 'proprietario', 'colaborador', 'inquilino', 'sem_tag']}
+      - name: e_cliente
+        description: "Sim se o perfil é cliente. Use 'where e_cliente' para tirar os Parceiros."
       - name: canal
+        description: "Por onde chegou, em código (placa, anuncios, nao_identificado...). O nome bonito está em dim_canal."
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('dim_canal'), field: canal}
+      - name: subcanal
+        description: "O detalhe do canal: meta_anuncio, portal_zap, portal_olx, portal_vivareal, foto_da_placa, texto_da_placa, desconhecido..."
+      - name: decidido_por
+        description: "Quem decidiu o canal: regra (pista certa na conversa, ex.: anúncio da Meta) ou ia (a IA leu a conversa)."
+      - name: inicio_em
+        description: "Data e hora em que o lead chegou (primeira mensagem da chegada)."
+      - name: dia
+        description: "Dia da chegada, no fuso de Natal. Use para filtrar por dia: where dia = today()."
+      - name: semana
+        description: "Segunda-feira da semana da chegada. Use para agrupar por semana."
+      - name: no_horario
+        description: "Sim se chegou no horário da casa: 8h às 19h, de segunda a sábado."
+      - name: primeira_resposta_em
+        description: "Quando a Imova respondeu pela primeira vez (IA, equipe ou resposta automática). Vazio = sem resposta."
+      - name: quem_respondeu
+        description: "Quem deu a primeira resposta: IA, equipe ou automática. Vazio (NULL) = ninguém respondeu."
+      - name: minutos_ate_resposta
+        description: "Minutos entre a chegada e a primeira resposta, de quem for."
+      - name: minutos_ate_resposta_equipe
+        description: "Minutos entre a chegada e a primeira resposta de uma pessoa da equipe (sem contar a IA)."
       - name: faixa_resposta
+        description: "O tempo até a primeira resposta em faixas: até 5 min, 5 a 30 min, 30 min a 2 h, 2 a 24 h, mais de 24 h, sem resposta."
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('faixas_de_resposta'), field: faixa_resposta}
+      - name: primeira_visita_em
+        description: "Quando a primeira visita foi combinada (não é o dia da visita: esse está em fato_visita.marcada_para)."
+      - name: visitas
+        description: "Quantas visitas foram combinadas dentro da janela da chegada."
+      - name: visita_realizada
+        description: "Sim se alguma visita foi marcada como feita na Agenda."
+      - name: dias_ate_visita
+        description: "Dias entre a chegada e a primeira visita combinada."
+      - name: teve_visita
+        description: "Sim se combinou ao menos uma visita."
+      - name: visita_na_janela
+        description: "Sim se combinou visita em até 14 dias da chegada (a janela da métrica lead → visita)."
+      - name: maduro
+        description: "Sim se o lead chegou há 14 dias ou mais: já teve a janela inteira para marcar visita. Só os maduros entram na taxa de visita."
+      - name: desfecho
+        description: "Como a conversa terminou, se a equipe registrou (ex.: fechou). Vazio em todos até 21/12/2026: ninguém registrou."
+      - name: fechou_em
+        description: "Quando fechou: o desfecho fechou ou o negócio ganho, o que vier primeiro."
+      - name: fechou
+        description: "Sim se fechou dentro da janela da chegada."
+      - name: dias_ate_fechar
+        description: "Dias entre a chegada e o fechamento."
+
+  - name: fato_mensagem
+    description: "Uma mensagem de WhatsApp por linha, sem o texto (ele não sai do CRM), de conversa que não é de teste. Para perguntas como: quem falou hoje, quantas mensagens a IA mandou, quanto a equipe respondeu."
+    columns:
+      - name: mensagem_id
+        description: "Código da mensagem."
+        data_tests: [unique, not_null]
+      - name: conversation_id
+        description: "Código da conversa. Cada conversa é uma pessoa: para contar pessoas, use count(distinct conversation_id)."
+        data_tests: [not_null]
+      - name: organization_id
+        description: "Código da ficha da pessoa."
+      - name: chegada_id
+        description: "Código do lead a que a mensagem pertence (a chegada mais recente da conversa antes dela). Liga com fato_lead. Vazio = mensagem de antes da primeira chegada."
+      - name: perfil
+        description: "'cliente', ou a etiqueta de Parceiro da ficha (colaborador, proprietario, inquilino, sem_tag)."
+      - name: e_cliente
+        description: "Sim se a pessoa é cliente (não é Parceiro)."
+      - name: sentido
+        description: "in = a pessoa mandou para a Imova (entrou); out = a Imova mandou (saiu)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['in', 'out']}
+      - name: quem
+        description: "Quem escreveu: contato (a pessoa, nas que entraram), IA, equipe ou automática (nas que saíram)."
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['contato', 'IA', 'equipe', 'automática', 'system']}
+      - name: enviada_por_id
+        description: "Código de quem da equipe enviou (só nas mandadas por uma pessoa)."
+      - name: tipo
+        description: "Tipo da mensagem: text, image, audio, document, template (modelo aprovado pela Meta), reaction, location, contacts, interactive, system."
+      - name: situacao
+        description: "Situação na Meta: received (recebida), sent (enviada), delivered (entregue), read (lida), failed (falhou), queued (na fila)."
+      - name: e_resposta
+        description: "Sim se conta como resposta da Imova: saiu da IA, da equipe ou automática, e não ficou na fila nem falhou."
+      - name: de_modelo
+        description: "Sim se foi um modelo aprovado pela Meta (o único jeito de escrever depois de 24 h sem resposta)."
+      - name: primeiro_contato
+        description: "Sim se foi a primeira mensagem da Imova para a pessoa."
+      - name: custo_usd
+        description: "Quanto a Meta cobrou pela mensagem, em dólar. Vazio = sem custo registrado."
+      - name: em
+        description: "A hora que vale para contar tempo: a de envio quando há, senão a de criação."
+      - name: dia
+        description: "Dia da mensagem, no fuso de Natal. Use para filtrar: where dia = today()."
+      - name: semana
+        description: "Segunda-feira da semana da mensagem."
+      - name: hora
+        description: "Hora do dia (0 a 23), no fuso de Natal."
+      - name: criada_em
+        description: "Quando a mensagem foi criada no CRM."
+      - name: enviada_em
+        description: "Quando saiu para a Meta (só nas que a Imova mandou)."
+      - name: entregue_em
+        description: "Quando chegou no celular da pessoa."
+      - name: lida_em
+        description: "Quando a pessoa leu (se ela deixa o aviso de leitura ligado)."
+      - name: falhou_em
+        description: "Quando a Meta recusou a mensagem."
+      - name: apagada_em
+        description: "Quando foi apagada no CRM."
+      - name: apagada
+        description: "Sim se foi apagada no CRM."
+
   - name: fato_negocio
-    description: Um negócio por linha, com a etapa de agora, os tempos e o que o histórico registrou.
+    description: "Um negócio por linha, como está agora: funil, etapa, temperatura, há quanto tempo está na etapa e o que o histórico registrou de mudança."
     columns:
       - name: negocio_id
+        description: "Código do negócio. É o mesmo que deal_id em fato_lead e fato_visita."
         data_tests: [unique, not_null]
+      - name: organization_id
+        description: "Código da ficha dona do negócio."
+      - name: responsavel_id
+        description: "Código de quem da equipe cuida do negócio. Vazio = sem dono."
+      - name: funil_slug
+        description: "Funil em código, herdado da KOMUNE: produtor = Clientes; fornecedor = Captação de imóveis."
+      - name: etapa_id
+        description: "Código da etapa. Liga com dim_etapa."
+      - name: etapa_slug
+        description: "Etapa em código."
+      - name: etapa_nome
+        description: "Nome da etapa na tela (ex.: Respondeu, Visita marcada)."
+      - name: etapa_de_ganho
+        description: "Sim se a etapa atual é a de negócio ganho."
+      - name: etapa_de_perda
+        description: "Sim se a etapa atual é de perda."
+      - name: situacao
+        description: "Situação no CRM: open (aberto), won (ganho) ou lost (perdido)."
+      - name: temperatura
+        description: "Temperatura agora: frio, morno, quente ou cliente."
+      - name: created_at
+        description: "Quando o negócio foi criado."
+      - name: entrou_na_etapa_em
+        description: "Quando entrou na etapa atual."
+      - name: ganho_em
+        description: "Quando foi marcado como ganho. Vazio = não ganho."
+      - name: perdido_em
+        description: "Quando foi marcado como perdido. Vazio = não perdido."
+      - name: dias_na_etapa
+        description: "Dias parado na etapa atual, até a hora da rodada."
+      - name: dias_ate_ganhar
+        description: "Dias entre a criação e o ganho."
+      - name: mudancas_de_etapa
+        description: "Quantas vezes o negócio mudou de etapa (pelo histórico do CRM)."
+      - name: ultima_mudanca_em
+        description: "Quando mudou de etapa pela última vez."
+      - name: versoes_registradas
+        description: "Quantas versões do negócio o histórico do laboratório guardou (uma a cada mudança vista numa rodada)."
+      - name: ja_foi_quente
+        description: "Sim se em alguma versão guardada o negócio esteve quente."
+      - name: observado_desde
+        description: "Quando o histórico do laboratório viu o negócio pela primeira vez (o laboratório começou em 18/12/2026)."
+
+  - name: fato_visita
+    description: "Uma visita combinada por linha, venha de onde vier (pedido da IA aprovado, tarefa da Agenda ou reunião presencial), sem contar a mesma duas vezes. Visita cancelada não entra."
+    columns:
+      - name: visita_id
+        description: "Código da visita: a origem e o código dela (ex.: pedido:..., tarefa:..., reuniao:...)."
+        data_tests: [unique, not_null]
+      - name: fonte
+        description: "De onde veio: pedido_da_ia (a IA combinou e a equipe aprovou), agenda (tarefa marcada direto) ou reuniao (reunião presencial)."
+        data_tests:
+          - accepted_values: {arguments: {values: ['pedido_da_ia', 'agenda', 'reuniao']}}
+      - name: conversation_id
+        description: "Código da conversa da visita (se não veio dela, a do negócio ou a mais recente da ficha)."
+      - name: deal_id
+        description: "Código do negócio, quando a visita foi marcada nele."
+      - name: organization_id
+        description: "Código da ficha."
+      - name: task_id
+        description: "Código da tarefa na Agenda."
+      - name: combinada_em
+        description: "Quando a visita foi combinada (aprovada ou marcada)."
+      - name: marcada_para
+        description: "Dia e hora da visita."
+      - name: realizada
+        description: "Sim se a tarefa foi marcada como feita na Agenda."
+      - name: imovel_codigo
+        description: "Código do imóvel visitado (ex.: TE0007)."
+
   - name: lead_para_visita_por_canal
-    description: "Métrica 1: taxa de lead que marca visita na janela, por canal."
+    description: "Métrica 1: de cada canal, quantos leads de cliente marcaram visita em até 14 dias. A linha total junta todos os canais."
     columns:
       - name: canal
+        description: "Código do canal, ou total."
         data_tests: [unique, not_null]
+      - name: canal_nome
+        description: "Nome do canal na tela, ou Todos os canais."
+      - name: ordem
+        description: "Ordem de exibição (99 = total)."
+      - name: leads
+        description: "Leads de cliente do canal."
+      - name: leads_maduros
+        description: "Leads que já tiveram os 14 dias inteiros (a base da taxa)."
+      - name: visitas_na_janela
+        description: "Leads maduros que marcaram visita em até 14 dias."
+      - name: taxa_visita
+        description: "visitas_na_janela ÷ leads_maduros (0,05 = 5%)."
+      - name: leads_com_visita
+        description: "Leads que marcaram visita, em qualquer prazo."
+      - name: mediana_dias_ate_visita
+        description: "Mediana dos dias entre a chegada e a visita."
+      - name: amostra_pequena
+        description: "Sim se há menos de 30 leads maduros: a taxa ainda é instável."
+
   - name: tempo_de_resposta_x_visita
-    description: "Métrica 4: taxa de visita por faixa de tempo até a primeira resposta."
+    description: "Métrica 4: quem foi respondido mais rápido marca mais visita? Uma linha por faixa de tempo até a primeira resposta, e a linha total. A faixa rápida é quase toda da IA (veja pct_ia)."
     columns:
       - name: faixa_resposta
+        description: "Faixa de tempo até a primeira resposta, ou total."
         data_tests: [unique, not_null]
+      - name: ordem
+        description: "Ordem da faixa (1 = mais rápida, 99 = total)."
+      - name: leads
+        description: "Leads de cliente na faixa."
+      - name: leads_maduros
+        description: "Leads que já tiveram os 14 dias inteiros."
+      - name: visitas_na_janela
+        description: "Leads maduros que marcaram visita em até 14 dias."
+      - name: taxa_visita
+        description: "visitas_na_janela ÷ leads_maduros."
+      - name: mediana_minutos
+        description: "Mediana dos minutos até a primeira resposta."
+      - name: pct_ia
+        description: "Fração dos leads da faixa que a IA respondeu primeiro (1 = todos)."
+      - name: pct_no_horario
+        description: "Fração dos leads da faixa que chegaram no horário da casa."
+      - name: amostra_pequena
+        description: "Sim se há menos de 30 leads maduros."
+
   - name: dias_ate_fechar
-    description: "Métrica 2: dias da chegada até fechar, por canal (mediana e quartis)."
+    description: "Métrica 2: quanto tempo um lead de cliente leva da chegada até fechar, por canal (mediana e quartis), e a taxa de fechamento."
     columns:
       - name: canal
+        description: "Código do canal, ou total."
         data_tests: [unique, not_null]
+      - name: canal_nome
+        description: "Nome do canal na tela, ou Todos os canais."
+      - name: ordem
+        description: "Ordem de exibição (99 = total)."
+      - name: leads
+        description: "Leads de cliente do canal."
+      - name: fechados
+        description: "Leads que fecharam."
+      - name: taxa_fechamento
+        description: "fechados ÷ leads."
+      - name: p25_dias
+        description: "Um quarto dos fechamentos levou até estes dias."
+      - name: mediana_dias
+        description: "Metade dos fechamentos levou até estes dias."
+      - name: p75_dias
+        description: "Três quartos dos fechamentos levaram até estes dias."
+      - name: amostra_pequena
+        description: "Sim se há menos de 10 fechamentos."
