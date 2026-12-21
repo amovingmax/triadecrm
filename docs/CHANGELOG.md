@@ -13591,7 +13591,7 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
   - inteira (e90c475): 89 de 111. Depois, 3 rodadas dos casos que mudaram: 98 de 111 passam. FR1 acerta 2 de 3 (numa rodada não disse que tem mais fotos);
   - as 13 que falham também falham na v18 (rodada lado a lado): 9 ainda esperam os terrenos de 1.338 m² e de 2.000 m² de Pipa, de antes da nova divisão de 16/12 (I10, L05, N04, VIS1–VIS3, ANU1–ANU3); I06, N02 e CAD3; e I15 (passa de 300 caracteres);
   - casos ajustados: A14 (teste do dono de 24/11) passa a cobrar a regra nova no lugar do argumento de valor; o histórico dos casos do TE0004 traz R$ 700.000; FOT3 pede fotos do TE0006, porque a IM0001 entrou na lista das fotos.
-- **Testes:** prompts 739/739, workers 1059/1059, tipos e lint limpos. O prompt do atendente passa a 12.368 tokens (+101 sobre a v18).
+- **Testes:** prompts 739/739, workers 1059/1059, tipos e lint limpos. O prompt do atendente passa a 12.368 tokens (+908 sobre a v18).
 - **Antes de publicar (só com pedido):**
   - a planta de Pipa é hoje a 9ª foto do TE0007: precisa ir para as 3 primeiras na tela Anúncios (a mesma ordem vai ao Canal Pro);
   - a nota 17 (b) do caderno ("a planta vai junto, como a última foto") precisa mudar. Hoje a IA diz "a última foto traz a planta" e manda só as 3 primeiras;
