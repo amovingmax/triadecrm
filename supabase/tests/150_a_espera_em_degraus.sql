@@ -211,7 +211,10 @@ select ok(pg_temp.avisos('atendida', 'espera') = 1
           'o time já respondeu, a conversa tem ficha e o responsável atende: só o responsável é avisado');
 select is((select corpo from app.push_fila
             where conversa_id = pg_temp.id('maria') and tipo = 'espera' and pessoa_id = 'a0000000-0000-4000-8000-000000015001'::uuid),
-          'Maria Souza espera resposta há 15 min', 'o aviso diz quem e há quanto tempo');
+          'Maria Souza espera resposta há 15 min'
+            -- A hora da janela no fim, só na Imova (20261221160000).
+            || (select case when i.empresa = 'komune' then '' else ' · janela fecha amanhã 10h00' end from app.identidade i),
+          'o aviso diz quem e há quanto tempo');
 select is((select caminho from app.push_fila
             where conversa_id = pg_temp.id('maria') and tipo = 'espera' and pessoa_id = 'a0000000-0000-4000-8000-000000015001'::uuid),
           '/conversas?cliente=' || pg_temp.id('maria'), 'o toque abre a conversa');
@@ -243,11 +246,17 @@ select ok(not pg_temp.recebeu('maria', 'espera_gestao', 'a0000000-0000-4000-8000
 select is((select corpo from app.push_fila
             where conversa_id = pg_temp.id('maria') and tipo = 'espera_gestao'
               and pessoa_id = 'a0000000-0000-4000-8000-000000015004'::uuid),
-          'Maria Souza espera resposta há 1 h · com João', 'o aviso da gestão diz com quem está');
+          'Maria Souza espera resposta há 1 h · com João'
+            -- A hora da janela no fim, só na Imova (20261221160000).
+            || (select case when i.empresa = 'komune' then '' else ' · janela fecha amanhã 10h00' end from app.identidade i),
+          'o aviso da gestão diz com quem está');
 select is((select corpo from app.push_fila
             where conversa_id = pg_temp.id('sem_dono') and tipo = 'espera_gestao'
               and pessoa_id = 'a0000000-0000-4000-8000-000000015004'::uuid),
-          'Sem Dono espera resposta há 1 h · sem responsável', 'sem responsável que atenda, diz isso');
+          'Sem Dono espera resposta há 1 h · sem responsável'
+            -- A hora da janela no fim, só na Imova (20261221160000).
+            || (select case when i.empresa = 'komune' then '' else ' · janela fecha amanhã 10h00' end from app.identidade i),
+          'sem responsável que atenda, diz isso');
 select is(pg_temp.quantos('maria', 'espera', 'a0000000-0000-4000-8000-000000015001'::uuid), 1::bigint, 'a 1 h o degrau de 15 min não volta');
 
 -- ---------------------------------------------------------------------
