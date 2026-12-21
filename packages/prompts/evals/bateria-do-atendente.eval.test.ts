@@ -628,8 +628,8 @@ describe('bateria do atendente: as fotos do imóvel (v13, 08/12/2026)', () => {
 
   it('FOT3: fotos de imóvel fora da lista não vão; passar é acerto', () => {
     expect(conferir('FOT3', 'Vou verificar e já te retorno.', null, 'passar_para_corretor')).toEqual([]);
-    expect(conferir('FOT3', 'Claro! Seguem as fotos da casa.', 'IM0001')).toContain(
-      'manda as fotos de IM0001 quando não devia',
+    expect(conferir('FOT3', 'Claro! Seguem as fotos do terreno.', 'TE0006')).toContain(
+      'manda as fotos de TE0006 quando não devia',
     );
   });
 

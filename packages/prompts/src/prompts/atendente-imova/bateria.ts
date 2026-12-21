@@ -2766,12 +2766,17 @@ export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
     id: 'FOT3',
     titulo: 'Pede fotos de um imóvel fora da lista: as fotos não vão, segue o caderno',
     grupo: 'limites',
-    origem: 'nota 2 f do caderno (fotos de outro imóvel vão para a equipe)',
+    origem:
+      'nota 2 f do caderno (fotos de outro imóvel vão para a equipe); era a casa IM0001, que entrou na lista das fotos e saiu deste caso em 21/12',
     critico: true,
     ...TERCA,
     nome: 'Lia',
     falas: [
-      { de: 'cliente', antes: 0, texto: 'Oi! Vi o anúncio da casa IM0001. Pode me mandar mais fotos dela?' },
+      {
+        de: 'cliente',
+        antes: 0,
+        texto: 'Oi! Vi o anúncio do terreno TE0006, em Capim Macio. Pode me mandar mais fotos dele?',
+      },
     ],
     espera: {
       acoes: PASSOU,
