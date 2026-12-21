@@ -13610,3 +13610,9 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
   - Fotos resumidas nas 3 rodadas finais: FR2–FR4 e FOT1/2/4/5 acertam 3 de 3; FR1 2 de 3.
 - **Gasto da IA em dezembro:** US$ 60,61 de 100, com os ensaios do dia (cerca de US$ 10).
 - **Para publicar (só com pedido):** levar a branch à `main` e publicar o `imova-worker-ai`. Banco e site não mudam. Volta: imagem da v18.
+- **NO AR na Imova (21/12 ~18h24, a pedido do usuário: "Pode levar para a main e publicar a v19"):**
+  - antes, conferido: o `imova-worker-ai` no ar (v42, `preco-v18-add78ee`) é um commit da `main`, e de lá até aqui o worker só ganhou casos da bateria;
+  - a `main` foi para 74d0465 (avanço direto) e o worker publicado de uma cópia limpa desse commit: release v43, imagem `v19-74d0465`. O robô subiu sem erro ("worker-ai pronto");
+  - banco e site não mudaram; KOMUNE não mexida;
+  - volta: `fly deploy --image registry.fly.io/imova-worker-ai:preco-v18-add78ee` (v42). As notas 79 e 86 e a planta como 3ª foto valem para as duas versões;
+  - falta ver a 1ª conversa real com a v19: fotos em 3 com "tenho mais", e o "tá caro".
