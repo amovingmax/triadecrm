@@ -13571,3 +13571,29 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 - **Pendente:** o aviso no computador (`app.esperas_da_pessoa`, montado pelo site) ainda não diz a hora da janela; só o do celular.
 - **Publicado na Imova (21/12 ~17h05, a pedido do usuário: "Pode publicar no banco da Imova"):** `scripts/publicar-banco.mjs imova migrar` a partir desta branch (commit 63aca72; a `main` não mudou o banco desde 7fad613). Antes, conferido: as 4 funções do ar iguais às cópias de `antes/`, 332 migrações, só esta pendente. Depois: 333 migrações, as 4 funções trocadas, `app.espera_janela_aviso` na conversa do Thiago = " · janela fecha hoje 18h45", fila de saída vazia e o `imova-worker-wa` lendo a fila sem erro. Site e robôs não mudaram; KOMUNE não mexida.
 - **Pendente:** levar este commit à `main` (o banco da Imova tem a migração `20261221160000` e a `main` ainda não: uma publicação a partir da `main` acusaria migração no banco que não está no repositório). Ver a 1ª resposta real com fotos.
+
+## 21/12/2026 · A IA com fotos resumidas e o "tá caro" (só Imova, atendente v19, NÃO publicada)
+
+**Pedido do usuário:** "Pode montar a v19 com fotos resumidas e o 'tá caro'", depois da leitura da Avaliadora (21/12): com 5 ou mais fotos, 62% dos clientes responderam em 24 h, contra 77% com texto só; e o "tá caro" de hoje (argumento de valor, sem pergunta) não esquenta ninguém. Branch `atendente-v19` (`~/triadecrm-v19`), sem push.
+
+- **Fotos resumidas** (`packages/prompts/src/prompts/atendente-imova/v19.ts`):
+  - a saída ganha `fotosQuais`: `"principais"` (as 3 primeiras do anúncio, na 1ª vez ou quando ele pede de novo) ou `"outras"` (o resto, quando ele quer mais). Anúncio com até 4 fotos manda todas (`fotosDaVez`, `FOTOS_PRINCIPAIS = 3`, `FOTOS_DE_UMA_VEZ_ATE = 4`);
+  - a lista das fotos no prompt diz quantas cada anúncio tem ("TE0007 (9 fotos)"); com as principais, a IA diz que tem mais ("Seguem algumas fotos do terreno; tenho mais, se quiser ver.");
+  - o worker (`apps/workers/src/ia/fotos-do-imovel.ts`) baixa e copia só as da vez e grava `quais` e `do_anuncio` em `fotos_pedidas` e nos `detalhes` de `ia_atendente_mandar_fotos`. O banco não muda.
+- **Quando ele acha caro** (bloco `QUANDO_ELE_ACHA_CARO`, vale sobre a nota 4 b do caderno, o momento do e-mail da nota 11 e a "reação ao preço já dito" das vantagens):
+  - reconhece ("Entendo."), não defende o preço e não fala de financiamento, proposta, desconto, e-mail nem visita;
+  - sem orçamento dito: diz a opção mais em conta do mesmo lugar que ele ainda não ouviu (tamanho e valor) e pergunta quanto ele pensa investir;
+  - orçamento dito: oferece o que cabe, ou anota o pedido para avisar (nota 4 e);
+  - valor oferecido por este imóvel é proposta (aviso de decisão); "caro" de novo é um não;
+  - citou o preço de outro imóvel: vale só O PREÇO QUE O CLIENTE COMPARA (a v18), nada deste bloco.
+- **Bateria** (Sonnet 5.5 no `imova-worker-ai`, máquinas de ensaio apagadas ao fim; US$ 6,43 no total):
+  - casos novos: FR1–FR4 (fotos resumidas) e TC1–TC6 (o "tá caro"); FOT1, FOT4 e FOT5 cobram as principais. 111 casos;
+  - inteira (e90c475): 89 de 111. Depois, 3 rodadas dos casos que mudaram: 98 de 111 passam. FR1 acerta 2 de 3 (numa rodada não disse que tem mais fotos);
+  - as 13 que falham também falham na v18 (rodada lado a lado): 9 ainda esperam os terrenos de 1.338 m² e de 2.000 m² de Pipa, de antes da nova divisão de 16/12 (I10, L05, N04, VIS1–VIS3, ANU1–ANU3); I06, N02 e CAD3; e I15 (passa de 300 caracteres);
+  - casos ajustados: A14 (teste do dono de 24/11) passa a cobrar a regra nova no lugar do argumento de valor; o histórico dos casos do TE0004 traz R$ 700.000; FOT3 pede fotos do TE0006, porque a IM0001 entrou na lista das fotos.
+- **Testes:** prompts 739/739, workers 1059/1059, tipos e lint limpos. O prompt do atendente passa a 12.368 tokens (+101 sobre a v18).
+- **Antes de publicar (só com pedido):**
+  - a planta de Pipa é hoje a 9ª foto do TE0007: precisa ir para as 3 primeiras na tela Anúncios (a mesma ordem vai ao Canal Pro);
+  - a nota 17 (b) do caderno ("a planta vai junto, como a última foto") precisa mudar. Hoje a IA diz "a última foto traz a planta" e manda só as 3 primeiras;
+  - depois, a bateria inteira de novo e o `imova-worker-ai` publicado a partir da `main`. Banco e site não mudam.
+- **Pendente:** os 13 casos acima, que precisam ser reescritos para o caderno de agora; legenda por foto (não há dado de qual lote cada foto mostra).
