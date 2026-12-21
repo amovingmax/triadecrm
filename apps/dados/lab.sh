@@ -2,12 +2,13 @@
 # O laboratório de dados, um comando para cada ferramenta.
 #
 #   ./lab.sh sql      caderno de SQL do DuckDB no navegador (numa foto do armazém)
+#   ./lab.sh terminal o DuckDB aqui no Terminal (numa foto só dele)
 #   ./lab.sh painel   o painel com os números
 #   ./lab.sh mapa     a documentação do dbt: de onde vem cada tabela, colunas e testes
 #   ./lab.sh rodar    o pipeline inteiro agora (extrair, transformar, testar)
 #   ./lab.sh dbt ...  qualquer comando do dbt, já no lugar certo (ex.: ./lab.sh dbt build -s fato_lead)
 #
-# sql, painel e mapa leem uma cópia do armazém: deixar uma delas aberta não trava a rodada
+# sql, terminal, painel e mapa leem uma cópia do armazém: deixar uma delas aberta não trava a rodada
 # marcada de segunda e quinta.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -18,6 +19,18 @@ PY=.venv/bin/python
 case "${1:-}" in
   sql)
     exec $PY ferramentas/caderno.py
+    ;;
+  terminal)
+    DUCK=$HOME/.duckdb/cli/1.4.5/duckdb   # a mesma versão do pipeline (requirements.txt)
+    if [[ ! -x $DUCK ]]; then
+      echo "Falta o DuckDB de terminal. Instale (vai para ~/.duckdb, sem senha):"
+      echo "  curl -fsSL https://install.duckdb.org | DUCKDB_VERSION=1.4.5 sh"
+      exit 1
+    fi
+    foto=$($PY ferramentas/foto.py terminal)
+    echo "DuckDB no Terminal. Escreva o SQL e termine com ; (ponto e vírgula)."
+    echo "Comandos: .tables (lista as tabelas) · .help · .quit (sai)"
+    exec $DUCK -cmd "set TimeZone = 'America/Fortaleza'" "$foto"
     ;;
   painel)
     exec $PY ferramentas/painel.py
@@ -39,7 +52,7 @@ case "${1:-}" in
     exec .venv/bin/dbt "$@"
     ;;
   *)
-    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
