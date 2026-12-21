@@ -1,12 +1,12 @@
 #!/bin/zsh
 # O laboratório de dados, um comando para cada ferramenta.
 #
-#   ./lab.sh sql      caderno de SQL do DuckDB no navegador (numa foto do armazém)
-#   ./lab.sh terminal o DuckDB aqui no Terminal (numa foto só dele)
-#   ./lab.sh painel   o painel com os números
-#   ./lab.sh mapa     a documentação do dbt: de onde vem cada tabela, colunas e testes
-#   ./lab.sh rodar    o pipeline inteiro agora (extrair, transformar, testar)
-#   ./lab.sh dbt ...  qualquer comando do dbt, já no lugar certo (ex.: ./lab.sh dbt build -s fato_lead)
+#   lab sql      caderno de SQL do DuckDB no navegador (numa foto do armazém)
+#   lab terminal o DuckDB aqui no Terminal (numa foto só dele)
+#   lab painel   o painel com os números
+#   lab mapa     a documentação do dbt: de onde vem cada tabela, colunas e testes
+#   lab rodar    o pipeline inteiro agora (extrair, transformar, testar)
+#   lab dbt ...  qualquer comando do dbt, já no lugar certo (ex.: lab dbt build -s fato_lead)
 #
 # sql, terminal, painel e mapa leem uma cópia do armazém: deixar uma delas aberta não trava a rodada
 # marcada de segunda e quinta.
@@ -16,11 +16,32 @@ export DBT_PROFILES_DIR=.
 export PYTHONWARNINGS=ignore
 PY=.venv/bin/python
 
+# Já aberta? O DuckDB não abre o mesmo arquivo duas vezes, e tirar a foto de novo por cima de
+# uma ferramenta aberta estragaria o que ela está lendo. Então avisa, mostra onde está e para.
+ja_aberta_na_porta() {  # $1 nome da ferramenta, $2 porta, $3 subcomando do lab
+  local pid
+  pid=$(lsof -t -nP -iTCP:$2 -sTCP:LISTEN 2>/dev/null | head -1 || true)
+  [[ -z $pid ]] && return 1
+  echo "$1 já está aberto em http://localhost:$2 (abrindo no navegador)."
+  echo "Para fechar e abrir de novo com os dados mais novos: kill $pid  e depois  lab $3"
+  open "http://localhost:$2"
+  return 0
+}
+
 case "${1:-}" in
   sql)
+    ja_aberta_na_porta "O caderno de SQL" 4213 sql && exit 0
     exec $PY ferramentas/caderno.py
     ;;
   terminal)
+    pid=$(lsof -t dados/terminal/triade.duckdb 2>/dev/null | head -1 || true)
+    if [[ -n $pid ]]; then
+      onde=$(ps -o tty= -p $pid | tr -d ' ')
+      echo "O DuckDB já está aberto em outra janela ou aba do Terminal ($onde): volte para ela,"
+      echo "é a que tem D no começo da linha."
+      echo "Para fechar: .quit naquela janela, ou daqui mesmo: kill $pid  e depois  lab terminal"
+      exit 0
+    fi
     DUCK=$HOME/.duckdb/cli/1.4.5/duckdb   # a mesma versão do pipeline (requirements.txt)
     if [[ ! -x $DUCK ]]; then
       echo "Falta o DuckDB de terminal. Instale (vai para ~/.duckdb, sem senha):"
@@ -33,9 +54,11 @@ case "${1:-}" in
     exec $DUCK -cmd "set TimeZone = 'America/Fortaleza'" "$foto"
     ;;
   painel)
+    ja_aberta_na_porta "O painel" 8501 painel && exit 0
     exec $PY ferramentas/painel.py
     ;;
   mapa)
+    ja_aberta_na_porta "O mapa" 8580 mapa && exit 0
     foto=$($PY ferramentas/foto.py mapa)
     export DADOS_ARMAZEM=$foto
     echo "== montando o mapa (dbt docs generate)"
