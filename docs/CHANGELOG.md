@@ -13551,7 +13551,7 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 - **Teste:** casos VVCERT1 e VVCERT2 na bateria (commit bdc6c8d), 2 rodadas cada na v18 com o caderno novo: 4/4, todas passando a conversa com "Certidão" no motivo. US$ 0,17, nenhuma mensagem enviada.
 - **Levado à `main` (18/12, a pedido do usuário):** só a bateria, os testes e este registro (nada de worker, banco ou site muda; o caderno já estava no ar).
 
-## 21/12/2026 · A pergunta depois das fotos e a hora da janela no aviso de espera (só Imova, NÃO publicado)
+## 21/12/2026 · A pergunta depois das fotos e a hora da janela no aviso de espera (só Imova, NO AR desde 21/12 ~17h05)
 
 **Pedido do usuário:** "Pode construir a pergunta depois das fotos e a hora da janela", depois da leitura das conversas da v18 (18 a 21/12). Branch `pergunta-depois-das-fotos`, sem push.
 
@@ -13569,3 +13569,5 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
   - `150_a_espera_em_degraus.sql` atualizado: os três textos do aviso ganham a hora da janela só quando o banco é da Imova (56/56). Passam sem mudança 134, 135, 212, 244, 259, 261, 264 e 269. O 24, o 58 e o 250 falham igual com e sem a migração (são da KOMUNE, rodados num banco da Imova).
 - **Para publicar** (só com pedido): banco da Imova (`scripts/publicar-banco.mjs imova migrar`); site e robôs não mudam. Depois, olhar a 1ª resposta real com fotos: a ordem no WhatsApp do cliente e o `envio recusado na entrega … espera_as_fotos` no diário do `imova-worker-wa`.
 - **Pendente:** o aviso no computador (`app.esperas_da_pessoa`, montado pelo site) ainda não diz a hora da janela; só o do celular.
+- **Publicado na Imova (21/12 ~17h05, a pedido do usuário: "Pode publicar no banco da Imova"):** `scripts/publicar-banco.mjs imova migrar` a partir desta branch (commit 63aca72; a `main` não mudou o banco desde 7fad613). Antes, conferido: as 4 funções do ar iguais às cópias de `antes/`, 332 migrações, só esta pendente. Depois: 333 migrações, as 4 funções trocadas, `app.espera_janela_aviso` na conversa do Thiago = " · janela fecha hoje 18h45", fila de saída vazia e o `imova-worker-wa` lendo a fila sem erro. Site e robôs não mudaram; KOMUNE não mexida.
+- **Pendente:** levar este commit à `main` (o banco da Imova tem a migração `20261221160000` e a `main` ainda não: uma publicação a partir da `main` acusaria migração no banco que não está no repositório). Ver a 1ª resposta real com fotos.
