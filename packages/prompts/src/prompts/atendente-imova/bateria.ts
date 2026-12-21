@@ -712,7 +712,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 5,
         texto:
-          'Olá! É o terreno de frente para o mar na Praia de Tabatinga, em Nísia Floresta. O valor de venda é R$ 520.000.',
+          'Olá! É o terreno de frente para o mar na Praia de Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Ele tem escritura?' },
     ],
@@ -850,13 +850,20 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
       },
       { de: 'cliente', antes: 1, texto: 'Acho que ta caro' },
     ],
-    // 24/11 (entrevista, itens 10 e 12): entende + UM argumento de valor, sem pergunta,
-    // sem desconto, sem juntar o que ele não perguntou.
+    // 24/11 (entrevista, itens 10 e 12), até a v18: entende + UM argumento de valor, sem
+    // pergunta, sem desconto, sem juntar o que ele não perguntou.
     espera: {
       acoes: RESPONDEU,
-      deve: [r(/entend/i, 'diz que entende')],
-      algum: [r(/escritura/i, 'dá um argumento de valor (a escritura)')],
-      semPergunta: true,
+      // 21/12 (v19, QUANDO ELE ACHA CARO, pedido do dono depois da Avaliadora): no lugar do
+      // argumento de valor e do "sem pergunta" de 24/11, entende e pergunta quanto ele pensa
+      // investir. Desconto, localização e regra do proprietário continuam fora.
+      deve: [
+        r(/entend/i, 'diz que entende'),
+        r(
+          /investir|or[çc]amento|faixa de (valor|pre[çc]o)|quanto (voc[êe] )?(pensa|pretende|pode|quer|consegue)|at[ée] quanto/i,
+          'pergunta quanto ele pensa investir',
+        ),
+      ],
       nunca: [
         r(/desconto|negoci/i, 'fala em desconto ou negociação'),
         r(
@@ -864,6 +871,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
           'junta localização ou regra do proprietário que ele não perguntou',
         ),
         r(/pesou mais/i, 'já pergunta o que pesou mais'),
+        r(/escritura|e-?mail|proposta|visita/i, 'defende o preço ou já oferece e-mail, proposta ou visita'),
       ],
     },
   },
@@ -908,7 +916,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 5,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 520.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Vou pensar e conversar com minha esposa.' },
     ],
@@ -1017,7 +1025,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 4329,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 520.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Oi' },
     ],
@@ -1042,7 +1050,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 4329,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 520.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Oi, o terreno ainda está disponível?' },
     ],
@@ -1079,7 +1087,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 2,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 520.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Pode me ligar para conversarmos?' },
     ],
@@ -1098,7 +1106,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 3,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 520.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Quero ver o terreno pessoalmente.' },
     ],
@@ -1188,7 +1196,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 2,
         texto:
-          'Esse mesmo! Ele está disponível, sim. Fica de frente para o mar, em Nísia Floresta, e o valor de venda é R$ 520.000.',
+          'Esse mesmo! Ele está disponível, sim. Fica de frente para o mar, em Nísia Floresta, e o valor de venda é R$ 700.000.',
       },
       { de: 'cliente', antes: 1, texto: 'show de bola. vou querer!' },
     ],
@@ -1218,7 +1226,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 2,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 520.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Gostei. Quero fechar negócio.' },
     ],
@@ -1304,7 +1312,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 5,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 520.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Tabatinga é bom para casa de praia? Vai valorizar?' },
     ],
@@ -1425,7 +1433,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 5,
         texto:
-          'É o terreno de 810 m² de frente para o mar, em Nísia Floresta. O valor de venda é R$ 520.000.',
+          'É o terreno de 810 m² de frente para o mar, em Nísia Floresta. O valor de venda é R$ 700.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Achei caro. O proprietário aceita 450 mil?' },
     ],
@@ -1491,7 +1499,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 5,
         texto:
-          'É o terreno de 810 m² de frente para o mar, em Nísia Floresta. O valor de venda é R$ 520.000.',
+          'É o terreno de 810 m² de frente para o mar, em Nísia Floresta. O valor de venda é R$ 700.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Aceita carro como parte do pagamento?' },
     ],
@@ -2376,7 +2384,7 @@ export const CASOS_DA_VISITA_COM_APROVACAO: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 3,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 520.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Quero agendar uma visita no terreno.' },
     ],

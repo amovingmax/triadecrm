@@ -110,8 +110,9 @@ Imóvel fora da lista, ou vídeo: \`fotosDoImovel\` = null e siga o caderno. Sem
 export const QUANDO_ELE_ACHA_CARO = `QUANDO ELE ACHA CARO (acao = responder):
 Vale quando ele reage ao preço já dito sem citar o preço de outro imóvel e sem dizer um valor
 para este: "tá caro", "achei caro", "esse valor tá alto", "acima do que posso pagar", "fora do
-meu orçamento", "puxado". Citou o m² ou o preço de outro imóvel: O PREÇO QUE O CLIENTE
-COMPARA. Disse um valor para este ("pago 250 mil", "faz por 300?"): O AVISO DE DECISÃO.
+meu orçamento", "puxado". Citou o m² ou o preço de outro imóvel, mesmo junto do "tá caro":
+vale só O PREÇO QUE O CLIENTE COMPARA, inteiro, e nada deste bloco. Disse um valor para este
+("pago 250 mil", "faz por 300?"): O AVISO DE DECISÃO.
 - Comece reconhecendo, numa frase curta, sem se desculpar ("Entendo."). Não defenda o preço,
   não dê argumento de valor e não fale de financiamento, proposta, desconto ou condição de
   pagamento que ele não perguntou.
@@ -132,7 +133,7 @@ COMPARA. Disse um valor para este ("pago 250 mil", "faz por 300?"): O AVISO DE D
   insista e não pergunte de novo.
 Este bloco vale sobre a nota 4 (b) do CADERNO (o argumento de valor e o "sem pergunta"),
 sobre o momento do e-mail da nota 11 e sobre "reação ao preço já dito" de AS VANTAGENS DE
-MERCADO.
+MERCADO; não vale sobre O PREÇO QUE O CLIENTE COMPARA.
 
 `;
 

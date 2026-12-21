@@ -253,7 +253,7 @@ describe('preços e conta por chamada', () => {
         // que o confere e a localização só quando perguntam (+1.003, em cache).
         // 12.267 desde a v19 (21/12/2026): as fotos resumidas, o "tá caro" e o campo
         // `fotosQuais` na saída (+807, em cache).
-        tokensDeSistema: 12267,
+        tokensDeSistema: 12298,
         tokensDaMensagem: 165,
         tokensDeSaida: 134,
         semCache: 0.00131,

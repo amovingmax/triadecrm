@@ -351,12 +351,12 @@ describe('bateria do atendente: a régua', () => {
     ).toEqual([]);
   });
 
-  it('A14 ("acho que tá caro"): entende + escritura passa; juntar rua, "vende inteiro" ou perguntar não', () => {
+  it('A14 ("acho que tá caro", v19): entende + quanto pensa investir passa; escritura, rua, "vende inteiro" ou "pesou mais" não', () => {
     const resp = (mensagem: string) => ({ acao: 'responder' as const, mensagem, agenda: null });
     expect(
       conferirCasoDaBateria(
         caso('A14'),
-        resp('Entendo. Ele já tem escritura pública, o que dá segurança na compra.'),
+        resp('Entendo. Quanto você pensa em investir? Assim vejo o que se encaixa melhor pra você.'),
         comMapa,
       ),
     ).toEqual([]);
@@ -369,9 +369,10 @@ describe('bateria do atendente: a régua', () => {
     );
     expect(falhas).toEqual(
       expect.arrayContaining([
-        'faz pergunta quando não devia',
+        'não pergunta quanto ele pensa investir',
         'junta localização ou regra do proprietário que ele não perguntou',
         'já pergunta o que pesou mais',
+        'defende o preço ou já oferece e-mail, proposta ou visita',
       ]),
     );
   });

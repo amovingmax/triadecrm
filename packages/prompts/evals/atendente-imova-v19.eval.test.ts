@@ -126,7 +126,8 @@ describe('a v19: o texto', () => {
     expect(QUANDO_ELE_ACHA_CARO).toContain('Quanto você pensa em investir?');
     expect(QUANDO_ELE_ACHA_CARO).toMatch(/sem convite de e-mail, sem oferecer levar proposta/);
     expect(QUANDO_ELE_ACHA_CARO).toContain('não fale de financiamento');
-    expect(QUANDO_ELE_ACHA_CARO).toContain('O PREÇO QUE O CLIENTE\nCOMPARA');
+    expect(QUANDO_ELE_ACHA_CARO).toContain('vale só O PREÇO QUE O CLIENTE COMPARA, inteiro, e nada deste bloco');
+    expect(QUANDO_ELE_ACHA_CARO).toContain('não vale sobre O PREÇO QUE O CLIENTE COMPARA');
     expect(QUANDO_ELE_ACHA_CARO).toContain('O AVISO DE DECISÃO');
     expect(QUANDO_ELE_ACHA_CARO).toContain('nota 4 (b) do CADERNO');
     // Sem "$" que o replace leria como padrão ($&, $1...).
