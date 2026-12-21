@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import signal
 import sys
+import threading
 import time
 import webbrowser
 
@@ -36,10 +37,16 @@ def main() -> None:
     webbrowser.open(url)
 
     def fechar(*_: object) -> None:
-        con.execute("call stop_ui_server()")
-        con.close()
-        print("\nCaderno fechado.")
-        sys.exit(0)
+        # Fecha com calma, mas nunca fica preso: em 21/12/2026 um `kill` não fechou o caderno
+        # (o stop_ui_server travou depois que a foto foi trocada por baixo dele). Em 3 s sai de
+        # qualquer jeito; o que foi gravado em `meu` já está no arquivo (o DuckDB grava ao commit).
+        threading.Timer(3, lambda: os._exit(0)).start()
+        try:
+            con.execute("call stop_ui_server()")
+            con.close()
+        finally:
+            print("\nCaderno fechado.", flush=True)
+            os._exit(0)
 
     signal.signal(signal.SIGINT, fechar)
     signal.signal(signal.SIGTERM, fechar)
