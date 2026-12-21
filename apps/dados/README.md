@@ -27,6 +27,7 @@ Os dados ficam em `dados/` (fora do git): o armazém `dados/triade.duckdb` e o e
 ```sh
 ./lab.sh sql      # caderno de SQL do DuckDB no navegador (localhost:4213)
 ./lab.sh terminal # o DuckDB no Terminal (instale uma vez: curl -fsSL https://install.duckdb.org | DUCKDB_VERSION=1.4.5 sh)
+./lab.sh dia      # o resumo de hoje no Terminal (ou: ./lab.sh dia 2026-12-16)
 ./lab.sh painel   # painel em Streamlit (localhost:8501)
 ./lab.sh mapa     # documentação do dbt, com o desenho das ligações (localhost:8580)
 ./lab.sh rodar    # o pipeline agora, pelo launchd

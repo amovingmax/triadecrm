@@ -3,6 +3,7 @@
 #
 #   lab sql      caderno de SQL do DuckDB no navegador (numa foto do armazém)
 #   lab terminal o DuckDB aqui no Terminal (numa foto só dele)
+#   lab dia      o resumo de hoje no Terminal (ou de outro dia: lab dia 2026-12-16)
 #   lab painel   o painel com os números
 #   lab mapa     a documentação do dbt: de onde vem cada tabela, colunas e testes
 #   lab rodar    o pipeline inteiro agora (extrair, transformar, testar)
@@ -53,6 +54,30 @@ case "${1:-}" in
     echo "Comandos: .tables (lista as tabelas) · .help · .quit (sai)"
     exec $DUCK -cmd "set TimeZone = 'America/Fortaleza'" "$foto"
     ;;
+  dia)
+    DUCK=$HOME/.duckdb/cli/1.4.5/duckdb
+    if [[ ! -x $DUCK ]]; then
+      echo "Falta o DuckDB de terminal. Instale (vai para ~/.duckdb, sem senha):"
+      echo "  curl -fsSL https://install.duckdb.org | DUCKDB_VERSION=1.4.5 sh"
+      exit 1
+    fi
+    if [[ -z ${2:-} ]]; then
+      dia="today()"
+      titulo="hoje, $(date +%d/%m/%Y)"
+    elif [[ $2 =~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' ]]; then
+      dia="date '$2'"
+      titulo="${2[9,10]}/${2[6,7]}/${2[1,4]}"
+    else
+      echo "Escreva o dia como ano-mês-dia, por exemplo: lab dia 2026-12-16"
+      exit 1
+    fi
+    # Foto própria: não mexe na do lab terminal, que pode estar aberta.
+    foto=$($PY ferramentas/foto.py dia)
+    ate=$($PY -c 'import json; print(json.load(open("dados/ultima_execucao.json"))["fim"][:16].replace("T", " às "))' 2>/dev/null || echo "?")
+    echo "Resumo de $titulo  (dados até a última atualização: $ate; para atualizar: lab rodar)"
+    $DUCK -readonly -cmd "set TimeZone = 'America/Fortaleza'" -cmd "set variable dia = $dia" "$foto" \
+      < ferramentas/resumo_do_dia.sql
+    ;;
   painel)
     ja_aberta_na_porta "O painel" 8501 painel && exit 0
     exec $PY ferramentas/painel.py
@@ -75,7 +100,7 @@ case "${1:-}" in
     exec .venv/bin/dbt "$@"
     ;;
   *)
-    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
