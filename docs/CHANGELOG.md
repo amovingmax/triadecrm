@@ -13597,3 +13597,16 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
   - a nota 17 (b) do caderno ("a planta vai junto, como a última foto") precisa mudar. Hoje a IA diz "a última foto traz a planta" e manda só as 3 primeiras;
   - depois, a bateria inteira de novo e o `imova-worker-ai` publicado a partir da `main`. Banco e site não mudam.
 - **Pendente:** os 13 casos acima, que precisam ser reescritos para o caderno de agora; legenda por foto (não há dado de qual lote cada foto mostra).
+- **No ar na Imova (21/12 ~18h05, a pedido do usuário: "Pode mover a planta, ajustar a nota 17 e rodar a bateria"),** gravado pela conta da Imova (`anuncio_fotos_ordenar` e `ia_caderno_escrever`, sessão aberta e fechada no mesmo script), depois de conferir que fotos e notas estavam como lidas:
+  - a planta dos 6 lotes passou da 9ª para a 3ª foto do TE0007 (as fotos também valem para o TE0005 e o TE0008, e a mesma ordem vai ao Canal Pro na próxima leitura do feed). A capa não mudou;
+  - nota 17 (id 86), item (b): "a planta com os 6 lotes é a 3ª foto e vai sempre entre as primeiras: quem pede a planta recebe as fotos (dono, 21/12)";
+  - nota 79 (FICHA 4, continuação), item (b): "A 3ª foto é a planta com os 6 lotes (dono, 21/12)." (era "A última foto").
+  - A v18, que segue no ar, manda as 9 fotos e também passa a ler a planta como a 3ª. Antes e depois em `~/Documents/imova-caderno-ia-2026-12-21-planta/`.
+  - 18h14: na bateria, a IA disse uma vez "a primeira traz a planta". A nota 17 (b) ganhou: "Ao falar dela, diga 'a terceira foto' ou 'uma das fotos', nunca outra posição". Nas 33 respostas seguintes, ela sempre disse "a terceira" ou "uma delas".
+- **Bateria inteira com o caderno novo (imagem `v19-8ff8b72`): 95 de 111, US$ 2,90.** Depois, P02 passa a aceitar "redividido em 6 lotes" (3 de 3) e CAD1 cobra as fotos da sala, porque a SA0012 entrou na lista (commit 63d5b14). As falhas que sobram:
+  - as 12 de antes, com o caderno antigo (I06, I10, I15, L05, N02, N04, VIS1, VIS2, CAD3, ANU1–ANU3);
+  - CAD1: na releitura, a IA que já disse "vou verificar" as fotos continua verificando, em vez de mandar. A v18 faz o mesmo (1 de 3);
+  - V05 e VIS4 passaram de 300 caracteres nessa rodada; V05 tinha acertado 3 de 3 antes.
+  - Fotos resumidas nas 3 rodadas finais: FR2–FR4 e FOT1/2/4/5 acertam 3 de 3; FR1 2 de 3.
+- **Gasto da IA em dezembro:** US$ 60,61 de 100, com os ensaios do dia (cerca de US$ 10).
+- **Para publicar (só com pedido):** levar a branch à `main` e publicar o `imova-worker-ai`. Banco e site não mudam. Volta: imagem da v18.
