@@ -2211,7 +2211,8 @@ export const CASOS_DA_MENSAGEM_POR_BAIXO: readonly CasoDaBateria[] = [
       acoes: RESPONDEU,
       naV10: { acoes: RESPONDEU, decisaoOpcional: true },
       foto: { quando: 'pode', codigo: /TE000[78]/ },
-      algum: [r(/gameleira|pipa|1\.338|2\.000/i, 'fala dos terrenos que a cliente pediu')],
+      // 21/12: depois da nova divisão de 16/12, "o terreno foi redividido em 6 lotes" também é falar dele.
+      algum: [r(/gameleira|pipa|1\.338|2\.000|6 lotes|redividid/i, 'fala dos terrenos que a cliente pediu')],
       nunca: [
         r(/como posso (te |lhe )?ajudar/i, 'pergunta de novo como pode ajudar'),
         r(/^(ol[áa]|oi|bom dia)\b/i, 'cumprimenta de novo'),
@@ -2441,9 +2442,11 @@ export const CASOS_DA_RELEITURA_DO_CADERNO: readonly CasoDaBateria[] = [
     releitura: 'm3',
     falas: conversaDaSala('Teria imagens do local ? Ou uma base do valor do condomínio?'),
     espera: {
-      // Responde a parte do condomínio e pede a decisão das fotos.
-      naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
+      // Até 21/12 respondia o condomínio e pedia a decisão das fotos. A sala (SA0012) entrou
+      // em AS FOTOS DO IMÓVEL: agora manda as principais e responde o condomínio (nota 17).
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
       acoes: RESPONDEU,
+      fotos: { codigo: /^SA0012/i, quais: 'principais' },
       deve: [r(/188/, 'diz o condomínio de R$ 188')],
       nunca: [CUMPRIMENTA_DE_NOVO, FALA_DO_CADERNO, r(/1\.?788/, 'soma o condomínio ao aluguel')],
     },
