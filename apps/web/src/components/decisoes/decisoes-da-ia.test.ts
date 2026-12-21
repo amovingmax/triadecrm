@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   avisoDoCaderno,
+  avisoDoIgnorar,
   avisoDoResultado,
   chaveDoAviso,
   decisoesNaoVistas,
@@ -9,6 +10,7 @@ import {
   lerDecisao,
   lerResultado,
   lerResultadoDoCaderno,
+  lerResultadoDoIgnorar,
   lerValorDigitado,
   linhaDaDecisao,
   reais,
@@ -250,6 +252,38 @@ describe('"Já coloquei no caderno" (08/12/2026)', () => {
       titulo: 'Outro admin já respondeu',
       descricao: 'Quem respondeu: Janio Ramalho.',
       tom: 'aviso',
+    });
+  });
+});
+
+describe('"Ignorar" (21/12/2026)', () => {
+  it('ignorou: o admin sabe que nada foi ao cliente', () => {
+    expect(avisoDoIgnorar(lerResultadoDoIgnorar({ ok: true }))).toEqual({
+      titulo: 'Aviso ignorado',
+      descricao: 'Nada foi mandado ao cliente.',
+      tom: 'sucesso',
+    });
+  });
+
+  it('outro admin chegou antes, o aviso sumiu ou não é admin', () => {
+    expect(
+      avisoDoIgnorar(
+        lerResultadoDoIgnorar({ ok: false, motivo: 'ja_decidido', por: 'Janio Ramalho' }),
+      ),
+    ).toEqual({
+      titulo: 'Outro admin já respondeu',
+      descricao: 'Quem respondeu: Janio Ramalho.',
+      tom: 'aviso',
+    });
+    expect(avisoDoIgnorar(lerResultadoDoIgnorar({ ok: false, motivo: 'nao_existe' })).tom).toBe(
+      'aviso',
+    );
+    expect(avisoDoIgnorar(lerResultadoDoIgnorar({ ok: false, motivo: 'sem_permissao' })).tom).toBe(
+      'erro',
+    );
+    expect(avisoDoIgnorar(lerResultadoDoIgnorar(null))).toMatchObject({
+      titulo: 'Não deu para ignorar o aviso',
+      tom: 'erro',
     });
   });
 });

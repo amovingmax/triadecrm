@@ -257,6 +257,51 @@ export async function decidir(
   return lerResultado(data);
 }
 
+// ------------------------------------------------------------------ ignorar
+
+export interface ResultadoDoIgnorar {
+  readonly ok: boolean;
+  /** Por que não ignorou (ja_decidido, nao_existe, sem_permissao). */
+  readonly motivo: string | null;
+  /** Quem decidiu antes (no `ja_decidido`). */
+  readonly por: string | null;
+}
+
+export function lerResultadoDoIgnorar(valor: unknown): ResultadoDoIgnorar {
+  const v = (valor ?? {}) as Record<string, unknown>;
+  return { ok: v.ok === true, motivo: texto(v.motivo), por: texto(v.por) };
+}
+
+/**
+ * "Ignorar" (21/12/2026): o aviso some para todos os admins e nada mais acontece: nenhuma
+ * mensagem ao cliente, a IA fica como estava.
+ */
+export async function ignorar(id: string): Promise<ResultadoDoIgnorar> {
+  const { data, error } = await createClient().rpc('ia_decisao_ignorar', { p_id: id });
+  if (error) throw new Error(error.message);
+  return lerResultadoDoIgnorar(data);
+}
+
+/** O aviso depois do "Ignorar", em palavras de quem usa. */
+export function avisoDoIgnorar(r: ResultadoDoIgnorar): Aviso {
+  if (r.ok)
+    return { titulo: 'Aviso ignorado', descricao: 'Nada foi mandado ao cliente.', tom: 'sucesso' };
+  switch (r.motivo) {
+    case 'ja_decidido':
+      return {
+        titulo: 'Outro admin já respondeu',
+        descricao: r.por === null ? null : `Quem respondeu: ${r.por}.`,
+        tom: 'aviso',
+      };
+    case 'nao_existe':
+      return { titulo: 'Este aviso não existe mais', descricao: null, tom: 'aviso' };
+    case 'sem_permissao':
+      return { titulo: 'Só admin responde a IA', descricao: null, tom: 'erro' };
+    default:
+      return { titulo: 'Não deu para ignorar o aviso', descricao: 'Tente de novo.', tom: 'erro' };
+  }
+}
+
 // ------------------------------------------------------------------ já coloquei no caderno
 
 export interface ResultadoDoCaderno {
@@ -270,7 +315,12 @@ export interface ResultadoDoCaderno {
 
 export function lerResultadoDoCaderno(valor: unknown): ResultadoDoCaderno {
   const v = (valor ?? {}) as Record<string, unknown>;
-  return { ok: v.ok === true, iaResponde: v.ia_responde === true, motivo: texto(v.motivo), por: texto(v.por) };
+  return {
+    ok: v.ok === true,
+    iaResponde: v.ia_responde === true,
+    motivo: texto(v.motivo),
+    por: texto(v.por),
+  };
 }
 
 /** "Já coloquei no caderno" (08/12/2026): fecha o aviso e manda a IA reler o caderno. */

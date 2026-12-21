@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookCheck,
   ChevronDown,
+  EyeOff,
   Gavel,
   MapPin,
   MessageSquare,
@@ -35,11 +36,13 @@ import {
   type DecisaoDaIa,
   type Escolha,
   avisoDoCaderno,
+  avisoDoIgnorar,
   avisoDoResultado,
   chaveDoAviso,
   decidir,
   decisoesNaoVistas,
   diferencaDoAnunciado,
+  ignorar,
   jaNoCaderno,
   lerDecisoesAbertas,
   lerValorDigitado,
@@ -364,6 +367,27 @@ function CartaoDaDecisao({
     }
   };
 
+  // "Ignorar" (21/12/2026): o aviso some para todos; nada vai ao cliente e a IA fica como estava.
+  const ignorarAviso = async () => {
+    setEnviando(true);
+    setErro(null);
+    try {
+      const r = await ignorar(d.id);
+      const aviso = avisoDoIgnorar(r);
+      mostrar(aviso);
+      if (r.ok || r.motivo === 'ja_decidido' || r.motivo === 'nao_existe') {
+        setModo(null);
+        aoMudar();
+      } else setErro(aviso.descricao ?? aviso.titulo);
+    } catch (e) {
+      toast.error('Não deu para ignorar o aviso', {
+        description: e instanceof Error ? e.message : 'Tente de novo.',
+      });
+    } finally {
+      setEnviando(false);
+    }
+  };
+
   const proposta = d.tipo === 'proposta' && d.valorProposto !== null;
   const valorCurtoProposto = d.valorProposto === null ? '' : valorCurto(d.valorProposto);
   const contra = lerValorDigitado(valorDigitado);
@@ -634,15 +658,29 @@ function CartaoDaDecisao({
         </div>
       )}
 
+      {modo === null && erro !== null && <Problema>{erro}</Problema>}
+
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-2 text-xs text-muted-foreground">
         <span>Todos os admins foram avisados. Vale a primeira resposta.</span>
-        <Link
-          href={d.caminho}
-          className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-        >
-          <MessageSquare className="size-3.5" aria-hidden />
-          Ver conversa
-        </Link>
+        <span className="flex items-center gap-3">
+          <button
+            type="button"
+            disabled={enviando}
+            onClick={() => void ignorarAviso()}
+            title="O aviso some para todos. Nada é mandado ao cliente."
+            className="inline-flex items-center gap-1 font-medium hover:text-foreground hover:underline disabled:opacity-50"
+          >
+            <EyeOff className="size-3.5" aria-hidden />
+            Ignorar
+          </button>
+          <Link
+            href={d.caminho}
+            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+          >
+            <MessageSquare className="size-3.5" aria-hidden />
+            Ver conversa
+          </Link>
+        </span>
       </div>
     </li>
   );

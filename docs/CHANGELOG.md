@@ -13616,3 +13616,17 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
   - banco e site não mudaram; KOMUNE não mexida;
   - volta: `fly deploy --image registry.fly.io/imova-worker-ai:preco-v18-add78ee` (v42). As notas 79 e 86 e a planta como 3ª foto valem para as duas versões;
   - falta ver a 1ª conversa real com a v19: fotos em 3 com "tenho mais", e o "tá caro".
+
+## 21/12/2026 · "Ignorar" no aviso de decisão (Imova, sem publicar)
+
+**Pedido do dono (21/12), vendo o aviso do Arthur** (terrenos de Pipa, "quer ver no mapa, de cima, onde fica cada lote"): "Ignore esse aviso e tire da tela. Quero que também crie uma opção de ignorar o aviso, em que somente ignora -> o aviso some."
+
+**O que entrou (branch `ignorar-aviso`):**
+- **Banco** (`20261221190000_ignorar_o_aviso_de_decisao.sql`, só Imova): `ia_decisoes.situacao` ganha `ignorada`; `public.ia_decisao_ignorar(id)` (só admin, pergunta ou proposta, aberta ou consultando o proprietário). O aviso some para todos, porque a lista, o push e os lembretes só olham `aberta` e `consultando`. Nada mais acontece: nenhuma mensagem ao cliente (nem o "ainda estou verificando"), a IA fica como estava e nenhuma nota é sugerida. O primeiro admin vale: depois disso, responder ou ignorar dá `ja_decidido` com o nome de quem ignorou.
+- **Tela** (`components/decisoes`): "Ignorar" no rodapé do cartão, ao lado de "Ver conversa". Um toque, sem confirmação, como pedido; o aviso "Aviso ignorado · Nada foi mandado ao cliente." confirma.
+
+**Conferido:** pgTAP novo `280_ignorar_o_aviso_de_decisao.sql`, 22 de 22, no banco local da Imova (`fichas-teste`, migração e teste na mesma transação desfeita; o banco ficou como estava). Vitest das decisões (18), tipos e lint limpos. A tela não foi aberta no localhost (os bancos locais de pé são de outra sessão).
+
+**O aviso do Arthur (decisão 85ff431f) continua aberto no ar:** fechar direto na tabela é recusado (`ia_decisoes` só se escreve pelas funções). Sai com o "Ignorar", depois de publicado.
+
+**Para publicar** (só com pedido): banco da Imova (`scripts/publicar-banco.mjs imova migrar`) e o site da Imova. Atenção: a migração `20261221160000` (a pergunta depois das fotos) está no banco da Imova e já na `main` (62f6b8d).
