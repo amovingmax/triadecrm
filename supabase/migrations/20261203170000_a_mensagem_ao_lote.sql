@@ -35,6 +35,18 @@
 -- =====================================================================
 -- 1. As tabelas
 -- =====================================================================
+
+-- GUARDA (22/12/2026): o corpo só roda fora da KOMUNE. Ele lê `ia_atendimento`, que só
+-- existe na Imova, e sem a guarda a migração quebrava a publicação do banco da
+-- KOMUNE. Nada muda onde ela já foi aplicada.
+
+do $so_imova$
+begin
+  if (select i.empresa from app.identidade i) = 'komune' then
+    raise notice '20261203170000 é só da Imova: no banco da KOMUNE nada mudou.';
+    return;
+  end if;
+  execute $corpo$
 create table if not exists public.lotes_de_clientes_envios (
   id            uuid primary key default gen_random_uuid(),
   lote_id       uuid not null references public.lotes_de_clientes (id),
@@ -788,3 +800,6 @@ grant execute on function public.lote_de_clientes_envios(uuid) to authenticated;
 -- O relógio. Na KOMUNE não há lote, e a volta acaba na primeira consulta.
 select cron.unschedule(jobid) from cron.job where jobname = 'lotes_de_clientes_envios';
 select cron.schedule('lotes_de_clientes_envios', '* * * * *', 'select app.lotes_de_clientes_rodar()');
+  $corpo$;
+end
+$so_imova$;

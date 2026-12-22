@@ -45,6 +45,18 @@
 -- =====================================================================
 
 -- A da 20261113130000, com as duas mudanças marcadas "23/11/2026".
+
+-- GUARDA (22/12/2026): o corpo só roda fora da KOMUNE. Ele lê `portal_leads`, que só
+-- existe na Imova, e sem a guarda a migração quebrava a publicação do banco da
+-- KOMUNE. Nada muda onde ela já foi aplicada.
+
+do $so_imova$
+begin
+  if (select i.empresa from app.identidade i) = 'komune' then
+    raise notice '20261123170000 é só da Imova: no banco da KOMUNE nada mudou.';
+    return;
+  end if;
+  execute $corpo$
 create or replace view public.portal_leads_na_lista
 with (security_barrier = true, security_invoker = false) as
 with todos as (
@@ -206,3 +218,6 @@ comment on view public.portal_leads_na_lista is
   'A lista de leads dos portais (só admin, gestor e SDR): o lead, quem é (da ficha ou do que o portal mandou; telefone mascarado para quem não lê o inteiro), o anúncio, a conversa de WhatsApp do mesmo telefone com mensagem depois do clique, a primeira mensagem, a primeira resposta do time, o grupo (mensagem ou clicou) e o portal (o do lead do WhatsApp, o do par, ou a OLX para o chat, desde 23/11/2026). O lead que nasce do WhatsApp (origem whatsapp) e o aviso de clique puro do Grupo OLX da mesma pessoa (WhatsApp ou ver telefone, desde 23/11/2026) aparecem uma vez só; o escondido não aparece.';
 revoke all on public.portal_leads_na_lista from anon;
 grant select on public.portal_leads_na_lista to authenticated;
+  $corpo$;
+end
+$so_imova$;

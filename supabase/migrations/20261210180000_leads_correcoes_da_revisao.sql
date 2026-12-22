@@ -31,6 +31,17 @@
 -- `null::text`, ou `drop ... cascade` e recriar `anuncios_na_lista`.
 -- =====================================================================
 
+-- GUARDA (22/12/2026): o corpo só roda fora da KOMUNE. Ele lê `portal_leads`, que só
+-- existe na Imova, e sem a guarda a migração quebrava a publicação do banco da
+-- KOMUNE. Nada muda onde ela já foi aplicada.
+
+do $so_imova$
+begin
+  if (select i.empresa from app.identidade i) = 'komune' then
+    raise notice '20261210180000 é só da Imova: no banco da KOMUNE nada mudou.';
+    return;
+  end if;
+  execute $corpo$
 create or replace function app.ia_chama_sozinha_desde()
 returns timestamptz
 language plpgsql
@@ -286,3 +297,6 @@ $view$, '__FORA_DO_TREINO__',
 end $leads$;
 
 notify pgrst, 'reload schema';
+  $corpo$;
+end
+$so_imova$;

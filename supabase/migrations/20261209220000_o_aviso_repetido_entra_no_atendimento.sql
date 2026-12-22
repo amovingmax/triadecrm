@@ -25,6 +25,17 @@
 -- Os avisos acertados voltam pelo audit_log (new_data ->> 'aviso_repetido_no_atendimento').
 -- =====================================================================
 
+-- GUARDA (22/12/2026): o corpo só roda fora da KOMUNE. Ele lê `portal_leads`, que só
+-- existe na Imova, e sem a guarda a migração quebrava a publicação do banco da
+-- KOMUNE. Nada muda onde ela já foi aplicada.
+
+do $so_imova$
+begin
+  if (select i.empresa from app.identidade i) = 'komune' then
+    raise notice '20261209220000 é só da Imova: no banco da KOMUNE nada mudou.';
+    return;
+  end if;
+  execute $corpo$
 create or replace function app.aviso_repetido_ligar(p_lead uuid)
 returns uuid
 language plpgsql
@@ -113,3 +124,6 @@ select app.aviso_repetido_ligar(s.lead_id)
   join public.portal_leads l on l.id = s.lead_id
  where s.situacao = 'desistiu' and s.motivo = 'ja_fala_com_esse_numero'
    and l.situacao = 'novo';
+  $corpo$;
+end
+$so_imova$;

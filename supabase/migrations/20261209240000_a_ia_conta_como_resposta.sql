@@ -17,6 +17,17 @@
 -- COMO DESFAZER: reaplicar o bloco da view da 20261123170000.
 -- =====================================================================
 
+-- GUARDA (22/12/2026): o corpo só roda fora da KOMUNE. Ele lê `portal_leads`, que só
+-- existe na Imova, e sem a guarda a migração quebrava a publicação do banco da
+-- KOMUNE. Nada muda onde ela já foi aplicada.
+
+do $so_imova$
+begin
+  if (select i.empresa from app.identidade i) = 'komune' then
+    raise notice '20261209240000 é só da Imova: no banco da KOMUNE nada mudou.';
+    return;
+  end if;
+  execute $corpo$
 create or replace view public.portal_leads_na_lista
 with (security_barrier = true, security_invoker = false) as
 with todos as (
@@ -183,3 +194,6 @@ revoke all on public.portal_leads_na_lista from anon;
 grant select on public.portal_leads_na_lista to authenticated;
 
 notify pgrst, 'reload schema';
+  $corpo$;
+end
+$so_imova$;
