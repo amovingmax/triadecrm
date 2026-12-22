@@ -220,7 +220,8 @@ select is(app.aviso_ligacao_enfileirar(pg_temp.v('desligado', 'attempt_id')::uui
 select pg_temp.ligar('cancelar', pg_temp.org(4), 'nao_atendeu', pg_temp.sdr());
 do $$
 begin
-  perform pg_temp.entrar(pg_temp.sdr2(), 'sdr');
+  -- Desde 21/10/2026 o SDR tem o poder da gestão: quem não cancela é o embaixador.
+  perform pg_temp.entrar(pg_temp.sdr2(), 'embaixador');
   insert into pg_temp.r values ('cancela_outro',
     public.aviso_ligacao_cancelar(pg_temp.v('cancelar', 'attempt_id')::uuid));
   perform pg_temp.entrar(pg_temp.sdr(), 'sdr');
@@ -228,7 +229,7 @@ begin
     public.aviso_ligacao_cancelar(pg_temp.v('cancelar', 'attempt_id')::uuid));
 end $$;
 select pg_temp.sair();
-select is(pg_temp.v('cancela_outro', 'motivo'), 'sem_permissao', 'outra pessoa não cancela');
+select is(pg_temp.v('cancela_outro', 'motivo'), 'sem_permissao', 'quem não ligou nem é da gestão não cancela');
 select is(pg_temp.v('cancela_dono', 'ok'), 'true', 'quem ligou cancela');
 select is((select status from public.envios_em_massa_itens where organization_id = pg_temp.org(4)),
   'cancelada', 'e o aviso sai da fila');

@@ -6,7 +6,7 @@
 --
 --   1. SÓ DA IMOVA: num banco da KOMUNE a regra não liga nem com a chave
 --      gravada à força, o recálculo não faz nada, o toque e a objeção são
---      recusados, e a migração não agenda job nenhum;
+--      recusados; quem agenda o recálculo é o seed da Imova;
 --   2. A REGRA, etiqueta por etiqueta: quem escreveu primeiro é Interessado;
 --      quem chamamos e não respondeu é Sem resposta; quem respondeu sem sinal
 --      é Morno; etapa quente é Muito interessado; negócio perdido é Sem
@@ -150,8 +150,8 @@ select pg_temp.sair();
 select is((select count(*)::int from public.atitudes) + (select count(*)::int from public.conversa_objecoes)
           + (select count(*)::int from public.atitude_historico), 0,
   'e nada é gravado: nenhuma etiqueta, objeção ou histórico');
-select ok(not exists (select 1 from cron.job where jobname = 'atitudes_recalcular'),
-  'a migração não agenda recálculo nenhum: o agendamento é do seed da Imova');
+select ok(exists (select 1 from cron.job where jobname = 'atitudes_recalcular'),
+  'o recálculo de minuto em minuto está agendado, pelo seed da Imova');
 select is(public.empresa_do_banco(), 'komune', 'tudo isso no banco da KOMUNE');
 
 select pg_temp.virar('imova');

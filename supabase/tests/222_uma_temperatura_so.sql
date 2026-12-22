@@ -26,6 +26,11 @@ end $$;
 
 select plan(35);
 
+-- Alguém ativo: conversa sem dono é recusada (RF-CON-04), e num banco novo não há ninguém.
+insert into public.allowed_users (email, role, note) values ('h222.g@teste.local', 'gestor', 'pgTAP 222');
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a0000000-0000-4000-8000-000000022201'::uuid, 'h222.g@teste.local', '{"full_name":"Gil Gestor"}');
+
 create function pg_temp.etapa(p_slug text, p_funil text default 'produtor') returns int language sql stable as
   $$ select s.id from public.stages s join public.pipelines p on p.id = s.pipeline_id where p.slug = p_funil and s.slug = p_slug $$;
 create function pg_temp.funil(p_slug text) returns int language sql stable as
@@ -168,6 +173,9 @@ select is(app.funil_temperatura_da_ficha(pg_temp.o(12))::text, 'morno', 'e a fun
 -- =====================================================================
 -- 5. O recálculo diário e o "Reengajar"
 -- =====================================================================
+-- O Reengajar nasce desligado desde 09/12/2026 (20261209250000); aqui ele liga, como no 32.
+update public.app_settings set value = jsonb_set(value, '{reengajar}', 'true')
+ where key = 'tarefas.automaticas';
 select pg_temp.negocio(16, 'respondeu', 10);
 select pg_temp.no_funil(pg_temp.c(16), 'frio');
 -- Dentro do teste, `updated_at` é sempre o mesmo instante: quem diz se a linha foi

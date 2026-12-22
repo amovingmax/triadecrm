@@ -175,7 +175,8 @@ begin
   v := app.lgpd_dossie(pg_temp.org('titular'));
   v_base := app.lgpd_dossie_sem_o_calendly(pg_temp.org('titular'));
 
-  return next is(v - 'agendamentos_do_calendly' - 'retencao', v_base - 'retencao',
+  -- `ofertas_por_email` é da casca de 18/11/2026, que embrulha esta.
+  return next is(v - 'agendamentos_do_calendly' - 'ofertas_por_email' - 'retencao', v_base - 'retencao',
                  'a casca conserva tudo o que a definição de antes devolve (inclusive o que outra migração pôs nela)');
   return next is(v ->> 'retencao',
                  (v_base ->> 'retencao') || ' Os agendamentos feitos pelo Calendly ficam 2 anos depois da data marcada.',

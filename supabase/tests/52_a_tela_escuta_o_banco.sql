@@ -10,13 +10,13 @@
 --   1. As três tabelas da conversa estão publicadas.
 --   2. O que não precisa continua fora: publicar tabela que ninguém escuta é
 --      WAL a mais sem leitor.
---   3. As três têm RLS ligada — é ELA que decide quem recebe cada evento. Sem
+--   3. Todas têm RLS ligada — é ELA que decide quem recebe cada evento. Sem
 --      RLS, publicar no Realtime seria transmitir conversa alheia por socket.
 --
 -- Roda em transação e desfaz tudo.
 -- =====================================================================
 begin;
-select plan(11);
+select plan(12);
 
 select ok(exists (select 1 from pg_publication where pubname = 'supabase_realtime'),
   'a publicação do Realtime existe');
@@ -39,10 +39,19 @@ select ok(exists (
    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'ficha_da_conversa'),
   'FICHA_DA_CONVERSA está publicada: a leitura da IA fica pronta 30-60 s depois da resposta');
 
--- Os grupos de WhatsApp (27/10/2026) entraram: a mensagem do grupo chegando.
+-- A lista inteira, pelo nome: quem publicar mais uma passa por aqui. Entraram os grupos
+-- (27/10/2026), a ligação pelo WhatsApp (30/10/2026) e, só na Imova, o diário dos agentes
+-- (30/11/2026) e o que o Diretor passou (03/12/2026).
+select is((select string_agg(tablename::text, ', ' order by tablename::text) from pg_publication_tables
+            where pubname = 'supabase_realtime' and schemaname = 'public'
+              and tablename not in ('agentes_diario', 'diretor_passagens')),
+  'conversations, ficha_da_conversa, message_drafts, messages, wa_chamadas, wa_grupo_mensagens, wa_grupos, wa_permissoes_de_ligar',
+  'e são SÓ essas: activities, deals e organizations mudam por ação de quem está na tela');
 select is((select count(*)::int from pg_publication_tables
-            where pubname = 'supabase_realtime' and schemaname = 'public'), 6,
-  'e são SÓ essas seis (as quatro e os grupos): activities, deals e organizations mudam por ação de quem está na tela');
+            where pubname = 'supabase_realtime' and schemaname = 'public'
+              and tablename in ('agentes_diario', 'diretor_passagens')),
+  case when public.empresa_do_banco() = 'imova' then 2 else 0 end,
+  'mais as duas dos agentes de IA, que só a Imova tem');
 
 -- A RLS é a fechadura do evento, não um detalhe de outra camada.
 select ok((select relrowsecurity from pg_class where oid = 'public.messages'::regclass),
@@ -51,8 +60,10 @@ select ok((select relrowsecurity from pg_class where oid = 'public.conversations
   'conversations tem RLS');
 select ok((select relrowsecurity from pg_class where oid = 'public.message_drafts'::regclass),
   'message_drafts tem RLS');
-select ok((select relrowsecurity from pg_class where oid = 'public.ficha_da_conversa'::regclass),
-  'ficha_da_conversa tem RLS');
+select is((select string_agg(t.tablename::text, ', ') from pg_publication_tables t
+             join pg_class c on c.oid = format('%I.%I', t.schemaname, t.tablename)::regclass
+            where t.pubname = 'supabase_realtime' and not c.relrowsecurity), null,
+  'e nenhuma tabela publicada está sem RLS');
 
 -- `replica identity` default (a chave primária) é decisão: o evento diz "mudou
 -- algo nesta conversa" e quem busca o conteúdo é a tela, sob RLS. `full`

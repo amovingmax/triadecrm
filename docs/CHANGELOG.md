@@ -13774,6 +13774,44 @@ Pedido: "pode construir no local, sem gastar com api". Só na Imova; na KOMUNE n
 
 **O aviso no celular só sai nas primeiras horas da espera:** quem já esperava há dias (Meu dia, "Precisa de você") aparece na tela, sem aviso novo.
 
+## Os testes do banco no GitHub: um banco por empresa — 22/12/2026
+
+**Pedido do usuário** ("pode montar os dois bancos e subir pra main"). Com o pgTAP de volta ao GitHub, 91 dos 266 arquivos falhavam, e quase nenhum por defeito. O CI montava um banco só, e misturado: a identidade da empresa entrava no fim, com o seed, e as migrações que olham para ela já tinham criado peças da Imova dentro da KOMUNE. Nada em produção mudou.
+
+- **Dois bancos** (`.github/workflows/ci.yml`): KOMUNE e Imova, do zero e ao mesmo tempo, cada um com o seed e os testes dele. Um vermelho não esconde o outro, e o erro do `db lint` não esconde mais os testes. O resumo da execução lista os arquivos que falharam.
+- **Quem separa** é o `scripts/banco-de-teste.mjs`: grava a identidade logo depois da migração que a cria, como foi em produção, e diz de quem é cada teste (64 arquivos só da KOMUNE, 132 só da Imova, 71 das duas). Serve também no computador: "Reproduzir o CI", em `docs/operacao/ci.md`.
+- **14 testes acertados** (09, 52, 107, 117, 119, 127, 151, 171, 186, 220, 222, 223, 232 e 235): conferiam regra que já tinha mudado ou contavam com pessoas e notas que só existiam no banco de quem escreveu. Nenhum era defeito do produto.
+- **Seed da Imova:** saiu o agendamento `ia_juiza_enfileirar`, que o Diretor aposentou em 03/12/2026 e um banco novo criava de volta. O seed só roda em banco novo.
+
+**Pendente: o que continua vermelho é de verdade, sem risco, e pede migração.**
+
+- **Teste 09, nas duas:** funções do schema `app` que a chave pública ainda pode executar: `lote_criterios_validos`, `lote_tipo_do_texto`, `lote_finalidade_do_texto` e, na Imova, `compradoras_cidade`. Falta o `revoke`. Não é brecha: quem não fez login não entra no schema `app`, e elas só tratam texto.
+- **`db lint`, na KOMUNE:** `public.clientes_para_lotes` e `app.ia_atendente_enfileirar` são peças da Imova que ficaram no banco dela e citam tabela e função que lá não existem. Nada as chama na KOMUNE; é só apagar.
+
+## Laboratório de dados com nomes que se explicam — 22/12/2026 (só no laboratório, nada em produção)
+
+Pedidos: "me mande scripts sql para que possamos fazer análises do que está funcionando" e "deixe as colunas mais didáticas de serem entendidas, com todas as colunas e tabelas do banco". O CRM, os bancos de produção e o WhatsApp não foram tocados.
+
+- **Esquema `facil`** (`apps/dados/models/facil/`): 15 views, uma para cada tabela da `ouro`, com as 211 colunas renomeadas e explicadas no próprio banco (`facil.leads`, `facil.negocios`, `facil.qual_canal_traz_visita`...). A mesma coisa tem o mesmo nome em todas (`codigo_do_lead`, `codigo_da_conversa`). Porcentagens vão de 0 a 100 e os códigos em inglês saem traduzidos (`'in'` → `'recebida'`, `'open'` → `'em aberto'`). `vezes_que_mudou_de_etapa` não conta mais a criação do negócio.
+- **A `ouro` ficou igual**, porque o painel, os relatórios e os testes usam os nomes dela. Coluna nova na `ouro` precisa ser acrescentada também em `models/facil/`: nenhum teste cobra isso.
+- **Consultas prontas** (`apps/dados/consultas/o_que_funciona.sql`): canal que esquenta, quem continua a conversa, mensagem que recebe resposta, evolução por semana e etapa em que os clientes estão. No `lab terminal`: `.read consultas/o_que_funciona.sql`.
+- O terminal, o caderno e a página de consulta do painel mostram o esquema novo.
+
+**Conferido:** `dbt build` completo numa cópia do armazém, 149 de 149; cada coluna comparada com a da `ouro`, linha a linha; os 79 exemplos das explicações rodam; as cinco consultas dão o mesmo resultado com os nomes antigos e com os novos. Já vale no armazém deste Mac e entra na rodada diária.
+
+**Pendente:** a equipe registrar visitas e fechamentos. Hoje há 1 visita combinada em 77 leads de cliente e nenhum fechamento, então os números dizem o que gera conversa, não o que vende.
+
+## Função interna fechada para fora, e duas sobras da Imova na KOMUNE — 22/12/2026
+
+**Pedido do usuário** ("pode criar, subir pra main e publicar nos dois bancos"). São os dois itens que ficaram vermelhos na entrada "um banco por empresa". Migração `20261222231000`.
+
+- **Quatro funções de texto do schema `app`** (`lote_criterios_validos`, `lote_tipo_do_texto`, `lote_finalidade_do_texto` e `compradoras_cidade`) deixam de ser executáveis pela chave pública. Só funções do próprio banco as chamam, e para elas nada muda.
+- **`public.clientes_para_lotes` e `app.ia_atendente_enfileirar` saem da KOMUNE**, onde não funcionavam nem eram chamadas. Na Imova ficam como estão.
+- **Conferido:** os dois bancos montados do zero passam inteiros, KOMUNE com 4.724 provas e Imova com 6.875, e nenhum erro no `db lint`.
+- **KOMUNE em produção: nada a publicar.** Correção da entrada anterior: as funções só sobravam no banco montado a partir da `main`. O que está no ar parou em 18/11/2026, com 120 migrações pendentes; lá nenhuma das seis funções existe e nenhuma função de `app` está aberta. Esta migração entra quando as pendentes forem publicadas, o que é outra decisão.
+
+**Publicado na Imova em 22/12/2026, 16h17**, do commit `96c7e2e7`: só banco, 347 migrações. Conferido depois: nenhuma função de `app` aberta para fora, Lotes de clientes lê os 78 clientes para quem está logado, nenhuma rotina com erro. No GitHub, os quatro trabalhos ficaram verdes, o que não acontecia desde 16/09/2026.
+
 ## Dias de visita — 22/12/2026 (RF-AGE-03, RF-AGE-04) — só local, não publicado
 
 Pedido: "pode seguir para a próxima melhoria, sem gastar com api". Só na Imova (módulo `diasDeVisita`); no banco da KOMUNE a migração não cria nada. Nada chama IA, nada manda mensagem, e o caminho de envio e o de entrada do WhatsApp não foram tocados.

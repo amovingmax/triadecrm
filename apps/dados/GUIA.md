@@ -24,6 +24,7 @@ CRM da Imova ──dlt──► bronze ──dbt──► prata ──dbt──�
 - **prata**: as mesmas tabelas com nome, tipo e repetidos resolvidos (`models/staging/`).
 - **historico**: o que mudou de uma rodada para outra (`snapshots/`).
 - **ouro**: fatos (uma linha por lead, negócio, anúncio) e as métricas prontas (`models/ouro/`).
+- **facil**: a ouro com nomes que se explicam sozinhos (`facil.leads`, `facil.negocios`). Comece por aqui.
 
 O caderno, o terminal e o painel leem uma **foto** do armazém, para não travar a rodada do dia (às
 7h30, ou quando o Mac liga). Ao abrir, eles dizem de quando são os dados: se nada de hoje entrou, rode

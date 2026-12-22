@@ -48,6 +48,11 @@ select is(app.visita_dia_com_o_ano_certo(null, '2026-12-04'), null::date, 'sem d
 -- ---------------------------------------------------------------------
 -- 3 e 4. A porta da IA
 -- ---------------------------------------------------------------------
+-- Alguém ativo: conversa sem dono é recusada (RF-CON-04), e num banco novo não há ninguém.
+insert into public.allowed_users (email, role, note) values ('h235.g@teste.local', 'gestor', 'pgTAP 235');
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a0000000-0000-4000-8000-000000023501'::uuid, 'h235.g@teste.local', '{"full_name":"Gil Gestor"}');
+
 update public.app_settings set value = jsonb_set(value, '{numero_padrao}', '"+5584999923400"')
  where key = 'whatsapp.envio';
 update public.app_settings

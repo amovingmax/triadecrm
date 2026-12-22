@@ -45,6 +45,9 @@ grant execute on function pg_temp.id(text) to authenticated;
 
 update public.message_templates set meta_status = 'approved', meta_template_name = lower(template_code)
  where template_code like 'GEN-ABR-OLA-%';
+-- O número da casa: num banco novo ele não está gravado, e conversa sem número é recusada.
+update public.app_settings set value = jsonb_set(value, '{numero_padrao}', '"+5584999231000"')
+ where key = 'whatsapp.envio';
 
 -- Seis clientes quentes.
 create function pg_temp.cliente(p_chave text, p_nome text, p_tel text, p_horas int) returns uuid

@@ -89,7 +89,8 @@ begin
 end $$;
 -- A equipe responde pelo celular (eco). A resposta da IA entra como a
 -- fila do CRM a grava depois de sair: a parede de `messages` (rascunho
--- aprovado etc.) fica de lado só neste insert, como nos pgTAP 119 e 151.
+-- aprovado etc.) fica de lado só neste insert, e os avisos da API para fora
+-- rodam na hora (senão o `alter table` é recusado), como nos pgTAP 119 e 151.
 create function pg_temp.respondeu(p_conv uuid, p_em timestamptz, p_autor text) returns void language plpgsql as $$
 begin
   if p_autor = 'human' then
@@ -99,12 +100,14 @@ begin
             'pgtap186 nossa', 'human', 'echo', 'a0000000-0000-4000-8000-000000018601'::uuid,
             'wamid.PGTAP186.' || gen_random_uuid(), p_em, p_em);
   else
+    set constraints all immediate;
     alter table public.messages disable trigger messages_guard;
     insert into public.messages (conversation_id, direction, type, status, body, author_kind, origin,
                                  wa_message_id, created_at, sent_at)
     values (p_conv, 'out'::app.msg_direction, 'text'::app.msg_type, 'sent'::app.msg_status,
             'pgtap186 da IA', 'bot_ai', 'crm', 'wamid.PGTAP186.' || gen_random_uuid(), p_em, p_em);
     alter table public.messages enable trigger messages_guard;
+    set constraints all deferred;
   end if;
 end $$;
 create function pg_temp.etiqueta(p_conv uuid, p_agora text, p_de text, p_para text, p_em timestamptz)

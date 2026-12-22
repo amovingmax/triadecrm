@@ -148,15 +148,15 @@ select is(
   'telefone_ja_cadastrado', 'quick_create: ainda avisa que o telefone já existe (dedup preservada)');
 select throws_ok(
   $$insert into public.deals (organization_id, pipeline_id, stage_id, owner_id) values
-      ('b0000000-0000-4000-8000-000000000901', (select id from public.pipelines where slug = 'ativacao'),
-       (select s.id from public.stages s join public.pipelines p on p.id = s.pipeline_id where p.slug = 'ativacao' and s.slug = 'publicado'),
+      ('b0000000-0000-4000-8000-000000000901', (select id from public.pipelines where slug = 'produtor'),
+       (select s.id from public.stages s join public.pipelines p on p.id = s.pipeline_id where p.slug = 'produtor' and s.slug = 'identificado'),
        'a0000000-0000-4000-8000-000000000902')$$,
   '42501', null, 'embaixador: não cria negócio em organização alheia (escalada de privilégio)');
 select lives_ok(
   $$insert into public.deals (id, organization_id, pipeline_id, stage_id, owner_id) values
       ('d0000000-0000-4000-8000-000000000902', 'b0000000-0000-4000-8000-000000000902',
-       (select id from public.pipelines where slug = 'ativacao'),
-       (select s.id from public.stages s join public.pipelines p on p.id = s.pipeline_id where p.slug = 'ativacao' and s.slug = 'publicado'),
+       (select id from public.pipelines where slug = 'produtor'),
+       (select s.id from public.stages s join public.pipelines p on p.id = s.pipeline_id where p.slug = 'produtor' and s.slug = 'identificado'),
        'a0000000-0000-4000-8000-000000000902')$$,
   'embaixador: cria negócio na própria organização');
 select throws_ok(
