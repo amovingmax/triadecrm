@@ -13661,9 +13661,9 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 - volta: `fly deploy --image registry.fly.io/imova-worker-ai:v19-74d0465` (v43);
 - falta ver a 1ª conversa real em que Pipa manda as 9 fotos.
 
-## 22/12/2026 · Vender mais terrenos: ninguém que quer visitar se perde, e a leitura dos clientes volta (Imova, sem publicar)
+## 22/12/2026 · Vender mais terrenos: ninguém que quer visitar se perde, e a leitura dos clientes volta (NO AR na Imova)
 
-**Pedido do dono:** varredura completa do projeto, com agentes, para gerar mais venda de terreno. Depois: "pode continuar, mas sem gastar com api". Nenhuma chamada paga foi feita, nenhuma mensagem saiu e nada foi publicado.
+**Pedido do dono:** varredura completa do projeto, com agentes, para gerar mais venda de terreno. Depois: "pode continuar, mas sem gastar com api". Nenhuma chamada paga foi feita na construção. Depois: "pode publicar na Imova".
 
 **O que a varredura achou no CRM:**
 - a leitura que preenche ficha e temperatura parou em 20/12: 20 conversas sem nada para ler ocupavam todas as vagas da rodada, e 13 novas nunca chegaram à vez;
@@ -13687,8 +13687,19 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 
 **Conferido:** Vitest web 2.857, workers 1.067, schema 118 (dois já falhavam na `main`: faltava `desfechoAoConcluir` no teste); tipos e lint limpos. pgTAP: 281 a 284 novos (126 provas), e os outros 257 arquivos iguais a antes das mudanças no mesmo banco. KOMUNE montada do zero: as cinco migrações aplicam, e das funções que ela já tinha só mudam três da leitura, que lá está desligada. Telas percorridas no localhost, computador e celular.
 
+**NO AR na Imova desde 22/12/2026 às 13h01** (commit a1213fa8, de cópia limpa; antes, o ar era todo da `main`):
+- robô: `imova-worker-ai` v45, imagem `vendas-a1213fa8` (volta: `fly deploy --image registry.fly.io/imova-worker-ai:v20-e21ea9d5`);
+- banco: as cinco migrações, 339 no total; as 19 funções conferidas são iguais às testadas;
+- site: `imova-fhiy7g65g` (volta: `imova-q7arjohb9`). KOMUNE não publicada.
+- Conferido depois: 18 leituras feitas em um minuto, US$ 0,0167 ao todo, nenhuma mensagem saiu, nenhuma rotina com falha.
+
+**Achado depois de publicar (consertado no código, ainda não publicado):** quando o resumo guardado tinha preço colado na área ("R$ 1.700.000, 450 m²" parece telefone), a leitura ia sem ele, e o resumo novo esquecia o que veio antes. Aconteceu com três clientes às 13h01; o texto antigo está em `ai_runs`. Agora entra um "e" entre os dois números e nada se perde. Nos 442 resumos reais já escritos: a versão no ar perderia 3, a corrigida nenhum. Vitest workers 1.071.
+
+**Uma conversa ainda não é lida:** o cliente escreveu "3000-3600" e a conferência lê como telefone fixo. O filtro não foi afrouxado.
+
 **Pendente:**
-- Publicar (só com pedido), nesta ordem: worker de IA, migrações da Imova, site da Imova. Depois de publicada, a leitura das conversas paradas custa cerca de US$ 0,001 cada (até 33).
+- Publicar o robô de novo com o conserto do resumo (abaixo) e devolver os três resumos que se perderam.
+- Levar a branch à `main` (nada foi enviado ao GitHub).
 - As 76 promessas antigas continuam abertas; dar baixa nelas pede uma releitura de cerca de US$ 0,08.
 - Achado de passagem: seis migrações da `main` já não aplicam no banco da KOMUNE, porque leem tabelas que só existem na Imova (`portal_leads`, `ia_atendimento`): 20261123170000, 20261203170000, 20261209220000, 20261209240000, 20261210160000 e 20261210180000. Precisam da guarda antes da próxima publicação do banco dela.
 - Decisões do dono: ver o plano de vendas (advogado, dias fixos de visita, anúncios).

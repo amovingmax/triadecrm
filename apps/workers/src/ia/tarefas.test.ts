@@ -7,7 +7,10 @@ import { ErroDeterministico, eDeterministico, tratarTrabalho } from './tarefas';
 import { AlvoSuprimidoError, OrcamentoEsgotadoError, type ContextoDaIa } from './execucao';
 import type { LogFields, Logger } from '../lib/log';
 
-function loggerDeTeste(): { logger: Logger; linhas: { nivel: string; msg: string; campos: LogFields }[] } {
+function loggerDeTeste(): {
+  logger: Logger;
+  linhas: { nivel: string; msg: string; campos: LogFields }[];
+} {
   const linhas: { nivel: string; msg: string; campos: LogFields }[] = [];
   const escrever =
     (nivel: string) =>
@@ -65,7 +68,15 @@ function tabelas(): TabelasFalsas {
     tasks: [],
     message_drafts: [],
     audio_assets: [{ slug: 'aeb-taxa-8-porcento' }],
-    organizations: [{ id: ORG, owner_id: PERFIL, name: 'Buffet Aurora', phone_e164: '+5584999880011', vip: false }],
+    organizations: [
+      {
+        id: ORG,
+        owner_id: PERFIL,
+        name: 'Buffet Aurora',
+        phone_e164: '+5584999880011',
+        vip: false,
+      },
+    ],
     profiles: [{ id: PERFIL, is_active: true, role: 'admin', created_at: '2026-01-01' }],
     contacts: [
       {
@@ -109,7 +120,14 @@ function tabelas(): TabelasFalsas {
         transcript: null,
       },
     ],
-    activities: [{ id: ATIVIDADE, body: 'Achou 8% salgado, mas ouviu. Pediu retorno terça de manhã.', deal_id: NEGOCIO, metadata: { com_quem: 'decisor' } }],
+    activities: [
+      {
+        id: ATIVIDADE,
+        body: 'Achou 8% salgado, mas ouviu. Pediu retorno terça de manhã.',
+        deal_id: NEGOCIO,
+        metadata: { com_quem: 'decisor' },
+      },
+    ],
     interaction_outcomes: [{ id: 7, slug: 'lig_atendeu_retorna' }],
     call_scripts: [{ id: ROTEIRO, arvore: ARVORE }],
     call_attempts: [
@@ -145,7 +163,8 @@ describe('1. transcrever o áudio recebido (R13, RF-CON-27)', () => {
       purpose: 'transcribe_audio',
       chave: `msg:${MENSAGEM}`,
       message_id: MENSAGEM,
-      transcricao_bruta: 'oi é... aqui é a Joana do Buffet Aurora, tipo assim eu tenho interesse sim',
+      transcricao_bruta:
+        'oi é... aqui é a Joana do Buffet Aurora, tipo assim eu tenho interesse sim',
       confianca_asr: 0.92,
       duracao_seg: 22,
       contexto: null,
@@ -416,7 +435,8 @@ describe('3. redigir o follow-up (ADR-05, RF-CON-24)', () => {
   it('rascunho que promete o que não pode entra assim mesmo, com o bloqueio escrito', async () => {
     const { banco, contexto } = await comResumo();
     const proibido = {
-      mensagem: 'Oi, [[NOME_1]], eu garanto o dobro de eventos e ainda te dou 50% de desconto na taxa.',
+      mensagem:
+        'Oi, [[NOME_1]], eu garanto o dobro de eventos e ainda te dou 50% de desconto na taxa.',
       claims: [],
       audioSugerido: null,
       porQue: 'texto de teste',
@@ -529,12 +549,16 @@ describe('4. classificar a mensagem recebida (RF-CON-19, RF-CON-20)', () => {
   });
 
   it('orçamento esgotado não deixa a mensagem no silêncio: pausa a conversa e abre tarefa', async () => {
-    const { banco, contexto, duble, linhas } = comTexto('quanto custa para entrar?', {}, {
-      rpcs: {
-        alvo_suprimido: () => false,
-        ia_pode_gastar: () => ({ pode: false, motivo: 'orcamento_esgotado' }),
+    const { banco, contexto, duble, linhas } = comTexto(
+      'quanto custa para entrar?',
+      {},
+      {
+        rpcs: {
+          alvo_suprimido: () => false,
+          ia_pode_gastar: () => ({ pode: false, motivo: 'orcamento_esgotado' }),
+        },
       },
-    });
+    );
 
     const resultado = await tratarTrabalho(contexto, {
       purpose: 'classify_inbound',
@@ -545,7 +569,11 @@ describe('4. classificar a mensagem recebida (RF-CON-19, RF-CON-20)', () => {
     // Nenhuma chamada paga, e a linha de ai_runs prova que o freio disparou.
     expect(duble.chamadas).toHaveLength(0);
     expect((banco.tabelas.ai_runs?.[0] as LinhaFalsa).status).toBe('bloqueado');
-    expect(resultado).toMatchObject({ proposito: 'classify_inbound', feito: false, motivo: 'orcamento' });
+    expect(resultado).toMatchObject({
+      proposito: 'classify_inbound',
+      feito: false,
+      motivo: 'orcamento',
+    });
 
     // A mensagem já está em `public.messages` desde o webhook e o texto fixo do
     // bot de entrada é gatilho de banco: o que faltava era alguém ENTENDER o
@@ -565,12 +593,16 @@ describe('4. classificar a mensagem recebida (RF-CON-19, RF-CON-20)', () => {
   });
 
   it('e a tarefa vai para quem responde pela conversa, quando há alguém', async () => {
-    const { banco, contexto } = comTexto('quanto custa para entrar?', {}, {
-      rpcs: {
-        alvo_suprimido: () => false,
-        ia_pode_gastar: () => ({ pode: false, motivo: 'orcamento_esgotado' }),
+    const { banco, contexto } = comTexto(
+      'quanto custa para entrar?',
+      {},
+      {
+        rpcs: {
+          alvo_suprimido: () => false,
+          ia_pode_gastar: () => ({ pode: false, motivo: 'orcamento_esgotado' }),
+        },
       },
-    });
+    );
     (banco.tabelas.conversations?.[0] as LinhaFalsa).assignee_id = PERFIL;
 
     await tratarTrabalho(contexto, {
@@ -783,8 +815,20 @@ describe('7. a ficha da conversa (CRM Inteligente, Fase 2)', () => {
           sentimento: 'neutro',
           // `m9` não existe nesta conversa de duas mensagens.
           sinais: [
-            { tipo: 'urgencia', polaridade: 'positivo', forca: 'forte', messageId: 'm9', trecho: 'x' },
-            { tipo: 'pediu_proposta', polaridade: 'positivo', forca: 'forte', messageId: 'm1', trecho: 'y' },
+            {
+              tipo: 'urgencia',
+              polaridade: 'positivo',
+              forca: 'forte',
+              messageId: 'm9',
+              trecho: 'x',
+            },
+            {
+              tipo: 'pediu_proposta',
+              polaridade: 'positivo',
+              forca: 'forte',
+              messageId: 'm1',
+              trecho: 'y',
+            },
           ],
           objecoes: [],
           etapaSugerida: null,
@@ -845,8 +889,18 @@ function entradaDoClienteNoBanco(extras: Record<string, unknown> = {}): Record<s
     etapas_validas: ['Contatado', 'Respondeu', 'Visita marcada', 'Visita realizada', 'Proposta'],
     ultima_intencao: null,
     mensagens: [
-      { id: M1, de: 'parceiro', quando: '03/11 09:30', texto: 'Vi o apartamento de 3 quartos em Ponta Negra.' },
-      { id: M2, de: 'parceiro', quando: '03/11 09:36', texto: 'Meu teto é 600 mil. Dá para ver sábado?' },
+      {
+        id: M1,
+        de: 'parceiro',
+        quando: '03/11 09:30',
+        texto: 'Vi o apartamento de 3 quartos em Ponta Negra.',
+      },
+      {
+        id: M2,
+        de: 'parceiro',
+        quando: '03/11 09:36',
+        texto: 'Meu teto é 600 mil. Dá para ver sábado?',
+      },
     ],
     funil: 'cliente',
     historico_etapas: [{ etapa: 'Respondeu', desde: '03/11 09:30' }],
@@ -860,7 +914,10 @@ function entradaDoClienteNoBanco(extras: Record<string, unknown> = {}): Record<s
       mensagens_da_equipe: 0,
       minutos_para_responder: null,
     },
-    perfil_anterior: [{ campo: 'tipo_imovel', valor: 'apartamento' }, { campo: 'cpf', valor: 'x' }],
+    perfil_anterior: [
+      { campo: 'tipo_imovel', valor: 'apartamento' },
+      { campo: 'cpf', valor: 'x' },
+    ],
     ...extras,
   });
 }
@@ -888,7 +945,13 @@ function montarLeitura(entrada = entradaDoClienteNoBanco(), empresa: string | nu
       },
       ia_gravar_ficha: (argumentos) => {
         gravacoes.push(argumentos);
-        return { gravada: true, compromissos_novos: 0, compromissos_cumpridos: 0, sugestoes: 0, evidencias_descartadas: 0 };
+        return {
+          gravada: true,
+          compromissos_novos: 0,
+          compromissos_cumpridos: 0,
+          sugestoes: 0,
+          evidencias_descartadas: 0,
+        };
       },
     },
   });
@@ -990,6 +1053,86 @@ describe('7b. a leitura do cliente da Imova', () => {
     expect(JSON.stringify(linhas)).not.toContain('1.700.000');
   });
 
+  it.each([
+    // Os três resumos que se perderam em 22/12/2026, às 13h01, sem os nomes.
+    [
+      'Recusou o ponto comercial da casa da Av. Estrela do Mar (R$ 1.700.000, 450 m², com ponto comercial).',
+      'Recusou o ponto comercial da casa da Av. Estrela do Mar (R$ 1.700.000, e 450 m², com ponto comercial).',
+    ],
+    [
+      'Achou o valor da casa (R$ 1.500.000, 450 m², 4 quartos, ponto comercial) fora do alcance.',
+      'Achou o valor da casa (R$ 1.500.000, e 450 m², 4 quartos, ponto comercial) fora do alcance.',
+    ],
+    [
+      'Recebeu os valores (1.338 m² por R$ 334.500; 2.000 m² por R$ 500.000 cada).',
+      'Recebeu os valores (1.338 m² por R$ 334.500; e 2.000 m² por R$ 500.000 cada).',
+    ],
+  ])(
+    'o resumo com preço colado na área vai inteiro para a leitura: %s',
+    async (guardado, esperado) => {
+      const pedidos: string[] = [];
+      const { contexto, gravacoes, linhas } = montarLeitura(
+        entradaDoClienteNoBanco({
+          ficha_anterior: guardado,
+          compromissos_abertos: [{ id: PROMESSA, o_que: 'Mandar a planta', prazo: '23/12 09:00' }],
+        }),
+      );
+      const original = contexto.modelo;
+      const espiao: ContextoDaIa = {
+        ...contexto,
+        modelo: {
+          conversar: (pedido) => {
+            pedidos.push(pedido.mensagem);
+            return original.conversar(pedido);
+          },
+        },
+      };
+
+      const resultado = await tratarTrabalho(espiao, {
+        purpose: 'analisar_conversa',
+        conversation_id: CONVERSA,
+      });
+
+      expect(resultado.feito).toBe(true);
+      expect(gravacoes).toHaveLength(1);
+      expect(pedidos[0]).toContain(`leitura anterior: ${esperado}`);
+      // Nada ficou de fora, nem o prazo da promessa.
+      expect(pedidos[0]).toContain('- [c1] Mandar a planta (prazo: 23/12 09:00)');
+      expect(linhas.find((l) => l.msg.includes('uma data parecia telefone'))).toBeUndefined();
+    },
+  );
+
+  it('se o número do resumo ainda parecer telefone, sai o número e fica o texto', async () => {
+    const pedidos: string[] = [];
+    const { contexto, gravacoes, linhas } = montarLeitura(
+      entradaDoClienteNoBanco({
+        ficha_anterior: 'Quer o lote da esquina, protocolo 84 3222 1100, e achou caro.',
+      }),
+    );
+    const original = contexto.modelo;
+    const espiao: ContextoDaIa = {
+      ...contexto,
+      modelo: {
+        conversar: (pedido) => {
+          pedidos.push(pedido.mensagem);
+          return original.conversar(pedido);
+        },
+      },
+    };
+
+    const resultado = await tratarTrabalho(espiao, {
+      purpose: 'analisar_conversa',
+      conversation_id: CONVERSA,
+    });
+
+    expect(resultado.feito).toBe(true);
+    expect(gravacoes).toHaveLength(1);
+    expect(pedidos[0]).not.toContain('3222');
+    expect(pedidos[0]).toContain('Quer o lote da esquina');
+    expect(pedidos[0]).toContain('achou caro');
+    expect(JSON.stringify(linhas)).not.toContain('3222');
+  });
+
   it('a data da visita que parecia telefone não trava mais a ficha (22/12/2026)', async () => {
     // O caso real: a promessa termina em "(17/12)." e o prazo dela começa em "17/12 09:00".
     // Colados, são doze algarismos que começam pelo DDD 17, e a leitura era barrada para sempre.
@@ -1014,7 +1157,10 @@ describe('7b. a leitura do cliente da Imova', () => {
       },
     };
 
-    const resultado = await tratarTrabalho(espiao, { purpose: 'analisar_conversa', conversation_id: CONVERSA });
+    const resultado = await tratarTrabalho(espiao, {
+      purpose: 'analisar_conversa',
+      conversation_id: CONVERSA,
+    });
 
     expect(resultado.feito).toBe(true);
     expect(gravacoes).toHaveLength(1);
@@ -1044,7 +1190,10 @@ describe('7b. a leitura do cliente da Imova', () => {
         },
       },
     };
-    const resultado = await tratarTrabalho(espiao, { purpose: 'analisar_conversa', conversation_id: CONVERSA });
+    const resultado = await tratarTrabalho(espiao, {
+      purpose: 'analisar_conversa',
+      conversation_id: CONVERSA,
+    });
     expect(resultado.feito).toBe(true);
     expect(pedidos).toHaveLength(1);
     const aviso = linhas.find((l) => l.msg.includes('uma data parecia telefone'));
@@ -1077,7 +1226,9 @@ describe('7b. a leitura do cliente da Imova', () => {
     const { contexto } = montarLeitura(
       entradaDoClienteNoBanco({
         ficha_anterior: 'Quer visitar.',
-        mensagens: [{ id: M1, de: 'parceiro', quando: '03/11 09:30', texto: 'Me liga no 84 99123-4567' }],
+        mensagens: [
+          { id: M1, de: 'parceiro', quando: '03/11 09:30', texto: 'Me liga no 84 99123-4567' },
+        ],
       }),
     );
     const original = contexto.modelo;
@@ -1090,7 +1241,9 @@ describe('7b. a leitura do cliente da Imova', () => {
         },
       },
     };
-    await tratarTrabalho(espiao, { purpose: 'analisar_conversa', conversation_id: CONVERSA }).catch(() => null);
+    await tratarTrabalho(espiao, { purpose: 'analisar_conversa', conversation_id: CONVERSA }).catch(
+      () => null,
+    );
     expect(pedidos.join('\n')).not.toContain('99123');
   });
 
@@ -1135,7 +1288,12 @@ describe('7b. a leitura do cliente da Imova', () => {
       entradaDoClienteNoBanco({
         mensagens: [
           { id: M1, de: 'equipe', quando: '03/11 09:30', texto: 'Oi! Aqui é da Imova.' },
-          { id: M2, de: 'parceiro', quando: '03/11 09:36', texto: 'Aqui é da Buffet Aurora. Dá para visitar a casa sábado?' },
+          {
+            id: M2,
+            de: 'parceiro',
+            quando: '03/11 09:36',
+            texto: 'Aqui é da Buffet Aurora. Dá para visitar a casa sábado?',
+          },
         ],
       }),
     );
@@ -1172,7 +1330,9 @@ describe('7b. a leitura do cliente da Imova', () => {
   });
 
   it('janela sem mensagem nova não vira chamada paga', async () => {
-    const { contexto, gravacoes, banco } = montarLeitura(entradaDoClienteNoBanco({ mensagens: [] }));
+    const { contexto, gravacoes, banco } = montarLeitura(
+      entradaDoClienteNoBanco({ mensagens: [] }),
+    );
     const resultado = await tratarTrabalho(contexto, {
       purpose: 'analisar_conversa',
       conversation_id: CONVERSA,
@@ -1298,7 +1458,10 @@ describe('8. o Pulso do dia (CRM Inteligente, Fase 2)', () => {
     });
     const { contexto, gravacoes, banco } = montarPulso(entrada);
 
-    const resultado = await tratarTrabalho(contexto, { purpose: 'pulso_do_dia', dia: '2026-09-17' });
+    const resultado = await tratarTrabalho(contexto, {
+      purpose: 'pulso_do_dia',
+      dia: '2026-09-17',
+    });
 
     expect(resultado).toMatchObject({ feito: false, motivo: 'dia_sem_conversa' });
     expect(gravacoes).toHaveLength(0);

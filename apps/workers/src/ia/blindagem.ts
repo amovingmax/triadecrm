@@ -91,12 +91,14 @@ export function semNumerosLongos(texto: string, minimo: number): string {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Data e hora do banco ("2026-11-27 16:36:00.24-03"): registro, não texto para a IA. */
-const DATA_E_HORA = /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?([+-]\d{2}(:?\d{2})?|Z)?$/;
+const DATA_E_HORA =
+  /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?([+-]\d{2}(:?\d{2})?|Z)?$/;
 /**
  * Chave de identificador, endereço, data ou versão: o valor não é texto para a IA ler, e
  * não muda (a `versao` da base, com `caderno_mudou_em`, vai só para o registro da resposta).
  */
-const CHAVE_DE_IDENTIFICADOR = /^(id|codigo|chave|caminho|url|link|versao)$|_id$|Id$|_url$|Url$|_em$/;
+const CHAVE_DE_IDENTIFICADOR =
+  /^(id|codigo|chave|caminho|url|link|versao)$|_id$|Id$|_url$|Url$|_em$/;
 
 /**
  * Aplica a troca a todo texto de um objeto (cópia), anotando onde mudou. Identificadores
@@ -144,7 +146,10 @@ export function blindarBase<T>(base: T): { base: T; cortes: Corte[] } {
   );
   return {
     base: blindada,
-    cortes: brutos.map((c) => ({ onde: c.onde, tipos: [...new Set(tiposPorCaminho.get(c.antes) ?? [])] })),
+    cortes: brutos.map((c) => ({
+      onde: c.onde,
+      tipos: [...new Set(tiposPorCaminho.get(c.antes) ?? [])],
+    })),
   };
 }
 
@@ -187,7 +192,10 @@ interface EntradaComMensagens {
  * Aplica a troca só às falas da conversa e ao que se sabe do cliente (os campos de fora que a
  * conferência lê); o resto da entrada é do CRM (a hora, os links, os ids) e não muda.
  */
-function nasMensagens<E extends EntradaComMensagens>(entrada: E, troca: (texto: string) => string): E {
+function nasMensagens<E extends EntradaComMensagens>(
+  entrada: E,
+  troca: (texto: string) => string,
+): E {
   return {
     ...entrada,
     mensagens: entrada.mensagens.map((m) =>
@@ -225,7 +233,8 @@ export function blindarChamada<B, E extends EntradaComMensagens, Saida>(opcoes: 
   const tipos = new Set<string>();
   for (let tentativa = 0; tentativa <= 3; tentativa += 1) {
     const problemas = problemasDaChamada(opcoes.montar(base), entrada, opcoes.contato);
-    if (problemas.length === 0) return { base, entrada, tentativas: tentativa, aindaAcusa: false, tipos: [...tipos] };
+    if (problemas.length === 0)
+      return { base, entrada, tentativas: tentativa, aindaAcusa: false, tipos: [...tipos] };
     for (const p of problemas) tipos.add(p.tipo);
     if (tentativa === 0) {
       for (const p of problemas) {
@@ -272,7 +281,8 @@ export function blindarEntrada<Entrada, Saida>(
     if (problemas.length === 0) return { entrada: atual, tipos: [...tipos] };
     for (const p of problemas) tipos.add(p.tipo);
     if (tentativa === 0) {
-      for (const p of problemas) atual = mapearTextos(atual, (t) => trocar(t, p.trecho, marcaDo(p.tipo)));
+      for (const p of problemas)
+        atual = mapearTextos(atual, (t) => trocar(t, p.trecho, marcaDo(p.tipo)));
     } else if (tentativa === 1) {
       atual = mapearTextos(atual, (t) => semNumerosLongos(t, 10));
     }
@@ -324,17 +334,32 @@ export function perfilSemNumeros<
 }
 
 /**
+ * Põe um "e" entre o preço (número com ponto de milhar) e o número que vem logo depois:
+ * "R$ 1.700.000, 450 m²" vira "R$ 1.700.000, e 450 m²". Nada se perde, e a conferência, que
+ * não atravessa palavra, deixa de ler os dois como um telefone. Só vírgula, ponto e vírgula e
+ * abre-parêntese separam: um telefone escrito com ponto, espaço ou hífen continua inteiro.
+ */
+export function precoLongeDaArea(texto: string): string {
+  return texto.replace(/((?<![\d.])\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?\s*[,;(]\s*)(?=\d)/g, '$1e ');
+}
+
+/**
  * A data que parecia telefone (22/12/2026). A conferência lê os textos de fora colados um no
  * outro: a promessa terminava em "(17/12)." e o prazo dela começava em "17/12 09:00", e a
  * junção tem doze algarismos que começam pelo DDD 17. Como a promessa e o resumo só mudam
  * quando uma leitura passa, a ficha daquele cliente travou em 16/12 e não voltaria sozinha,
  * justamente a de quem marcou data de visita.
  *
- * Quando `perfilSemNumeros` não basta, a leitura desta vez vai sem os prazos das promessas; se
- * ainda acusar, sem o resumo anterior; e, por fim, sem os itens do perfil com número. São
- * textos que o próprio CRM guardou e que continuam no banco. O filtro não afrouxa: se ainda
- * acusar (o problema está no que o cliente escreveu agora), devolve a entrada como veio, e
- * `executar` bloqueia como sempre.
+ * E o preço colado na área, no resumo anterior ("R$ 1.700.000, 450 m²"): dez algarismos que
+ * começam pelo DDD 17. A primeira versão mandava a leitura sem o resumo, e o resumo novo, que
+ * toma o lugar dele, esquecia o que veio antes (três clientes, em 22/12/2026, às 13h01).
+ *
+ * Tenta nesta ordem e para na primeira que passa, da que não perde nada para a que perde mais:
+ * o resumo com o preço separado da área (`precoLongeDaArea`); sem os prazos das promessas; o
+ * resumo com o número comprido trocado por "[número tirado]"; sem o resumo; e, por fim, sem os
+ * itens do perfil com número. São textos que o próprio CRM guardou. O filtro não afrouxa: se
+ * ainda acusar (o problema está no que o cliente escreveu agora), devolve a entrada como veio,
+ * e `executar` bloqueia como sempre.
  */
 export function leituraSemDatasColadas<
   Entrada,
@@ -358,17 +383,26 @@ export function leituraSemDatasColadas<
     }
   };
   if (limpa(entrada)) return { entrada, ficouDeFora: [] };
+  const resumo = entrada.fichaAnterior === null ? null : precoLongeDaArea(entrada.fichaAnterior);
+  const separada = { ...entrada, fichaAnterior: resumo };
   const semPrazos = {
-    ...entrada,
+    ...separada,
     compromissosAbertos: entrada.compromissosAbertos.map((c) => ({ ...c, prazo: null })),
   };
+  const semNumeroComprido = (minimo: number): E => ({
+    ...semPrazos,
+    fichaAnterior: resumo === null ? null : semNumerosLongos(resumo, minimo),
+  });
   const semResumo = { ...semPrazos, fichaAnterior: null };
   const semNumeros = {
     ...semResumo,
     perfilAnterior: entrada.perfilAnterior.filter((p) => !/[0-9]/.test(p.valor)),
   };
   const tentativas: readonly { entrada: E; ficouDeFora: readonly string[] }[] = [
+    { entrada: separada, ficouDeFora: [] },
     { entrada: semPrazos, ficouDeFora: ['prazos'] },
+    { entrada: semNumeroComprido(8), ficouDeFora: ['prazos', 'número do resumo'] },
+    { entrada: semNumeroComprido(5), ficouDeFora: ['prazos', 'número do resumo'] },
     { entrada: semResumo, ficouDeFora: ['prazos', 'resumo'] },
     { entrada: semNumeros, ficouDeFora: ['prazos', 'resumo', 'perfil com número'] },
   ];
@@ -379,7 +413,10 @@ export function leituraSemDatasColadas<
 const avisadas = new Map<number, string>();
 
 /** A gestão fica sabendo que a IA está lendo uma nota sem o número (e corrige a nota). */
-export async function avisarNotasCortadas(contexto: ContextoDaIa, ids: readonly number[]): Promise<void> {
+export async function avisarNotasCortadas(
+  contexto: ContextoDaIa,
+  ids: readonly number[],
+): Promise<void> {
   const hoje = new Date().toISOString().slice(0, 10);
   const novas = ids.filter((id) => avisadas.get(id) !== hoje);
   if (novas.length === 0) return;
@@ -406,7 +443,8 @@ export async function avisarNotasCortadas(contexto: ContextoDaIa, ids: readonly 
       origin: 'ai',
       priority: 1,
     });
-    if (error) contexto.logger.warn('não deu para abrir a tarefa da nota cortada', { erro: error.message });
+    if (error)
+      contexto.logger.warn('não deu para abrir a tarefa da nota cortada', { erro: error.message });
   } catch (erro) {
     contexto.logger.warn('não deu para abrir a tarefa da nota cortada', {
       erro: erro instanceof Error ? erro.message : String(erro),
