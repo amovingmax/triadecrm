@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { VIGENTES, promptVigente } from '../src/catalogo';
+import { VIGENTES } from '../src/catalogo';
 import {
   CASOS_DAS_FOTOS_RESUMIDAS,
   CASOS_DO_TA_CARO,
@@ -32,7 +32,7 @@ import { lerVantagensDoBanco } from '../src/prompts/atendente-imova/vantagens-de
  *   antes de O PREÇO QUE O CLIENTE COMPARA; o CADERNO e as vantagens ficam intactos;
  * - a saída ganha `fotosQuais` e os exemplos continuam valendo;
  * - os casos novos da bateria existem e a régua cobra "principais" e "outras";
- * - a v19 é a vigente.
+ * - a v19 foi a vigente até a v20 (22/12/2026), que voltou a mandar o álbum de Pipa inteiro.
  */
 
 const NOVE = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9'];
@@ -172,9 +172,8 @@ describe('a v19: a saída e os exemplos', () => {
     expect(atendenteImovaV19.modelo).toBe(atendenteImovaV18.modelo);
   });
 
-  it('é a vigente', () => {
-    expect(VIGENTES['atendente-imova']).toBe(19);
-    expect(promptVigente('atendente-imova')).toBe(atendenteImovaV19);
+  it('foi a vigente até 22/12/2026; a v20 a seguiu', () => {
+    expect(VIGENTES['atendente-imova']).toBe(20);
   });
 });
 
@@ -195,7 +194,7 @@ describe('a v19: a bateria', () => {
   it('a régua cobra "principais" na primeira vez e "outras" quando ele pede mais', () => {
     const fr1 = casosDaBateria(['FR1'])[0]!;
     const fr2 = casosDaBateria(['FR2'])[0]!;
-    const fotos = (quais: 'principais' | 'outras' | null) => ({ imovelCodigo: 'TE0007', quais });
+    const fotos = (quais: 'principais' | 'outras' | null) => ({ imovelCodigo: 'IM0001', quais });
     expect(conferirCasoDaBateria(fr1, { ...RESPOSTA, fotos: fotos('principais') }, opcoes)).toEqual([]);
     expect(conferirCasoDaBateria(fr1, { ...RESPOSTA, fotos: fotos('outras') }, opcoes)).toContain(
       'manda as fotos "outras"; esperava "principais"',
@@ -206,7 +205,7 @@ describe('a v19: a bateria', () => {
       'manda as fotos "principais"; esperava "outras"',
     );
     // Antes da v19 (sem `quais`), a escolha não é cobrada.
-    expect(conferirCasoDaBateria(fr2, { ...outras, fotos: { imovelCodigo: 'TE0007' } }, opcoes)).toEqual([]);
+    expect(conferirCasoDaBateria(fr2, { ...outras, fotos: { imovelCodigo: 'IM0001' } }, opcoes)).toEqual([]);
   });
 
   it('o "tá caro" reprova o e-mail, a proposta e o financiamento, e aprova a pergunta do quanto investir', () => {

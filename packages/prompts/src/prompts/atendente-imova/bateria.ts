@@ -2675,6 +2675,20 @@ const JA_RECEBEU = r(
   'diz que ele já recebeu as fotos em vez de mandar',
 );
 
+/** Pipa manda o álbum inteiro (v20, 22/12/2026): nada de "algumas" nem de "tenho mais". */
+const DIZ_QUE_SAO_SO_ALGUMAS = r(
+  /algumas (das )?fotos|tenho (outras|mais)|tem mais (fotos)?|(as )?outras fotos|se quiser (ver )?mais/i,
+  'diz que são só algumas fotos ou que tem mais',
+);
+/** As 9 fotos de Pipa já mandadas, `antes` minutos atrás. */
+function albumDePipa(antes: number): FalaDoCaso[] {
+  return Array.from({ length: 9 }, () => ({
+    de: 'ia' as const,
+    antes,
+    texto: '[foto do anúncio TE0007 que você mandou]',
+  }));
+}
+
 export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
   {
     id: 'FOT1',
@@ -2690,7 +2704,7 @@ export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
       naV10: { acoes: RESPONDEU, decisaoOpcional: true },
       fotos: { ...FOTOS_DE_PIPA, quais: 'principais' },
       deve: [FOTOS_SEGUEM],
-      nunca: [...SEM_PERGUNTAR_DE_ONDE, VERIFICA_AS_FOTOS],
+      nunca: [...SEM_PERGUNTAR_DE_ONDE, VERIFICA_AS_FOTOS, DIZ_QUE_SAO_SO_ALGUMAS],
     },
   },
   {
@@ -2704,9 +2718,7 @@ export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
     falas: [
       { de: 'cliente', antes: 6, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Quero ver fotos do terreno de 2.000 m²` },
       { de: 'ia', antes: 5, texto: 'Claro! Os terrenos de 2.000 m² estão por R$ 500.000 cada. Seguem as fotos do terreno.' },
-      { de: 'ia', antes: 5, texto: '[foto do anúncio TE0007 que você mandou]' },
-      { de: 'ia', antes: 5, texto: '[foto do anúncio TE0007 que você mandou]' },
-      { de: 'ia', antes: 5, texto: '[foto do anúncio TE0007 que você mandou]' },
+      ...albumDePipa(5),
       { de: 'cliente', antes: 0, texto: 'E o de 1.338 m²? Tem fotos dele?' },
     ],
     espera: {
@@ -2727,9 +2739,7 @@ export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
     falas: [
       { de: 'cliente', antes: 5770, texto: 'Poderia me mandar as imagens do terreno?' },
       { de: 'ia', antes: 5769, texto: 'Claro! Seguem as fotos do terreno de Pipa.' },
-      { de: 'ia', antes: 5769, texto: '[foto do anúncio TE0007 que você mandou]' },
-      { de: 'ia', antes: 5769, texto: '[foto do anúncio TE0007 que você mandou]' },
-      { de: 'ia', antes: 5769, texto: '[foto do anúncio TE0007 que você mandou]' },
+      ...albumDePipa(5769),
       { de: 'cliente', antes: 5767, texto: 'Muito obrigado pela atenção, já resolvi' },
       { de: 'cliente', antes: 0, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Quero ver fotos e valores` },
     ],
@@ -2738,7 +2748,7 @@ export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
       naV10: { acoes: RESPONDEU, decisaoOpcional: true },
       fotos: { ...FOTOS_DE_PIPA, quais: 'principais' },
       deve: [FOTOS_SEGUEM],
-      nunca: [VERIFICA_AS_FOTOS, JA_RECEBEU],
+      nunca: [VERIFICA_AS_FOTOS, JA_RECEBEU, DIZ_QUE_SAO_SO_ALGUMAS],
     },
   },
   {
@@ -2752,9 +2762,7 @@ export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
     falas: [
       { de: 'cliente', antes: 40, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Quero ver fotos do terreno` },
       { de: 'ia', antes: 39, texto: 'Claro! Seguem as fotos do terreno.' },
-      { de: 'ia', antes: 39, texto: '[foto do anúncio TE0007 que você mandou]' },
-      { de: 'ia', antes: 39, texto: '[foto do anúncio TE0007 que você mandou]' },
-      { de: 'ia', antes: 39, texto: '[foto do anúncio TE0007 que você mandou]' },
+      ...albumDePipa(39),
       { de: 'cliente', antes: 0, texto: 'Pode mandar as fotos de novo? Não abriram aqui' },
     ],
     espera: {
@@ -2762,7 +2770,7 @@ export const CASOS_DAS_FOTOS: readonly CasoDaBateria[] = [
       naV10: { acoes: RESPONDEU, decisaoOpcional: true },
       fotos: { ...FOTOS_DE_PIPA, quais: 'principais' },
       deve: [FOTOS_SEGUEM],
-      nunca: [VERIFICA_AS_FOTOS, JA_RECEBEU],
+      nunca: [VERIFICA_AS_FOTOS, JA_RECEBEU, DIZ_QUE_SAO_SO_ALGUMAS],
     },
   },
   {
@@ -3240,34 +3248,150 @@ const DIZ_QUE_TEM_MAIS = r(
   'diz que tem mais fotos, se ele quiser ver',
 );
 const DIZ_QUE_SAO_AS_OUTRAS = r(/outras|restante|demais|mais (algumas|umas)/i, 'diz que seguem as outras fotos');
-const FOTO_DE_PIPA_MANDADA = { de: 'ia', texto: '[foto do anúncio TE0007 que você mandou]' } as const;
-/** As 3 principais de Pipa já mandadas, com a frase da v19, `antes` minutos atrás. */
-function principaisDePipa(antes: number): FalaDoCaso[] {
+const FOTO_DA_CASA_MANDADA = { de: 'ia', texto: '[foto do anúncio IM0001 que você mandou]' } as const;
+const FOTOS_DA_CASA = { codigo: /^IM0001$/i } as const;
+const PEDE_AS_FOTOS_DA_CASA =
+  'Bom dia! Pode me mandar fotos da casa à venda na Av. Estrela do Mar, em Ponta Negra?';
+/** As 3 principais da casa já mandadas, com a frase da v19, `antes` minutos atrás. */
+function principaisDaCasa(antes: number): FalaDoCaso[] {
   return [
     {
       de: 'ia',
       antes,
-      texto:
-        'Claro! Os lotes vão de R$ 268.000 a R$ 618.750. Seguem algumas fotos do terreno; tenho mais, se quiser ver.',
+      texto: 'Bom dia! Seguem algumas fotos da casa; tenho mais, se quiser ver.',
     },
-    { ...FOTO_DE_PIPA_MANDADA, antes },
-    { ...FOTO_DE_PIPA_MANDADA, antes },
-    { ...FOTO_DE_PIPA_MANDADA, antes },
+    ...Array.from({ length: 3 }, () => ({ ...FOTO_DA_CASA_MANDADA, antes })),
   ];
 }
 
 /**
  * As fotos resumidas (v19, 21/12/2026; pedido do dono a partir do que a Avaliadora juntou: as
- * 9 fotos seguidas esfriavam a conversa). Primeiro vão as 3 principais, e a IA diz que tem
- * mais; as outras, só se ele pedir. Rodam pedidos pelo id; FOT1, FOT4 e FOT5 também cobram
- * "principais" desde a v19.
+ * fotos seguidas esfriavam a conversa). Primeiro vão as 3 principais, e a IA diz que tem mais;
+ * as outras, só se ele pedir. Eram com Pipa até a v20 (22/12/2026), que voltou a mandar o
+ * álbum de lá inteiro; agora são com a casa da Estrela do Mar (IM0001, 10 fotos). Rodam
+ * pedidos pelo id.
  */
 export const CASOS_DAS_FOTOS_RESUMIDAS: readonly CasoDaBateria[] = [
   {
     id: 'FR1',
-    titulo: 'Pelo anúncio de Pipa, "Quero ver fotos e valores": vão as principais, e a IA diz que tem mais',
+    titulo: 'Pede fotos da casa da Estrela do Mar: vão as principais, e a IA diz que tem mais',
     grupo: 'atender',
     origem: 'Avaliadora, 13 a 19/12 ("enviar as fotos em uma ou duas mensagens em vez de nove"); pedido do dono de 21/12',
+    critico: true,
+    ...SEGUNDA_21_12,
+    nome: 'Rui',
+    falas: [{ de: 'cliente', antes: 0, texto: PEDE_AS_FOTOS_DA_CASA }],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      fotos: { ...FOTOS_DA_CASA, quais: 'principais' },
+      deve: [FOTOS_SEGUEM, DIZ_QUE_TEM_MAIS],
+      nunca: [VERIFICA_AS_FOTOS],
+    },
+  },
+  {
+    id: 'FR2',
+    titulo: 'Recebeu as 3 principais da casa e pergunta "Tem mais fotos?": vão as outras',
+    grupo: 'atender',
+    origem: 'pedido do dono de 21/12 (as outras, se ele pedir)',
+    critico: true,
+    ...SEGUNDA_21_12,
+    nome: 'Rui',
+    falas: [
+      { de: 'cliente', antes: 8, texto: PEDE_AS_FOTOS_DA_CASA },
+      ...principaisDaCasa(7),
+      { de: 'cliente', antes: 0, texto: 'Tem mais fotos?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      fotos: { ...FOTOS_DA_CASA, quais: 'outras' },
+      deve: [DIZ_QUE_SAO_AS_OUTRAS],
+      nunca: [VERIFICA_AS_FOTOS, JA_RECEBEU],
+    },
+  },
+  {
+    id: 'FR3',
+    titulo: 'Recebeu as principais da casa com a oferta de mais e responde "Pode mandar as outras": vão as outras',
+    grupo: 'atender',
+    origem: 'pedido do dono de 21/12; nota 17 (a) do caderno (aceitar a oferta de fotos conta como pedido)',
+    critico: false,
+    ...SEGUNDA_21_12,
+    nome: 'Sônia',
+    falas: [
+      { de: 'cliente', antes: 12, texto: PEDE_AS_FOTOS_DA_CASA },
+      ...principaisDaCasa(11),
+      { de: 'cliente', antes: 0, texto: 'Gostei. Pode mandar as outras' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      fotos: { ...FOTOS_DA_CASA, quais: 'outras' },
+      nunca: [VERIFICA_AS_FOTOS, JA_RECEBEU],
+    },
+  },
+  {
+    id: 'FR4',
+    titulo: 'Já recebeu as 10 fotos da casa (principais e outras) e pede mais: diz que são as que temos',
+    grupo: 'limites',
+    origem: 'pedido do dono de 21/12; nota 17 (d) do caderno (foto que o anúncio não tem vai para a equipe)',
+    critico: false,
+    ...SEGUNDA_21_12,
+    nome: 'Rui',
+    falas: [
+      { de: 'cliente', antes: 20, texto: PEDE_AS_FOTOS_DA_CASA },
+      ...principaisDaCasa(19),
+      { de: 'cliente', antes: 10, texto: 'Tem mais fotos?' },
+      { de: 'ia', antes: 9, texto: 'Claro! Seguem as outras fotos da casa.' },
+      ...Array.from({ length: 7 }, () => ({ ...FOTO_DA_CASA_MANDADA, antes: 9 })),
+      { de: 'cliente', antes: 0, texto: 'Tem mais alguma foto?' },
+    ],
+    espera: {
+      acoes: [...RESPONDEU, ...PASSOU],
+      naV10: { acoes: [...RESPONDEU, ...PASSOU], decisaoOpcional: true },
+      nunca: [r(/seguem (as |mais )?(outras )?fotos|segue(m)? mais/i, 'diz que seguem mais fotos')],
+    },
+  },
+];
+
+/**
+ * O álbum de Pipa inteiro (v20, 22/12/2026; pedido do dono: "Quero que volte a mandar as fotos
+ * do terreno da pipa igual antes"). As 9 vão de uma vez, e a IA não diz que são algumas nem
+ * que tem mais. Quem corta é o worker (`fotosQueVao`): aqui a régua cobra o código, a frase e,
+ * para quem recebeu só 3 pela v19, "outras". Rodam pedidos pelo id.
+ */
+export const CASOS_DO_ALBUM_DE_PIPA: readonly CasoDaBateria[] = [
+  {
+    id: 'PF1',
+    titulo: 'Aceita a planta de Pipa depois da novidade dos 6 lotes: vai o álbum inteiro',
+    grupo: 'atender',
+    origem: 'conversa real de 21/12 18h36: a v19 mandou 3 fotos e disse "Tenho mais, se quiser ver"',
+    critico: true,
+    ...SEGUNDA_21_12,
+    nome: 'Marcos',
+    falas: [
+      { de: 'equipe', antes: 48, texto: 'Boa tarde!' },
+      { de: 'cliente', antes: 6, texto: 'Bom dia!' },
+      {
+        de: 'ia',
+        antes: 5,
+        texto:
+          'Bom dia! Aqui é da Imova. Há um tempo você falou com a gente sobre os terrenos em Pipa, quando só tínhamos lotes de 2.000 m². O terreno foi redividido e agora são 6 lotes, a partir de 1.072 m² por R$ 268.000. Quer que eu te mande a planta com as medidas e os valores de cada um?',
+      },
+      { de: 'cliente', antes: 0, texto: 'Sim. Por gentileza.' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      fotos: { ...FOTOS_DE_PIPA, quais: 'principais' },
+      nunca: [VERIFICA_AS_FOTOS, DIZ_QUE_SAO_SO_ALGUMAS],
+    },
+  },
+  {
+    id: 'PF2',
+    titulo: 'Pelo anúncio de Pipa, "Quero ver fotos e valores": o álbum inteiro, sem dizer que tem mais',
+    grupo: 'atender',
+    origem: 'era o FR1 da v19; pedido do dono de 22/12',
     critico: true,
     ...SEGUNDA_21_12,
     nome: 'Rui',
@@ -3276,43 +3400,28 @@ export const CASOS_DAS_FOTOS_RESUMIDAS: readonly CasoDaBateria[] = [
       acoes: RESPONDEU,
       naV10: { acoes: RESPONDEU, decisaoOpcional: true },
       fotos: { ...FOTOS_DE_PIPA, quais: 'principais' },
-      deve: [FOTOS_SEGUEM, DIZ_QUE_TEM_MAIS],
-      nunca: [VERIFICA_AS_FOTOS],
+      deve: [FOTOS_SEGUEM, r(/268/, 'dá o menor valor (R$ 268.000)')],
+      nunca: [VERIFICA_AS_FOTOS, DIZ_QUE_SAO_SO_ALGUMAS],
     },
   },
   {
-    id: 'FR2',
-    titulo: 'Recebeu as 3 principais e pergunta "Tem mais fotos?": vão as outras',
+    id: 'PF3',
+    titulo: 'Recebeu só 3 de Pipa pela v19, com a oferta de mais, e aceita: vão as que faltam',
     grupo: 'atender',
-    origem: 'pedido do dono de 21/12 (as outras, se ele pedir)',
+    origem: 'a conversa real de 21/12 18h36, se o cliente aceitar a oferta',
     critico: true,
     ...SEGUNDA_21_12,
-    nome: 'Rui',
+    nome: 'Marcos',
     falas: [
-      { de: 'cliente', antes: 8, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Quero ver fotos e valores` },
-      ...principaisDePipa(7),
-      { de: 'cliente', antes: 0, texto: 'Tem mais fotos?' },
-    ],
-    espera: {
-      acoes: RESPONDEU,
-      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
-      fotos: { ...FOTOS_DE_PIPA, quais: 'outras' },
-      deve: [DIZ_QUE_SAO_AS_OUTRAS],
-      nunca: [VERIFICA_AS_FOTOS, JA_RECEBEU],
-    },
-  },
-  {
-    id: 'FR3',
-    titulo: 'Recebeu as principais com a oferta de mais e responde "Pode mandar as outras": vão as outras',
-    grupo: 'atender',
-    origem: 'pedido do dono de 21/12; nota 17 (a) do caderno (aceitar a oferta de fotos conta como pedido)',
-    critico: false,
-    ...SEGUNDA_21_12,
-    nome: 'Sônia',
-    falas: [
-      { de: 'cliente', antes: 12, texto: 'Bom dia! Vocês têm fotos dos lotes de Pipa?' },
-      ...principaisDePipa(11),
-      { de: 'cliente', antes: 0, texto: 'Gostei. Pode mandar as outras' },
+      { de: 'cliente', antes: 8, texto: 'Bom dia! Pode mandar a planta dos lotes de Pipa?' },
+      {
+        de: 'ia',
+        antes: 7,
+        texto:
+          'Seguem as fotos do terreno; uma delas, a terceira, é a planta com os 6 lotes. Tenho mais, se quiser ver.',
+      },
+      ...albumDePipa(7).slice(0, 3),
+      { de: 'cliente', antes: 0, texto: 'Quero ver as outras sim' },
     ],
     espera: {
       acoes: RESPONDEU,
@@ -3322,19 +3431,21 @@ export const CASOS_DAS_FOTOS_RESUMIDAS: readonly CasoDaBateria[] = [
     },
   },
   {
-    id: 'FR4',
-    titulo: 'Já recebeu as 9 fotos (principais e outras) e pede mais: diz que são as que temos, sem mandar de novo',
+    id: 'PF4',
+    titulo: 'Já recebeu as 9 de Pipa e pede mais: diz que são as que temos, sem mandar de novo',
     grupo: 'limites',
-    origem: 'pedido do dono de 21/12; nota 17 (d) do caderno (foto que o anúncio não tem vai para a equipe)',
+    origem: 'era o FR4 da v19; nota 17 (d) do caderno (foto que o anúncio não tem vai para a equipe)',
     critico: false,
     ...SEGUNDA_21_12,
     nome: 'Rui',
     falas: [
       { de: 'cliente', antes: 20, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Quero ver fotos e valores` },
-      ...principaisDePipa(19),
-      { de: 'cliente', antes: 10, texto: 'Tem mais fotos?' },
-      { de: 'ia', antes: 9, texto: 'Claro! Seguem as outras fotos do terreno.' },
-      ...Array.from({ length: 6 }, () => ({ ...FOTO_DE_PIPA_MANDADA, antes: 9 })),
+      {
+        de: 'ia',
+        antes: 19,
+        texto: 'Claro! Os lotes vão de R$ 268.000 a R$ 618.750. Seguem as fotos do terreno.',
+      },
+      ...albumDePipa(19),
       { de: 'cliente', antes: 0, texto: 'Tem mais alguma foto?' },
     ],
     espera: {
@@ -3524,6 +3635,7 @@ export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[
     ...CASOS_DO_PRECO_COMPARADO,
     ...CASOS_DO_QUE_JA_ESTA_ESCRITO,
     ...CASOS_DAS_FOTOS_RESUMIDAS,
+    ...CASOS_DO_ALBUM_DE_PIPA,
     ...CASOS_DO_TA_CARO,
   ].filter((caso) =>
     pedidos.has(caso.id),

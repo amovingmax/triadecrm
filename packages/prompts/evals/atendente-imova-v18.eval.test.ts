@@ -169,7 +169,7 @@ describe('a v18: o preço que o cliente compara', () => {
   });
 
   it('foi a vigente até 21/12/2026; a v19 a seguiu', () => {
-    expect(VIGENTES['atendente-imova']).toBe(19);
+    expect(VIGENTES['atendente-imova']).toBe(20);
     expect(promptVigente('atendente-imova')).not.toBe(atendenteImovaV18);
   });
 });

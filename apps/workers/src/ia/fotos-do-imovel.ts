@@ -12,8 +12,9 @@
  * Depois que o texto sai, o atendente chama `ia_atendente_mandar_fotos` com os caminhos.
  *
  * Desde a v19 (21/12/2026) não vão todas de uma vez: a IA diz quais (`fotosQuais`), e só as
- * da vez são copiadas (`fotosDaVez`): as 3 principais, as primeiras do anúncio, ou as outras.
- * O anúncio com até 4 fotos vai inteiro. Sem a escolha (a v18), as principais.
+ * da vez são copiadas (`fotosQueVao`): as 3 principais, as primeiras do anúncio, ou as outras.
+ * O anúncio com até 4 fotos vai inteiro. Sem a escolha (a v18), as principais. Desde a v20
+ * (22/12/2026), o de Pipa (`ANUNCIOS_COM_O_ALBUM_INTEIRO`) também vai inteiro.
  *
  * Quando não dá (imóvel fora da lista, as fotos já foram nesta conversa, o Storage falhou),
  * nada fica copiado pela metade: o que subiu é apagado, e o motivo volta para o atendente
@@ -26,7 +27,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { type QuaisFotos, fotosDaVez } from '@komune/prompts';
+import { type QuaisFotos, fotosQueVao } from '@komune/prompts';
 
 import type { ContextoDaIa } from './execucao';
 
@@ -43,7 +44,7 @@ export type FotosPreparadas =
       readonly fotosDe: string;
       /** As cópias no balde das mensagens, na ordem do anúncio: só as desta vez. */
       readonly caminhos: readonly string[];
-      /** Quais foram desta vez: as principais, as outras ou todas (até 4 no anúncio). */
+      /** Quais foram desta vez: as principais, as outras ou todas (até 4 no anúncio, ou Pipa). */
       readonly quais: QuaisFotos | 'todas';
       /** Quantas fotos o anúncio tem. */
       readonly doAnuncio: number;
@@ -107,8 +108,9 @@ export async function prepararFotosDoImovel(
     if (fotos === null) return semFotos('nao_liberadas');
     if (fotos.jaMandadas) return semFotos('ja_mandadas', fotos.fotosDe);
 
-    // Só as da vez (v19): as principais ou as outras, na ordem do anúncio.
-    const daVez = fotosDaVez(fotos.caminhos, quais);
+    // Só as da vez (v19): as principais ou as outras, na ordem do anúncio. O álbum de Pipa
+    // vai inteiro (v20), diga a IA o que disser.
+    const daVez = fotosQueVao(fotos.caminhos, quais, fotos.fotosDe);
     const foram: QuaisFotos | 'todas' =
       daVez.length === fotos.caminhos.length ? 'todas' : quais === 'outras' ? 'outras' : 'principais';
 

@@ -88,6 +88,6 @@ describe('a v17: o código do imóvel nunca vai ao cliente', () => {
   });
 
   it('foi a vigente até 18/12/2026; a v18 a seguiu', () => {
-    expect(VIGENTES['atendente-imova']).toBe(19);
+    expect(VIGENTES['atendente-imova']).toBe(20);
   });
 });

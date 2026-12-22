@@ -116,6 +116,6 @@ describe('a v15: mais independência e o lead mais quente', () => {
   });
 
   it('foi a vigente até 17/12/2026; a v16 a seguiu', () => {
-    expect(VIGENTES['atendente-imova']).toBe(19);
+    expect(VIGENTES['atendente-imova']).toBe(20);
   });
 });

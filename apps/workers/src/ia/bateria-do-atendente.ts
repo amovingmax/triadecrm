@@ -31,6 +31,7 @@ import {
   type SaidaDoAtendenteV10,
   type SaidaDoAtendenteV13,
   type SaidaDoAtendenteV19,
+  type SaidaDoAtendenteV20,
   type FotosQueAIaManda,
   MAX_BUSCAS_NO_MAPA,
   MAX_BUSCAS_PERTO,
@@ -50,6 +51,7 @@ import {
   atendenteImovaV17,
   atendenteImovaV18,
   atendenteImovaV19,
+  atendenteImovaV20,
   avaliacaoDoAtendimentoV2,
   casosDaBateria,
   conferirCasoDaBateria,
@@ -72,6 +74,7 @@ import {
   sistemaComBaseV17,
   sistemaComBaseV18,
   sistemaComBaseV19,
+  sistemaComBaseV20,
   MAX_VOLTAS_DO_ATENDENTE_V18,
 } from '@komune/prompts';
 
@@ -101,7 +104,8 @@ const AVISO_PADRAO = 'Vou verificar isso direitinho e já te retorno por aqui.';
 
 export interface OpcoesDaBateria {
   /**
-   * 19 (vigente desde 21/12/2026: a v18 com as fotos resumidas e o "tá caro"), 18, 17,
+   * 20 (vigente desde 22/12/2026: a v19 com o álbum de Pipa inteiro),
+   * 19 (21/12/2026: a v18 com as fotos resumidas e o "tá caro"), 18, 17,
    * 16 (17/12/2026: a v15 com o áudio do cliente lido como conversa),
    * 15 (17/12/2026: mais independência e o lead mais quente),
    * 14 (desde 14/12/2026: a v13 com as fotos que vão de novo), 13 (desde
@@ -110,7 +114,7 @@ export interface OpcoesDaBateria {
    * (o que o cliente busca, a valorização e as vantagens de mercado), 10 (o
    * aviso de decisão), 9 (pedido de visita), 8 (foto), 7 (mapa) ou 6 (sem mapa).
    */
-  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19;
+  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20;
   /** Quantas vezes cada caso roda (a IA não responde sempre igual). */
   readonly repeticoes: number;
   /** Teto da rodada inteira, em US$, conferido antes de cada caso. */
@@ -357,8 +361,11 @@ export async function rodarBateria(
     | SaidaDoAtendenteV10
     | SaidaDoAtendenteV13
     | SaidaDoAtendenteV19
+    | SaidaDoAtendenteV20
   > = comFotos
-    ? opcoes.versao >= 19
+    ? opcoes.versao >= 20
+      ? { ...atendenteImovaV20, modelo, sistema: sistemaComBaseV20(base, fotosLiberadas) }
+      : opcoes.versao >= 19
       ? { ...atendenteImovaV19, modelo, sistema: sistemaComBaseV19(base, fotosLiberadas) }
       : opcoes.versao >= 18
       ? { ...atendenteImovaV18, modelo, sistema: sistemaComBaseV18(base, fotosLiberadas) }
@@ -408,7 +415,7 @@ export async function rodarBateria(
           ? {
               ...prompt,
               sistema: comFotos
-                ? (opcoes.versao >= 19 ? sistemaComBaseV19 : opcoes.versao >= 18 ? sistemaComBaseV18 : opcoes.versao >= 17 ? sistemaComBaseV17 : opcoes.versao >= 16 ? sistemaComBaseV16 : opcoes.versao >= 15 ? sistemaComBaseV15 : opcoes.versao >= 14 ? sistemaComBaseV14 : sistemaComBaseV13)(base, fotosLiberadas, lerVantagensDoBanco(caso.vantagens), {
+                ? (opcoes.versao >= 20 ? sistemaComBaseV20 : opcoes.versao >= 19 ? sistemaComBaseV19 : opcoes.versao >= 18 ? sistemaComBaseV18 : opcoes.versao >= 17 ? sistemaComBaseV17 : opcoes.versao >= 16 ? sistemaComBaseV16 : opcoes.versao >= 15 ? sistemaComBaseV15 : opcoes.versao >= 14 ? sistemaComBaseV14 : sistemaComBaseV13)(base, fotosLiberadas, lerVantagensDoBanco(caso.vantagens), {
                     hoje: caso.agora.slice(0, 10),
                   })
                 : (opcoes.versao >= 12 ? sistemaComBaseV12 : sistemaComBaseV11)(

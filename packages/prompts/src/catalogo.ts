@@ -43,6 +43,7 @@ import { atendenteImovaV16 } from './prompts/atendente-imova/v16';
 import { atendenteImovaV17 } from './prompts/atendente-imova/v17';
 import { atendenteImovaV18 } from './prompts/atendente-imova/v18';
 import { atendenteImovaV19 } from './prompts/atendente-imova/v19';
+import { atendenteImovaV20 } from './prompts/atendente-imova/v20';
 import { retomarConversaV4 } from './prompts/retomar-conversa/v4';
 import { retomarConversaV5 } from './prompts/retomar-conversa/v5';
 import { respostaDaDecisaoV2 } from './prompts/resposta-da-decisao/v2';
@@ -114,6 +115,7 @@ export const CATALOGO = {
     17: atendenteImovaV17,
     18: atendenteImovaV18,
     19: atendenteImovaV19,
+    20: atendenteImovaV20,
   },
   // Só da Imova (09/11/2026): de qual anúncio é a foto que o cliente mandou.
   'foto-do-anuncio': { 1: fotoDoAnuncioV1 },
@@ -252,7 +254,10 @@ export const VIGENTES = {
   // se ele pedir) e o "tá caro" (reconhece, opção mais em conta e quanto ele pensa investir),
   // a partir do que a Avaliadora juntou. Voltar à v18 é trocar este número e o import do
   // worker.
-  'atendente-imova': 19,
+  // v20 desde 22/12/2026: a v19 com o álbum de Pipa inteiro de novo (pedido do dono); os
+  // outros imóveis seguem com as 3 principais. Voltar à v19 é trocar este número e o import
+  // do worker.
+  'atendente-imova': 20,
   'foto-do-anuncio': 1,
   // v2 desde 09/11/2026: a juíza diz também a lacuna, onde a IA que atende falhou no
   // dia, para o relatório contar por tema. Voltar é trocar este número.

@@ -624,6 +624,18 @@ export {
   type SaidaDoAtendenteV19,
 } from './prompts/atendente-imova/v19';
 export {
+  ANUNCIOS_COM_O_ALBUM_INTEIRO,
+  MARCA_DO_ALBUM_INTEIRO,
+  atendenteImovaV20,
+  blocoDasFotosV20,
+  comOAlbumInteiro,
+  fotosQueVao,
+  mandaOAlbumInteiro,
+  montarSistemaV20,
+  sistemaComBaseV20,
+  type SaidaDoAtendenteV20,
+} from './prompts/atendente-imova/v20';
+export {
   FERRAMENTA_CONFERIR_PRECO_DO_MERCADO,
   FOLGA_DO_DITO,
   FRACAO_QUE_NAO_CONFERE,

@@ -41,7 +41,7 @@ import {
   type SaidaDoAtendenteV9,
   type SaidaDoAtendenteV10,
   type SaidaDoAtendenteV13,
-  type SaidaDoAtendenteV19,
+  type SaidaDoAtendenteV20,
   type FotosQueAIaManda,
   type TipoDaAgenda,
   CANAIS_DE_CHEGADA,
@@ -54,11 +54,11 @@ import {
   MAX_VOLTAS_DO_ATENDENTE_V18,
   atendenteImovaV6,
   atendenteImovaV12,
-  atendenteImovaV19,
+  atendenteImovaV20,
   lerFotosQueAIaManda,
   lerVantagensDoBanco,
   montarSistemaV12,
-  montarSistemaV19,
+  montarSistemaV20,
   reidratar,
   sistemaComBaseV6,
   vantagemDoMotivo,
@@ -622,6 +622,7 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
   // Desde 18/12/2026, a v18: a v17 que confere o preço que o cliente compara.
   // Desde 21/12/2026, a v19: a v18 com as fotos resumidas (as 3 principais primeiro, as
   // outras se ele pedir) e o "tá caro" (reconhece e pergunta quanto ele pensa investir).
+  // Desde 22/12/2026, a v20: a v19 com o álbum de Pipa inteiro de novo.
   const hoje = /^\d{4}-\d{2}-\d{2}/.test(entrada.agora) ? entrada.agora.slice(0, 10) : undefined;
   const fotosLiberadas = comMapa ? await fotosQueAIaManda(contexto) : null;
   type FontesDoSistema = { base: typeof base; vantagens: ReturnType<typeof lerVantagensDoBanco> };
@@ -631,7 +632,7 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       ? null
       : fotosLiberadas === null
         ? montarSistemaV12(fontes.base, fontes.vantagens, opcoesDoBloco)
-        : montarSistemaV19(fontes.base, fotosLiberadas, fontes.vantagens, opcoesDoBloco);
+        : montarSistemaV20(fontes.base, fotosLiberadas, fontes.vantagens, opcoesDoBloco);
     const prompt: PromptVersionado<
       EntradaDoAtendenteV6,
       | SaidaDoAtendenteV6
@@ -639,12 +640,12 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       | SaidaDoAtendenteV9
       | SaidaDoAtendenteV10
       | SaidaDoAtendenteV13
-      | SaidaDoAtendenteV19
+      | SaidaDoAtendenteV20
     > = daV12 === null
       ? { ...atendenteImovaV6, modelo, sistema: sistemaComBaseV6(fontes.base) }
       : fotosLiberadas === null
         ? { ...atendenteImovaV12, modelo, sistema: daV12.sistema }
-        : { ...atendenteImovaV19, modelo, sistema: daV12.sistema };
+        : { ...atendenteImovaV20, modelo, sistema: daV12.sistema };
     // "Já coloquei no caderno" (08/12/2026): o mesmo prompt, com a releitura no fim da
     // mensagem. As regras e o caderno são os de sempre.
     const montar = prompt.montarMensagem;
