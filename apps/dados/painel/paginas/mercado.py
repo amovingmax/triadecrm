@@ -19,23 +19,29 @@ filtro_sub = "" if sub == "todos" else "and sub = ?"
 params = (modo,) if sub == "todos" else (modo, sub)
 
 r = sql(f"""
-    select count(*) filter (where not saiu) no_ar, count(*) filter (where saiu) sairam,
-           median(preco_m2) filter (where not saiu and not preco_m2_suspeito) m2, min(primeira_vez_visto)::date desde
+    select count(*) filter (where no_ar) no_ar, count(*) filter (where saiu) sairam,
+           count(*) filter (where situacao = 'vencido') vencidos,
+           median(preco_m2) filter (where no_ar and not preco_m2_suspeito) m2, min(primeira_vez_visto)::date desde
     from ouro.fato_anuncio where modo = ? {filtro_sub}
 """, params).iloc[0]
 c1, c2, c3 = st.columns(3)
-c1.metric("Anúncios no ar", num(r.no_ar))
+c1.metric("Anúncios no ar", num(r.no_ar),
+          help=f"Apareceram nos últimos 8 dias. Outros {num(r.vencidos)} sumiram há mais tempo, sem saída "
+               "confirmada, e não contam.")
 c2.metric("Saíram do ar", num(r.sairam), help=f"Desde {r.desde:%d/%m/%Y}, quando a coleta começou.")
 c3.metric("Preço por m² (mediana)", f"R$ {num(r.m2)}" if r.m2 == r.m2 else "—")
 
 st.subheader("Giro: quanto da oferta saiu do ar")
 de_ate = sql("select min(de) de, min(ate) ate from ouro.giro_do_mercado").iloc[0]
 st.caption(f"Dos anúncios no ar em {de_ate.de:%d/%m}, quantos saíram até {de_ate.ate:%d/%m} "
-           "(vendido, alugado ou retirado).")
+           f"(vendido, alugado ou retirado). São sempre {(de_ate.ate - de_ate.de).days} dias, que andam a "
+           "cada coleta.")
 recorte = "tipo" if sub == "todos" else "região e tipo"
 eixo = "sub" if sub == "todos" else "regiao"
 giro = sql(f"""
-    select coalesce({eixo}, '—') as rotulo, no_ar_no_inicio, sairam, pct_sairam, amostra_pequena
+    select coalesce({eixo}, '—') as rotulo, concentrado, regiao_principal, pct_regiao_principal,
+           no_ar_no_inicio as acompanhados, no_mercado_no_inicio as no_mercado, sairam, pct_sairam,
+           amostra_pequena
     from ouro.giro_do_mercado
     where recorte = ? and modo = ? {filtro_sub} and no_ar_no_inicio >= 5
     order by pct_sairam desc
@@ -43,10 +49,20 @@ giro = sql(f"""
 if giro.empty:
     st.info("Poucos anúncios neste recorte para medir o giro.")
 else:
+    # "apartamento (57% Lagoa Nova)": mais da metade dos acompanhados é de uma região só.
+    giro["rotulo"] = [f"{g.rotulo} ({pct(g.pct_regiao_principal)} {g.regiao_principal})" if g.concentrado
+                      else g.rotulo for g in giro.itertuples()]
     st.altair_chart(barras(
         giro, "pct_sairam", "rotulo", "Saíram do ar", "", formato=".0%",
-        dica=["rotulo", "no_ar_no_inicio", "sairam", alt.Tooltip("pct_sairam:Q", format=".1%")],
+        dica=["rotulo", "acompanhados", "no_mercado", "sairam", alt.Tooltip("pct_sairam:Q", format=".1%")],
         altura=max(140, 26 * len(giro))), use_container_width=True)
+    medido = sql(f"""
+        select sum(no_ar_no_inicio) acompanhados, sum(no_mercado_no_inicio) no_mercado
+        from ouro.giro_do_mercado where recorte = 'tipo' and modo = ? {filtro_sub}
+    """, params).iloc[0]
+    st.caption(f"O giro acompanha {num(medido.acompanhados)} de {num(medido.no_mercado)} anúncios "
+               f"({pct(medido.acompanhados / medido.no_mercado)}). Nos outros, a busca no portal não vem "
+               "inteira, e não dá para saber quem saiu.")
     aviso_amostra(bool(giro.amostra_pequena.any()))
 
 st.subheader("Entradas e saídas a cada coleta")
@@ -68,7 +84,7 @@ st.subheader("Preço por m² por região")
 m2 = sql(f"""
     select regiao, count(*) anuncios, median(preco_m2) m2
     from ouro.fato_anuncio
-    where modo = ? {filtro_sub} and not saiu and preco_m2 is not null and not preco_m2_suspeito
+    where modo = ? {filtro_sub} and no_ar and preco_m2 is not null and not preco_m2_suspeito
       and regiao is not null
     group by 1 having count(*) >= 5 order by m2 desc
 """, params)

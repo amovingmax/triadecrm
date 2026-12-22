@@ -25,9 +25,12 @@ CRM da Imova ──dlt──► bronze ──dbt──► prata ──dbt──�
 - **historico**: o que mudou de uma rodada para outra (`snapshots/`).
 - **ouro**: fatos (uma linha por lead, negócio, anúncio) e as métricas prontas (`models/ouro/`).
 
-O caderno e o painel leem uma **foto** do armazém (`dados/explorar/` e `dados/painel/`), para
-não travar a rodada de segunda e quinta. O que você criar no caderno e quiser guardar vai no
-esquema `meu` (`dados/meu.duckdb`).
+O caderno, o terminal e o painel leem uma **foto** do armazém, para não travar a rodada do dia (às
+7h30, ou quando o Mac liga). Ao abrir, eles dizem de quando são os dados: se nada de hoje entrou, rode
+`./lab.sh rodar`, espere 1 minuto e abra de novo.
+
+O que você quiser guardar vai no esquema `meu` (`dados/meu.duckdb`), que vale no caderno e no terminal,
+um de cada vez: feche um antes de criar tabela no outro.
 
 ## Exercício 1 · Perguntar com SQL (caderno)
 

@@ -44,11 +44,20 @@ models:
       - name: primeira_vez_visto
         description: "Quando vimos o anúncio pela primeira vez. Não é a data em que ele foi publicado."
       - name: ultima_vez_visto
-        description: "A última vez que o anúncio apareceu na coleta."
+        description: "A última vez que o anúncio apareceu na coleta. Mais de 8 dias sem aparecer: não conta mais como no ar."
       - name: saiu_do_ar_em
-        description: "Quando notamos que o anúncio saiu do ar. Vazio = continua no ar. Sair não quer dizer vendido."
+        description: "Quando notamos que o anúncio saiu do ar. Vazio = não notamos saída, o que não garante que está no ar: para isso, use no_ar."
       - name: saiu
-        description: "Saiu do ar? Não quer dizer vendido: pode ter sido retirado ou vencido. Ex.: where not saiu"
+        description: "Notamos que saiu do ar? Não quer dizer vendido: pode ter sido alugado ou retirado. Para os que estão no ar, use no_ar. Ex.: where saiu"
+      - name: situacao
+        description: "Onde o anúncio está: 'no ar' (apareceu nos últimos 8 dias), 'saiu' (notamos a saída) ou 'vencido' (sumiu há mais de 8 dias, mas a busca dele não lê o site inteiro, então não dá para garantir que saiu). É a regra do CRM. Ex.: where situacao = 'vencido'"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['no ar', 'saiu', 'vencido']}
+      - name: no_ar
+        description: "Está no ar hoje, ou seja, apareceu nos últimos 8 dias? Use para contar a oferta e os preços de agora. Ex.: where no_ar"
+        data_tests: [not_null]
       - name: busca_completa
         description: "Conseguimos ler o site inteiro na busca deste anúncio? Para contar quem saiu do ar, use só os verdadeiros. Ex.: where busca_completa"
       - name: ja_estava_no_ar
@@ -66,7 +75,7 @@ models:
         description: "Quanto o preço mudou desde o início: -0.05 = baixou 5%, 0.10 = subiu 10%, 0 = igual. Ex.: where variacao_preco < -0.05"
 
   - name: giro_do_mercado
-    description: "O QUE SAI MAIS RÁPIDO DO MERCADO? Dos anúncios que estavam no ar em 26/11/2026, quantos já saíram. Conta pronta: cada linha = um grupo de anúncios. Sair do ar não quer dizer vendido. Escolha um recorte só, senão conta o mesmo anúncio três vezes: where recorte = 'tipo'."
+    description: "O QUE SAI MAIS RÁPIDO DO MERCADO? Dos anúncios que estavam no ar 21 dias antes da última coleta, quantos saíram nesses 21 dias. Conta pronta: cada linha = um grupo de anúncios. Sair do ar não quer dizer vendido. Escolha um recorte só, senão conta o mesmo anúncio três vezes: where recorte = 'tipo'. Só uma parte dos anúncios dá para medir: veja cobertura e concentrado."
     columns:
       - name: recorte
         description: "Como os anúncios foram agrupados: 'tipo', 'região e tipo' ou 'tipo e faixa de preço'. Escolha SEMPRE um só, senão conta em triplo. Ex.: where recorte = 'tipo'"
@@ -79,16 +88,27 @@ models:
       - name: faixa_preco
         description: "Preço perto dos parecidos: 'abaixo dos parecidos', 'na média', 'acima dos parecidos' ou 'sem comparação'. Só vem preenchida com recorte = 'tipo e faixa de preço'."
       - name: no_ar_no_inicio
-        description: "Quantos anúncios do grupo estavam no ar no começo da contagem."
+        description: "Quantos anúncios do grupo estavam no ar no começo e dá para acompanhar até o fim. É sobre eles que o giro é calculado."
       - name: sairam
-        description: "Desses, quantos já saíram do ar. Sair não quer dizer vendido."
+        description: "Desses, quantos saíram do ar nos 21 dias. Sair não quer dizer vendido."
       - name: pct_sairam
-        description: "O giro: a parte que saiu. 0.18 = 18%. Quanto maior, mais rápido o grupo sai do mercado."
+        description: "O giro: a parte que saiu em 21 dias. 0.18 = 18%. Quanto maior, mais rápido o grupo sai do mercado."
         data_tests: [not_null]
       - name: amostra_pequena
-        description: "Menos de 30 anúncios no grupo, poucos para confiar no giro? Ex.: where not amostra_pequena"
+        description: "Menos de 30 anúncios acompanhados, poucos para confiar no giro? Ex.: where not amostra_pequena"
+      - name: no_mercado_no_inicio
+        description: "Todos os anúncios do grupo no ar no começo, contando os que não dá para acompanhar (a busca no portal não vem inteira)."
+      - name: cobertura
+        description: "Quanto do grupo o giro enxerga: 0.47 = 47% dos anúncios. Perto de 1, vale para o grupo todo; perto de 0, só para poucos. Ex.: where cobertura > 0.8"
+      - name: regiao_principal
+        description: "A região de onde vem a maior parte dos anúncios acompanhados do grupo."
+      - name: pct_regiao_principal
+        description: "Quanto dos acompanhados é da regiao_principal: 0.57 = 57%."
+      - name: concentrado
+        description: "Mais da metade dos acompanhados é de uma região só? Então o giro conta a história dela (regiao_principal), não a do mercado. Ex.: where not concentrado"
+        data_tests: [not_null]
       - name: de
-        description: "O dia em que a contagem começa."
+        description: "O dia em que a contagem começa: 21 dias antes da última coleta. Anda para a frente a cada coleta."
       - name: ate
         description: "O dia da última coleta, em que a contagem termina."
 

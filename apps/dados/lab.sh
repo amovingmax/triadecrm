@@ -9,8 +9,8 @@
 #   lab rodar    o pipeline inteiro agora (extrair, transformar, testar)
 #   lab dbt ...  qualquer comando do dbt, já no lugar certo (ex.: lab dbt build -s fato_lead)
 #
-# sql, terminal, painel e mapa leem uma cópia do armazém: deixar uma delas aberta não trava a rodada
-# marcada de segunda e quinta.
+# sql, terminal, painel e mapa leem uma cópia do armazém: deixar uma delas aberta não trava a
+# rodada do dia. O que você cria em `meu` (sql e terminal) fica guardado em dados/meu.duckdb.
 set -euo pipefail
 cd "$(dirname "$0")"
 export DBT_PROFILES_DIR=.
@@ -49,10 +49,24 @@ case "${1:-}" in
       echo "  curl -fsSL https://install.duckdb.org | DUCKDB_VERSION=1.4.5 sh"
       exit 1
     fi
-    foto=$($PY ferramentas/foto.py terminal)
+    foto=$($PY ferramentas/foto.py terminal)   # tira a foto e mostra de quando são os dados
     echo "DuckDB no Terminal. Escreva o SQL e termine com ; (ponto e vírgula)."
     echo "Comandos: .tables (lista as tabelas) · .help · .quit (sai)"
-    exec $DUCK -cmd "set TimeZone = 'America/Fortaleza'" "$foto"
+    # A foto entra só para leitura e o lugar padrão é `meu`: a tabela que você criar fica guardada,
+    # com ou sem `meu.` na frente. O caminho de busca deixa escrever ouro.fato_lead como sempre.
+    esquemas="triade.ouro,triade.prata,triade.historico,triade.bronze"
+    if [[ -n $(lsof -t dados/meu.duckdb 2>/dev/null) ]]; then   # um programa por vez (regra do DuckDB)
+      echo "Atenção: meu está aberto no caderno (lab sql), então aqui dá para consultar, não para guardar."
+      echo "Para usar meu aqui: feche o caderno (Ctrl+C na janela dele) e abra o terminal de novo."
+      guardar=()
+      esquemas="memory.main,$esquemas"
+    else
+      echo "Para guardar um resultado: create table meu.um_nome as select ...   (fica para a próxima vez)"
+      guardar=(dados/meu.duckdb)
+      esquemas="meu.main,$esquemas"
+    fi
+    exec $DUCK -cmd "set TimeZone = 'America/Fortaleza'" -cmd "attach '$foto' as triade (read_only)" \
+      -cmd "set search_path = '$esquemas'" $guardar
     ;;
   dia)
     DUCK=$HOME/.duckdb/cli/1.4.5/duckdb
@@ -72,9 +86,8 @@ case "${1:-}" in
       exit 1
     fi
     # Foto própria: não mexe na do lab terminal, que pode estar aberta.
-    foto=$($PY ferramentas/foto.py dia)
-    ate=$($PY -c 'import json; print(json.load(open("dados/ultima_execucao.json"))["fim"][:16].replace("T", " às "))' 2>/dev/null || echo "?")
-    echo "Resumo de $titulo  (dados até a última atualização: $ate; para atualizar: lab rodar)"
+    foto=$($PY ferramentas/foto.py dia)   # tira a foto e mostra de quando são os dados
+    echo "Resumo de $titulo"
     $DUCK -readonly -cmd "set TimeZone = 'America/Fortaleza'" -cmd "set variable dia = $dia" "$foto" \
       < ferramentas/resumo_do_dia.sql
     ;;

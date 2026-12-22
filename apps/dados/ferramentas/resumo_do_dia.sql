@@ -32,5 +32,6 @@ order by inicio_em;
 .print '== Visitas e negócios'
 select
   (select count(*) from ouro.fato_visita  where marcada_para::date = getvariable('dia')) as visitas_marcadas,
-  (select count(*) from ouro.fato_negocio where created_at::date   = getvariable('dia')) as negocios_novos,
+  (select count(*) from ouro.fato_negocio where created_at::date   = getvariable('dia') and e_cliente)     as negocios_novos,
+  (select count(*) from ouro.fato_negocio where created_at::date   = getvariable('dia') and not e_cliente) as novos_de_parceiros,
   (select count(*) from ouro.fato_negocio where ganho_em::date     = getvariable('dia')) as negocios_ganhos;

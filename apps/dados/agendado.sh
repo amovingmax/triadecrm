@@ -1,19 +1,56 @@
 #!/bin/zsh
-# O que o launchd roda na hora marcada (./agendar.sh ligar): o pipeline inteiro, com diário,
-# uma rodada por vez e aviso no Mac quando falha. Rodar à mão também vale: ./agendado.sh
+# O que o launchd roda sozinho (./agendar.sh ligar): o pipeline inteiro, com diário, uma rodada
+# por vez e aviso no Mac quando falha. Rodar à mão também vale: ./agendado.sh
 #
+# - Com --se-precisar (é assim que o launchd chama, todo dia às 7h30 e sempre que o Mac liga), só
+#   roda se falta a rodada boa de hoje, e espera a internet entrar.
 # - Diário de cada rodada: dados/execucoes/AAAA-MM-DD_HHMMSS_<processo>.log (ficam as 40 últimas).
 # - Situação da última rodada: dados/ultima_execucao.json (ok, etapa, motivo, diário).
 # - Aviso: janela no meio da tela quando falha, e quando volta a rodar depois de mais de 5 dias
-#   sem rodada boa (o Mac estava desligado na hora marcada). Rodada boa não avisa: silêncio é sinal de que deu certo.
+#   sem rodada boa (o Mac ficou desligado). Rodada boa não avisa: silêncio é sinal de que deu certo.
 set -u
 cd "$(dirname "$0")"
 PASTA=dados/execucoes
 mkdir -p "$PASTA"
-INICIO=$(date +%Y-%m-%dT%H:%M:%S%z)
-DIARIO="$PASTA/$(date +%Y-%m-%d_%H%M%S)_$$.log"
 SITUACAO=dados/ultima_execucao.json
 BOA=dados/ultima_execucao_boa
+FORCAR=dados/.rodar-ja   # o bilhete do ./agendar.sh agora: roda mesmo já tendo rodado hoje
+
+# Falta a rodada de hoje? Uma boa por dia basta. Em dia de coleta do mercado (segunda e quinta, das
+# 6h às 7h), a de antes das 7h30 não vale: ela leu o CRM antes de a coleta acabar.
+falta_rodar() {  # $1 agora, $2 a última rodada boa (os dois em segundos)
+  local dia=$(date -r $1 -v0H -v0M -v0S +%s)
+  local desde=$dia pronta=$(( dia + 7 * 3600 + 30 * 60 ))
+  [[ $(date -r $1 +%u) == [14] ]] && (( $1 >= pronta )) && desde=$pronta
+  (( $2 < desde ))
+}
+
+# Logo depois de ligar o Mac, o Wi-Fi ainda não entrou, e a rodada falharia à toa: espera o banco
+# responder, por até meia hora. Sem ANALITICA_URL, a extração é pelo conector e não há o que esperar.
+esperar_internet() {
+  local banco=($(sed -nE 's#^ANALITICA_URL=.*@([^:/?]+):?([0-9]*).*#\1 \2#p' .env 2>/dev/null))
+  (( $#banco )) || return 0
+  local fim=$(( $(date +%s) + ${DADOS_ESPERA_S:-1800} ))
+  until nc -z -G 5 $banco[1] ${banco[2]:-5432} 2>/dev/null; do
+    (( $(date +%s) >= fim )) && return 1
+    sleep 10
+  done
+}
+
+if [[ ${1:-} == --se-precisar ]]; then
+  if [[ -e $FORCAR ]]; then
+    rm -f $FORCAR
+  elif [[ -f $BOA ]] && ! falta_rodar $(date +%s) $(stat -f %m $BOA); then
+    echo "$(date '+%d/%m %H:%M') já rodou hoje às $(date -r $BOA +%H:%M), nada a fazer"
+    exit 0
+  fi
+  if ! esperar_internet; then
+    echo "$(date '+%d/%m %H:%M') sem internet: fica para as 7h30 ou para quando o Mac ligar de novo"
+    exit 0
+  fi
+fi
+INICIO=$(date +%Y-%m-%dT%H:%M:%S%z)
+DIARIO="$PASTA/$(date +%Y-%m-%d_%H%M%S)_$$.log"
 
 avisar() {  # título, mensagem, [diário]
   # Janela no meio da tela (não depende da permissão de notificação, que o macOS não dava ao
@@ -86,6 +123,6 @@ rm -rf "$TRAVA"
 if [[ $ok == false ]]; then
   avisar "Dados do Tríade: falhou em ${etapa%%:*}" "$motivo" "$PWD/$DIARIO"
 elif (( dias_sem_rodar > 5 )); then
-  avisar "Dados do Tríade" "Rodou de novo depois de $dias_sem_rodar dias sem rodada boa (o Mac estava desligado na hora marcada?). Os números estão em dia."
+  avisar "Dados do Tríade" "Rodou de novo depois de $dias_sem_rodar dias sem rodada boa (o Mac ficou desligado?). Os números estão em dia."
 fi
 exit $codigo

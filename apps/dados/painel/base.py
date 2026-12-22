@@ -18,7 +18,7 @@ import streamlit as st
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "ferramentas"))
-from foto import fotografar  # noqa: E402
+from foto import FUSO, dados_ate, fotografar  # noqa: E402
 
 FOTO = RAIZ / "dados" / "painel" / "triade.duckdb"
 CRM = "https://imova-crm.vercel.app/conversas?org="
@@ -139,9 +139,12 @@ def lateral() -> None:
             fim = datetime.fromisoformat(info["fim"].replace("-0300", "-03:00"))
             situacao = "boa" if info.get("ok") else f"com falha em {info.get('etapa')}"
             st.caption(f"Última rodada do pipeline: {fim:%d/%m %H:%M}, {situacao}.")
-        if FOTO.exists():
-            foto_em = datetime.fromtimestamp(FOTO.stat().st_mtime)
-            st.caption(f"O painel mostra o armazém gravado em {foto_em:%d/%m %H:%M}.")
+        ate = dados_ate(FOTO) if FOTO.exists() else None
+        if ate:
+            st.caption(f"Dados do CRM até {ate:%d/%m %H:%M}.")
+            if ate.date() < datetime.now(FUSO).date():
+                st.warning("Nada de hoje entrou ainda. Rode lab rodar no Terminal, espere 1 minuto e "
+                           "clique no botão abaixo.")
         if st.button("Pegar os dados mais novos", use_container_width=True,
                      help="Copia o armazém de novo. Não roda o pipeline: para isso, ./lab.sh rodar"):
             fotografar("painel")

@@ -18,22 +18,34 @@ import webbrowser
 
 import duckdb
 
-from foto import RAIZ, fotografar
+from foto import RAIZ, fotografar, recado
 
 PORTA = int(os.environ.get("DADOS_CADERNO_PORTA", "4213"))
 
 
 def main() -> None:
     foto = fotografar("explorar")
+    de_quando = recado(foto)
     con = duckdb.connect(str(foto))
-    con.execute(f"attach '{RAIZ / 'dados' / 'meu.duckdb'}' as meu")
+    # `meu` só abre num programa por vez (regra do DuckDB): com o lab terminal aberto, o caderno
+    # abre sem ele, para consultar, e diz isso.
+    try:
+        con.execute(f"attach '{RAIZ / 'dados' / 'meu.duckdb'}' as meu")
+        tem_meu = True
+    except duckdb.IOException:
+        tem_meu = False
     con.execute("set TimeZone = 'America/Fortaleza'")
     con.execute(f"set ui_local_port = {PORTA}")
     con.execute("call start_ui_server()")
     url = f"http://localhost:{PORTA}/"
     print(f"Caderno de SQL em {url}", flush=True)
+    print(de_quando)
     print("Esquemas: bronze (cru), prata (limpo), historico (versões), ouro (fatos e métricas);")
-    print("meu (o que é seu, guardado). Ctrl+C fecha.", flush=True)
+    if tem_meu:
+        print("meu (o que é seu, guardado). Ctrl+C fecha.", flush=True)
+    else:
+        print("Atenção: meu está aberto no lab terminal, então aqui dá para consultar, não para guardar.")
+        print("Para usar meu aqui: .quit no terminal e abra o caderno de novo. Ctrl+C fecha.", flush=True)
     webbrowser.open(url)
 
     def fechar(*_: object) -> None:

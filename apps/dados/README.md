@@ -22,7 +22,7 @@ cp .env.example .env                                                  # e ponha 
 Os dados ficam em `dados/` (fora do git): o armazém `dados/triade.duckdb` e o estado do dlt
 (até onde cada tabela já foi lida) em `dados/dlt/`. Apagar os dois recomeça do zero.
 
-## Explorar: caderno, painel e mapa
+## Explorar: caderno, terminal, painel e mapa
 
 ```sh
 ./lab.sh sql      # caderno de SQL do DuckDB no navegador (localhost:4213)
@@ -34,22 +34,35 @@ Os dados ficam em `dados/` (fora do git): o armazém `dados/triade.duckdb` e o e
 ./lab.sh dbt ...  # qualquer comando do dbt
 ```
 
-Os três leem uma **foto** do armazém (`dados/explorar/`, `dados/painel/`, `dados/mapa/`),
-tirada com o armazém aberto só para leitura. Assim, deixar um deles aberto não trava a rodada
-marcada. O que for seu no caderno vai no esquema `meu` (`dados/meu.duckdb`), que nunca é
-apagado. As páginas do painel ficam em `painel/paginas/`, uma por arquivo. Os exercícios para
-aprender mexendo estão no [GUIA.md](GUIA.md).
+Cada um lê uma **foto** do armazém (`dados/explorar/`, `dados/terminal/`, `dados/painel/`,
+`dados/mapa/`), tirada com o armazém aberto só para leitura. Assim, deixar um deles aberto não
+trava a rodada do dia. Ao abrir, cada um diz de quando são os dados (a última carga que veio do
+CRM) e avisa se a última rodada falhou.
+
+O que for seu fica no esquema `meu` (`dados/meu.duckdb`), que nunca é apagado e vale no caderno e
+no terminal. No terminal ele é o lugar padrão: `create table teste as ...` já fica guardada. No
+caderno, escreva `meu.` na frente. Só um programa abre o `meu` por vez: com o caderno aberto, o
+terminal só consulta (e o contrário também), e avisa.
+
+As páginas do painel ficam em `painel/paginas/`, uma por arquivo. Os exercícios para aprender
+mexendo estão no [GUIA.md](GUIA.md).
 
 ## Agendar no Mac
 
 ```sh
-./agendar.sh ligar       # segunda e quinta às 7h30, pelo launchd (a coleta do Cientista é às 6h)
+./agendar.sh ligar       # todo dia às 7h30 e sempre que o Mac liga, pelo launchd
 ./agendar.sh situacao    # ligado ou não, e como foi a última rodada
-./agendar.sh agora       # roda já, no mesmo ambiente da rodada marcada
+./agendar.sh agora       # roda já, no mesmo ambiente da rodada marcada (cerca de 1 minuto)
 ./agendar.sh desligar
 ```
 
-O launchd roda `agendado.sh`, que chama o `rodar-tudo.sh` com:
+Uma rodada boa por dia basta: se a de hoje já aconteceu, ligar o Mac de novo não roda nada. Às 7h30
+porque a coleta do Cientista (segunda e quinta) vai das 6h às 7h; nesses dias, uma rodada de antes
+das 7h30 não conta, e ele roda de novo. Ao ligar o Mac, a rodada espera a internet por até 30
+minutos. Cada rodada lê uns 5 MB do CRM.
+
+O launchd roda `agendado.sh --se-precisar`, que decide se falta a rodada do dia e chama o
+`rodar-tudo.sh` com:
 - um diário por rodada em `dados/execucoes/` (ficam os 40 últimos);
 - a situação da última rodada em `dados/ultima_execucao.json`;
 - uma rodada por vez (trava em `dados/.rodando`);
@@ -60,14 +73,29 @@ O launchd roda `agendado.sh`, que chama o `rodar-tudo.sh` com:
 
 **Hoje (desde 18/12) está ligado com a produção da Imova**, pelo esquema `analitica` e o usuário `analitica_leitura` (endereço no `.env`, formato no `.env.example`). Sem `ANALITICA_URL`, volta ao conector (só o mercado).
 
-Rodada boa não avisa. Com o Mac dormindo na hora marcada, a rodada acontece quando ele acorda;
-com o Mac desligado, ela se perde, e a seguinte avisa que voltou depois de quantos dias.
+Rodada boa não avisa. Com o Mac dormindo às 7h30, a rodada acontece quando ele acorda; desligado,
+quando ele liga e você entra na sua conta. Depois de mais de 5 dias sem rodada boa, ele avisa que
+voltou.
 
 ## Quem conta como lead
 
 Só Clientes. Quem está como **Parceiro** no CRM da Imova (corretor ou colaborador, proprietário,
 inquilino; `analitica.perfis`) fica no `ouro.fato_lead` com o `perfil`, mas fora das métricas.
 Para tirar alguém das métricas, marque a ficha como Parceiro no CRM.
+
+O `ouro.fato_negocio` tem as mesmas duas colunas, `perfil` e `e_cliente`: no funil de Clientes, conte
+com `where e_cliente`. O de Captação é quase todo de Parceiros.
+
+## Anúncio no ar e giro
+
+- **No ar** (`fato_anuncio.no_ar`): apareceu nos últimos 8 dias. É a regra do CRM. Quem sumiu há mais
+  tempo, sem saída confirmada, fica com `situacao = 'vencido'` e não entra na oferta nem nos preços.
+- **Giro** (`giro_do_mercado`): dos anúncios no ar 21 dias antes da última coleta, quantos saíram de lá
+  para cá. A janela tem sempre 21 dias (`janela_giro_dias`) e anda com a coleta, então dá para comparar
+  um dia com o outro. Só entra o que a coleta lê inteiro: `cobertura` diz quanto do grupo foi medido, e
+  `concentrado` avisa quando mais da metade é de uma região só (`regiao_principal`).
+- Para saber o giro de um dia que passou, rode numa cópia do armazém (veja `DADOS_ARMAZEM`, abaixo):
+  `dbt build -s giro_do_mercado --vars '{giro_ate: "2026-12-18"}'`. Ele usa os anúncios como estão hoje.
 
 ## Linha de base
 
@@ -133,6 +161,7 @@ catálogo, e as views da prata guardam esse nome.
 Cada tabela e coluna da `ouro` tem explicação dentro do banco (vem dos `.yml`, pelo `persist_docs`):
 
 ```sql
+.tables      -- no lab terminal: a lista das tabelas
 .mode line   -- no lab terminal: mostra o texto inteiro, sem cortar
 select column_name, comment from duckdb_columns()
 where schema_name = 'ouro' and table_name = 'fato_mensagem';
