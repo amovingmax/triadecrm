@@ -13659,3 +13659,35 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 - banco e site não mudaram; KOMUNE não mexida;
 - volta: `fly deploy --image registry.fly.io/imova-worker-ai:v19-74d0465` (v43);
 - falta ver a 1ª conversa real em que Pipa manda as 9 fotos.
+
+## 22/12/2026 · Vender mais terrenos: ninguém que quer visitar se perde, e a leitura dos clientes volta (Imova, sem publicar)
+
+**Pedido do dono:** varredura completa do projeto, com agentes, para gerar mais venda de terreno. Depois: "pode continuar, mas sem gastar com api". Nenhuma chamada paga foi feita, nenhuma mensagem saiu e nada foi publicado.
+
+**O que a varredura achou no CRM:**
+- a leitura que preenche ficha e temperatura parou em 20/12: 20 conversas sem nada para ler ocupavam todas as vagas da rodada, e 13 novas nunca chegaram à vez;
+- um cliente escreveu "vou ver essa semana um horário para visitar" e a conversa foi concluída sozinha uma hora depois (21/12);
+- a visita aprovada mora em `tasks`, e os relatórios contavam só `reunioes`: visita dava sempre zero;
+- a única visita do mês (09/12) nunca teve o resultado perguntado;
+- o aviso do pedido de visita não dizia até quando dá para responder.
+
+**O que entrou (branch `vender-mais-terrenos`):**
+- **Leitura** (`20261222130000` e worker de IA): só entra na rodada quem tem texto novo; falha passageira ganha as 3 tentativas da esteira; data de visita não é mais confundida com telefone; a promessa cumprida é dada como cumprida (`c1`, `c2`). Um vigia abre uma tarefa se a leitura parar.
+- **Visita nos relatórios** (`20261222120000` e `140000`): 20 funções passam a ler `app.visitas_todas` (reuniões e tarefas de visita). Captação e dia proposto que passou sem resposta não contam.
+- **Quem fala em visitar** (`20261222150000`): regra fixa, sem IA, que segura a conclusão automática por 7 dias e põe o cliente em "Para decidir". Nas 368 falas reais conferidas: 5 acertos, nenhum engano.
+- **"Como foi a visita?"**: quatro respostas no Meu dia e na Agenda (`public.visita_resultado`), cada uma com um próximo passo na lista. A retomada automática espera o cliente falar de novo.
+- **Pedido de visita**: mostra até quando dá para responder, ganha UM lembrete aos admins e não deixa propor outro dia com a janela fechada (a proposta não chegaria).
+- **"Para decidir"** também mostra a última mensagem que não chegou ao cliente.
+- **"Precisa de você"** (`20261222160000`): uma linha por cliente, e quem tem a janela fechando em 4 h vem primeiro.
+- **Agenda no celular:** a tela não passa mais da largura.
+- **Plano de vendas** com textos prontos: `docs/operacao/vender-terrenos-imova.md`.
+
+**Revisão por agentes independentes:** 14 defeitos confirmados, todos consertados antes de publicar. Os dois graves: a primeira migração quebrava no banco da KOMUNE, e responder "Não foi" soltava a retomada automática para o cliente.
+
+**Conferido:** Vitest web 2.857, workers 1.067, schema 118 (dois já falhavam na `main`: faltava `desfechoAoConcluir` no teste); tipos e lint limpos. pgTAP: 281 a 284 novos (126 provas), e os outros 257 arquivos iguais a antes das mudanças no mesmo banco. KOMUNE montada do zero: as cinco migrações aplicam, e das funções que ela já tinha só mudam três da leitura, que lá está desligada. Telas percorridas no localhost, computador e celular.
+
+**Pendente:**
+- Publicar (só com pedido), nesta ordem: worker de IA, migrações da Imova, site da Imova. Depois de publicada, a leitura das conversas paradas custa cerca de US$ 0,001 cada (até 33).
+- As 76 promessas antigas continuam abertas; dar baixa nelas pede uma releitura de cerca de US$ 0,08.
+- Achado de passagem: seis migrações da `main` já não aplicam no banco da KOMUNE, porque leem tabelas que só existem na Imova (`portal_leads`, `ia_atendimento`): 20261123170000, 20261203170000, 20261209220000, 20261209240000, 20261210160000 e 20261210180000. Precisam da guarda antes da próxima publicação do banco dela.
+- Decisões do dono: ver o plano de vendas (advogado, dias fixos de visita, anúncios).

@@ -8,6 +8,7 @@
  * (`public.visita_resultado`, migração 20261222150000); nada sai ao cliente.
  */
 import { createClient } from '@/lib/supabase/client';
+import type { ResultadoDoCompromisso } from '@/components/agenda/tipos';
 import { EMPRESA } from '@/lib/empresa';
 
 export const COMO_FOI_NA_EMPRESA: boolean = EMPRESA.slug === 'imova';
@@ -41,6 +42,31 @@ export const RESPOSTAS: readonly {
     explica: 'Se o novo dia ainda não está na Agenda, deixa na sua lista: marcar.',
   },
 ];
+
+/** A visita das 15h às vezes termina às 14h50: a mesma hora de folga do banco. */
+const FOLGA_MS = 60 * 60_000;
+
+/** Já dá para perguntar como foi? Antes disso, nenhuma resposta grava. */
+export function jaDaParaDizer(quando: string, agora: number = Date.now()): boolean {
+  const t = Date.parse(quando);
+  return !Number.isNaN(t) && t <= agora + FOLGA_MS;
+}
+
+/** A resposta guardada, como a Agenda pinta o cartão. Nulo no que não está fechado como feito. */
+export function resultadoNaAgenda(
+  resultado: string,
+  observacao: string | null,
+): ResultadoDoCompromisso | null {
+  if (resultado !== 'gostou' && resultado !== 'nao_gostou') return null;
+  const rotulo = resultado === 'gostou' ? 'Foi e gostou' : 'Foi e não gostou';
+  return {
+    tom: resultado === 'gostou' ? 'sucesso' : 'neutro',
+    rotulo,
+    // Sem observação, a linha de baixo repete o rótulo, e o cartão não a mostra.
+    desfecho: observacao ?? rotulo,
+    trofeu: false,
+  };
+}
 
 export interface RespostaDoBanco {
   readonly ok: boolean;
@@ -83,6 +109,7 @@ export async function dizerComoFoi(
     p_resultado: resultado,
     ...(obs === '' ? {} : { p_observacao: obs }),
   });
-  if (error) throw new Error(error.message);
+  // O texto do banco vem em inglês e não ajuda quem está com o cliente.
+  if (error) throw new Error('O CRM não respondeu. Tente de novo em instantes.');
   return lerResposta(data);
 }

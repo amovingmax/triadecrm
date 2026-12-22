@@ -74,7 +74,11 @@ export function JanelaComoFoi({
       <DialogContent
         className="sm:max-w-md"
         // Sem foco no campo: no celular o teclado subiria e cobriria as respostas.
-        onOpenAutoFocus={(e) => e.preventDefault()}
+        // O foco vai para a janela, para quem usa teclado ou leitor de tela.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
       >
         <DialogHeader>
           <DialogTitle>Como foi a visita de {cliente}?</DialogTitle>

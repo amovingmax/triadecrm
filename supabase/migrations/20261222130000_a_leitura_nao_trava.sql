@@ -12,6 +12,8 @@
 --   1. Só entra na rodada a conversa que tem TEXTO (ou transcrição) depois do que
 --      já foi lido, e cuja janela ainda não foi para a fila. Vaga nenhuma fica
 --      presa. A regra do que é "depois do lido" é a mesma de `app.ia_entrada_da_ficha`.
+--      A mensagem da fila leva a `chave`: falha passageira ganha as 3 tentativas que a
+--      esteira já dá às outras tarefas (antes, a primeira falha matava a janela).
 --   2. A janela passa a ser identificada pelo que a leitura enxerga (`app.ia_chave_da_janela`).
 --      Efeito bom: o áudio transcrito DEPOIS da leitura abre janela nova (antes,
 --      só na mensagem seguinte). Quem está preso ganha uma tentativa nova, uma vez.
@@ -126,6 +128,12 @@ begin
   if v = v_antes then
     raise exception 'app.ia_enfileirar_analises mudou: o trecho da chave não foi achado';
   end if;
+  v_antes := v;
+  v := replace(v, $a$jsonb_build_object('conversation_id', v_conversa),$a$,
+                  $b$jsonb_build_object('conversation_id', v_conversa, 'chave', app.ia_chave_da_janela(v_conversa)),$b$);
+  if v = v_antes then
+    raise exception 'app.ia_enfileirar_analises mudou: o trecho do trabalho não foi achado';
+  end if;
   execute v;
 
   -- b) gravar: foto sozinha não é novidade; áudio sem transcrição ainda é.
@@ -187,7 +195,14 @@ begin
                 from public.conversations c
                 left join public.app_settings s on s.key = 'ia.crm_inteligente'
                where c.ia_pendente_desde is not null
-                 and not (coalesce(s.value -> 'ficha' -> 'numeros_internos', '[]'::jsonb) ? c.peer_phone_e164)) x
+                 and not (coalesce(s.value -> 'ficha' -> 'numeros_internos', '[]'::jsonb) ? c.peer_phone_e164)
+                 -- Quem pediu para sair não é lido, e não é leitura parada.
+                 and app.wa_motivo_de_recusa(c.organization_id, c.contact_id, c.peer_phone_e164) is null
+                 -- A janela que já teve a vez e falhou conta só no dia em que falhou.
+                 and not exists (select 1 from public.ingest_dedup d
+                                  where d.queue = 'ai_jobs'
+                                    and d.idempotency_key = 'analisar_conversa:' || app.ia_chave_da_janela(c.id)
+                                    and d.processed_at < p_agora - interval '24 hours')) x
        where x.em < p_agora - interval '2 hours';
       -- Uma ou duas podem ser um caso difícil; três sem nenhuma ficha gravada é parada.
       if v_n < 3

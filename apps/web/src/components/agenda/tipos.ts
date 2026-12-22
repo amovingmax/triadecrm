@@ -169,6 +169,11 @@ export type Compromisso = {
    * acusa.
    */
   faltaImovel?: boolean;
+  /**
+   * A visita da Imova que passou e fechou junto com a conversa, sem ninguém dizer como
+   * foi (22/12/2026): o cartão está concluído e a pergunta continua valendo.
+   */
+  faltaDizerComoFoi?: boolean;
 };
 
 /**
@@ -753,7 +758,9 @@ export type OndeDoCompromisso = { formato: 'online' | 'presencial'; texto: strin
  * nem sala nem endereço — e o "Local a combinar…" do banco conta como não haver: o
  * cartão não inventa lugar.
  */
-export function ondeDoCompromisso(c: Pick<Compromisso, 'link' | 'local'>): OndeDoCompromisso | null {
+export function ondeDoCompromisso(
+  c: Pick<Compromisso, 'link' | 'local'>,
+): OndeDoCompromisso | null {
   const sala = c.link?.trim();
   if (sala) {
     let host = '';

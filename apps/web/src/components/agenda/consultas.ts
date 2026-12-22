@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client';
 import { EMPRESA } from '@/lib/empresa';
 import { prepararConsulta } from '@/components/parceiros/busca';
 import { hidratarAlvos } from '@/components/registro/alvos';
+import { COMO_FOI_NA_EMPRESA, resultadoNaAgenda } from '@/components/visitas/como-foi';
 import {
   COLUNAS_DESFECHO,
   type DesfechoCatalogo,
@@ -224,9 +225,7 @@ async function buscarNomes(
     .select('id, full_name')
     .in('id', [...ids]);
   if (error || !data) return new Map();
-  return new Map(
-    data.flatMap((l) => (l.id && l.full_name ? [[l.id, l.full_name] as const] : [])),
-  );
+  return new Map(data.flatMap((l) => (l.id && l.full_name ? [[l.id, l.full_name] as const] : [])));
 }
 
 function diasDesde(iso: string | null, agora: number): number | null {
@@ -302,6 +301,12 @@ export async function buscarCompromissos(params: {
     linhas.filter((t) => t.kind === 'visit').map((t) => t.id),
   ).catch(() => null);
 
+  // Como foi cada visita já fechada (só na Imova, 22/12/2026).
+  const comoForam = buscarComoForam(
+    supabase,
+    fechadas.filter((t) => t.kind === 'visit').map((t) => t.id),
+  );
+
   // Na agenda com a equipe, o nome de quem tem cada compromisso que não é da pessoa.
   const outrasPessoas = [
     ...new Set(linhas.map((t) => t.assignee_id).filter((id) => id !== params.usuarioId)),
@@ -365,6 +370,8 @@ export async function buscarCompromissos(params: {
   const lembretesDaTarefa = lembretesPorTarefa(lembretes);
   const agora = Date.now();
   const marcamHora = new Set(params.etapasComHoraMarcada);
+
+  const { respostas, semResposta } = await comoForam;
 
   const compromissos = linhas.flatMap((tarefa) => {
     const org = tarefa.organization_id ? porOrg.get(tarefa.organization_id) : undefined;
@@ -436,7 +443,14 @@ export async function buscarCompromissos(params: {
         etapaId: negocio?.stage_id ?? null,
         diasSemContato: diasDesde(negocio?.last_activity_at ?? null, agora),
         naoContatar: org.do_not_contact,
-        resultado: resultadoDaTarefa(tarefa, tipo, registros, tarefa.assignee_id),
+        // A resposta de "Como foi a visita?" vale mais que o último registro da ficha (que
+        // pode ser a ligação de antes); sem resposta, a visita não ganha a cor de outro.
+        resultado: respostas.has(tarefa.id)
+          ? (respostas.get(tarefa.id) ?? null)
+          : semResposta.has(tarefa.id)
+            ? null
+            : resultadoDaTarefa(tarefa, tipo, registros, tarefa.assignee_id),
+        faltaDizerComoFoi: semResposta.has(tarefa.id),
         // A reunião remarcada (`reunioes.remarcada_de`) e a visita que o cliente
         // remarcou pelo Calendly: a visita é tarefa, e só o agendamento sabe.
         reagendada: reuniaoDaTarefa?.remarcada_de != null || agendamento?.remarcado_de != null,
@@ -458,6 +472,44 @@ export async function buscarCompromissos(params: {
   return emConflito.size === 0
     ? compromissos
     : compromissos.map((c) => (emConflito.has(c.taskId) ? { ...c, emConflito: true } : c));
+}
+
+/**
+ * As visitas fechadas da Imova: a resposta de "Como foi a visita?" e as que fecharam
+ * junto com a conversa sem resposta. Se a leitura falhar (ou o banco for o antigo), a
+ * Agenda segue como era.
+ */
+async function buscarComoForam(
+  supabase: ReturnType<typeof createClient>,
+  visitas: readonly string[],
+): Promise<{ respostas: Map<string, Compromisso['resultado']>; semResposta: Set<string> }> {
+  const respostas = new Map<string, Compromisso['resultado']>();
+  const semResposta = new Set<string>();
+  if (!COMO_FOI_NA_EMPRESA || visitas.length === 0) return { respostas, semResposta };
+
+  const [ditas, comConversa] = await Promise.all([
+    supabase
+      .from('visita_resultados')
+      .select('task_id, resultado, observacao')
+      .in('task_id', [...visitas]),
+    supabase
+      .from('tasks')
+      .select('id')
+      .in('id', [...visitas])
+      .not('concluida_com_conversa', 'is', null),
+  ]);
+  if (ditas.error) return { respostas, semResposta };
+  for (const d of (ditas.data ?? []) as {
+    task_id: string;
+    resultado: string;
+    observacao: string | null;
+  }[]) {
+    respostas.set(d.task_id, resultadoNaAgenda(d.resultado, d.observacao));
+  }
+  for (const t of (comConversa.data ?? []) as { id: string }[]) {
+    if (!respostas.has(t.id)) semResposta.add(t.id);
+  }
+  return { respostas, semResposta };
 }
 
 type RegistroDeQuem = RegistroComDesfecho & { autorId: string | null };
@@ -507,7 +559,11 @@ async function buscarRegistrosDasFechadas(
   }
 
   const faltando = [
-    ...new Set(data.flatMap((l) => (l.outcome_id !== null && !desfechos.has(l.outcome_id) ? [l.outcome_id] : []))),
+    ...new Set(
+      data.flatMap((l) =>
+        l.outcome_id !== null && !desfechos.has(l.outcome_id) ? [l.outcome_id] : [],
+      ),
+    ),
   ];
   if (faltando.length > 0) {
     const antigos = await supabase

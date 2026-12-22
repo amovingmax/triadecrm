@@ -23,14 +23,17 @@
 --   5. O pedido de visita parado ganha UM lembrete aos admins (push), além do aviso da
 --      hora: 3 h antes de a janela de 24 h fechar ou no expediente seguinte, o que vier
 --      primeiro. Um aviso e um lembrete, a regra que o dono pediu.
---   6. "Propor outro dia" com a janela fechada não gasta mais o pedido: a proposta não
+--   6. A retomada automática não fala com quem acabou de ter a visita respondida: "não
+--      foi" e "remarcou" tiram a visita da agenda, e a IA voltaria a escrever sozinha
+--      para quem a equipe já vai chamar. Só segura mais; nunca envia mais.
+--   7. "Propor outro dia" com a janela fechada não gasta mais o pedido: a proposta não
 --      chegaria ao cliente, então o pedido continua aberto e a tela explica.
 --
 -- Não envia nada ao cliente, não muda o caminho do WhatsApp, não chama IA e não custa.
 --
 -- COMO DESFAZER: reaplicar `app.corretor_trava` (20261210130000), `public.para_decidir`
 -- (20261210170000), `app.avisos_push_varrer_visitas` (20261124190000),
--- `public.visita_pedido_decidir` e `public.visita_pedidos_abertos` (20261125180000 ou a
+-- `app.ia_retomada_tem_visita` (20261125150000), `public.visita_pedido_decidir` e `public.visita_pedidos_abertos` (20261125180000 ou a
 -- última que os redefine); `drop function public.visita_resultado(uuid, text, text)`,
 -- `app.visita_sem_dia(uuid, int)`, `app.proximo_expediente(timestamptz)`.
 -- =====================================================================
@@ -64,7 +67,9 @@ begin
                           where (t.conversation_id = c.id
                                  or (c.organization_id is not null and t.organization_id = c.organization_id))
                             and t.estado <> 'cancelada'
-                            and (t.inicio >= now() or t.criada_em >= v.em - interval '10 minutes'))
+                            and (t.inicio >= now() or t.criada_em >= v.em - interval '10 minutes'
+                                 -- Acabou de visitar: quem fala da visita fala da que houve.
+                                 or t.inicio between v.em - interval '2 days' and v.em))
     $f$
   $ddl$;
   execute $ddl$ comment on function app.visita_sem_dia(uuid, int) is
@@ -130,7 +135,10 @@ $b$    union all
       left join public.organizations o on o.id = t.organization_id
       left join public.visita_imoveis vi on vi.task_id = t.id
      where t.kind = 'visit'::app.task_kind
-       and t.status in ('todo'::app.task_status, 'doing'::app.task_status)
+       -- Concluir a conversa fecha a visita que passou junto; a pergunta continua valendo.
+       and (t.status in ('todo'::app.task_status, 'doing'::app.task_status)
+            or (t.status = 'done'::app.task_status and t.concluida_com_conversa is not null))
+       and (o.id is null or o.kind <> 'fornecedor'::app.org_kind)
        and t.due_at < now() - interval '1 hour'
        and t.due_at > now() - interval '45 days'
        and (o.id is null or o.deleted_at is null)
@@ -177,6 +185,9 @@ $b$    union all
                            from public.messages m
                           where m.conversation_id = c.id
                             and m.type not in ('reaction'::app.msg_type, 'system'::app.msg_type)
+                            -- A que a própria equipe cancelou não conta.
+                            and m.apagada_em is null
+                            and m.error_code is distinct from 'cancelada'
                           order by m.created_at desc, m.id desc
                           limit 1) u
      where c.channel = 'whatsapp'::app.channel
@@ -240,7 +251,8 @@ $b$    union all
          or (t.organization_id is not null and not app.org_is_visible(t.organization_id)) then
         return jsonb_build_object('ok', false, 'motivo', 'nao_existe');
       end if;
-      if t.due_at is null or t.due_at > now() then
+      -- Uma hora de folga: a visita das 15h às vezes termina às 14h50.
+      if t.due_at is null or t.due_at > now() + interval '1 hour' then
         return jsonb_build_object('ok', false, 'motivo', 'ainda_nao_aconteceu');
       end if;
       select * into v_antes from public.visita_resultados where task_id = t.id;
@@ -365,7 +377,29 @@ $b$  get diagnostics v_n = row_count;
   end if;
   execute v;
 
-  -- 6. Propor outro dia só com a janela aberta ----------------------------------
+  -- 6. A retomada espera quem acabou de ter a visita respondida ------------------
+  v := pg_get_functiondef('app.ia_retomada_tem_visita(uuid, timestamptz)'::regprocedure);
+  v_antes := v;
+  v := replace(v,
+$a$                and t.organization_id = any(v_fichas)) then
+    return true;
+  end if;$a$,
+$b$                and t.organization_id = any(v_fichas)) then
+    return true;
+  end if;
+  -- 22/12/2026: "não foi" e "remarcou" cancelam a tarefa, mas a equipe já tem o próximo
+  -- passo na lista: a IA não escreve sozinha até o cliente falar de novo.
+  if exists (select 1 from public.visita_resultados vr
+              where vr.registrado_em >= p_desde
+                and (vr.organization_id = any(v_fichas) or vr.conversation_id = p_conversation_id)) then
+    return true;
+  end if;$b$);
+  if v = v_antes then
+    raise exception 'app.ia_retomada_tem_visita mudou: o trecho da tarefa não foi achado';
+  end if;
+  execute v;
+
+  -- 7. Propor outro dia só com a janela aberta ----------------------------------
   v := pg_get_functiondef('public.visita_pedido_decidir(uuid, text, timestamptz, text)'::regprocedure);
   v_antes := v;
   v := replace(v,

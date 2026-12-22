@@ -26,7 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DiasSemContato } from '@/components/temperatura';
 import { VOCABULARIO } from '@/lib/vocabulario';
-import { COMO_FOI_NA_EMPRESA } from '@/components/visitas/como-foi';
+import { COMO_FOI_NA_EMPRESA, jaDaParaDizer } from '@/components/visitas/como-foi';
 import { JanelaComoFoi } from '@/components/visitas/janela-como-foi';
 
 import {
@@ -117,7 +117,9 @@ export function CartaoCompromisso({
   const linha = useRef<HTMLLIElement>(null);
   // Na Imova a visita é de quem vai ver o imóvel, e a resposta são quatro toques próprios
   // (22/12/2026), não os desfechos da captação ("o decisor não estava").
-  const comoFoi = COMO_FOI_NA_EMPRESA && ehVisita;
+  // Antes da hora não há resposta a dar: fica só o Reagendar.
+  const visitaDaImova = COMO_FOI_NA_EMPRESA && ehVisita;
+  const comoFoi = visitaDaImova && jaDaParaDizer(compromisso.quando);
   const [perguntando, setPerguntando] = useState(false);
 
   useEffect(() => {
@@ -282,7 +284,18 @@ export function CartaoCompromisso({
         ) : null}
 
         {compromisso.concluido ? (
-          compromisso.resultado ? (
+          compromisso.faltaDizerComoFoi && !somenteLeitura ? (
+            <div className="pt-1">
+              <Button
+                variant="outline"
+                size="lg"
+                className="toque h-11 md:h-9"
+                onClick={() => setPerguntando(true)}
+              >
+                Como foi a visita?
+              </Button>
+            </div>
+          ) : compromisso.resultado ? (
             <FaixaDoResultado resultado={compromisso.resultado} />
           ) : (
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -337,7 +350,7 @@ export function CartaoCompromisso({
                     Como foi a visita?
                   </Button>
                 ) : null}
-                {!comoFoi && realizada.length > 0 ? (
+                {!visitaDaImova && realizada.length > 0 ? (
                   <Button
                     size="lg"
                     className="toque h-11 md:h-9"
@@ -353,7 +366,7 @@ export function CartaoCompromisso({
                   </Button>
                 ) : null}
 
-                {!comoFoi && ausente.length > 0 ? (
+                {!visitaDaImova && ausente.length > 0 ? (
                   <Button
                     variant="outline"
                     size="lg"

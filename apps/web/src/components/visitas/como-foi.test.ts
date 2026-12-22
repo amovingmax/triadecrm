@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { lerResposta, porQueNaoGravou, RESPOSTAS } from './como-foi';
+import {
+  jaDaParaDizer,
+  lerResposta,
+  porQueNaoGravou,
+  RESPOSTAS,
+  resultadoNaAgenda,
+} from './como-foi';
 
 describe('como foi a visita (22/12/2026)', () => {
   it('quatro respostas, cada uma com o próximo passo dito antes do toque', () => {
@@ -25,5 +31,24 @@ describe('como foi a visita (22/12/2026)', () => {
   it('diz por que não gravou', () => {
     expect(porQueNaoGravou('ainda_nao_aconteceu')).toBe('A visita ainda não aconteceu.');
     expect(porQueNaoGravou('outro')).toBe('Tente de novo.');
+  });
+
+  it('pergunta a partir de uma hora antes, a mesma folga do banco', () => {
+    const agora = Date.parse('2026-12-22T14:50:00-03:00');
+    expect(jaDaParaDizer('2026-12-22T15:00:00-03:00', agora)).toBe(true);
+    expect(jaDaParaDizer('2026-12-21T15:00:00-03:00', agora)).toBe(true);
+    expect(jaDaParaDizer('2026-12-23T15:00:00-03:00', agora)).toBe(false);
+    expect(jaDaParaDizer('lixo', agora)).toBe(false);
+  });
+
+  it('a Agenda mostra a resposta, com a observação embaixo', () => {
+    expect(resultadoNaAgenda('gostou', 'quer parcelar')).toEqual({
+      tom: 'sucesso',
+      rotulo: 'Foi e gostou',
+      desfecho: 'quer parcelar',
+      trofeu: false,
+    });
+    expect(resultadoNaAgenda('nao_gostou', null)?.desfecho).toBe('Foi e não gostou');
+    expect(resultadoNaAgenda('nao_foi', null)).toBeNull();
   });
 });
