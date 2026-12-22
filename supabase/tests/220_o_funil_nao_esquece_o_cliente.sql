@@ -28,6 +28,11 @@ end $$;
 
 select plan(29);
 
+-- Alguém ativo: conversa sem dono é recusada (RF-CON-04), e num banco novo não há ninguém.
+insert into public.allowed_users (email, role, note) values ('h220.g@teste.local', 'gestor', 'pgTAP 220');
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('a0000000-0000-4000-8000-000000022001'::uuid, 'h220.g@teste.local', '{"full_name":"Gil Gestor"}');
+
 create function pg_temp.o(n int) returns uuid language sql immutable as
   $$ select ('b0000000-0000-4000-8000-0000002200' || lpad(n::text, 2, '0'))::uuid $$;
 create function pg_temp.c(n int) returns uuid language sql immutable as

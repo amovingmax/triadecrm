@@ -69,8 +69,10 @@ delete from public.funil_mudancas;
 delete from public.ia_notas_sugeridas;
 update public.ia_caderno set ativo = false where papel = 'licoes';
 
--- Uma ficha de imóvel (pelo papel) e uma antiga (pelo nome): a Avaliadora não as lê.
+-- Uma nota comum, que a Avaliadora lê (num banco novo o caderno está vazio), uma ficha de
+-- imóvel (pelo papel) e uma antiga (pelo nome), que ela não lê.
 insert into public.ia_caderno (texto, origem, papel) values
+  ('O escritório fica em Natal e atende de segunda a sexta (nota do pgTAP 223).', 'tela', null),
   ('FICHA 9223. TERRENO DE TESTE: é o terreno do pgTAP 223.', 'tela', 'ficha'),
   ('FICHA 9224. CASA DE TESTE: é a casa do pgTAP 223.', 'tela', null);
 

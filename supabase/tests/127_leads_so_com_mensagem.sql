@@ -42,6 +42,11 @@ update public.app_settings
                           "distribuicao_automatica": false, "ausencia_ativa": false,
                           "cumprimento_automatico": false}'::jsonb
  where key = 'atendimento';
+-- Desde 10/12/2026, lead de antes da hora de corte da IA aparece como "sem retorno". Num
+-- banco novo ela é a hora em que ele nasceu; os leads daqui são de depois dela.
+insert into public.app_settings (key, value, description)
+values ('ia.chamar_sozinha', jsonb_build_object('desde', now() - interval '5 days'), 'pgTAP 127')
+on conflict (key) do update set value = public.app_settings.value || jsonb_build_object('desde', now() - interval '5 days');
 
 create function pg_temp.entrar(p_uid uuid, p_papel text) returns void language plpgsql as $$
 begin

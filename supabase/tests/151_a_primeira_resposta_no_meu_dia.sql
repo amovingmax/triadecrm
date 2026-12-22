@@ -151,11 +151,13 @@ $$;
 -- O time escreve: gente (texto ou modelo, enviado ou falhado), o robô fixo ou a IA
 -- que atende. São mensagens do passado, já saídas: a porteira (janela de 24 h, rascunho
 -- da IA) é de quem ENVIA e fica de lado só para estas linhas; o que se prova aqui é a
--- leitura.
+-- leitura. Os avisos da API para fora (17/11/2026) esperam o fim da transação, e com
+-- eles na fila o `alter table` é recusado: aqui rodam na hora.
 create function pg_temp.responde(p_chave text, p_em timestamptz, p_quem text,
                                  p_tipo text default 'text', p_status text default 'sent',
                                  p_autor text default 'human') returns void language plpgsql as $$
 begin
+  set constraints all immediate;
   alter table public.messages disable trigger messages_guard;
   insert into public.messages (conversation_id, direction, type, status, body, template_id,
                                author_kind, sent_by, origin, created_at, sent_at,
@@ -169,6 +171,7 @@ begin
           case when p_status = 'failed' then '131047' end,
           case when p_status = 'failed' then 'Fora da janela de 24 h' end);
   alter table public.messages enable trigger messages_guard;
+  set constraints all deferred;
 end $$;
 create function pg_temp.ia_responde(p_chave text, p_em timestamptz) returns void language sql as $$
   select pg_temp.responde(p_chave, p_em, null, 'text', 'sent', 'bot_ai');
@@ -201,8 +204,9 @@ create temp table t151_base as
 -- 1. A régua e o expediente
 -- ---------------------------------------------------------------------
 select is(app.primeira_resposta_config(),
-  '{"alvo_min": 15, "gestao_min": 60, "expediente_inicio": "08:00", "expediente_fim": "18:00"}'::jsonb,
-  'a régua: 15 min de alvo, a gestão aos 60, expediente das 8h às 18h');
+  '{"alvo_min": 15, "gestao_min": 60, "repetir_min": 240, "repetir_max": 2,
+    "retorno_min": 240, "expediente_inicio": "08:00", "expediente_fim": "18:00"}'::jsonb,
+  'a régua: 15 min de alvo, a gestão aos 60 e de novo a cada 4 h (duas vezes), o retorno prometido em 4 h, expediente das 8h às 18h');
 
 -- Semana de 04/08/2025 (segunda) a 11/08/2025; quinta, 07/08, vira feriado aqui.
 insert into public.holidays (date, name, scope) values ('2025-08-07', 'Feriado do pgTAP 151', 'municipal');

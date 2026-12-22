@@ -151,10 +151,13 @@ reset role;
 select pg_temp.mensagem('a', 'human', 'sent', 55);
 select is(pg_temp.perdidas('a'), 2, 'mensagem do time ANTES da perdida não conta');
 -- A automática de verdade sai por modelo aprovado; aqui só importa que o autor é o robô,
--- então a porteira sai do caminho nesta linha.
+-- então a porteira sai do caminho nesta linha. Os avisos da API para fora (17/11/2026)
+-- esperam o fim da transação, e com eles na fila o `alter table` é recusado: aqui rodam na hora.
+set constraints all immediate;
 alter table public.messages disable trigger messages_guard;
 select pg_temp.mensagem('a', 'bot_fixed', 'sent', 30);
 alter table public.messages enable trigger messages_guard;
+set constraints all deferred;
 select is(pg_temp.perdidas('a'), 2, 'mensagem automática não é retorno');
 select pg_temp.mensagem('a', 'human', 'failed', 29);
 select is(pg_temp.perdidas('a'), 2, 'mensagem que falhou não chegou ao cliente');
