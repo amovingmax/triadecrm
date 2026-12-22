@@ -1,0 +1,487 @@
+version: 2
+
+# A camada fácil: as mesmas tabelas da ouro, com nomes que se explicam sozinhos. Só views, uma para uma.
+# Porcentagens vão de 0 a 100 e os códigos em inglês saem traduzidos. Coluna nova na ouro: acrescente aqui.
+
+models:
+  - name: leads
+    description: "LEADS. Quem chegou pelo WhatsApp, por qual canal, em quanto tempo foi respondido e se combinou visita. Cada linha = um lead que chegou (a mesma pessoa pode voltar e contar de novo). Para tirar os Parceiros: where e_cliente."
+    columns:
+      - name: codigo_do_lead
+        description: "Código do lead. Serve para juntar com mensagens, que tem uma coluna com o mesmo nome."
+      - name: codigo_da_conversa
+        description: "Código da conversa de WhatsApp, uma por pessoa. Serve para juntar com leads, mensagens e visitas."
+      - name: codigo_do_negocio
+        description: "Código do negócio deste lead. Serve para juntar com negocios, que tem uma coluna com o mesmo nome."
+      - name: codigo_da_ficha
+        description: "Código da ficha da pessoa no CRM. Tem o mesmo nome em leads, mensagens, negocios e visitas, para juntar as tabelas."
+      - name: tipo_de_pessoa
+        description: "Quem é a pessoa: 'cliente' ou um tipo de Parceiro ('colaborador' = corretor parceiro, 'proprietario', 'inquilino', 'sem_tag'). Ex.: where tipo_de_pessoa = 'colaborador'"
+      - name: e_cliente
+        description: "É cliente de verdade (sim) ou Parceiro (não)? Use em quase toda conta. Ex.: where e_cliente"
+      - name: canal_de_chegada
+        description: "Por onde o lead chegou: 'anuncios', 'placa', 'redes_sociais', 'outros' ou 'nao_identificado'. Ex.: where canal_de_chegada = 'placa'"
+      - name: detalhe_do_canal
+        description: "O canal em detalhe: 'meta_anuncio' (Instagram e Facebook), 'portal_zap', 'portal_olx', 'portal_vivareal', 'foto_da_placa', 'texto_da_placa', 'desconhecido'... Ex.: where detalhe_do_canal = 'meta_anuncio'"
+      - name: como_descobrimos_o_canal
+        description: "'regra' = havia uma pista certa, como o anúncio da Meta; 'ia' = a IA leu a conversa e concluiu."
+      - name: chegou_em
+        description: "Data e hora em que o lead chegou. Para filtrar por dia, dia_da_chegada é mais fácil."
+      - name: dia_da_chegada
+        description: "O dia em que o lead chegou, sem a hora. Ex.: where dia_da_chegada >= date '2026-12-01'"
+      - name: semana_da_chegada
+        description: "A semana em que chegou, representada pela segunda-feira dela. Ex.: group by semana_da_chegada"
+      - name: chegou_no_horario_comercial
+        description: "Chegou com a imobiliária aberta (segunda a sábado, das 8h às 19h)? Feriado não é descontado. Ex.: where not chegou_no_horario_comercial"
+      - name: respondemos_em
+        description: "Data e hora da nossa primeira resposta, seja da IA, da equipe ou automática. Vazio = ninguém respondeu."
+      - name: quem_respondeu_primeiro
+        description: "'IA', 'equipe' ou 'automática'. Vazio = ninguém respondeu. Ex.: where quem_respondeu_primeiro = 'equipe'"
+      - name: minutos_esperando_resposta
+        description: "Quantos minutos o lead esperou pela primeira resposta, de quem for. 60 = 1 hora; 1440 = 1 dia. Ex.: where minutos_esperando_resposta > 60"
+      - name: minutos_ate_uma_pessoa_responder
+        description: "Quantos minutos até uma PESSOA da equipe responder, sem contar a IA. Vazio = nenhuma pessoa respondeu."
+      - name: faixa_de_espera
+        description: "A espera em grupos prontos: 'até 5 min', '5 a 30 min', '30 min a 2 h', '2 a 24 h', 'mais de 24 h', 'sem resposta'. Ex.: where faixa_de_espera = 'mais de 24 h'"
+      - name: combinou_visita_em
+        description: "Quando a primeira visita foi COMBINADA na conversa. O dia da visita em si está em visitas (dia_e_hora_da_visita)."
+      - name: quantas_visitas_combinou
+        description: "Quantas visitas este lead combinou. 0 = nenhuma. Ex.: where quantas_visitas_combinou > 0"
+      - name: visita_aconteceu
+        description: "A visita aconteceu? Só fica sim se a equipe marcar como feita na Agenda."
+      - name: dias_ate_combinar_visita
+        description: "Quantos dias da chegada até combinar a primeira visita. Menos de 1 = no mesmo dia. Vazio = não combinou."
+      - name: combinou_visita
+        description: "Combinou pelo menos uma visita? Ex.: where combinou_visita"
+      - name: combinou_visita_no_prazo
+        description: "Combinou visita nos primeiros 14 dias? É o que conta como sucesso na porcentagem de visita."
+      - name: prazo_completo
+        description: "Já faz 14 dias ou mais que chegou? Lead novo ainda não teve tempo de marcar visita, então a porcentagem de visita usa só os de prazo completo. Ex.: where prazo_completo"
+      - name: como_terminou
+        description: "Como a conversa terminou, se a equipe registrou: 'fechou', 'desistiu' ou 'pode_voltar'. Vazio = ninguém registrou."
+      - name: fechou_negocio_em
+        description: "Data e hora em que fechou negócio. Vazio = não fechou, ou ninguém registrou."
+      - name: fechou_negocio
+        description: "Fechou negócio? Depende de a equipe registrar. Ex.: where fechou_negocio"
+      - name: dias_ate_fechar_negocio
+        description: "Quantos dias da chegada até fechar. Vazio = não fechou."
+
+  - name: mensagens
+    description: "MENSAGENS. Quem escreveu, quando e se foi entregue e lida. Cada linha = uma mensagem de WhatsApp. O texto não vem (não sai do CRM). Sem conversas de teste."
+    columns:
+      - name: codigo_da_mensagem
+        description: "Código da mensagem. Cada um aparece uma vez só."
+      - name: codigo_da_conversa
+        description: "Código da conversa (uma pessoa). Para contar pessoas em vez de mensagens: count(distinct codigo_da_conversa)."
+      - name: codigo_da_ficha
+        description: "Código da ficha da pessoa no CRM. Tem o mesmo nome em leads, mensagens, negocios e visitas, para juntar as tabelas."
+      - name: codigo_do_lead
+        description: "Código do lead a que a mensagem pertence. Serve para juntar com leads. Vazio = mensagem de antes da primeira chegada."
+      - name: tipo_de_pessoa
+        description: "Quem é a pessoa: 'cliente' ou um tipo de Parceiro ('colaborador' = corretor parceiro, 'proprietario', 'inquilino', 'sem_tag'). Ex.: where tipo_de_pessoa = 'colaborador'"
+      - name: e_cliente
+        description: "É cliente de verdade (sim) ou Parceiro (não)? Use em quase toda conta. Ex.: where e_cliente"
+      - name: direcao
+        description: "'recebida' = a pessoa escreveu para a Imova; 'enviada' = a Imova escreveu. Ex.: where direcao = 'recebida'"
+      - name: quem_escreveu
+        description: "'contato' (a pessoa de fora), 'IA', 'equipe' ou 'automática'. Ex.: where quem_escreveu = 'equipe'"
+      - name: codigo_de_quem_escreveu
+        description: "Código da pessoa da equipe que escreveu. Vazio nas outras mensagens."
+      - name: formato
+        description: "'texto', 'imagem', 'áudio', 'vídeo', 'documento', 'modelo' (aprovado pela Meta), 'reação' (emoji), 'localização', 'cartão de contato', 'botões' ou 'aviso' (do WhatsApp). Ex.: where formato = 'áudio'"
+      - name: situacao_do_envio
+        description: "Até onde a mensagem foi: 'recebida' (chegou para nós), 'na fila', 'saiu', 'entregue' (chegou no celular), 'lida' ou 'falhou'. Ex.: where situacao_do_envio = 'falhou'"
+      - name: conta_como_resposta
+        description: "Vale como resposta da Imova? Sim para toda mensagem nossa que saiu; não para as que falharam ou estão na fila."
+      - name: usou_modelo_da_meta
+        description: "Foi um modelo aprovado pela Meta? É o único jeito de escrever para quem está há mais de 24 h sem falar com a gente."
+      - name: imova_puxou_a_conversa
+        description: "Foi a Imova que começou? Sim só na primeira mensagem nossa para quem ainda não tinha escrito."
+      - name: custo_em_dolar
+        description: "Quanto a Meta cobrou, em dólar. Hoje está vazio em todas: o custo ainda não chega aqui."
+      - name: data_e_hora
+        description: "Data e hora da mensagem. Use para pôr a conversa em ordem: order by data_e_hora."
+      - name: dia_da_mensagem
+        description: "O dia da mensagem, sem a hora. Ex.: where dia_da_mensagem = date '2026-12-21'"
+      - name: semana_da_mensagem
+        description: "A semana da mensagem, representada pela segunda-feira dela. Ex.: group by semana_da_mensagem"
+      - name: hora_do_dia
+        description: "A hora do dia, de 0 a 23, no horário de Natal. Ex.: where hora_do_dia >= 18"
+      - name: criada_no_crm_em
+        description: "Quando a mensagem foi criada no CRM. No dia a dia, prefira data_e_hora."
+      - name: saiu_em
+        description: "Quando a nossa mensagem saiu. Vazio nas que recebemos e nas que não saíram."
+      - name: chegou_no_celular_em
+        description: "Quando a nossa mensagem chegou no celular da pessoa. Vazio = não há confirmação de entrega."
+      - name: foi_lida_em
+        description: "Quando a pessoa leu. Vazio = não leu, ou desligou a confirmação de leitura no WhatsApp."
+      - name: falhou_em
+        description: "Quando o envio falhou. Vazio = não falhou."
+      - name: apagada_em
+        description: "Quando a mensagem foi apagada no CRM. Vazio = não foi apagada."
+      - name: foi_apagada
+        description: "Foi apagada no CRM? Ex.: where not foi_apagada"
+
+  - name: negocios
+    description: "NEGÓCIOS. Em que etapa do funil cada negócio está hoje, a temperatura e há quantos dias está nela. Cada linha = um negócio, como está agora. Para tirar os Parceiros: where e_cliente."
+    columns:
+      - name: codigo_do_negocio
+        description: "Código do negócio. Serve para juntar com leads, que tem uma coluna com o mesmo nome."
+      - name: codigo_da_ficha
+        description: "Código da ficha da pessoa no CRM. Tem o mesmo nome em leads, mensagens, negocios e visitas, para juntar as tabelas."
+      - name: tipo_de_pessoa
+        description: "Quem é a pessoa: 'cliente' ou um tipo de Parceiro ('colaborador' = corretor parceiro, 'proprietario', 'inquilino', 'sem_tag'). Ex.: where tipo_de_pessoa = 'colaborador'"
+      - name: e_cliente
+        description: "É cliente de verdade (sim) ou Parceiro (não)? Use em quase toda conta. Ex.: where e_cliente"
+      - name: codigo_do_responsavel
+        description: "Código de quem da equipe cuida do negócio. Vazio = sem dono. Ex.: where codigo_do_responsavel is null"
+      - name: funil
+        description: "'Clientes' ou 'Captação de imóveis'. Ex.: where funil = 'Clientes'"
+      - name: codigo_da_etapa
+        description: "Código da etapa. Serve para juntar com lista_de_etapas."
+      - name: nome_interno_da_etapa
+        description: "O nome da etapa por dentro do sistema. Alguns não batem com a tela; no dia a dia, use etapa."
+      - name: etapa
+        description: "A etapa de hoje, como aparece na tela: 'Contatado', 'Respondeu', 'Visita marcada', 'Proposta'... Ex.: where etapa = 'Visita marcada'"
+      - name: esta_na_etapa_de_sucesso
+        description: "Está em Negócio fechado ou Imóvel captado?"
+      - name: esta_na_etapa_de_perda
+        description: "Está em Perdido ou Opt-out?"
+      - name: situacao_do_negocio
+        description: "'em aberto', 'ganho' ou 'perdido'. Ex.: where situacao_do_negocio = 'em aberto'"
+      - name: temperatura
+        description: "O quanto está perto de fechar: 'frio', 'morno', 'quente' ou 'cliente' (já fechou). Ex.: where temperatura = 'quente'"
+      - name: criado_em
+        description: "Data e hora em que o negócio foi criado."
+      - name: entrou_na_etapa_em
+        description: "Data e hora em que chegou na etapa de hoje."
+      - name: ganhou_em
+        description: "Quando foi ganho. Vazio = ainda não foi."
+      - name: perdeu_em
+        description: "Quando foi perdido. Vazio = não foi."
+      - name: dias_na_mesma_etapa
+        description: "Há quantos dias está na mesma etapa. Não quer dizer sem conversa: o cliente pode ter escrito hoje. Ex.: where dias_na_mesma_etapa > 7"
+      - name: dias_ate_ganhar
+        description: "Quantos dias levou da criação até ganhar. Vazio = ainda não ganhou."
+      - name: vezes_que_mudou_de_etapa
+        description: "Quantas vezes mudou de etapa depois de criado. 0 = nunca saiu da primeira."
+      - name: ultima_mudanca_de_etapa_em
+        description: "Quando mudou de etapa pela última vez (ou foi criado, se nunca mudou)."
+      - name: versoes_guardadas
+        description: "Quantas versões diferentes do negócio o laboratório já guardou. 1 = nada mudou desde que começou a acompanhar."
+      - name: ja_foi_quente
+        description: "Já esteve quente desde que o laboratório acompanha? Serve para achar quem esfriou. Ex.: where ja_foi_quente and temperatura <> 'quente'"
+      - name: acompanhado_desde
+        description: "Desde quando o laboratório acompanha este negócio. Começou em 18/12/2026: o que mudou antes não aparece."
+
+  - name: visitas
+    description: "VISITAS. As visitas combinadas: para quando, de qual imóvel e se aconteceu. Cada linha = uma visita. Junta as da IA (aprovadas pela equipe), da Agenda e das reuniões presenciais, sem repetir; cancelada não entra."
+    columns:
+      - name: codigo_da_visita
+        description: "Código da visita. O começo diz de onde veio: pedido:, tarefa: ou reuniao:."
+      - name: como_foi_marcada
+        description: "'pedido_da_ia' (a IA combinou e a equipe aprovou), 'agenda' (a equipe marcou direto) ou 'reuniao' (reunião presencial). Ex.: where como_foi_marcada = 'agenda'"
+      - name: codigo_da_conversa
+        description: "Código da conversa de WhatsApp, uma por pessoa. Serve para juntar com leads, mensagens e visitas."
+      - name: codigo_do_negocio
+        description: "Código do negócio. Vem vazio nas visitas da IA: nelas, junte por codigo_da_ficha."
+      - name: codigo_da_ficha
+        description: "Código da ficha da pessoa no CRM. Tem o mesmo nome em leads, mensagens, negocios e visitas, para juntar as tabelas."
+      - name: codigo_da_tarefa
+        description: "Código da tarefa na Agenda do CRM."
+      - name: combinada_em
+        description: "Quando a visita foi COMBINADA. Não é o dia da visita: esse é dia_e_hora_da_visita."
+      - name: dia_e_hora_da_visita
+        description: "O dia e a hora da VISITA. Ex.: where dia_e_hora_da_visita >= today()"
+      - name: visita_aconteceu
+        description: "A visita aconteceu? Só fica sim se a equipe marcar como feita na Agenda. Ex.: where not visita_aconteceu"
+      - name: codigo_do_imovel
+        description: "Código do imóvel visitado. Ex.: where codigo_do_imovel = 'TE0007'"
+
+  - name: anuncios_dos_concorrentes
+    description: "CONCORRÊNCIA. Os anúncios dos outros no mercado: preço, preço por m², região e se o preço caiu. Cada linha = um anúncio. Sem os anúncios da Imova e sem repetidos."
+    columns:
+      - name: codigo_do_anuncio
+        description: "Código do anúncio. Cada um aparece uma vez só."
+      - name: site
+        description: "O site de onde veio: 'chavesnamao-mcp' (portal Chaves na Mão, a maioria), 'lopes', 'ibeda', 'catalogue-imoveis'... Ex.: where site = 'lopes'"
+      - name: venda_ou_aluguel
+        description: "'venda' ou 'aluguel'. Filtre sempre: misturar os dois estraga qualquer conta de preço. Ex.: where venda_ou_aluguel = 'venda'"
+      - name: tipo_geral_do_imovel
+        description: "O tipo do imóvel, sem detalhe. Para comparar preços, prefira tipo_do_imovel."
+      - name: tipo_do_imovel
+        description: "O tipo do imóvel: 'apartamento', 'casa', 'casa_condominio', 'terreno', 'terreno_condominio', 'gleba', 'loja', 'sala', 'galpao', 'predio'. Ex.: where tipo_do_imovel = 'terreno'"
+      - name: codigo_da_regiao
+        description: "Código da região. No dia a dia, use regiao, que tem o nome."
+      - name: regiao
+        description: "Bairro ou região, com acento: 'Ponta Negra', 'Capim Macio', 'Pipa', 'Tirol'... Ex.: where regiao = 'Pipa'"
+      - name: cidade
+        description: "'Natal', 'Parnamirim', 'Extremoz', 'Tibau do Sul' (Pipa) ou 'Nísia Floresta'. Ex.: where cidade = 'Natal'"
+      - name: preco
+        description: "O preço pedido, em reais: o total na venda, o valor do aluguel no aluguel. Ex.: where preco <= 500000"
+      - name: area_em_m2
+        description: "A área usada para calcular o preço por m²: a do terreno, em terreno; a útil, nos outros."
+      - name: preco_por_m2
+        description: "O preço de cada m², em reais (preco dividido por area_em_m2). É o jeito justo de comparar imóveis de tamanhos diferentes."
+      - name: preco_por_m2_dos_parecidos
+        description: "O preço por m² comum entre os parecidos (mesma região, mesmo tipo, mesma venda ou aluguel): metade cobra menos, metade cobra mais."
+      - name: porcentagem_mais_caro_que_os_parecidos
+        description: "Perto dos parecidos: 20 = 20% mais caro, 0 = igual, -20 = 20% mais barato. Ex.: where porcentagem_mais_caro_que_os_parecidos < -20 and not preco_parece_erro"
+      - name: preco_parece_erro
+        description: "O preço por m² está absurdo, quase sempre erro de digitação no site? Tire das contas de m². Ex.: where not preco_parece_erro"
+      - name: preco_perto_dos_parecidos
+        description: "A comparação já pronta: 'abaixo dos parecidos', 'na média' (até 10% de diferença), 'acima dos parecidos' ou 'sem comparação'. Ex.: where preco_perto_dos_parecidos = 'abaixo dos parecidos'"
+      - name: visto_pela_primeira_vez_em
+        description: "Quando vimos o anúncio pela primeira vez. Não é a data em que ele foi publicado."
+      - name: visto_pela_ultima_vez_em
+        description: "A última vez que o anúncio apareceu na coleta. Mais de 8 dias sem aparecer: não conta mais como no ar."
+      - name: saiu_do_ar_em
+        description: "Quando notamos que saiu do ar. Vazio não garante que está no ar: para isso, use esta_no_ar."
+      - name: saiu_do_ar
+        description: "Notamos que saiu do ar? Não quer dizer vendido: pode ter sido alugado ou retirado. Ex.: where saiu_do_ar"
+      - name: situacao_do_anuncio
+        description: "'no ar' (apareceu nos últimos 8 dias), 'saiu' (notamos a saída) ou 'vencido' (sumiu há mais de 8 dias, mas não dá para garantir que saiu). Ex.: where situacao_do_anuncio = 'vencido'"
+      - name: esta_no_ar
+        description: "Apareceu nos últimos 8 dias? Use para contar a oferta e os preços de agora. Ex.: where esta_no_ar"
+      - name: site_lido_inteiro
+        description: "Conseguimos ler o site inteiro na busca deste anúncio? Para contar quem saiu do ar, use só estes. Ex.: where site_lido_inteiro"
+      - name: ja_existia_quando_comecamos
+        description: "Já estava no ar quando a coleta começou (23/11/2026)? Para ver só anúncio novo: where not ja_existia_quando_comecamos"
+      - name: dias_acompanhado
+        description: "Há quantos dias acompanhamos o anúncio. Não é o tempo total no ar: ele pode ser mais antigo que a coleta."
+      - name: vezes_que_mudou_de_preco
+        description: "Quantas vezes o preço mudou, para cima ou para baixo. 0 = nunca."
+      - name: vezes_que_baixou_o_preco
+        description: "Quantas vezes o preço BAIXOU. Bom para achar dono com pressa. Ex.: where vezes_que_baixou_o_preco > 0"
+      - name: primeiro_preco_visto
+        description: "O preço da primeira vez que vimos o anúncio, em reais."
+      - name: porcentagem_que_o_preco_mudou
+        description: "Quanto o preço mudou desde a primeira vez: -5 = baixou 5%, 10 = subiu 10%, 0 = igual. Ex.: where porcentagem_que_o_preco_mudou < -5"
+
+  - name: lista_de_canais
+    description: "LISTA DOS CANAIS. Traduz o código do canal para o nome da tela. Cada linha = um canal, mesmo sem nenhum lead. Junte com leads por canal_de_chegada."
+    columns:
+      - name: canal_de_chegada
+        description: "O canal em código. Serve para juntar com leads, que tem uma coluna com o mesmo nome."
+      - name: nome_do_canal
+        description: "O nome para mostrar: Placa, Anúncios, Redes sociais, Outros, Não identificado."
+      - name: ordem_na_lista
+        description: "A ordem de exibição, de 1 a 5. Ex.: order by ordem_na_lista"
+
+  - name: lista_de_etapas
+    description: "LISTA DAS ETAPAS. As etapas dos funis Clientes e Captação de imóveis, na ordem. Cada linha = uma etapa. Junte com negocios por codigo_da_etapa."
+    columns:
+      - name: codigo_da_etapa
+        description: "Código da etapa. Serve para juntar com negocios, que tem uma coluna com o mesmo nome."
+      - name: codigo_do_funil
+        description: "Código do funil. No dia a dia, use funil."
+      - name: nome_interno_do_funil
+        description: "O nome do funil por dentro do sistema, herdado da KOMUNE: 'produtor' = Clientes; 'fornecedor' = Captação de imóveis."
+      - name: funil
+        description: "'Clientes' ou 'Captação de imóveis'. Ex.: where funil = 'Clientes'"
+      - name: nome_interno_da_etapa
+        description: "O nome da etapa por dentro do sistema ('demonstracao_marcada' = Visita marcada). No dia a dia, use etapa."
+      - name: etapa
+        description: "O nome da etapa na tela: Contatado, Respondeu, Visita marcada, Proposta..."
+      - name: posicao_no_funil
+        description: "A ordem da etapa no funil: 1 é a primeira. Nutrição (90), Perdido (98) e Opt-out (99) ficam no fim. Ex.: order by posicao_no_funil"
+      - name: temperatura
+        description: "A temperatura de quem está nesta etapa: 'frio', 'morno', 'quente' ou 'cliente'. Ex.: where temperatura = 'quente'"
+      - name: e_etapa_de_sucesso
+        description: "É Negócio fechado ou Imóvel captado?"
+      - name: e_etapa_de_perda
+        description: "É Perdido ou Opt-out?"
+      - name: e_onde_o_negocio_nasce
+        description: "É Identificado ou Prospectado? Ela não aparece como coluna no quadro."
+      - name: o_caminho_termina_aqui
+        description: "Sim em Negócio fechado, Imóvel captado e Opt-out. Perdido não está marcado como final."
+      - name: prazo_em_horas
+        description: "Quantas horas o negócio pode ficar nesta etapa (24 = 1 dia). Vazio = sem prazo."
+      - name: saiu_de_uso
+        description: "Fica só pela história. Ex.: where not saiu_de_uso"
+
+  - name: qual_canal_traz_visita
+    description: "QUAL CANAL TRAZ VISITA? De cada canal, quantos leads de cliente combinaram visita em até 14 dias. Conta pronta: cada linha = um canal, e a linha total junta todos."
+    columns:
+      - name: canal_de_chegada
+        description: "Canal em código: 'anuncios', 'placa'... ou 'total' na linha que junta todos. Ex.: where canal_de_chegada = 'placa'"
+      - name: nome_do_canal
+        description: "O nome do canal para mostrar: Placa, Anúncios... A linha total aparece como Todos os canais."
+      - name: ordem_na_lista
+        description: "Só para arrumar a lista na ordem certa: order by ordem_na_lista. O total é 99 e fica por último."
+      - name: leads
+        description: "Quantos clientes chegaram, contando os recentes."
+      - name: leads_com_prazo_completo
+        description: "Desses, quantos chegaram há 14 dias ou mais e já tiveram tempo de marcar visita. A porcentagem é calculada sobre eles."
+      - name: combinaram_visita_no_prazo
+        description: "Dos que têm o prazo completo, quantos combinaram visita nos primeiros 14 dias."
+      - name: porcentagem_que_combinou_visita
+        description: "De cada 100 leads com prazo completo, quantos combinaram visita: 5 = 5 em cada 100. Vazio = ainda não há lead com prazo completo."
+      - name: combinaram_visita_em_qualquer_prazo
+        description: "Quantos combinaram visita em qualquer prazo, contando os recentes."
+      - name: metade_combinou_em_ate_quantos_dias
+        description: "Metade dos que combinaram visita levou até estes dias; a outra metade levou mais. Menos de 1 = no mesmo dia. Vazio = ninguém combinou."
+      - name: poucos_casos_para_confiar
+        description: "Há casos de menos para confiar no número? Se sim, um caso a mais já muda tudo. Ex.: where not poucos_casos_para_confiar"
+
+  - name: responder_rapido_traz_visita
+    description: "RESPONDER RÁPIDO TRAZ VISITA? Compara quem esperou pouco com quem esperou muito. Conta pronta: cada linha = uma faixa de espera, e a linha total junta todas. A faixa rápida é quase toda da IA."
+    columns:
+      - name: faixa_de_espera
+        description: "Quanto o lead esperou: 'até 5 min', '5 a 30 min', '30 min a 2 h', '2 a 24 h', 'mais de 24 h', 'sem resposta', ou 'total' na linha que junta todas."
+      - name: ordem_na_lista
+        description: "Só para arrumar a lista na ordem certa: order by ordem_na_lista. O total é 99 e fica por último."
+      - name: leads
+        description: "Quantos clientes chegaram, contando os recentes."
+      - name: leads_com_prazo_completo
+        description: "Desses, quantos chegaram há 14 dias ou mais e já tiveram tempo de marcar visita. A porcentagem é calculada sobre eles."
+      - name: combinaram_visita_no_prazo
+        description: "Dos que têm o prazo completo, quantos combinaram visita nos primeiros 14 dias."
+      - name: porcentagem_que_combinou_visita
+        description: "De cada 100 leads com prazo completo, quantos combinaram visita: 5 = 5 em cada 100. Vazio = ainda não há lead com prazo completo."
+      - name: metade_esperou_ate_quantos_minutos
+        description: "Metade dos leads da faixa esperou até estes minutos; a outra metade esperou mais."
+      - name: porcentagem_respondida_pela_ia
+        description: "De cada 100, quantos a IA respondeu primeiro: 95 = 95 em cada 100."
+      - name: porcentagem_no_horario_comercial
+        description: "De cada 100, quantos chegaram com a imobiliária aberta."
+      - name: poucos_casos_para_confiar
+        description: "Há casos de menos para confiar no número? Se sim, um caso a mais já muda tudo. Ex.: where not poucos_casos_para_confiar"
+
+  - name: quanto_demora_para_fechar
+    description: "QUANTO DEMORA PARA FECHAR? Dias da chegada até o fechamento, e quantos fecham. Conta pronta: cada linha = um canal, e a linha total junta todos. Fica vazia enquanto a equipe não registrar fechamentos."
+    columns:
+      - name: canal_de_chegada
+        description: "Canal em código: 'anuncios', 'placa'... ou 'total' na linha que junta todos. Ex.: where canal_de_chegada = 'placa'"
+      - name: nome_do_canal
+        description: "O nome do canal para mostrar: Placa, Anúncios... A linha total aparece como Todos os canais."
+      - name: ordem_na_lista
+        description: "Só para arrumar a lista na ordem certa: order by ordem_na_lista. O total é 99 e fica por último."
+      - name: leads
+        description: "Quantos clientes chegaram por este canal."
+      - name: fecharam_negocio
+        description: "Quantos fecharam negócio. Depende de a equipe registrar."
+      - name: porcentagem_que_fechou
+        description: "De cada 100 leads do canal, quantos fecharam: 5 = 5 em cada 100."
+      - name: um_quarto_fechou_em_ate_quantos_dias
+        description: "Os mais rápidos: 1 em cada 4 fechamentos levou até estes dias. Vazio = nenhum fechamento."
+      - name: metade_fechou_em_ate_quantos_dias
+        description: "Metade dos fechamentos levou até estes dias. É a coluna principal desta tabela. Vazio = nenhum fechamento."
+      - name: tres_quartos_fecharam_em_ate_quantos_dias
+        description: "Contando os mais lentos: 3 em cada 4 fechamentos levaram até estes dias. Vazio = nenhum fechamento."
+      - name: poucos_casos_para_confiar
+        description: "Há casos de menos para confiar no número? Se sim, um caso a mais já muda tudo. Ex.: where not poucos_casos_para_confiar"
+
+  - name: o_que_sai_mais_rapido_do_mercado
+    description: "O QUE SAI MAIS RÁPIDO DO MERCADO? Dos anúncios no ar 21 dias antes da última coleta, quantos saíram nesses 21 dias. Conta pronta: cada linha = um grupo de anúncios. Sair do ar não quer dizer vendido. Escolha um agrupamento só, senão conta em triplo: where agrupado_por = 'tipo'."
+    columns:
+      - name: agrupado_por
+        description: "Como os anúncios foram agrupados: 'tipo', 'região e tipo' ou 'tipo e faixa de preço'. Escolha SEMPRE um só. Ex.: where agrupado_por = 'tipo'"
+      - name: venda_ou_aluguel
+        description: "'venda' ou 'aluguel'. Filtre sempre: misturar os dois estraga qualquer conta de preço. Ex.: where venda_ou_aluguel = 'venda'"
+      - name: tipo_do_imovel
+        description: "O tipo do imóvel: 'apartamento', 'casa', 'casa_condominio', 'terreno', 'terreno_condominio', 'gleba', 'loja', 'sala', 'galpao', 'predio'. Ex.: where tipo_do_imovel = 'terreno'"
+      - name: regiao
+        description: "Bairro ou região. Só vem preenchida com agrupado_por = 'região e tipo'."
+      - name: preco_perto_dos_parecidos
+        description: "'abaixo dos parecidos', 'na média', 'acima dos parecidos' ou 'sem comparação'. Só vem preenchida com agrupado_por = 'tipo e faixa de preço'."
+      - name: anuncios_acompanhados
+        description: "Quantos anúncios do grupo estavam no ar no começo e dá para acompanhar até o fim. A porcentagem é calculada sobre eles."
+      - name: sairam_do_ar
+        description: "Desses, quantos saíram do ar nos 21 dias. Sair não quer dizer vendido."
+      - name: porcentagem_que_saiu_do_ar
+        description: "De cada 100 acompanhados, quantos saíram: 18 = 18 em cada 100. Quanto maior, mais rápido o grupo sai do mercado."
+      - name: poucos_casos_para_confiar
+        description: "Há casos de menos para confiar no número? Se sim, um caso a mais já muda tudo. Ex.: where not poucos_casos_para_confiar"
+      - name: anuncios_no_mercado
+        description: "Todos os anúncios do grupo no ar no começo, contando os que não dá para acompanhar."
+      - name: porcentagem_do_mercado_acompanhada
+        description: "De cada 100 anúncios do grupo, quantos conseguimos acompanhar. Perto de 100, o número vale para o grupo todo. Ex.: where porcentagem_do_mercado_acompanhada > 80"
+      - name: regiao_com_mais_anuncios
+        description: "A região de onde vem a maior parte dos anúncios acompanhados."
+      - name: porcentagem_da_regiao_com_mais_anuncios
+        description: "De cada 100 acompanhados, quantos são da regiao_com_mais_anuncios."
+      - name: mais_da_metade_numa_regiao_so
+        description: "Se sim, o número conta a história de uma região, não a do mercado. Ex.: where not mais_da_metade_numa_regiao_so"
+      - name: contado_de
+        description: "O dia em que a contagem começa: 21 dias antes da última coleta."
+      - name: contado_ate
+        description: "O dia da última coleta, em que a contagem termina."
+
+  - name: onde_os_precos_estao_caindo
+    description: "ONDE OS CONCORRENTES ESTÃO BAIXANDO O PREÇO? Quantos anúncios baixaram e de quanto foi o desconto. Conta pronta: cada linha = venda ou aluguel, de um tipo de imóvel, numa região."
+    columns:
+      - name: venda_ou_aluguel
+        description: "'venda' ou 'aluguel'. Filtre sempre: misturar os dois estraga qualquer conta de preço. Ex.: where venda_ou_aluguel = 'venda'"
+      - name: tipo_do_imovel
+        description: "O tipo do imóvel: 'apartamento', 'casa', 'casa_condominio', 'terreno', 'terreno_condominio', 'gleba', 'loja', 'sala', 'galpao', 'predio'. Ex.: where tipo_do_imovel = 'terreno'"
+      - name: regiao
+        description: "Bairro ou região, com acento: 'Ponta Negra', 'Capim Macio', 'Pipa', 'Tirol'... Ex.: where regiao = 'Pipa'"
+      - name: anuncios
+        description: "Quantos anúncios há no grupo."
+      - name: baixaram_o_preco
+        description: "Desses, quantos baixaram o preço pelo menos uma vez."
+      - name: porcentagem_que_baixou_o_preco
+        description: "De cada 100 anúncios, quantos baixaram: 8 = 8 em cada 100. Quanto maior, mais donos cedendo."
+      - name: porcentagem_de_desconto_comum
+        description: "O desconto comum de quem baixou: 7 = 7% abaixo do primeiro preço. Metade deu menos, metade deu mais. Vazio = ninguém baixou."
+      - name: poucos_casos_para_confiar
+        description: "Há casos de menos para confiar no número? Se sim, um caso a mais já muda tudo. Ex.: where not poucos_casos_para_confiar"
+
+  - name: anuncios_que_entraram_e_sairam
+    description: "ESTÁ ENTRANDO OU SAINDO ANÚNCIO? Quantos anúncios novos apareceram e quantos saíram do ar em cada dia de coleta. Conta pronta: cada linha = um dia numa região."
+    columns:
+      - name: dia_da_coleta
+        description: "O dia em que os sites foram lidos. Ex.: where dia_da_coleta >= date '2026-12-01'"
+      - name: regiao
+        description: "Bairro ou região, com acento: 'Ponta Negra', 'Capim Macio', 'Pipa', 'Tirol'... Ex.: where regiao = 'Pipa'"
+      - name: anuncios_novos
+        description: "Quantos anúncios apareceram pela primeira vez nesse dia."
+      - name: sairam_do_ar
+        description: "Quantos anúncios notamos que saíram do ar nesse dia. Sair não quer dizer vendido."
+
+  - name: melhorou_ou_piorou
+    description: "MELHOROU OU PIOROU? O primeiro valor medido de cada número ao lado do mais recente, com a diferença. Cada linha = um número, de um grupo (ex.: um canal)."
+    columns:
+      - name: o_que_foi_medido
+        description: "O que está sendo medido: 'lead_para_visita', 'tempo_de_resposta_x_visita', 'minutos_ate_resposta', 'taxa_de_fechamento', 'dias_ate_fechar' ou 'giro_do_mercado'. Ex.: where o_que_foi_medido = 'lead_para_visita'"
+      - name: de_qual_grupo
+        description: "De qual grupo é o número: um canal ('placa'), uma espera ('até 5 min'), um tipo de imóvel ou 'total' (todos juntos). Ex.: where de_qual_grupo = 'total'"
+      - name: como_ler_o_numero
+        description: "O que o número quer dizer: 'porcentagem' (5 = 5 em cada 100), 'minutos' ou 'dias'."
+      - name: valor_antes
+        description: "ANTES: o primeiro valor medido."
+      - name: casos_antes
+        description: "Quantos casos entraram na conta de antes. Com poucos, desconfie."
+      - name: dia_da_primeira_medicao
+        description: "O dia do valor_antes."
+      - name: valor_agora
+        description: "AGORA: o valor mais recente."
+      - name: casos_agora
+        description: "Quantos casos entraram na conta de agora. Com poucos, desconfie."
+      - name: dia_da_ultima_medicao
+        description: "O dia do valor_agora."
+      - name: quantas_vezes_medimos
+        description: "Em quantos dias diferentes o número foi medido."
+      - name: quanto_mudou
+        description: "AGORA menos ANTES. Positivo = subiu, o que é bom em visita e ruim em minutos de espera."
+
+  - name: historico_das_medicoes
+    description: "HISTÓRICO DAS MEDIÇÕES. Quanto cada número valia em cada dia em que o laboratório rodou. Cada linha = um número, de um grupo, num dia. Para comparar só o começo com agora, use melhorou_ou_piorou."
+    columns:
+      - name: codigo_da_medicao
+        description: "Dia, número e grupo colados num código só, para não gravar a mesma medição duas vezes."
+      - name: dia_da_medicao
+        description: "O dia da medição. Ex.: order by dia_da_medicao"
+      - name: o_que_foi_medido
+        description: "O que está sendo medido: 'lead_para_visita', 'tempo_de_resposta_x_visita', 'minutos_ate_resposta', 'taxa_de_fechamento', 'dias_ate_fechar' ou 'giro_do_mercado'. Ex.: where o_que_foi_medido = 'lead_para_visita'"
+      - name: de_qual_grupo
+        description: "De qual grupo é o número: um canal ('placa'), uma espera ('até 5 min'), um tipo de imóvel ou 'total' (todos juntos). Ex.: where de_qual_grupo = 'total'"
+      - name: como_ler_o_numero
+        description: "O que o número quer dizer: 'porcentagem' (5 = 5 em cada 100), 'minutos' ou 'dias'."
+      - name: valor
+        description: "O número medido nesse dia. Vazio = não havia dados para medir."
+      - name: quantos_casos
+        description: "Quantos casos entraram na conta. Com poucos, desconfie."
+      - name: data_e_hora_da_medicao
+        description: "Data e hora exatas em que a conta rodou."

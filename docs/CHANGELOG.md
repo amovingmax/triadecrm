@@ -13787,3 +13787,16 @@ Pedido: "pode construir no local, sem gastar com api". Só na Imova; na KOMUNE n
 
 - **Teste 09, nas duas:** funções do schema `app` que a chave pública ainda pode executar: `lote_criterios_validos`, `lote_tipo_do_texto`, `lote_finalidade_do_texto` e, na Imova, `compradoras_cidade`. Falta o `revoke`. Não é brecha: quem não fez login não entra no schema `app`, e elas só tratam texto.
 - **`db lint`, na KOMUNE:** `public.clientes_para_lotes` e `app.ia_atendente_enfileirar` são peças da Imova que ficaram no banco dela e citam tabela e função que lá não existem. Nada as chama na KOMUNE; é só apagar.
+
+## Laboratório de dados com nomes que se explicam — 22/12/2026 (só no laboratório, nada em produção)
+
+Pedidos: "me mande scripts sql para que possamos fazer análises do que está funcionando" e "deixe as colunas mais didáticas de serem entendidas, com todas as colunas e tabelas do banco". O CRM, os bancos de produção e o WhatsApp não foram tocados.
+
+- **Esquema `facil`** (`apps/dados/models/facil/`): 15 views, uma para cada tabela da `ouro`, com as 211 colunas renomeadas e explicadas no próprio banco (`facil.leads`, `facil.negocios`, `facil.qual_canal_traz_visita`...). A mesma coisa tem o mesmo nome em todas (`codigo_do_lead`, `codigo_da_conversa`). Porcentagens vão de 0 a 100 e os códigos em inglês saem traduzidos (`'in'` → `'recebida'`, `'open'` → `'em aberto'`). `vezes_que_mudou_de_etapa` não conta mais a criação do negócio.
+- **A `ouro` ficou igual**, porque o painel, os relatórios e os testes usam os nomes dela. Coluna nova na `ouro` precisa ser acrescentada também em `models/facil/`: nenhum teste cobra isso.
+- **Consultas prontas** (`apps/dados/consultas/o_que_funciona.sql`): canal que esquenta, quem continua a conversa, mensagem que recebe resposta, evolução por semana e etapa em que os clientes estão. No `lab terminal`: `.read consultas/o_que_funciona.sql`.
+- O terminal, o caderno e a página de consulta do painel mostram o esquema novo.
+
+**Conferido:** `dbt build` completo numa cópia do armazém, 149 de 149; cada coluna comparada com a da `ouro`, linha a linha; os 79 exemplos das explicações rodam; as cinco consultas dão o mesmo resultado com os nomes antigos e com os novos. Já vale no armazém deste Mac e entra na rodada diária.
+
+**Pendente:** a equipe registrar visitas e fechamentos. Hoje há 1 visita combinada em 77 leads de cliente e nenhum fechamento, então os números dizem o que gera conversa, não o que vende.

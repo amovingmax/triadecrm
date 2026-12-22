@@ -23,6 +23,13 @@ models:
       +persist_docs:
         relation: true
         columns: true
+    # A ouro com nomes que se explicam sozinhos, para consultar à mão. Só views: não guarda nada.
+    facil:
+      +materialized: view
+      +schema: facil
+      +persist_docs:
+        relation: true
+        columns: true
 
 # Tabelas pequenas escritas à mão (nomes dos canais, faixas de tempo): entram com o `dbt build`.
 seeds:
