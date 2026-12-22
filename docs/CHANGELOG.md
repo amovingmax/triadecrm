@@ -13773,3 +13773,17 @@ Pedido: "pode construir no local, sem gastar com api". Só na Imova; na KOMUNE n
 **Publicado na Imova em 22/12/2026, 15h35** ("pode publicar na Imova e levar tudo para a main"), do commit `2dbee973`: banco com 346 migrações e site `imova-70sw375ln` (para voltar: `imova-8ah9t5zxe`). O robô não mudou e a KOMUNE não foi publicada. Conferido depois: funções do banco iguais às provadas, nenhuma rotina com erro, Meu dia e Relatórios com os números da simulação.
 
 **O aviso no celular só sai nas primeiras horas da espera:** quem já esperava há dias (Meu dia, "Precisa de você") aparece na tela, sem aviso novo.
+
+## Os testes do banco no GitHub: um banco por empresa — 22/12/2026
+
+**Pedido do usuário** ("pode montar os dois bancos e subir pra main"). Com o pgTAP de volta ao GitHub, 91 dos 266 arquivos falhavam, e quase nenhum por defeito. O CI montava um banco só, e misturado: a identidade da empresa entrava no fim, com o seed, e as migrações que olham para ela já tinham criado peças da Imova dentro da KOMUNE. Nada em produção mudou.
+
+- **Dois bancos** (`.github/workflows/ci.yml`): KOMUNE e Imova, do zero e ao mesmo tempo, cada um com o seed e os testes dele. Um vermelho não esconde o outro, e o erro do `db lint` não esconde mais os testes. O resumo da execução lista os arquivos que falharam.
+- **Quem separa** é o `scripts/banco-de-teste.mjs`: grava a identidade logo depois da migração que a cria, como foi em produção, e diz de quem é cada teste (64 arquivos só da KOMUNE, 132 só da Imova, 71 das duas). Serve também no computador: "Reproduzir o CI", em `docs/operacao/ci.md`.
+- **14 testes acertados** (09, 52, 107, 117, 119, 127, 151, 171, 186, 220, 222, 223, 232 e 235): conferiam regra que já tinha mudado ou contavam com pessoas e notas que só existiam no banco de quem escreveu. Nenhum era defeito do produto.
+- **Seed da Imova:** saiu o agendamento `ia_juiza_enfileirar`, que o Diretor aposentou em 03/12/2026 e um banco novo criava de volta. O seed só roda em banco novo.
+
+**Pendente: o que continua vermelho é de verdade, sem risco, e pede migração.**
+
+- **Teste 09, nas duas:** funções do schema `app` que a chave pública ainda pode executar: `lote_criterios_validos`, `lote_tipo_do_texto`, `lote_finalidade_do_texto` e, na Imova, `compradoras_cidade`. Falta o `revoke`. Não é brecha: quem não fez login não entra no schema `app`, e elas só tratam texto.
+- **`db lint`, na KOMUNE:** `public.clientes_para_lotes` e `app.ia_atendente_enfileirar` são peças da Imova que ficaram no banco dela e citam tabela e função que lá não existem. Nada as chama na KOMUNE; é só apagar.
