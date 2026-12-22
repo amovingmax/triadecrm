@@ -77,13 +77,16 @@ describe('a v20: o texto', () => {
       [
         '- IM0001 (10 fotos)',
         '- TE0003_IMOVA (4 fotos)',
-        '- TE0005_IMOVA (vão as fotos do TE0007, 9 fotos, vão todas de uma vez)',
-        '- TE0007 (9 fotos, vão todas de uma vez)',
-        '- TE0008 (vão as fotos do TE0007, 9 fotos, vão todas de uma vez)',
+        '- TE0005_IMOVA (vão as fotos do TE0007, 9 fotos, vão todas de uma vez, não sobra nenhuma)',
+        '- TE0007 (9 fotos, vão todas de uma vez, não sobra nenhuma)',
+        '- TE0008 (vão as fotos do TE0007, 9 fotos, vão todas de uma vez, não sobra nenhuma)',
       ].join('\n'),
     );
     expect(bloco).not.toContain('nunca todas de uma vez');
-    expect(bloco).toContain('sem dizer\n  que são algumas nem que tem mais');
+    // O exemplo de "tenho mais" era o do terreno: a IA o copiava em Pipa (bateria de 22/12).
+    expect(bloco).toContain('"Claro! Seguem\n    as fotos do terreno."');
+    expect(bloco).toContain('algumas fotos da casa; tenho mais, se quiser ver.');
+    expect(bloco).not.toContain('algumas fotos do terreno');
     expect(bloco).toContain('primeiro vão as 3 principais');
   });
 

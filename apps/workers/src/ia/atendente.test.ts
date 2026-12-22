@@ -1245,7 +1245,7 @@ describe('as fotos do imóvel (v13, 08/12/2026)', () => {
     expect(r).toMatchObject({ feito: true, motivo: 'responder' });
     expect(m.sistemas[0]).toContain('AS FOTOS DO IMÓVEL (acao = responder)');
     expect(m.sistemas[0]).toContain(
-      '- TE0007 (3 fotos, vão todas de uma vez)\n- TE0008 (vão as fotos do TE0007, 3 fotos, vão todas de uma vez)',
+      '- TE0007 (3 fotos, vão todas de uma vez, não sobra nenhuma)\n- TE0008 (vão as fotos do TE0007, 3 fotos, vão todas de uma vez, não sobra nenhuma)',
     );
     const runs = m.banco.tabelas.ai_runs as Record<string, unknown>[];
     expect(runs.map((x) => x.prompt_version)).toEqual(['atendente-imova@v20']);

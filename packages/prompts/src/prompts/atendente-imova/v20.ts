@@ -55,19 +55,30 @@ export function fotosQueVao<T>(
   return fotosDaVez(todas, quais);
 }
 
-export const MARCA_DO_ALBUM_INTEIRO = 'vão todas de uma vez';
+export const MARCA_DO_ALBUM_INTEIRO = 'vão todas de uma vez, não sobra nenhuma';
 
 const COMO_VAO_NA_V19 = `caderno. O sistema manda as fotos logo depois da sua mensagem, uma por uma, sem legenda, e
 nunca todas de uma vez: primeiro vão as ${FOTOS_PRINCIPAIS} principais (as primeiras do anúncio); as outras,
 só se ele pedir. O imóvel com até ${FOTOS_DE_UMA_VEZ_ATE} fotos vai inteiro. Em \`fotosQuais\`:`;
 const COMO_VAO_NA_V20 = `caderno. O sistema manda as fotos logo depois da sua mensagem, uma por uma, sem legenda. O
-imóvel marcado "${MARCA_DO_ALBUM_INTEIRO}" na lista, ou com até ${FOTOS_DE_UMA_VEZ_ATE} fotos, vai inteiro. Dos
-outros, primeiro vão as ${FOTOS_PRINCIPAIS} principais (as primeiras do anúncio); as outras, só se ele pedir.
-Em \`fotosQuais\`:`;
+imóvel marcado "${MARCA_DO_ALBUM_INTEIRO}", ou com até ${FOTOS_DE_UMA_VEZ_ATE} fotos,
+vai inteiro. Dos outros, primeiro vão as ${FOTOS_PRINCIPAIS} principais (as primeiras do anúncio); as outras, só
+se ele pedir. Em \`fotosQuais\`:`;
 
-const FRASE_DO_INTEIRO_NA_V19 = `Com até ${FOTOS_DE_UMA_VEZ_ATE} fotos, diga só que seguem as fotos.`;
-const FRASE_DO_INTEIRO_NA_V20 = `O imóvel que vai inteiro: diga só que seguem as fotos, sem dizer
-  que são algumas nem que tem mais. Ex.: "Claro! Seguem as fotos do terreno."`;
+/**
+ * A frase que acompanha as fotos. Na 1ª bateria da v20 (22/12/2026) o exemplo da v19 ("Seguem
+ * algumas fotos do terreno; tenho mais") ainda valia para Pipa em 3 de 6 respostas: os dois
+ * casos ficam separados, e o exemplo de "tenho mais" passa a ser o de uma casa.
+ */
+const A_FRASE_NA_V19 = `Diga numa frase curta que seguem algumas fotos e que tem mais, se ele
+  quiser ver, sem descrevê-las. Ex.: "Claro! Seguem algumas fotos do terreno; tenho mais, se
+  quiser ver." Com até ${FOTOS_DE_UMA_VEZ_ATE} fotos, diga só que seguem as fotos.`;
+const A_FRASE_NA_V20 = `Diga numa frase curta, sem descrevê-las, conforme o imóvel:
+  - o que vai inteiro (todos os terrenos de Pipa): só que seguem as fotos. Ex.: "Claro! Seguem
+    as fotos do terreno." Ele recebe todas nesta resposta: nunca diga "algumas fotos", "tenho
+    mais" nem "se quiser ver mais".
+  - os outros: que seguem algumas fotos e que tem mais, se ele quiser ver. Ex.: "Claro! Seguem
+    algumas fotos da casa; tenho mais, se quiser ver."`;
 
 const AS_OUTRAS_NA_V19 = `Vão as que faltam: diga numa frase
   curta que seguem as outras fotos.`;
@@ -77,12 +88,12 @@ const AS_OUTRAS_NA_V20 = `${AS_OUTRAS_NA_V19} No imóvel que vai inteiro, só qu
 /** O bloco AS FOTOS DO IMÓVEL da v20: o da v19 com o álbum inteiro marcado na lista. */
 export function blocoDasFotosV20(fotos: readonly FotosQueAIaManda[]): string {
   let bloco = trocarUmaVez(blocoDasFotosV19(fotos), COMO_VAO_NA_V19, COMO_VAO_NA_V20);
-  bloco = trocarUmaVez(bloco, FRASE_DO_INTEIRO_NA_V19, FRASE_DO_INTEIRO_NA_V20);
+  bloco = trocarUmaVez(bloco, A_FRASE_NA_V19, A_FRASE_NA_V20);
   bloco = trocarUmaVez(bloco, AS_OUTRAS_NA_V19, AS_OUTRAS_NA_V20);
   const inteiros = new Set(
     fotos.filter((f) => mandaOAlbumInteiro(f.fotos_de)).map((f) => f.codigo),
   );
-  // Só as linhas da lista: "- TE0007 (9 fotos)" vira "- TE0007 (9 fotos, vão todas de uma vez)".
+  // Só as linhas da lista: "- TE0007 (9 fotos)" ganham a marca no fim dos parênteses.
   return bloco
     .split('\n')
     .map((linha) => {
