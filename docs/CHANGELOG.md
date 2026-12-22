@@ -13740,3 +13740,11 @@ Pedido: "Quero consertar coisas que não mexam com gastos da IA". Nada aqui cham
 - Do dono: marcar o TE0007 como vendido (tira 7 sugestões) e acertar o anúncio do TE0008, que virou 6 lotes.
 - Quem é responsável por conversas precisa ligar os avisos: 75 estão com um perfil sem aparelho.
 - Ficaram de fora por mexerem com gasto de IA: o teto mensal e a retomada automática.
+
+## A checagem do banco no GitHub só trava com erro — 22/12/2026
+
+**Pedido do usuário** ("pode mudar essa linha e subir pra main"). O trabalho "Banco" do CI estava vermelho em todo envio, e a última execução toda verde da `main` era de 16/09/2026. A causa: o `supabase db lint` parava em qualquer aviso (`--fail-on warning`), e havia 68 avisos em 42 funções, nenhum erro. Como o pgTAP vem depois no mesmo trabalho, os testes do banco não rodavam no GitHub.
+
+- **O que mudou:** `--fail-on error` no `.github/workflows/ci.yml`. Os avisos continuam no registro. Nada em produção.
+- **Os 68 avisos:** 32 funções marcadas `STABLE` que chamam algo `VOLATILE`, 12 `IMMUTABLE` que dependem de algo `STABLE`, 8 variáveis com nome repetido, 7 sem uso e 9 de outros tipos. Limpar é migração, e fica para quando o dono quiser.
+- **Pendente:** com o pgTAP rodando de novo no GitHub, podem aparecer falhas que estavam escondidas.
