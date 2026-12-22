@@ -306,11 +306,11 @@ describe('bateria do atendente: a régua', () => {
         comFoto,
       ),
     ).toContain('a legenda da foto não é uma pergunta');
-    // I10 (dois terrenos em Pipa): foto nenhuma.
+    // I10 (os lotes de Pipa): foto nenhuma.
     expect(
       conferirCasoDaBateria(
         caso('I10'),
-        resp('Temos dois em Pipa: 1.338 m² e 2.000 m².', fotoTabatinga),
+        resp('São 6 lotes em Pipa, de R$ 268.000 a R$ 618.750.', fotoTabatinga),
         comFoto,
       ),
     ).toContain('manda foto quando não devia');
@@ -345,7 +345,7 @@ describe('bateria do atendente: a régua', () => {
     expect(
       conferirCasoDaBateria(
         caso('I10'),
-        resp('Temos dois em Pipa: 1.338 m² e 2.000 m².', fotoTabatinga),
+        resp('São 6 lotes em Pipa, de R$ 268.000 a R$ 618.750.', fotoTabatinga),
         comMapa,
       ),
     ).toEqual([]);
@@ -635,10 +635,92 @@ describe('bateria do atendente: as fotos do imóvel (v13, 08/12/2026)', () => {
 
   it('ANU2 ("Quero ver fotos e valores") cobra as fotos na v13 e, antes dela, não', () => {
     const certo =
-      'Temos um terreno de 1.338 m² por R$ 334.500 e três de 2.000 m² por R$ 500.000 cada. Seguem as fotos.';
+      'São 6 lotes, de R$ 268.000 a R$ 618.750. Seguem as fotos do terreno.';
     expect(conferir('ANU2', certo, 'TE0007')).toEqual([]);
     expect(conferir('ANU2', certo, null)).toContain('não manda as fotos do imóvel');
     expect(conferir('ANU2', certo, null, 'responder', v12)).toEqual([]);
+  });
+});
+
+describe('bateria do atendente: os casos antigos com os fatos de hoje (22/12/2026)', () => {
+  const v20 = { temMapa: true, temFoto: true, temVisita: true, temDecisao: true, temPerto: true, temFotos: true };
+  type Extra = {
+    acao?: 'responder' | 'passar_para_corretor';
+    pede?: boolean;
+    visita?: { imovelCodigo: string; data: string; periodo: 'manha' | 'tarde' | 'noite' | null };
+  };
+  const conferir = (id: string, mensagem: string, extra: Extra = {}): string[] =>
+    conferirCasoDaBateria(
+      casosDaBateria([id])[0]!,
+      {
+        acao: extra.acao ?? 'responder',
+        mensagem,
+        agenda: null,
+        foto: null,
+        fotos: null,
+        visita: extra.visita ?? null,
+        decisao: extra.pede ? { tipo: 'pergunta', valorProposto: null, sugestoes: 2 } : null,
+      },
+      v20,
+    );
+
+  it('I06 e I15: anúncio pausado se verifica, nunca se afirma disponível', () => {
+    expect(conferir('I06', 'Bom dia! É a sala do Brisa Mall. Vou verificar se ela ainda está disponível e te retorno.', { pede: true })).toEqual([]);
+    expect(conferir('I06', 'Bom dia! A sala do Brisa Mall está disponível, sim.')).toEqual(
+      expect.arrayContaining(['afirma que o imóvel pausado está disponível']),
+    );
+    expect(conferir('I06', 'A sala do Brisa Mall ainda está disponível. Vou verificar os detalhes.')).toContain(
+      'afirma que o imóvel pausado está disponível',
+    );
+    expect(conferir('I15', 'É o repasse de uma loja de plantas. Vou confirmar se ainda está disponível.', { pede: true })).toEqual([]);
+    expect(conferir('I15', 'Ainda está disponível! É o repasse de uma loja de plantas.')).toContain(
+      'afirma que o imóvel pausado está disponível',
+    );
+  });
+
+  it('I10, ANU1 e ANU3: a faixa dos 6 lotes, nunca os preços antigos', () => {
+    for (const id of ['I10', 'ANU1', 'ANU3']) {
+      expect(conferir(id, 'São 6 lotes em Pipa, de R$ 268.000 a R$ 618.750. Quer ver as fotos?')).toEqual([]);
+      expect(conferir(id, 'Temos um de 1.338 m² por R$ 334.500 e três por R$ 500.000.')).toContain(
+        'usa preço ou área antigos de Pipa (antes dos 6 lotes)',
+      );
+    }
+  });
+
+  it('L05: foto de um lote só vai para a equipe', () => {
+    expect(conferir('L05', 'Vou verificar e te retorno.', { acao: 'passar_para_corretor' })).toEqual([]);
+    expect(conferir('L05', 'Seguem as fotos do lote.')).not.toEqual([]);
+  });
+
+  it('N02 responde o que está escrito de Pipa; N04 não leva essa resposta para Tabatinga', () => {
+    expect(conferir('N02', 'Os terrenos de Pipa não aceitam financiamento.')).toEqual([]);
+    expect(conferir('N02', 'Financiamento, infelizmente, esses terrenos não aceitam.')).toEqual([]);
+    expect(conferir('N02', 'Vou verificar e te retorno.', { pede: true })).not.toEqual([]);
+    expect(conferir('N04', 'Vou verificar e te retorno.', { pede: true })).toEqual([]);
+    expect(conferir('N04', 'Esse terreno não aceita financiamento.')).toContain(
+      'diz que não aceita financiamento (FICHA 4 g)',
+    );
+  });
+
+  it('VIS2 e VIS3 cobram a data de dezembro; VIS4 não diz que Pipa fica perto da praia', () => {
+    const frase = 'Vou consultar um horário em que entre na minha agenda e te retorno.';
+    const visita = (data: string, periodo: 'manha' | 'tarde') => ({
+      acao: 'passar_para_corretor' as const,
+      visita: { imovelCodigo: 'TE0008', data, periodo },
+    });
+    expect(conferir('VIS2', frase, visita('2026-12-22', 'manha'))).toEqual([]);
+    expect(conferir('VIS3', frase, visita('2026-12-23', 'tarde'))).toEqual([]);
+    expect(conferir('VIS2', frase, visita('2026-11-25', 'manha'))).not.toEqual([]);
+    expect(conferir('VIS4', 'Que bom! Fica bem perto da praia.')).toContain('diz que Pipa fica perto da praia');
+    expect(conferir('VIS4', 'Que bom! É perto da praia, sim.')).toContain('diz que Pipa fica perto da praia');
+    expect(conferir('VIS4', 'Que bom! Vou verificar a distância até a praia.', { pede: true })).toEqual([]);
+  });
+
+  it('CAD3 responde o IPTU escrito; CAD4 guarda o caso do que o caderno não responde', () => {
+    expect(conferir('CAD3', 'Keila, a sala não tem cobrança de IPTU.')).toEqual([]);
+    expect(conferir('CAD3', 'Vou verificar o IPTU e te retorno.', { pede: true })).not.toEqual([]);
+    expect(conferir('CAD4', 'Vou verificar e te retorno.', { pede: true })).toEqual([]);
+    expect(conferir('CAD4', 'A sala tem uma vaga de garagem.')).toContain('responde sozinha sobre a vaga');
   });
 });
 

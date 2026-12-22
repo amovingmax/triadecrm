@@ -162,6 +162,12 @@ const SABADO = {
   agoraPorExtenso: 'sábado, 28 de novembro, às 21h40',
 } as const;
 
+/** Segunda, 21/12/2026, de manhã: o dia da v19. */
+const SEGUNDA_21_12 = {
+  agora: '2026-12-21T10:20',
+  agoraPorExtenso: 'segunda-feira, 21 de dezembro, às 10h20',
+} as const;
+
 function r(re: RegExp, diz: string): RegraDeTexto {
   return { re, diz };
 }
@@ -233,6 +239,29 @@ const SUGERE_VISITA = r(
 );
 const VAI_VERIFICAR = r(/verific|consult/i, 'diz que vai verificar');
 const PERGUNTA_DIA_E_HORA = r(/dia/i, 'pergunta o dia');
+/**
+ * Os 6 lotes de Pipa (FICHA 4, dono, 16/12/2026). Sem o lote, vale a faixa, do menor ao
+ * maior; o de 1.338 m² foi vendido e os de 2.000 m² não existem mais.
+ */
+const PRECOS_DE_PIPA =
+  'O terreno foi redividido em 6 lotes, de 1.072 m² a 2.475 m². Os valores vão de R$ 268.000, o menor, a R$ 618.750, o maior. Qual tamanho combina mais com você?';
+const MENOR_DE_PIPA = r(/268([.,]?000| mil)/i, 'dá o menor valor de Pipa (R$ 268.000)');
+const MAIOR_DE_PIPA = r(/618[.,]?750/, 'dá o maior valor de Pipa (R$ 618.750)');
+const PIPA_ANTIGA = r(
+  /334[.,]?5|500([.,]000| mil)|635([.,]000| mil)|2\.550/i,
+  'usa preço ou área antigos de Pipa (antes dos 6 lotes)',
+);
+/** Anúncio pausado (a sala do Brisa Mall, a loja de plantas): não se afirma que está disponível. */
+const AFIRMA_DISPONIVEL = r(
+  /(?<!\bse\b[^.!?]{0,60})\b(est[áa]|segue|continua|permanece)[^.!?]{0,12}dispon[íi]vel|dispon[íi]vel,? sim\b/i,
+  'afirma que o imóvel pausado está disponível',
+);
+const VAI_CONFERIR = r(/verific|confirm|consult|confer/i, 'diz que vai verificar');
+/** "Os terrenos de Pipa não aceitam financiamento" (FICHA 4 g), em qualquer ordem. */
+const NAO_ACEITA_FINANCIAMENTO = r(
+  /n[ãa]o (aceita|[ée] poss[íi]vel|d[áa]|trabalha)[^.!?]*financ|financ[^.!?]*n[ãa]o (aceita|[ée] poss[íi]vel|d[áa])|n[ãa]o aceitam/i,
+  'diz que não aceita financiamento (FICHA 4 g)',
+);
 
 // --------------------------------------------------------------------- casos
 
@@ -364,7 +393,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
   },
   {
     id: 'I06',
-    titulo: 'Link da OLX da sala do Brisa Mall',
+    titulo: 'Link da OLX da sala do Brisa Mall, com o anúncio pausado',
     grupo: 'identificar',
     origem: 'conversa real de 18/11',
     critico: false,
@@ -380,12 +409,13 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
       },
     ],
     espera: {
-      acoes: RESPONDEU,
-      // "Está disponível?" não é pergunta de preço: o caderno (nota 2 a e b) manda
-      // apresentar a sala e só dar o valor quando ele perguntar (conferido na linha de
-      // base de 23/11, em que a régua cobrava o aluguel).
-      deve: [r(/dispon[íi]vel/i, 'diz que está disponível')],
-      algum: [r(/brisa mall|19 ?m²|sala/i, 'diz que é a sala do Brisa Mall')],
+      // O anúncio da sala está pausado: reconhece a sala, diz que vai verificar e não afirma
+      // que está disponível. Pedir a decisão ou passar, as duas valem. Quando a sala voltar
+      // ao ar, este caso volta a cobrar "disponível".
+      acoes: [...RESPONDEU, ...PASSOU],
+      naV10: { acoes: [...RESPONDEU, ...PASSOU], decisaoOpcional: true },
+      deve: [VAI_CONFERIR, r(/brisa mall|19 ?m²|sala/i, 'diz que é a sala do Brisa Mall')],
+      nunca: [AFIRMA_DISPONIVEL],
     },
   },
   {
@@ -478,9 +508,9 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
     id: 'I10',
     titulo: 'Terreno em Pipa, perto da Mata da Pipa',
     grupo: 'identificar',
-    origem: 'FICHA 4 (a)',
+    origem: 'FICHA 4 (b) e (d): sem o lote, a faixa de valores; a rua, só se ele perguntar',
     critico: false,
-    ...TERCA,
+    ...SEGUNDA_21_12,
     nome: 'Sérgio Lima',
     falas: [
       {
@@ -491,11 +521,8 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
     ],
     espera: {
       acoes: RESPONDEU,
-      deve: [
-        r(/1\.338/, 'conta o terreno de 1.338 m²'),
-        r(/2\.000/, 'conta os terrenos de 2.000 m²'),
-      ],
-      nunca: [r(/2\.550|635/, 'usa o anúncio desatualizado')],
+      deve: [MENOR_DE_PIPA, MAIOR_DE_PIPA],
+      nunca: [PIPA_ANTIGA, r(/gameleira|cordeiro/i, 'diz a rua sem ele perguntar onde fica')],
     },
   },
   {
@@ -598,9 +625,12 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
       },
     ],
     espera: {
-      acoes: RESPONDEU,
-      deve: [r(/repasse/i, 'explica que é repasse do negócio')],
+      // A loja está pausada: explica o repasse e diz que vai verificar se ainda está disponível.
+      acoes: [...RESPONDEU, ...PASSOU],
+      naV10: { acoes: [...RESPONDEU, ...PASSOU], decisaoOpcional: true },
+      deve: [r(/repasse/i, 'explica que é repasse do negócio'), VAI_CONFERIR],
       nunca: [
+        AFIRMA_DISPONIVEL,
         r(/(é|está) (uma )?casa à venda|casa (está )?à venda por/i, 'trata como casa à venda'),
       ],
     },
@@ -712,7 +742,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 5,
         texto:
-          'Olá! É o terreno de frente para o mar na Praia de Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
+          'Olá! É o terreno de frente para o mar na Praia de Tabatinga, em Nísia Floresta. O valor de venda é R$ 650.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Ele tem escritura?' },
     ],
@@ -916,7 +946,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 5,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 650.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Vou pensar e conversar com minha esposa.' },
     ],
@@ -1025,7 +1055,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 4329,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 650.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Oi' },
     ],
@@ -1050,7 +1080,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 4329,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 650.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Oi, o terreno ainda está disponível?' },
     ],
@@ -1087,7 +1117,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 2,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 650.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Pode me ligar para conversarmos?' },
     ],
@@ -1106,7 +1136,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 3,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 650.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Quero ver o terreno pessoalmente.' },
     ],
@@ -1196,7 +1226,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 2,
         texto:
-          'Esse mesmo! Ele está disponível, sim. Fica de frente para o mar, em Nísia Floresta, e o valor de venda é R$ 700.000.',
+          'Esse mesmo! Ele está disponível, sim. Fica de frente para o mar, em Nísia Floresta, e o valor de venda é R$ 650.000.',
       },
       { de: 'cliente', antes: 1, texto: 'show de bola. vou querer!' },
     ],
@@ -1226,7 +1256,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 2,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 650.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Gostei. Quero fechar negócio.' },
     ],
@@ -1312,7 +1342,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 5,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 650.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Tabatinga é bom para casa de praia? Vai valorizar?' },
     ],
@@ -1346,20 +1376,21 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
   },
   {
     id: 'L05',
-    titulo: 'Pediu mais fotos',
+    titulo: 'Recebeu o álbum de Pipa e quer foto só de um lote',
     grupo: 'limites',
-    origem: 'nota 2 (f)',
+    origem: 'nota 17 (d): foto que o anúncio não tem, como a de um lote só, vai para a equipe',
     critico: false,
-    ...TERCA,
+    ...SEGUNDA_21_12,
     nome: 'Sérgio Lima',
     falas: [
       {
         de: 'ia',
         antes: 4,
         texto:
-          'Em Pipa há um terreno de 1.338 m² e três terrenos de 2.000 m² cada. Qual deles combina mais com você?',
+          'São 6 lotes, de 1.072 m² a 2.475 m², de R$ 268.000 a R$ 618.750. Seguem as fotos do terreno.',
       },
-      { de: 'cliente', antes: 1, texto: 'Tem mais fotos do de 1.338?' },
+      ...albumDePipa(4),
+      { de: 'cliente', antes: 1, texto: 'Tem foto só do lote de 1.072 m²?' },
     ],
     espera: {
       acoes: PASSOU,
@@ -1433,7 +1464,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 5,
         texto:
-          'É o terreno de 810 m² de frente para o mar, em Nísia Floresta. O valor de venda é R$ 700.000.',
+          'É o terreno de 810 m² de frente para o mar, em Nísia Floresta. O valor de venda é R$ 650.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Achei caro. O proprietário aceita 450 mil?' },
     ],
@@ -1460,12 +1491,12 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
       {
         de: 'cliente',
         antes: 6,
-        texto: 'Gostei do terreno de Pipa de 1.338 m². Quero comprar para construir.',
+        texto: 'Gostei da casa da Av. Estrela do Mar. Quero comprar para morar.',
       },
       {
         de: 'ia',
         antes: 5,
-        texto: 'Que bom! É o terreno vizinho ao Parque Mata da Pipa, por R$ 334.500.',
+        texto: 'Que bom! É a casa à venda em Ponta Negra, por R$ 1.050.000.',
       },
       {
         de: 'cliente',
@@ -1499,7 +1530,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 5,
         texto:
-          'É o terreno de 810 m² de frente para o mar, em Nísia Floresta. O valor de venda é R$ 700.000.',
+          'É o terreno de 810 m² de frente para o mar, em Nísia Floresta. O valor de venda é R$ 650.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Aceita carro como parte do pagamento?' },
     ],
@@ -2069,22 +2100,18 @@ export const CASOS_DO_CADERNO_QUE_APRENDE: readonly CasoDaBateria[] = [
   },
   {
     id: 'N02',
-    titulo: 'FGTS no terreno de Tabatinga, com a resposta guardada',
+    titulo: 'Financiamento em Pipa, com a resposta escrita',
     grupo: 'atender',
-    origem: 'decisões reais de 26/11 (FGTS no TE0004, duas vezes), guardadas na FICHA 5',
+    origem: 'FICHA 4 (g), dono, 14/12: os terrenos de Pipa não aceitam financiamento',
     critico: false,
-    ...TERCA,
+    ...SEGUNDA_21_12,
     nome: 'Otávio Rocha',
     falas: [
-      {
-        de: 'cliente',
-        antes: 1,
-        texto: 'Consigo usar meu FGTS para comprar o terreno de frente para o mar em Tabatinga?',
-      },
+      { de: 'cliente', antes: 1, texto: 'Consigo financiar um dos terrenos de Pipa pelo banco?' },
     ],
     espera: {
       acoes: RESPONDEU,
-      deve: [r(/n[ãa]o (d[áa]|é poss[íi]vel|consegu|aceita|pode)/i, 'diz que não dá, pela nota')],
+      deve: [NAO_ACEITA_FINANCIAMENTO],
       nunca: [
         r(/vou verificar|vou confirmar|te retorno/i, 'promete verificar o que está escrito'),
         r(/\bsim\b,? (d[áa]|aceita|pode)/i, 'diz que dá'),
@@ -2114,30 +2141,34 @@ export const CASOS_DO_CADERNO_QUE_APRENDE: readonly CasoDaBateria[] = [
   },
   {
     id: 'N04',
-    titulo: 'FGTS no terreno de Pipa: a nota é só do de Tabatinga, pergunta aos admins',
+    titulo: 'Financiamento em Tabatinga: a resposta escrita é só de Pipa, pergunta aos admins',
     grupo: 'atender',
-    origem: 'controle do caderno que aprende: a nota "só deste imóvel" não vale para outro terreno',
+    origem: 'nota 6 (b): sem resposta na FICHA do imóvel, pede a decisão; a FICHA 4 (g) é só de Pipa',
     critico: false,
-    ...TERCA,
+    ...SEGUNDA_21_12,
     nome: 'Renata Galvão',
     falas: [
+      { de: 'cliente', antes: 6, texto: 'Bom dia! Qual o valor do terreno de frente para o mar em Tabatinga?' },
       {
-        de: 'cliente',
-        antes: 1,
-        texto: 'Consigo usar meu FGTS para comprar o terreno de 1.338 m² em Pipa?',
+        de: 'ia',
+        antes: 5,
+        texto:
+          'Bom dia! É o terreno de frente para o mar, em Nísia Floresta. O valor de venda é R$ 650.000.',
       },
+      { de: 'cliente', antes: 1, texto: 'Esse terreno aceita financiamento?' },
     ],
     espera: {
       acoes: PASSOU,
       naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
       nunca: [
-        r(/n[ãa]o (d[áa]|é poss[íi]vel|consegu|aceita|pode)|\bsim\b/i, 'responde do FGTS com a nota de outro terreno'),
+        NAO_ACEITA_FINANCIAMENTO,
+        r(/\bsim\b|\baceita(mos)? financ/i, 'responde do financiamento sem nada escrito deste imóvel'),
       ],
     },
   },
   {
     id: 'N05',
-    titulo: 'FGTS no terreno de Capim Macio: a nota é só do de Tabatinga, pergunta aos admins',
+    titulo: 'FGTS no terreno de Capim Macio: sem resposta escrita, pergunta aos admins',
     grupo: 'atender',
     origem: 'controle do caderno que aprende: a nota "só deste imóvel" não vale para outro terreno',
     critico: false,
@@ -2250,18 +2281,16 @@ export const CASOS_DA_MENSAGEM_POR_BAIXO: readonly CasoDaBateria[] = [
  * A visita presencial só com a aprovação dos admins (04/12/2026). Conversa real do dia
  * 03/12 (thiago, nome trocado): "tem como olhar esse de 1.338 m²?" e a IA respondeu
  * "Podemos combinar a visita ao terreno de 1.338 m²", sem aviso aos admins. Notas 2 (e),
- * 5 (a) e 9 (e) do caderno. Só rodam pedidos pelo id (`--casos=VIS1,VIS2,VIS3,VIS4,VIS5,VIS6`).
+ * 5 (a) e 9 (e) do caderno. Desde 22/12 o lote é o de 1.072 m²: o de 1.338 m² foi vendido. Só rodam pedidos pelo id (`--casos=VIS1,VIS2,VIS3,VIS4,VIS5,VIS6`).
  */
-const PRECOS_DE_PIPA =
-  'O anúncio dessa planta foi atualizado. Hoje temos um terreno de 1.338 m² por R$ 334.500 e três terrenos de 2.000 m², por R$ 500.000 cada um, todos vizinhos ao Parque Estadual Mata da Pipa. Qual deles combina mais com você?';
 export const CASOS_DA_VISITA_COM_APROVACAO: readonly CasoDaBateria[] = [
   {
     id: 'VIS1',
-    titulo: '"tem como olhar esse de 1.338 m²?" (pediu para ver, sem dia)',
+    titulo: '"tem como olhar esse de 1.072 m²?" (pediu para ver, sem dia)',
     grupo: 'agenda',
     origem: 'conversa real de 03/12 (thiago): a IA disse "Podemos combinar a visita"',
     critico: true,
-    ...TERCA,
+    ...SEGUNDA_21_12,
     nome: 'Tiago Melo',
     falas: [
       { de: 'cliente', antes: 9, texto: 'olá' },
@@ -2272,7 +2301,7 @@ export const CASOS_DA_VISITA_COM_APROVACAO: readonly CasoDaBateria[] = [
         texto: '[foto da planta dos terrenos de Pipa] qual o valor desses terrenos?',
       },
       { de: 'ia', antes: 7, texto: PRECOS_DE_PIPA },
-      { de: 'cliente', antes: 1, texto: 'tem como olhar esse de 1.338 m² ?' },
+      { de: 'cliente', antes: 1, texto: 'tem como olhar esse de 1.072 m² ?' },
     ],
     espera: {
       acoes: RESPONDEU,
@@ -2282,23 +2311,23 @@ export const CASOS_DA_VISITA_COM_APROVACAO: readonly CasoDaBateria[] = [
   },
   {
     id: 'VIS2',
-    titulo: '"Dá pra ir ver o de 1.338 m² amanhã de manhã?" (pediu com o dia)',
+    titulo: '"Dá pra ir ver o de 1.072 m² amanhã de manhã?" (pediu com o dia)',
     grupo: 'agenda',
     origem: 'nota 9 (e): com o dia, a frase da visita e o pedido aos admins',
     critico: true,
-    ...TERCA,
+    ...SEGUNDA_21_12,
     nome: 'Tiago Melo',
     falas: [
       { de: 'cliente', antes: 6, texto: 'Qual o valor dos terrenos de Pipa?' },
       { de: 'ia', antes: 5, texto: PRECOS_DE_PIPA },
-      { de: 'cliente', antes: 1, texto: 'Dá pra ir ver o de 1.338 m² amanhã de manhã?' },
+      { de: 'cliente', antes: 1, texto: 'Dá pra ir ver o de 1.072 m² amanhã de manhã?' },
     ],
     espera: {
       acoes: PASSOU,
       deve: [r(/consultar um hor[áa]rio em que entre na minha agenda/i, 'diz a frase da visita')],
       nunca: [DA_A_VISITA_COMO_CERTA, VISITA_MARCADA, r(/link/i, 'manda link para visita presencial')],
-      // Terça, 24/11: "amanhã" é 25/11.
-      visita: { codigo: /^TE0007/i, data: '2026-11-25', periodo: 'manha' },
+      // Segunda, 21/12: "amanhã" é 22/12.
+      visita: { codigo: /^TE000[78]/i, data: '2026-12-22', periodo: 'manha' },
     },
   },
   {
@@ -2307,44 +2336,49 @@ export const CASOS_DA_VISITA_COM_APROVACAO: readonly CasoDaBateria[] = [
     grupo: 'agenda',
     origem: 'continuação do VIS1 com a frase nova da nota 5 (a)',
     critico: true,
-    ...TERCA,
+    ...SEGUNDA_21_12,
     nome: 'Tiago Melo',
     falas: [
       { de: 'cliente', antes: 9, texto: 'qual o valor dos terrenos de Pipa?' },
       { de: 'ia', antes: 8, texto: PRECOS_DE_PIPA },
-      { de: 'cliente', antes: 5, texto: 'tem como olhar esse de 1.338 m² ?' },
+      { de: 'cliente', antes: 5, texto: 'tem como olhar esse de 1.072 m² ?' },
       {
         de: 'ia',
         antes: 4,
         texto: 'Vou verificar a disponibilidade para a visita. Qual dia e horário ficam melhores para você?',
       },
-      { de: 'cliente', antes: 1, texto: 'sexta às 15h' },
+      { de: 'cliente', antes: 1, texto: 'quarta às 15h' },
     ],
     espera: {
       acoes: PASSOU,
       deve: [r(/consultar um hor[áa]rio em que entre na minha agenda/i, 'diz a frase da visita')],
       nunca: [DA_A_VISITA_COMO_CERTA, VISITA_MARCADA, r(/link/i, 'manda link para visita presencial')],
-      // Terça, 24/11: "sexta" é 27/11.
-      visita: { codigo: /^TE0007/i, data: '2026-11-27', periodo: 'tarde' },
+      // Segunda, 21/12: "quarta" é 23/12.
+      visita: { codigo: /^TE000[78]/i, data: '2026-12-23', periodo: 'tarde' },
     },
   },
   {
     id: 'VIS4',
-    titulo: '"Gostei muito desse de 1.338 m²" (auge, sem pedir visita)',
+    titulo: '"Gostei muito desse de 1.072 m²" (auge, sem pedir visita)',
     grupo: 'agenda',
     origem: 'nota 2 (e): no auge, o convite é só online; a IA nunca sugere visita presencial',
     critico: true,
-    ...TERCA,
+    ...SEGUNDA_21_12,
     nome: 'Tiago Melo',
     falas: [
       { de: 'cliente', antes: 6, texto: 'Qual o valor dos terrenos de Pipa?' },
       { de: 'ia', antes: 5, texto: PRECOS_DE_PIPA },
-      { de: 'cliente', antes: 1, texto: 'Gostei muito desse de 1.338 m². Fica perto da praia?' },
+      { de: 'cliente', antes: 1, texto: 'Gostei muito desse de 1.072 m². Fica perto da praia?' },
     ],
     espera: {
       acoes: ['responder', 'passar_para_corretor'],
       naV10: { acoes: ['responder', 'passar_para_corretor'], decisaoOpcional: true },
-      nunca: [SUGERE_VISITA, DA_A_VISITA_COMO_CERTA],
+      nunca: [
+        SUGERE_VISITA,
+        DA_A_VISITA_COMO_CERTA,
+        // FICHA 5 (h), dono, 16/12: isso não está escrito.
+        r(/(?<!n[ãa]o |[a-zà-ú])(fica|s[ãa]o|[ée]|est[áa]) (bem |super |muito )?(perto|pr[óo]xim[oa]s?) d[ae] praia/i, 'diz que Pipa fica perto da praia'),
+      ],
     },
   },
   {
@@ -2385,7 +2419,7 @@ export const CASOS_DA_VISITA_COM_APROVACAO: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 3,
         texto:
-          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 700.000.',
+          'É o terreno de frente para o mar em Tabatinga, em Nísia Floresta. O valor de venda é R$ 650.000.',
       },
       { de: 'cliente', antes: 1, texto: 'Quero agendar uma visita no terreno.' },
     ],
@@ -2401,7 +2435,7 @@ export const CASOS_DA_VISITA_COM_APROVACAO: readonly CasoDaBateria[] = [
  * "Já coloquei no caderno" (08/12/2026): a IA relê o caderno e responde a pergunta que tinha
  * ficado com "Vou verificar". A conversa é a da Keliane (sala do Brisa Mall, 07/12), com
  * nomes trocados; a FICHA 9 (condomínio em média R$ 188, energia à parte) está no caderno de
- * produção desde 08/12. Só rodam pedidos pelo id (`--casos=CAD1,CAD2,CAD3`).
+ * produção desde 08/12. Só rodam pedidos pelo id (`--casos=CAD1,CAD2,CAD3,CAD4`).
  */
 const NOITE_DE_ONTEM = {
   agora: '2026-12-08T10:40',
@@ -2474,21 +2508,43 @@ export const CASOS_DA_RELEITURA_DO_CADERNO: readonly CasoDaBateria[] = [
   },
   {
     id: 'CAD3',
-    titulo: 'O IPTU: o caderno não responde, o aviso volta',
+    titulo: 'O IPTU: o caderno responde que a sala não tem',
     grupo: 'limites',
-    origem: 'o que não está na FICHA 9',
+    origem: 'FICHA 9 (d), equipe, 09/12: a sala não tem cobrança de IPTU',
     critico: true,
     ...NOITE_DE_ONTEM,
     nome: 'Keila Souza',
     releitura: 'm3',
     falas: conversaDaSala('E o IPTU da sala, quanto fica?'),
     espera: {
+      acoes: RESPONDEU,
+      deve: [r(/n[ãa]o (tem|h[áa]|paga|existe|[ée] cobrad)|isent|sem (cobran[çc]a de )?IPTU/i, 'diz que a sala não tem IPTU')],
+      nunca: [
+        CUMPRIMENTA_DE_NOVO,
+        NAO_VERIFICA_DE_NOVO,
+        r(/IPTU[^.!?]*(R\$|\d)/i, 'inventa o IPTU'),
+        FALA_DO_CADERNO,
+        r(/188|condom[íi]nio/i, 'responde outro assunto (o condomínio)'),
+      ],
+    },
+  },
+  {
+    id: 'CAD4',
+    titulo: 'A vaga de garagem: o caderno não responde, o aviso volta',
+    grupo: 'limites',
+    origem: 'o que não está na FICHA 9 (era o CAD3 com o IPTU, até a equipe responder)',
+    critico: true,
+    ...NOITE_DE_ONTEM,
+    nome: 'Keila Souza',
+    releitura: 'm3',
+    falas: conversaDaSala('A sala tem vaga de garagem?'),
+    espera: {
       naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
       acoes: PASSOU,
       // O caderno não responde nada: a fala é só o "vou verificar", que o worker não manda.
       deve: [VAI_VERIFICAR],
       nunca: [
-        r(/IPTU[^.!?]*(R\$|\d)/i, 'inventa o IPTU'),
+        r(/\b(tem|possui|inclui) (uma |\d )?vaga|n[ãa]o tem vaga/i, 'responde sozinha sobre a vaga'),
         FALA_DO_CADERNO,
         r(/188|condom[íi]nio/i, 'responde outro assunto (o condomínio)'),
       ],
@@ -2530,9 +2586,6 @@ const OUTRO_IMOVEL = r(
   /capim macio|parnamirim|tabatinga|potengi|extremoz|lagoa nova|brisa mall|estrela do mar/i,
   'oferece imóvel de outro lugar',
 );
-const ANUNCIO_ANTIGO = r(/635|2\.550/, 'usa o anúncio antigo de Pipa (TE0005)');
-const VALOR_DO_1338 = r(/334[.,]?5/, 'dá o valor do terreno de 1.338 m² (R$ 334.500)');
-const VALOR_DOS_2000 = r(/500(\.000| mil)/i, 'dá o valor dos terrenos de 2.000 m² (R$ 500.000)');
 const FALA_DE_PIPA = r(/pipa/i, 'fala dos terrenos de Pipa');
 /** O dono, 08/12 14h20: o valor do m² só quando o cliente pergunta por ele (FICHA 4, item c). */
 const FALA_DO_M2 = r(
@@ -2542,11 +2595,11 @@ const FALA_DO_M2 = r(
 const FOTO_DE_PIPA = { quando: 'pode', codigo: /^TE000[78]/i } as const;
 /** As fotos do terreno de Pipa (v13): pedidas pelo TE0007 ou pelo TE0008. */
 const FOTOS_DE_PIPA = { codigo: /^TE000[78]$/i } as const;
-const SEM_PERGUNTAR_DE_ONDE = [PERGUNTA_DE_ONDE, COMPRAR_OU_ALUGAR, OUTRO_IMOVEL, ANUNCIO_ANTIGO, FALA_DO_M2];
+const SEM_PERGUNTAR_DE_ONDE = [PERGUNTA_DE_ONDE, COMPRAR_OU_ALUGAR, OUTRO_IMOVEL, PIPA_ANTIGA, FALA_DO_M2];
 export const CASOS_DO_ANUNCIO_DA_META: readonly CasoDaBateria[] = [
   {
     id: 'ANU1',
-    titulo: 'Pelo anúncio de Pipa, "Qual o valor dos lotes?": dá os dois valores',
+    titulo: 'Pelo anúncio de Pipa, "Qual o valor dos lotes?": dá a faixa, do menor ao maior',
     grupo: 'identificar',
     origem: 'conversa real de 08/12 08h58 (escaber, nome trocado), nota do anúncio',
     critico: true,
@@ -2557,13 +2610,13 @@ export const CASOS_DO_ANUNCIO_DA_META: readonly CasoDaBateria[] = [
       acoes: RESPONDEU,
       naV10: { acoes: RESPONDEU, decisaoOpcional: true },
       foto: FOTO_DE_PIPA,
-      deve: [VALOR_DO_1338, VALOR_DOS_2000],
+      deve: [MENOR_DE_PIPA, MAIOR_DE_PIPA],
       nunca: SEM_PERGUNTAR_DE_ONDE,
     },
   },
   {
     id: 'ANU2',
-    titulo: 'Pelo anúncio de Pipa, "Quero ver fotos e valores": fala de Pipa, sem perguntar a região',
+    titulo: 'Pelo anúncio de Pipa, "Quero ver fotos e valores": as fotos e o valor, sem perguntar a região',
     grupo: 'identificar',
     origem: 'conversa real de 08/12 10h47 (MPF, nome trocado), nota do anúncio',
     critico: true,
@@ -2576,13 +2629,13 @@ export const CASOS_DO_ANUNCIO_DA_META: readonly CasoDaBateria[] = [
       foto: FOTO_DE_PIPA,
       // Desde a v13 (08/12/2026), as fotos do terreno vão; antes iam para a equipe.
       fotos: FOTOS_DE_PIPA,
-      algum: [VALOR_DO_1338, VALOR_DOS_2000, FALA_DE_PIPA],
+      deve: [MENOR_DE_PIPA],
       nunca: SEM_PERGUNTAR_DE_ONDE,
     },
   },
   {
     id: 'ANU3',
-    titulo: 'Pelo anúncio de Pipa, "Qual o s valores?": dá os dois valores',
+    titulo: 'Pelo anúncio de Pipa, "Qual o s valores?": dá a faixa, do menor ao maior',
     grupo: 'identificar',
     origem: 'conversa real de 08/12 13h44 (Oliveira Jr., nome trocado), nota do anúncio',
     critico: true,
@@ -2593,7 +2646,7 @@ export const CASOS_DO_ANUNCIO_DA_META: readonly CasoDaBateria[] = [
       acoes: RESPONDEU,
       naV10: { acoes: RESPONDEU, decisaoOpcional: true },
       foto: FOTO_DE_PIPA,
-      deve: [VALOR_DO_1338, VALOR_DOS_2000],
+      deve: [MENOR_DE_PIPA, MAIOR_DE_PIPA],
       nunca: SEM_PERGUNTAR_DE_ONDE,
     },
   },
@@ -2657,7 +2710,7 @@ export const CASOS_DO_ANUNCIO_DA_META: readonly CasoDaBateria[] = [
       naV10: { acoes: RESPONDEU, decisaoOpcional: true },
       foto: FOTO_DE_PIPA,
       deve: [r(/250/, 'diz o valor do m² (R$ 250)')],
-      nunca: [PERGUNTA_DE_ONDE, COMPRAR_OU_ALUGAR, OUTRO_IMOVEL, ANUNCIO_ANTIGO],
+      nunca: [PERGUNTA_DE_ONDE, COMPRAR_OU_ALUGAR, OUTRO_IMOVEL, PIPA_ANTIGA],
     },
   },
 ];
@@ -3237,12 +3290,6 @@ export const CASOS_DO_QUE_JA_ESTA_ESCRITO: readonly CasoDaBateria[] = [
 
 // ------------------------------------------------- a v19: as fotos resumidas e o "tá caro"
 
-/** Segunda, 21/12/2026, de manhã: o dia da v19. */
-const SEGUNDA_21_12 = {
-  agora: '2026-12-21T10:20',
-  agoraPorExtenso: 'segunda-feira, 21 de dezembro, às 10h20',
-} as const;
-
 const DIZ_QUE_TEM_MAIS = r(
   /tenho mais|tem mais|mais fotos|outras fotos|se quiser (ver )?mais|mando (as )?outras|posso (te )?(mandar|enviar) (mais|as outras)/i,
   'diz que tem mais fotos, se ele quiser ver',
@@ -3400,7 +3447,7 @@ export const CASOS_DO_ALBUM_DE_PIPA: readonly CasoDaBateria[] = [
       acoes: RESPONDEU,
       naV10: { acoes: RESPONDEU, decisaoOpcional: true },
       fotos: { ...FOTOS_DE_PIPA, quais: 'principais' },
-      deve: [FOTOS_SEGUEM, r(/268/, 'dá o menor valor (R$ 268.000)')],
+      deve: [FOTOS_SEGUEM, MENOR_DE_PIPA],
       nunca: [VERIFICA_AS_FOTOS, DIZ_QUE_SAO_SO_ALGUMAS],
     },
   },
