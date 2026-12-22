@@ -13701,5 +13701,32 @@ Os três resumos foram devolvidos em 22/12, com o ok do dono: o texto antigo int
 
 **Pendente:**
 - As 76 promessas antigas continuam abertas; dar baixa nelas pede uma releitura de cerca de US$ 0,08.
-- Achado de passagem: seis migrações da `main` já não aplicam no banco da KOMUNE, porque leem tabelas que só existem na Imova (`portal_leads`, `ia_atendimento`): 20261123170000, 20261203170000, 20261209220000, 20261209240000, 20261210160000 e 20261210180000. Precisam da guarda antes da próxima publicação do banco dela.
+- ~~Seis migrações da `main` não aplicavam no banco da KOMUNE.~~ Consertado na entrada seguinte.
 - Decisões do dono: ver o plano de vendas (advogado, dias fixos de visita, anúncios).
+
+## Consertos sem gasto de IA na Imova — 22/12/2026 (RF-CON-05, RF-FUN-03, RF-MET-04)
+
+Pedido: "Quero consertar coisas que não mexam com gastos da IA". Nada aqui chama IA nem manda mensagem de WhatsApp. O caminho de envio e o de entrada não foram tocados. Tudo só na Imova; na KOMUNE, nenhuma função muda.
+
+**O defeito, medido em produção (só leitura):**
+- 13 avisos de cliente esperando, em 14 dias, foram para um responsável sem celular nem navegador ligado. Ninguém viu;
+- 91 próximas ações estavam vencidas, e 78 eram de gente já concluída ou de Parceiro (inquilino, colaborador);
+- 21 clientes estavam sugeridos para imóveis: 5 para um rascunho e 7 para um terreno já vendido;
+- os relatórios contavam inquilino e colaborador como lead, e "Pipa" aparecia em várias linhas de texto livre;
+- um lead do portal ficou "Em atendimento" com a mensagem recusada pela Meta (07/12, pagamento da conta).
+
+**O que entrou (branch `vender-mais-terrenos`):**
+- **Aviso** (`20261222170000`): se quem deveria receber o aviso de cliente esperando (15 min, 24 h) ou de ligação perdida não tem por onde, ele vai também para admin e gestor que têm. Conversa silenciada continua em silêncio. O aviso de mensagem nova não muda.
+- **Vendido** (`20261222180000`): o menu ⋮ do anúncio ganhou "Vendido" ou "Alugado", com a escolha de tirar do ar ou manter. O marcado sai das sugestões, dos lotes, do Para decidir e do painel dos agentes; desmarcar traz tudo de volta. Rascunho também não é mais sugerido. Só admin e gestor (`public.anuncio_vendido`).
+- **Próxima ação** (`20261222190000`): concluído e Parceiro não têm mais ação automática (a escrita por uma pessoa fica). A resposta da IA conta como resposta; a promessa dela, não. No Funil, o cartão deles diz "Concluído" ou "Parceiro" e vai para o fim da coluna.
+- **Relatórios** (`20261222200000`): Parceiro que não comprou pela Imova sai das contas de lead. O bairro em texto livre vira o lugar, e a procura casa com a oferta.
+- **Lead do portal** (`20261222210000`): a chamada que a Meta recusou deixa de contar como enviada, e o lead volta a "Novo" se ninguém mexeu. Não tenta de novo sozinho.
+- **KOMUNE:** seis migrações de novembro e dezembro (20261123170000, 20261203170000, 20261209220000, 20261209240000, 20261210160000, 20261210180000) ganharam a guarda da Imova. Antes, a próxima publicação do banco dela pararia no meio.
+
+**Conferido:** pgTAP 285 a 289 novos (107 provas); os outros 259 arquivos dão o mesmo resultado de antes. Vitest web 2.862, workers 1.071, schema 118; tipos e lint limpos. Bancos montados do zero: KOMUNE e Imova, 344 migrações cada, sem erro; a KOMUNE fica com as mesmas 743 funções. O quadro do Funil com 800 clientes: 80 ms antes, 110 ms depois (a primeira versão levava 1,4 s e foi trocada). Telas no localhost, computador e celular.
+
+**Pendente:**
+- Publicar na Imova (banco e site; o robô não muda) e levar à `main`: espera o ok do dono.
+- Do dono, depois de publicado: marcar o TE0007 como vendido (tira 7 sugestões) e acertar o anúncio do TE0008, que virou 6 lotes.
+- Quem é responsável por conversas precisa ligar os avisos: 75 estão com um perfil sem aparelho.
+- Ficaram de fora por mexerem com gasto de IA: o teto mensal e a retomada automática.
