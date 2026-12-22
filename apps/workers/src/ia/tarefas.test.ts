@@ -865,6 +865,14 @@ function entradaDoClienteNoBanco(extras: Record<string, unknown> = {}): Record<s
   });
 }
 
+const PROMESSA = '66666666-7777-4888-8999-aaaaaaaaaaaa';
+
+/** A resposta do dublê com as promessas que o modelo diz cumpridas. */
+function comCumpridas<T>(resposta: T, cumpridas: readonly { id: string; messageId: string }[]): T {
+  const r = resposta as { json?: Record<string, unknown> };
+  return { ...r, json: { ...r.json, compromissosCumpridos: cumpridas } } as T;
+}
+
 function montarLeitura(entrada = entradaDoClienteNoBanco(), empresa: string | null = 'imova') {
   const gravacoes: Record<string, unknown>[] = [];
   const chamadas: string[] = [];
@@ -980,6 +988,144 @@ describe('7b. a leitura do cliente da Imova', () => {
     const aviso = linhas.find((l) => l.msg.includes('perfil com número'));
     expect(aviso?.campos).toMatchObject({ tirados: 1, tipos: ['TELEFONE'] });
     expect(JSON.stringify(linhas)).not.toContain('1.700.000');
+  });
+
+  it('a data da visita que parecia telefone não trava mais a ficha (22/12/2026)', async () => {
+    // O caso real: a promessa termina em "(17/12)." e o prazo dela começa em "17/12 09:00".
+    // Colados, são doze algarismos que começam pelo DDD 17, e a leitura era barrada para sempre.
+    const pedidos: string[] = [];
+    const { contexto, gravacoes, linhas } = montarLeitura(
+      entradaDoClienteNoBanco({
+        ficha_anterior: 'Quer visitar o terreno na quinta.',
+        compromissos_abertos: [
+          { id: '11111111-2222-4333-8444-555555555555', o_que: 'Mandar a planta', prazo: null },
+          { id: PROMESSA, o_que: 'Confirmar a visita (17/12).', prazo: '17/12 09:00' },
+        ],
+      }),
+    );
+    const original = contexto.modelo;
+    const espiao: ContextoDaIa = {
+      ...contexto,
+      modelo: {
+        conversar: (pedido) => {
+          pedidos.push(pedido.mensagem);
+          return original.conversar(pedido);
+        },
+      },
+    };
+
+    const resultado = await tratarTrabalho(espiao, { purpose: 'analisar_conversa', conversation_id: CONVERSA });
+
+    expect(resultado.feito).toBe(true);
+    expect(gravacoes).toHaveLength(1);
+    // Só o prazo ficou de fora: a promessa, o resumo e a conversa foram.
+    expect(pedidos[0]).toContain('- [c2] Confirmar a visita (17/12). (prazo: sem prazo)');
+    expect(pedidos[0]).toContain('leitura anterior: Quer visitar o terreno na quinta.');
+    expect(pedidos[0]).toContain('- tipo_imovel: apartamento');
+    const aviso = linhas.find((l) => l.msg.includes('uma data parecia telefone'));
+    expect(aviso?.campos).toMatchObject({ ficou_de_fora: ['prazos'] });
+  });
+
+  it('datas separadas por palavra não parecem telefone: nada fica de fora', async () => {
+    const pedidos: string[] = [];
+    const { contexto, linhas } = montarLeitura(
+      entradaDoClienteNoBanco({
+        ficha_anterior: 'Quer visitar em 17/12 ou 18/12, 10:30.',
+        perfil_anterior: [],
+      }),
+    );
+    const original = contexto.modelo;
+    const espiao: ContextoDaIa = {
+      ...contexto,
+      modelo: {
+        conversar: (pedido) => {
+          pedidos.push(pedido.mensagem);
+          return original.conversar(pedido);
+        },
+      },
+    };
+    const resultado = await tratarTrabalho(espiao, { purpose: 'analisar_conversa', conversation_id: CONVERSA });
+    expect(resultado.feito).toBe(true);
+    expect(pedidos).toHaveLength(1);
+    const aviso = linhas.find((l) => l.msg.includes('uma data parecia telefone'));
+    // "17/12 ou 18/12" tem letra no meio: não é telefone, e nada precisa sair.
+    expect(aviso).toBeUndefined();
+    expect(pedidos[0]).toContain('17/12 ou 18/12');
+  });
+
+  it('sem nada que pareça telefone, o resumo anterior continua indo', async () => {
+    const pedidos: string[] = [];
+    const { contexto } = montarLeitura(
+      entradaDoClienteNoBanco({ ficha_anterior: 'Quer visitar o terreno na quinta.' }),
+    );
+    const original = contexto.modelo;
+    const espiao: ContextoDaIa = {
+      ...contexto,
+      modelo: {
+        conversar: (pedido) => {
+          pedidos.push(pedido.mensagem);
+          return original.conversar(pedido);
+        },
+      },
+    };
+    await tratarTrabalho(espiao, { purpose: 'analisar_conversa', conversation_id: CONVERSA });
+    expect(pedidos[0]).toContain('leitura anterior: Quer visitar o terreno na quinta.');
+  });
+
+  it('telefone de verdade na mensagem do cliente continua barrado ou trocado, nunca enviado', async () => {
+    const pedidos: string[] = [];
+    const { contexto } = montarLeitura(
+      entradaDoClienteNoBanco({
+        ficha_anterior: 'Quer visitar.',
+        mensagens: [{ id: M1, de: 'parceiro', quando: '03/11 09:30', texto: 'Me liga no 84 99123-4567' }],
+      }),
+    );
+    const original = contexto.modelo;
+    const espiao: ContextoDaIa = {
+      ...contexto,
+      modelo: {
+        conversar: (pedido) => {
+          pedidos.push(pedido.mensagem);
+          return original.conversar(pedido);
+        },
+      },
+    };
+    await tratarTrabalho(espiao, { purpose: 'analisar_conversa', conversation_id: CONVERSA }).catch(() => null);
+    expect(pedidos.join('\n')).not.toContain('99123');
+  });
+
+  it('a promessa vai como c1, c2 e volta com o id do banco quando foi cumprida (22/12/2026)', async () => {
+    // Com o uuid no pedido, o modelo recebia "[[DOCUMENTO_3]]" e nenhuma promessa fechava.
+    const pedidos: string[] = [];
+    const { contexto, gravacoes } = montarLeitura(
+      entradaDoClienteNoBanco({
+        compromissos_abertos: [
+          { id: '11111111-2222-4333-8444-555555555555', o_que: 'Mandar as fotos', prazo: null },
+          { id: PROMESSA, o_que: 'Mandar a certidão', prazo: null },
+        ],
+      }),
+    );
+    const original = contexto.modelo;
+    const espiao: ContextoDaIa = {
+      ...contexto,
+      modelo: {
+        conversar: async (pedido) => {
+          pedidos.push(pedido.mensagem);
+          const resposta = await original.conversar(pedido);
+          return comCumpridas(resposta, [
+            { id: 'c2', messageId: 'm2' },
+            { id: 'c9', messageId: 'm2' },
+            { id: '[[DOCUMENTO_3]]', messageId: 'm2' },
+          ]);
+        },
+      },
+    };
+    await tratarTrabalho(espiao, { purpose: 'analisar_conversa', conversation_id: CONVERSA });
+    expect(pedidos[0]).toContain('- [c1] Mandar as fotos');
+    expect(pedidos[0]).toContain('- [c2] Mandar a certidão');
+    expect(pedidos[0]).not.toContain('DOCUMENTO');
+    const saida = gravacoes[0]?.p_saida as { compromissosCumpridos: unknown };
+    expect(saida.compromissosCumpridos).toEqual([{ id: PROMESSA, messageId: M2 }]);
   });
 
   it('o que a ficha mostra volta com os nomes de verdade, não com os marcadores', async () => {

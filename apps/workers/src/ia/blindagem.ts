@@ -323,6 +323,58 @@ export function perfilSemNumeros<
   return { entrada: candidata, tirados, tipos };
 }
 
+/**
+ * A data que parecia telefone (22/12/2026). A conferência lê os textos de fora colados um no
+ * outro: a promessa terminava em "(17/12)." e o prazo dela começava em "17/12 09:00", e a
+ * junção tem doze algarismos que começam pelo DDD 17. Como a promessa e o resumo só mudam
+ * quando uma leitura passa, a ficha daquele cliente travou em 16/12 e não voltaria sozinha,
+ * justamente a de quem marcou data de visita.
+ *
+ * Quando `perfilSemNumeros` não basta, a leitura desta vez vai sem os prazos das promessas; se
+ * ainda acusar, sem o resumo anterior; e, por fim, sem os itens do perfil com número. São
+ * textos que o próprio CRM guardou e que continuam no banco. O filtro não afrouxa: se ainda
+ * acusar (o problema está no que o cliente escreveu agora), devolve a entrada como veio, e
+ * `executar` bloqueia como sempre.
+ */
+export function leituraSemDatasColadas<
+  Entrada,
+  Saida,
+  E extends {
+    readonly fichaAnterior: string | null;
+    readonly perfilAnterior: readonly { readonly valor: string }[];
+    readonly compromissosAbertos: readonly { readonly prazo: string | null }[];
+  },
+>(
+  prompt: PromptVersionado<Entrada, Saida>,
+  entrada: E,
+  contato: ContextoDoContato,
+): { entrada: E; ficouDeFora: readonly string[] } {
+  const limpa = (e: E): boolean => {
+    try {
+      return problemasDaChamada(prompt, e, contato).length === 0;
+    } catch {
+      // Não é dado pessoal (a entrada saiu do contrato): quem trata é `executar`.
+      return false;
+    }
+  };
+  if (limpa(entrada)) return { entrada, ficouDeFora: [] };
+  const semPrazos = {
+    ...entrada,
+    compromissosAbertos: entrada.compromissosAbertos.map((c) => ({ ...c, prazo: null })),
+  };
+  const semResumo = { ...semPrazos, fichaAnterior: null };
+  const semNumeros = {
+    ...semResumo,
+    perfilAnterior: entrada.perfilAnterior.filter((p) => !/[0-9]/.test(p.valor)),
+  };
+  const tentativas: readonly { entrada: E; ficouDeFora: readonly string[] }[] = [
+    { entrada: semPrazos, ficouDeFora: ['prazos'] },
+    { entrada: semResumo, ficouDeFora: ['prazos', 'resumo'] },
+    { entrada: semNumeros, ficouDeFora: ['prazos', 'resumo', 'perfil com número'] },
+  ];
+  return tentativas.find((t) => limpa(t.entrada)) ?? { entrada, ficouDeFora: [] };
+}
+
 /** Uma tarefa por nota por dia, por processo do worker. */
 const avisadas = new Map<number, string>();
 

@@ -64,7 +64,7 @@ import {
 
 import { ErroDeTranscricao, transcrever as transcreverAudio, type TranscricaoBruta } from './asr';
 import { atenderCliente, payloadDoAtendente } from './atendente';
-import { perfilSemNumeros } from './blindagem';
+import { leituraSemDatasColadas, perfilSemNumeros } from './blindagem';
 import { aconselharVendas, payloadDoConselheiro } from './conselheiro';
 import { identificarCanal } from './canal-de-chegada';
 import { comDiario } from './diario';
@@ -973,6 +973,7 @@ async function lerCliente(
     .filter((p) => (CAMPOS_DO_PERFIL as readonly string[]).includes(p.campo) && p.valor !== '')
     .map((p) => ({ campo: p.campo as CampoDoPerfil, valor: p.valor.slice(0, 200) }));
 
+  const abertos = entrada.compromissosAbertos.slice(0, 20);
   const entradaDaLeitura = {
     leadId,
     agora: entrada.agora,
@@ -988,9 +989,14 @@ async function lerCliente(
     atitude: { etiqueta: etiquetaConhecida(entrada.atitude.etiqueta), objecoesAbertas: objecoes },
     visitas: entrada.visitas.slice(-6),
     ritmo: entrada.ritmo,
-    compromissosAbertos: entrada.compromissosAbertos
-      .slice(0, 20)
-      .map((c) => ({ id: c.id, oQue: c.oQue, prazo: c.prazo })),
+    // A promessa vai com uma etiqueta curta (c1, c2...), como a mensagem (m1, m2...). Com o
+    // uuid, a pseudonimização trocava o id por "[[DOCUMENTO_3]]", o modelo devolvia isso, e
+    // nenhuma promessa era dada como cumprida: 76 abertas e 0 cumpridas em 22/12/2026.
+    compromissosAbertos: abertos.map((c, indice) => ({
+      id: `c${indice + 1}`,
+      oQue: c.oQue,
+      prazo: c.prazo,
+    })),
     mensagens,
     camposVazios: entrada.camposVazios.slice(0, 20),
   };
@@ -1010,7 +1016,16 @@ async function lerCliente(
     });
   }
 
-  const executada = await executar(contexto, leituraDoClienteV3, protegida.entrada, contato, {
+  // E a data da promessa que, colada no prazo dela, parecia telefone (22/12/2026).
+  const semDatas = leituraSemDatasColadas(leituraDoClienteV3, protegida.entrada, contato);
+  if (semDatas.ficouDeFora.length > 0) {
+    contexto.logger.warn('leitura do cliente: uma data parecia telefone, e parte da ficha ficou de fora desta leitura', {
+      conversation_id: entrada.conversationId,
+      ficou_de_fora: semDatas.ficouDeFora,
+    });
+  }
+
+  const executada = await executar(contexto, leituraDoClienteV3, semDatas.entrada, contato, {
     organizationId: entrada.organizationId,
     contactId: entrada.contactId,
     conversationId: entrada.conversationId,
@@ -1029,6 +1044,11 @@ async function lerCliente(
     sinais: lida.sinais.map((x) => ({ ...x, trecho: r(x.trecho) })),
     dadosExtraidos: lida.dadosExtraidos.map((x) => ({ ...x, valor: r(x.valor) })),
     compromissosNovos: lida.compromissosNovos.map((x) => ({ ...x, oQue: r(x.oQue) })),
+    // De "c2" para o id da promessa no banco; etiqueta que não existe fica de fora.
+    compromissosCumpridos: lida.compromissosCumpridos.flatMap((x) => {
+      const id = /^c\d+$/.test(x.id) ? abertos[Number(x.id.slice(1)) - 1]?.id : undefined;
+      return id === undefined ? [] : [{ ...x, id }];
+    }),
   };
   const saida = comMessageIdDeVerdade(reidratada, porEtiqueta);
   const gravada = await gravarFicha(
