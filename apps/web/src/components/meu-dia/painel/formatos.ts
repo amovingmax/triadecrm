@@ -129,6 +129,22 @@ export function esperaDesde(iso: string | null, agora: number = Date.now()): str
   return quando.startsWith('há') ? `Espera resposta ${quando}` : `Espera resposta desde ${quando}`;
 }
 
+/**
+ * "Responder até 17:56", quando a janela de 24 h fecha nas próximas 4 horas (depois disso, só
+ * com modelo pago). Fora disso, nada: a hora em toda linha viraria enfeite.
+ */
+export function janelaFechando(ate: string | null, agora: number = Date.now()): string | null {
+  if (!ate) return null;
+  const t = Date.parse(ate);
+  if (Number.isNaN(t) || t <= agora || t - agora > 4 * 60 * 60_000) return null;
+  return `Responder até ${horaDe(ate)}`;
+}
+
+/** " · e mais 2 deste cliente", ou nada. */
+export function maisDoMesmo(outros: number): string {
+  return outros > 0 ? ` · e mais ${outros} deste cliente` : '';
+}
+
 /** Para a visita de hoje: "em 1 h 20", "em 15 min", "agora" ou "já passou". */
 export function faltaPara(iso: string, agora: number = Date.now()): string {
   const t = Date.parse(iso);

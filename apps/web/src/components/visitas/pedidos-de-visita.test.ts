@@ -8,6 +8,7 @@ import {
   diaUtilSeguinte,
   horaSugerida,
   horariosDoPeriodo,
+  janelaDoPedido,
   lerAguardando,
   lerPedido,
   lerResultado,
@@ -70,6 +71,7 @@ describe('o pedido como o banco devolve', () => {
       diaPedido: 'quinta-feira, 26/11, de manhã',
       comoDisse: 'quinta de manhã',
       criadoEm: '2026-11-24T13:15:00Z',
+      janelaAte: null,
     });
   });
 
@@ -307,5 +309,30 @@ describe('o toque só para o que ainda não foi visto', () => {
     const b = pedido({ id: 'p2' });
     expect(pedidosNaoVistos([a, b], new Set(['p1'])).map((p) => p.id)).toEqual(['p2']);
     expect(pedidosNaoVistos([a], new Set(['p1']))).toEqual([]);
+  });
+});
+
+describe('a janela de 24 h do pedido (22/12/2026)', () => {
+  const agora = new Date('2026-12-22T17:00:00Z');
+
+  it('diz até quando dá para responder, hoje ou em outro dia', () => {
+    expect(janelaDoPedido({ janelaAte: '2026-12-22T21:17:00Z' }, agora)).toEqual({
+      fechada: false,
+      texto: 'Dá para responder até hoje, 18h17.',
+    });
+    expect(janelaDoPedido({ janelaAte: '2026-12-23T12:37:00Z' }, agora)?.texto).toContain('9h37');
+  });
+
+  it('fechada: diz que a mensagem não chega; sem a hora, não diz nada', () => {
+    expect(janelaDoPedido({ janelaAte: '2026-12-22T16:59:00Z' }, agora)?.fechada).toBe(true);
+    expect(janelaDoPedido({ janelaAte: null }, agora)).toBeNull();
+    expect(janelaDoPedido({ janelaAte: 'lixo' }, agora)).toBeNull();
+  });
+
+  it('o banco antigo não manda a hora; o novo manda', () => {
+    expect(pedido().janelaAte).toBeNull();
+    expect(lerPedido({ ...DO_BANCO, janela_ate: '2026-11-25T13:15:00Z' })?.janelaAte).toBe(
+      '2026-11-25T13:15:00Z',
+    );
   });
 });

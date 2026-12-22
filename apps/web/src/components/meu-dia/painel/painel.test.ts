@@ -8,6 +8,8 @@ import {
   fraseDaIa,
   haQuanto,
   iniciais,
+  janelaFechando,
+  maisDoMesmo,
   nomeDoImovel,
   progressoDaMeta,
   proximaVisita,
@@ -47,7 +49,9 @@ describe('tempo', () => {
 
   it('desde quando o cliente espera resposta (09/12/2026)', () => {
     expect(esperaDesde('2026-11-17T14:35:00-03:00', AGORA)).toBe('Espera resposta há 25 min');
-    expect(esperaDesde('2026-11-16T19:40:00-03:00', AGORA)).toBe('Espera resposta desde ontem, 19:40');
+    expect(esperaDesde('2026-11-16T19:40:00-03:00', AGORA)).toBe(
+      'Espera resposta desde ontem, 19:40',
+    );
     expect(esperaDesde('2026-11-09T09:00:00-03:00', AGORA)).toBe('Espera resposta desde 09/11');
     expect(esperaDesde('2026-11-17T14:59:50-03:00', AGORA)).toBe('Acabou de escrever');
     expect(esperaDesde(null, AGORA)).toBe('Espera resposta');
@@ -249,6 +253,8 @@ describe('lerPainel', () => {
           quando: null,
           caminho: null,
           acao: 'responder',
+          janelaAte: null,
+          outros: 0,
         },
         {
           tipo: 'espera',
@@ -257,6 +263,8 @@ describe('lerPainel', () => {
           quando: '2026-12-01T09:00:19-03:00',
           caminho: null,
           acao: 'responder',
+          janelaAte: null,
+          outros: 0,
         },
       ],
     });
@@ -275,5 +283,21 @@ describe('lerPainel', () => {
     expect(painel.numeros).toBeNull();
     expect(painel.leads).toBeNull();
     expect(painel.precisa).toEqual({ total: 0, itens: [] });
+  });
+});
+
+describe('precisa de você: uma linha por cliente (22/12/2026)', () => {
+  const agora = Date.parse('2026-12-22T14:00:00-03:00');
+
+  it('avisa só quando a janela fecha nas próximas 4 horas', () => {
+    expect(janelaFechando('2026-12-22T17:56:00-03:00', agora)).toBe('Responder até 17:56');
+    expect(janelaFechando('2026-12-22T18:36:00-03:00', agora)).toBeNull();
+    expect(janelaFechando('2026-12-22T13:59:00-03:00', agora)).toBeNull();
+    expect(janelaFechando(null, agora)).toBeNull();
+  });
+
+  it('diz quantas pendências do mesmo cliente ficaram atrás', () => {
+    expect(maisDoMesmo(0)).toBe('');
+    expect(maisDoMesmo(2)).toBe(' · e mais 2 deste cliente');
   });
 });

@@ -5,10 +5,13 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
   CalendarCheck,
+  CalendarPlus,
+  CalendarSearch,
   ChevronDown,
   Gem,
   HardHat,
   MessageCircleQuestion,
+  MessageCircleWarning,
   NotebookPen,
   Ruler,
   Send,
@@ -20,6 +23,7 @@ import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 import { linkSeguro } from '@/components/agentes/agentes-dados';
+import { JanelaComoFoi } from '@/components/visitas/janela-como-foi';
 import { codigoCurto } from './formatos';
 import { Bloco } from './pecas';
 
@@ -40,12 +44,19 @@ import { Bloco } from './pecas';
  * terreno vem com o seu endereço (`itens`); com mais de um, a linha abre a lista em vez
  * de levar só ao mais antigo. Cada pessoa vê só o que pode decidir, e o bloco se
  * atualiza ao voltar para o Meu dia.
+ *
+ * 22/12/2026 (migração 20261222150000): três linhas que antes não apareciam em lugar
+ * nenhum. Quem falou em visitar e ainda não tem dia, a visita que passou sem resultado
+ * (responde aqui mesmo, sem sair da tela) e a última mensagem que não chegou ao cliente.
  */
 
 export type TipoDeDecisao =
   | 'pergunta_ia'
   | 'visita'
+  | 'visita_como_foi'
+  | 'visita_sem_dia'
   | 'etapa'
+  | 'mensagem_falhou'
   | 'mercado'
   | 'vantagens'
   | 'oportunidades'
@@ -56,6 +67,8 @@ export type TipoDeDecisao =
 
 /** Um lugar onde se decide: uma conversa, um lote ou um terreno. */
 export type ItemParaDecidir = {
+  /** A visita, a conversa ou o lote (desde 22/12/2026; o banco antigo não manda). */
+  id?: string | null;
   nome: string | null;
   detalhe: string | null;
   desde: string | null;
@@ -83,14 +96,25 @@ function lerItens(v: unknown): ItemParaDecidir[] {
     const x = i as Record<string, unknown>;
     const link = linkSeguro(x.link);
     if (!link) return [];
-    return [{ nome: texto(x.nome), detalhe: texto(x.detalhe), desde: texto(x.desde), link }];
+    return [
+      {
+        id: texto(x.id),
+        nome: texto(x.nome),
+        detalhe: texto(x.detalhe),
+        desde: texto(x.desde),
+        link,
+      },
+    ];
   });
 }
 
 const TIPOS: readonly TipoDeDecisao[] = [
   'pergunta_ia',
   'visita',
+  'visita_como_foi',
+  'visita_sem_dia',
   'etapa',
+  'mensagem_falhou',
   'mercado',
   'vantagens',
   'oportunidades',
@@ -139,6 +163,16 @@ export function tituloDaDecisao(g: GrupoParaDecidir): string {
       return n === 1 ? 'A IA tem uma pergunta para vocês' : `A IA tem ${n} perguntas para vocês`;
     case 'visita':
       return `${n} ${plural(n, 'pedido de visita para aprovar', 'pedidos de visita para aprovar')}`;
+    case 'visita_como_foi':
+      return n === 1 ? 'Como foi a visita?' : `Como foram ${n} visitas?`;
+    case 'visita_sem_dia':
+      return n === 1
+        ? '1 cliente falou em visitar e está sem data'
+        : `${n} clientes falaram em visitar e estão sem data`;
+    case 'mensagem_falhou':
+      return n === 1
+        ? '1 cliente não recebeu a nossa última mensagem'
+        : `${n} clientes não receberam a nossa última mensagem`;
     case 'etapa':
       return `${n} ${plural(n, 'etapa sugerida pelo Funil', 'etapas sugeridas pelo Funil')}`;
     // (10/12) Uma tarefa só: basta conferir 1 anúncio da amostra para segurar as vantagens.
@@ -170,6 +204,16 @@ function dataCurta(iso: string): string | null {
   });
 }
 
+/** Os grupos em que cada pendência é um cliente. */
+const DE_CLIENTE: ReadonlySet<TipoDeDecisao> = new Set([
+  'pergunta_ia',
+  'visita',
+  'visita_como_foi',
+  'visita_sem_dia',
+  'etapa',
+  'mensagem_falhou',
+]);
+
 /** A segunda linha: de quem (até 3 nomes e "mais N") e desde quando espera. */
 export function detalheDaDecisao(g: GrupoParaDecidir): string {
   if (g.tipo === 'mercado') {
@@ -185,7 +229,7 @@ export function detalheDaDecisao(g: GrupoParaDecidir): string {
   if (nomes.length > 0) {
     // "e mais N" conta pessoas, lotes, terrenos ou imóveis (`pessoas`), não itens. O banco
     // antigo não mandava `pessoas`: aí, só nos de cliente (uma pendência por conversa).
-    const deCliente = g.tipo === 'pergunta_ia' || g.tipo === 'visita' || g.tipo === 'etapa';
+    const deCliente = DE_CLIENTE.has(g.tipo);
     const quantos = g.pessoas ?? (deCliente ? g.n : nomes.length);
     const resto = quantos - nomes.length;
     partes.push(resto > 0 ? `${nomes.join(', ')} e mais ${resto}` : nomes.join(', '));
@@ -193,6 +237,20 @@ export function detalheDaDecisao(g: GrupoParaDecidir): string {
   const desde = g.desde ? dataCurta(g.desde) : null;
   if (desde) partes.push(`esperando desde ${desde}`);
   return partes.join(' · ');
+}
+
+/**
+ * Com um cliente só, nas três linhas de 22/12/2026, o detalhe dele diz mais que a data: até
+ * quando dá para responder, o que ele disse, que visita foi.
+ */
+export function segundaLinha(g: GrupoParaDecidir): string {
+  const unico = g.itens?.length === 1 ? g.itens[0] : undefined;
+  const contaTudo =
+    g.tipo === 'visita_sem_dia' || g.tipo === 'visita_como_foi' || g.tipo === 'mensagem_falhou';
+  if (unico?.detalhe && contaTudo) {
+    return [unico.nome, unico.detalhe].filter(Boolean).join(' · ');
+  }
+  return detalheDaDecisao(g);
 }
 
 /** A linha de cada item da lista aberta: o detalhe e desde quando. */
@@ -209,7 +267,10 @@ export function abreLista(g: GrupoParaDecidir): boolean {
 const MARCA: Record<TipoDeDecisao, { icone: typeof Gem; botao: string }> = {
   pergunta_ia: { icone: MessageCircleQuestion, botao: 'Responder' },
   visita: { icone: CalendarCheck, botao: 'Ver' },
+  visita_como_foi: { icone: CalendarSearch, botao: 'Dizer como foi' },
+  visita_sem_dia: { icone: CalendarPlus, botao: 'Oferecer data' },
   etapa: { icone: Workflow, botao: 'Decidir' },
+  mensagem_falhou: { icone: MessageCircleWarning, botao: 'Ver' },
   mercado: { icone: ShieldCheck, botao: 'Conferir' },
   vantagens: { icone: Gem, botao: 'Aprovar' },
   oportunidades: { icone: Target, botao: 'Ver' },
@@ -258,18 +319,28 @@ export function ParaDecidir({ ligado }: { ligado: boolean }) {
   );
 }
 
+/** O botão cheio fica com o que perde cliente se esperar. */
+const EM_DESTAQUE: ReadonlySet<TipoDeDecisao> = new Set([
+  'pergunta_ia',
+  'visita',
+  'visita_sem_dia',
+]);
+
 function LinhaParaDecidir({ grupo: g }: { grupo: GrupoParaDecidir }) {
   const [aberta, setAberta] = useState(false);
+  // A visita que passou se responde aqui mesmo: a janela fica sobre o Meu dia.
+  const [visita, setVisita] = useState<ItemParaDecidir | null>(null);
   const { icone: Icone, botao } = MARCA[g.tipo];
   const titulo = tituloDaDecisao(g);
   const lista = abreLista(g);
   const itens = g.itens ?? [];
   const destino = itens.length === 1 ? itens[0]!.link : g.link;
+  const respondeAqui = g.tipo === 'visita_como_foi';
   // Até 10 vêm na lista; o resto aparece quando estes forem decididos.
   const faltam = (g.pessoas ?? g.n) > itens.length;
   const idLista = `painel-decidir-${g.tipo}`;
   const estilo = cn(
-    buttonVariants({ variant: g.tipo === 'pergunta_ia' ? 'default' : 'outline' }),
+    buttonVariants({ variant: EM_DESTAQUE.has(g.tipo) ? 'default' : 'outline' }),
     'shrink-0',
   );
 
@@ -284,7 +355,7 @@ function LinhaParaDecidir({ grupo: g }: { grupo: GrupoParaDecidir }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{titulo}</p>
-          <p className="line-clamp-2 text-[12.5px] text-muted-foreground">{detalheDaDecisao(g)}</p>
+          <p className="line-clamp-2 text-[12.5px] text-muted-foreground">{segundaLinha(g)}</p>
         </div>
         {lista ? (
           <button
@@ -301,6 +372,15 @@ function LinhaParaDecidir({ grupo: g }: { grupo: GrupoParaDecidir }) {
               className={cn('size-4 transition-transform', aberta && 'rotate-180')}
             />
           </button>
+        ) : respondeAqui && itens[0]?.id ? (
+          <button
+            type="button"
+            className={estilo}
+            aria-label={`${botao}: ${titulo}`}
+            onClick={() => setVisita(itens[0] ?? null)}
+          >
+            {botao}
+          </button>
         ) : (
           <Link href={destino} className={estilo} aria-label={`${botao}: ${titulo}`}>
             {botao}
@@ -314,7 +394,7 @@ function LinhaParaDecidir({ grupo: g }: { grupo: GrupoParaDecidir }) {
             const detalhe = detalheDoItem(i);
             return (
               <li
-                key={i.link}
+                key={i.id ?? i.link}
                 className="flex items-center gap-3 rounded-[10px] bg-muted/50 px-3 py-2"
               >
                 <div className="min-w-0 flex-1">
@@ -323,13 +403,24 @@ function LinhaParaDecidir({ grupo: g }: { grupo: GrupoParaDecidir }) {
                     <p className="line-clamp-2 text-[12px] text-muted-foreground">{detalhe}</p>
                   ) : null}
                 </div>
-                <Link
-                  href={i.link}
-                  className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0')}
-                  aria-label={`${botao}: ${nome}`}
-                >
-                  {botao}
-                </Link>
+                {respondeAqui && i.id ? (
+                  <button
+                    type="button"
+                    className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0')}
+                    aria-label={`${botao}: ${nome}`}
+                    onClick={() => setVisita(i)}
+                  >
+                    {botao}
+                  </button>
+                ) : (
+                  <Link
+                    href={i.link}
+                    className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0')}
+                    aria-label={`${botao}: ${nome}`}
+                  >
+                    {botao}
+                  </Link>
+                )}
               </li>
             );
           })}
@@ -339,6 +430,14 @@ function LinhaParaDecidir({ grupo: g }: { grupo: GrupoParaDecidir }) {
             </li>
           ) : null}
         </ul>
+      ) : null}
+      {visita?.id ? (
+        <JanelaComoFoi
+          taskId={visita.id}
+          cliente={visita.nome ?? 'cliente'}
+          detalhe={visita.detalhe}
+          aoFechar={() => setVisita(null)}
+        />
       ) : null}
     </li>
   );

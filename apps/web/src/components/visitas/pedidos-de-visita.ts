@@ -46,6 +46,8 @@ export interface PedidoDeVisita {
   /** As palavras do cliente: "quinta de manhã". */
   readonly comoDisse: string | null;
   readonly criadoEm: string;
+  /** Até quando a janela de 24 h está aberta (desde 22/12/2026), ou null se não se sabe. */
+  readonly janelaAte: string | null;
 }
 
 export const CHAVE_DOS_PEDIDOS_DE_VISITA = ['visita-pedidos'] as const;
@@ -85,6 +87,32 @@ const texto = (v: unknown): string | null =>
 
 const maiuscula = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+/**
+ * A janela de 24 h do pedido: até quando dá para responder, ou que já fechou. Com ela
+ * fechada, nem a confirmação nem a proposta chegam ao cliente (22/12/2026: a tela não dizia,
+ * e o pedido sumia da lista sem ninguém ter falado com ele).
+ */
+export function janelaDoPedido(
+  p: Pick<PedidoDeVisita, 'janelaAte'>,
+  agora: Date,
+): { fechada: boolean; texto: string } | null {
+  if (p.janelaAte === null) return null;
+  const ate = new Date(p.janelaAte);
+  if (Number.isNaN(ate.getTime())) return null;
+  if (ate.getTime() <= agora.getTime()) {
+    return {
+      fechada: true,
+      texto: 'A janela de 24 h fechou: o cliente só recebe modelo aprovado, pela conversa.',
+    };
+  }
+  const dia = diaEmFortaleza(ate);
+  const quando = dia === diaEmFortaleza(agora) ? 'hoje' : diaExtenso(dia);
+  return {
+    fechada: false,
+    texto: `Dá para responder até ${quando}, ${horaTexto(horaEmFortaleza(ate))}.`,
+  };
+}
+
 /** Um pedido como o banco devolve; null quando falta o que o cartão precisa. */
 export function lerPedido(valor: unknown): PedidoDeVisita | null {
   if (valor === null || typeof valor !== 'object') return null;
@@ -111,6 +139,7 @@ export function lerPedido(valor: unknown): PedidoDeVisita | null {
     diaPedido: texto(v.dia_pedido) ?? 'dia a combinar',
     comoDisse: texto(v.como_disse),
     criadoEm,
+    janelaAte: texto(v.janela_ate),
   };
 }
 
@@ -375,6 +404,8 @@ export function textoDaDecisao(decisao: Decisao, r: ResultadoDaDecisao): Aviso {
       sem_permissao: 'Só admin decide pedido de visita.',
       quando_invalido: 'Escolha um dia e um horário que ainda não passaram.',
       nao_existe: 'O pedido não existe mais.',
+      janela_fechada:
+        'A janela de 24 h fechou, e a proposta não chegaria ao cliente. Mande um modelo pela conversa; o pedido continua aqui.',
     };
     return {
       titulo: 'Não deu para decidir',

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarCheck,
@@ -26,6 +26,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DiasSemContato } from '@/components/temperatura';
 import { VOCABULARIO } from '@/lib/vocabulario';
+import { COMO_FOI_NA_EMPRESA } from '@/components/visitas/como-foi';
+import { JanelaComoFoi } from '@/components/visitas/janela-como-foi';
 
 import {
   faixaDeHoras,
@@ -113,6 +115,10 @@ export function CartaoCompromisso({
   const temHora = compromisso.natureza === 'marcado' || (ehVisita && compromisso.horaCombinada);
   const onde = ondeDoCompromisso(compromisso);
   const linha = useRef<HTMLLIElement>(null);
+  // Na Imova a visita é de quem vai ver o imóvel, e a resposta são quatro toques próprios
+  // (22/12/2026), não os desfechos da captação ("o decisor não estava").
+  const comoFoi = COMO_FOI_NA_EMPRESA && ehVisita;
+  const [perguntando, setPerguntando] = useState(false);
 
   useEffect(() => {
     if (destacado) linha.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -136,7 +142,6 @@ export function CartaoCompromisso({
         destacado && 'ring-2 ring-menta',
       )}
     >
-
       {/* `10h20–11h00` quando a reunião tem fim — é a primeira vez que o produto
           tem fim para mostrar. A `meeting` antiga, sem objeto, continua com só a
           hora: fim não se inventa para a linha ficar bonita. */}
@@ -306,7 +311,10 @@ export function CartaoCompromisso({
               <AcoesDaReuniao compromisso={compromisso} aoMudar={aoMudarReuniao ?? (() => {})} />
             ) : null}
             {podeMexerNaReuniao && !compromisso.reuniaoId ? (
-              <ExcluirCompromisso compromisso={compromisso} aoMudar={aoMudarReuniao ?? (() => {})} />
+              <ExcluirCompromisso
+                compromisso={compromisso}
+                aoMudar={aoMudarReuniao ?? (() => {})}
+              />
             ) : null}
           </div>
         ) : (
@@ -320,7 +328,16 @@ export function CartaoCompromisso({
               </Button>
             ) : (
               <>
-                {realizada.length > 0 ? (
+                {comoFoi ? (
+                  <Button
+                    size="lg"
+                    className="toque h-11 md:h-9"
+                    onClick={() => setPerguntando(true)}
+                  >
+                    Como foi a visita?
+                  </Button>
+                ) : null}
+                {!comoFoi && realizada.length > 0 ? (
                   <Button
                     size="lg"
                     className="toque h-11 md:h-9"
@@ -336,7 +353,7 @@ export function CartaoCompromisso({
                   </Button>
                 ) : null}
 
-                {ausente.length > 0 ? (
+                {!comoFoi && ausente.length > 0 ? (
                   <Button
                     variant="outline"
                     size="lg"
@@ -353,7 +370,7 @@ export function CartaoCompromisso({
                   </Button>
                 ) : null}
 
-                {reagendar.length > 0 ? (
+                {!comoFoi && reagendar.length > 0 ? (
                   <Button
                     variant="outline"
                     size="lg"
@@ -403,11 +420,23 @@ export function CartaoCompromisso({
             {/* Quem não tem reunião por trás sai por aqui. No fim da fileira e em
                 tinta fraca: é a saída do engano, não uma das respostas do dia. */}
             {!compromisso.reuniaoId ? (
-              <ExcluirCompromisso compromisso={compromisso} aoMudar={aoMudarReuniao ?? (() => {})} />
+              <ExcluirCompromisso
+                compromisso={compromisso}
+                aoMudar={aoMudarReuniao ?? (() => {})}
+              />
             ) : null}
           </div>
         )}
       </div>
+      {perguntando ? (
+        <JanelaComoFoi
+          taskId={compromisso.taskId}
+          cliente={compromisso.organizacao}
+          detalhe={null}
+          aoFechar={() => setPerguntando(false)}
+          {...(aoMudarReuniao ? { aoGravar: aoMudarReuniao } : {})}
+        />
+      ) : null}
     </li>
   );
 }
@@ -462,7 +491,10 @@ const ESTILO_DO_TOM: Record<
 function FaixaDoResultado({ resultado }: { resultado: NonNullable<Compromisso['resultado']> }) {
   const { caixa, Icone } = ESTILO_DO_TOM[resultado.tom];
   return (
-    <div role="status" className={cn('mt-1 flex items-start gap-2.5 rounded-lg px-3 py-2.5', caixa)}>
+    <div
+      role="status"
+      className={cn('mt-1 flex items-start gap-2.5 rounded-lg px-3 py-2.5', caixa)}
+    >
       <Icone className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
       <div className="min-w-0">
         <p className="flex items-center gap-1.5 text-sm font-semibold">

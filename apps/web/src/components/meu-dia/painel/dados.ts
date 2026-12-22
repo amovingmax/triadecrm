@@ -115,6 +115,10 @@ export type Pendencia = {
   quando: string | null;
   caminho: string | null;
   acao: 'responder' | 'abrir' | 'ligar';
+  /** Até quando a janela de 24 h está aberta (só em `espera`; nulo se já fechou). */
+  janelaAte?: string | null;
+  /** Quantas outras pendências do mesmo cliente ficaram atrás desta linha. */
+  outros?: number;
 };
 
 export type PainelDoDia = {
@@ -320,6 +324,8 @@ function lerPrecisa(v: unknown): PainelDoDia['precisa'] {
           quando: texto(x.quando),
           caminho: texto(x.caminho),
           acao: umDe(x.acao, ['responder', 'abrir', 'ligar'] as const) ?? 'abrir',
+          janelaAte: texto(x.janela_ate),
+          outros: numero(x.outros),
         },
       ];
     }),

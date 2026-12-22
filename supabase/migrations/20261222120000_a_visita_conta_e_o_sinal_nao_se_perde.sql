@@ -128,7 +128,9 @@ as $$
       || '|\mconhecer (o|os|esse|esses|este|estes) (terreno|terrenos|lote|lotes|local|imovel|lugar)'
       || '|\mconhecer (de perto|pessoalmente|ai\M|la\M)'
       || '|\mver (de perto|pessoalmente|ao vivo)'
-      || '|\mver (o|os|esse|esses) (terreno|terrenos|lote|lotes|imovel|local) (pessoalmente|de perto|ai\M|la\M|amanha|hoje|segunda|terca|quarta|quinta|sexta|sabado|domingo|essa semana|esta semana|semana que vem)'
+      || '|\mver (o|os|esse|esses) (terreno|terrenos|lote|lotes|imovel|local) ((no|na|nesse|nessa|neste|nesta) )?(pessoalmente|de perto|ai\M|la\M|amanha|hoje|segunda|terca|quarta|quinta|sexta|sabado|domingo|essa semana|esta semana|semana que vem)'
+      -- "ir ver" é ir até lá; "ir ver o vídeo", não.
+      || '|\m(ir|passar|pulo) (ai |la )?(pra |para )?(ver|olhar)\M(?! (o|a|os|as) (video|videos|foto|fotos|site|anuncio|mapa|planta|documentacao))'
       || '|\m(vou|posso|poderia|consigo|queria|quero|gostaria de|pretendo|da pra|da para) (ir|passar) (ai|la|no (terreno|local|lote|imovel)|ao (terreno|local|lote))\M'
       || '|\m(estarei|vou estar|estou) (indo|em|por) (a |para |pra )?(pipa|tabatinga|natal|tibau)\M'
       || '|\mvou (a|para|pra|em) (pipa|tabatinga|natal|tibau)\M')

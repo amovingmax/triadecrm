@@ -5,6 +5,7 @@ import {
   detalheDaDecisao,
   detalheDoItem,
   lerParaDecidir,
+  segundaLinha,
   tituloDaDecisao,
 } from './para-decidir';
 
@@ -148,5 +149,63 @@ describe('conferir o mercado da semana (10/12/2026)', () => {
     const linha = detalheDaDecisao(grupos[0]!);
     expect(linha).toBe('Até domingo, 13/12. Sem isso, as vantagens voltam');
     expect(linha.length).toBeLessThanOrEqual(55);
+  });
+});
+
+describe('visitas e mensagem que não chegou (22/12/2026)', () => {
+  const { grupos } = lerParaDecidir({
+    grupos: [
+      {
+        tipo: 'visita_sem_dia',
+        n: 2,
+        pessoas: 2,
+        desde: '2026-12-21T10:00:00-03:00',
+        nomes: ['Arthur', 'Ali'],
+        link: '/conversas?org=a',
+        itens: [
+          { id: 'a', nome: 'Arthur', detalhe: 'responder até 18h17', link: '/conversas?org=a' },
+          { id: 'b', nome: 'Ali', detalhe: null, link: '/conversas?org=b' },
+        ],
+      },
+      {
+        tipo: 'visita_como_foi',
+        n: 1,
+        nomes: ['Marcelo'],
+        link: '/agenda',
+        itens: [
+          {
+            id: 't1',
+            nome: 'Marcelo',
+            detalhe: 'visita de 09/12 às 15h00 · TE0002',
+            link: '/agenda',
+          },
+        ],
+      },
+      { tipo: 'mensagem_falhou', n: 1, nomes: ['Carolina'], link: '/conversas?org=c' },
+    ],
+  });
+
+  it('lê os três grupos, com o id de cada item', () => {
+    expect(grupos.map((g) => g.tipo)).toEqual([
+      'visita_sem_dia',
+      'visita_como_foi',
+      'mensagem_falhou',
+    ]);
+    expect(grupos[0]!.itens!.map((i) => i.id)).toEqual(['a', 'b']);
+    expect(abreLista(grupos[0]!)).toBe(true);
+  });
+
+  it('os títulos dizem o que falta fazer', () => {
+    expect(grupos.map(tituloDaDecisao)).toEqual([
+      '2 clientes falaram em visitar e estão sem data',
+      'Como foi a visita?',
+      '1 cliente não recebeu a nossa última mensagem',
+    ]);
+  });
+
+  it('com um cliente só, a segunda linha conta o caso; com vários, os nomes', () => {
+    expect(segundaLinha(grupos[1]!)).toBe('Marcelo · visita de 09/12 às 15h00 · TE0002');
+    expect(segundaLinha(grupos[0]!)).toBe('Arthur, Ali · esperando desde 21/12');
+    expect(segundaLinha(grupos[2]!)).toBe('Carolina');
   });
 });

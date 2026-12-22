@@ -1,11 +1,29 @@
 import Link from 'next/link';
-import { ArrowRight, CircleCheck, Clock, Flame, Hand, Hourglass, Phone, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  CircleCheck,
+  Clock,
+  Flame,
+  Hand,
+  Hourglass,
+  Phone,
+  Sparkles,
+} from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 
 import type { IaDoPainel, ImovelEmAlta, Pendencia, PeriodoDoPainel } from './dados';
-import { codigoCurto, esperaDesde, fraseDaIa, haQuanto, horaDe, textoDoEvento } from './formatos';
+import {
+  codigoCurto,
+  esperaDesde,
+  fraseDaIa,
+  haQuanto,
+  horaDe,
+  janelaFechando,
+  maisDoMesmo,
+  textoDoEvento,
+} from './formatos';
 import { Bloco, FotoDoImovel, LinkDoBloco } from './pecas';
 
 // ---------------------------------------------------------------------------
@@ -147,7 +165,8 @@ const ROTULO_DA_ACAO: Record<Pendencia['acao'], string> = {
  * Precisa de você (17/11/2026): no máximo 5 itens (o cliente que espera resposta,
  * o mais antigo primeiro, desde 09/12/2026; tarefa vencida; tarefa de hoje), cada
  * um com o porquê e um botão.
- * O resto continua na lista completa ("Ver todas").
+ * O resto continua na lista completa ("Ver todas"). Desde 22/12/2026, uma linha por
+ * cliente, e quem tem a janela de 24 h fechando em até 4 h vem primeiro.
  */
 export function PrecisaDeVoce({
   total,
@@ -175,6 +194,7 @@ export function PrecisaDeVoce({
           {itens.map((p, i) => {
             const marca = MARCA_DA_PENDENCIA[p.tipo];
             const Icone = p.acao === 'ligar' ? Phone : marca.icone;
+            const fechando = janelaFechando(p.janelaAte ?? null, agora);
             return (
               <li
                 key={`${p.tipo}-${p.titulo}-${i}`}
@@ -192,8 +212,12 @@ export function PrecisaDeVoce({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{p.titulo}</p>
                   <p className="truncate text-[12.5px] text-muted-foreground">
+                    {fechando ? (
+                      <span className="font-semibold text-quente-texto">{fechando} · </span>
+                    ) : null}
                     {p.tipo === 'ia' && p.detalhe ? p.detalhe : marca.rotulo(p, agora)}
                     {p.tipo !== 'ia' && p.detalhe ? ` · ${p.detalhe}` : ''}
+                    {maisDoMesmo(p.outros ?? 0)}
                   </p>
                 </div>
                 {p.caminho ? (

@@ -162,7 +162,10 @@ values ('Retornar 182', 'follow_up', now() - interval '1 day', pg_temp.g(), pg_t
         'manual', pg_temp.g()),
        ('Aviso do motor 182', 'other', now() - interval '1 day', pg_temp.g(), null, 'system', null);
 select ok((select exists (select 1 from jsonb_array_elements(pg_temp.painel() #> '{precisa,itens}') x
-                           where x ->> 'tipo' = 'venceu' and x ->> 'titulo' = 'Retornar 182')
+                           where (x ->> 'tipo' = 'venceu' and x ->> 'titulo' = 'Retornar 182')
+                              -- Desde 22/12/2026, na Imova, uma linha por cliente: a tarefa
+                              -- dele vem na conta da linha em que ele já espera resposta.
+                              or (x ->> 'titulo' = 'Cliente 182 a' and (x ->> 'outros')::int >= 1))
              or (pg_temp.painel() #>> '{precisa,total}')::int > 5),
   'a tarefa vencida entra');
 select ok(not exists (select 1 from jsonb_array_elements(pg_temp.painel() #> '{precisa,itens}') x

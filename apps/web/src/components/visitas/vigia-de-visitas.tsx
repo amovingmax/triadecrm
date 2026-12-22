@@ -36,6 +36,7 @@ import {
   horaSugerida,
   horaTexto,
   horariosDoPeriodo,
+  janelaDoPedido,
   lerPedidosAguardando,
   lerPedidosDeVisita,
   linhaDoPedido,
@@ -269,11 +270,19 @@ export function VigiaDeVisitas({
 }
 
 /** A mensagem que o cliente vai receber, como sai no WhatsApp (assinada por quem decide). */
-function Previa({ assinatura, texto }: { assinatura: string; texto: string }) {
+function Previa({
+  assinatura,
+  texto,
+  naoChega = false,
+}: {
+  assinatura: string;
+  texto: string;
+  naoChega?: boolean;
+}) {
   return (
     <div className="rounded-xl rounded-tr-sm bg-primary/10 px-3 py-2">
       <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-        O cliente vai receber
+        {naoChega ? 'Não chega com a janela fechada' : 'O cliente vai receber'}
       </p>
       <p className="mt-1 text-sm">
         <span className="font-semibold text-primary">{assinatura}:</span>
@@ -320,6 +329,8 @@ function CartaoDoPedido({
       : problemaDoQuando(p.data, horaDoAceite, instante);
   const problemaDoAgendar = problemaDoQuando(agendar.dia, agendar.hora, instante);
   const saida = oQueSai(p, agendar.dia, agendar.hora);
+  const janela = janelaDoPedido(p, instante);
+  const propostaNaoChega = saida.decisao === 'outro_dia' && janela?.fechada === true;
 
   const abrir = (m: Modo | null) => {
     setErro(null);
@@ -406,6 +417,15 @@ function CartaoDoPedido({
         </li>
       </ul>
 
+      {janela !== null && (
+        <p
+          className={`flex gap-1.5 text-xs ${janela.fechada ? 'font-medium text-morno-texto' : 'text-muted-foreground'}`}
+        >
+          <Clock className="mt-px size-3.5 shrink-0" aria-hidden />
+          {janela.texto}
+        </p>
+      )}
+
       {modo === null && (
         <div className="grid grid-cols-3 gap-1.5">
           <Button size="sm" onClick={() => abrir('aceitar')}>
@@ -450,9 +470,12 @@ function CartaoDoPedido({
               <Previa
                 assinatura={assinatura}
                 texto={textoDaConfirmacao(p.imovel, p.data, horaDoAceite)}
+                naoChega={janela?.fechada === true}
               />
               <p className="text-xs text-muted-foreground">
-                A visita entra na sua Agenda como confirmada.
+                {janela?.fechada
+                  ? 'A visita entra na sua Agenda, mas esta mensagem não chega: avise o cliente com um modelo, pela conversa.'
+                  : 'A visita entra na sua Agenda como confirmada.'}
               </p>
             </>
           ) : (
@@ -498,11 +521,17 @@ function CartaoDoPedido({
           </div>
           {problemaDoAgendar === null ? (
             <>
-              <Previa assinatura={assinatura} texto={saida.texto} />
+              <Previa
+                assinatura={assinatura}
+                texto={saida.texto}
+                naoChega={janela?.fechada === true}
+              />
               <p className="text-xs text-muted-foreground">
-                {saida.decisao === 'aprovada'
-                  ? 'Cabe no que o cliente pediu: a visita entra na sua Agenda como confirmada.'
-                  : 'O horário fica reservado na sua Agenda até o cliente responder.'}
+                {propostaNaoChega
+                  ? 'Com a janela fechada, a proposta não chega ao cliente. Mande um modelo pela conversa e proponha quando ele responder.'
+                  : saida.decisao === 'aprovada'
+                    ? 'Cabe no que o cliente pediu: a visita entra na sua Agenda como confirmada.'
+                    : 'O horário fica reservado na sua Agenda até o cliente responder.'}
               </p>
             </>
           ) : (
@@ -512,7 +541,7 @@ function CartaoDoPedido({
           <div className="flex flex-wrap gap-1.5">
             <Button
               size="sm"
-              disabled={enviando || problemaDoAgendar !== null}
+              disabled={enviando || problemaDoAgendar !== null || propostaNaoChega}
               onClick={() => void decidir(saida.decisao, agendar.dia, agendar.hora)}
             >
               {saida.decisao === 'aprovada' ? 'Confirmar visita' : 'Enviar ao cliente'}

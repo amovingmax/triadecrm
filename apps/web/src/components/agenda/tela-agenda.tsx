@@ -254,7 +254,9 @@ export function TelaAgenda({
     <div className="flex w-full flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">Agenda</h1>
+          <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
+            Agenda
+          </h1>
           <p className="text-sm text-muted-foreground">
             {consulta.isPending ? (
               'Carregando a semana...'
@@ -369,7 +371,9 @@ export function TelaAgenda({
             itens={doDia}
             catalogo={contexto.catalogo}
             aoPedirDesfecho={setPedido}
-            aoMudarReuniao={() => void clienteDeConsultas.invalidateQueries({ queryKey: ['agenda'] })}
+            aoMudarReuniao={() =>
+              void clienteDeConsultas.invalidateQueries({ queryKey: ['agenda'] })
+            }
             proximo={proximoCompromisso(itens, referenciaDoProximo)}
             semanaVazia={abertos === 0}
             aoIrParaDia={irParaDia}
@@ -390,7 +394,7 @@ export function TelaAgenda({
       {ehAdmin &&
       visao !== 'rota' &&
       (EMPRESA.modulos.calendly || EMPRESA.modulos.agendaComImovel) ? (
-        <div className="grid items-start gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
           {EMPRESA.modulos.calendly ? <QuemAtendeOCalendly /> : null}
           {EMPRESA.modulos.agendaComImovel ? <LinkDoCalendly /> : null}
         </div>
@@ -454,31 +458,29 @@ function AindaNaoLigado() {
             Meta aprovar o modelo, e o item diz isso, e não "ainda não existe". */}
         {EMPRESA.modulos.lembreteDeVisita ? (
           <li>
-            <span className="text-foreground">Lembrete da visita ao cliente</span>, na véspera,
-            pelo WhatsApp, com &ldquo;Confirmo&rdquo; e &ldquo;Preciso remarcar&rdquo;: sai depois
-            que a Meta aprovar o modelo (Ajustes → WhatsApp). O lembrete na hora da visita não
-            existe.
+            <span className="text-foreground">Lembrete da visita ao cliente</span>, na véspera, pelo
+            WhatsApp, com &ldquo;Confirmo&rdquo; e &ldquo;Preciso remarcar&rdquo;: sai depois que a
+            Meta aprovar o modelo (Ajustes → WhatsApp). O lembrete na hora da visita não existe.
           </li>
         ) : (
           <li>
             <span className="text-foreground">Lembrete automático ao parceiro</span>, na véspera e
-            na hora: depende de a Meta aprovar os dois modelos de 24 h, que ainda estão
-            pendentes. Na véspera a janela de resposta livre já fechou, e o CRM não manda
-            texto livre fora dela. Enquanto isso, quem atende recebe uma tarefa às 17h do dia
-            anterior para confirmar por conta própria.
+            na hora: depende de a Meta aprovar os dois modelos de 24 h, que ainda estão pendentes.
+            Na véspera a janela de resposta livre já fechou, e o CRM não manda texto livre fora
+            dela. Enquanto isso, quem atende recebe uma tarefa às 17h do dia anterior para confirmar
+            por conta própria.
           </li>
         )}
         <li>
           <span className="text-foreground">Rota otimizada</span> por tempo de deslocamento já
-          existe: está na aba <span className="text-foreground">Rota</span>.
-          Aqui, na lista do dia, a ordem continua sendo a do relógio e o agrupamento é por bairro —
-          são perguntas diferentes.
+          existe: está na aba <span className="text-foreground">Rota</span>. Aqui, na lista do dia,
+          a ordem continua sendo a do relógio e o agrupamento é por bairro — são perguntas
+          diferentes.
         </li>
         {/* Na Imova a página pública existe: é o link do Calendly (10/11/2026). */}
         {EMPRESA.modulos.calendly ? null : (
           <li>
-            <span className="text-foreground">Página pública de agendamento</span> está
-            fora do MVP.
+            <span className="text-foreground">Página pública de agendamento</span> está fora do MVP.
           </li>
         )}
       </ul>

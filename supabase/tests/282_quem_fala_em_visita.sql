@@ -26,7 +26,7 @@ begin
   end if;
 end $$;
 
-select plan(51);
+select plan(55);
 
 insert into public.allowed_users (email, role, note) values
   ('a282@teste.local', 'admin', 'pgTAP 282'), ('s282@teste.local', 'sdr', 'pgTAP 282');
@@ -78,6 +78,10 @@ select ok(app.fala_de_visita('Posso visitar esse terreno amanhã de manhã?'), '
 select ok(app.fala_de_visita('Ótimo, bom dia estarei indo a pipa na próxima semana'), 'estarei indo a Pipa');
 select ok(app.fala_de_visita('Podemos  marcar uma visita?'), 'marcar uma visita, com espaço dobrado');
 select ok(app.fala_de_visita('quero ir ao terreno amanha as 10hr da manhã'), 'ir ao terreno');
+select ok(app.fala_de_visita('Posso ir ver o terreno no sábado?'), 'ir ver no sábado');
+select ok(app.fala_de_visita('Dá pra ver o lote no domingo?'), 'ver o lote no domingo');
+select ok(not app.fala_de_visita('Vou ver o terreno na internet'), 'ver na internet não conta');
+select ok(not app.fala_de_visita('Dá para ir ver o vídeo depois?'), 'ir ver o vídeo não conta');
 select ok(not app.fala_de_visita('Neste momento não pois estou em mobilidade e só poderia passar aí fazendo um desvio'), 'recusa não conta');
 select ok(not app.fala_de_visita('Gostaria de conhecer a Imobiliária?'), 'conhecer a imobiliária não é visita');
 select ok(not app.fala_de_visita('Já visitei o terreno no mês passado'), 'quem já foi não conta');
