@@ -13750,7 +13750,7 @@ Pedido: "Quero consertar coisas que não mexam com gastos da IA". Nada aqui cham
 - **Os 68 avisos:** 32 funções marcadas `STABLE` que chamam algo `VOLATILE`, 12 `IMMUTABLE` que dependem de algo `STABLE`, 8 variáveis com nome repetido, 7 sem uso e 9 de outros tipos. Limpar é migração, e fica para quando o dono quiser.
 - **Pendente:** com o pgTAP rodando de novo no GitHub, podem aparecer falhas que estavam escondidas.
 
-## O retorno que a IA prometeu — 22/12/2026 (RF-CON-05, RF-MET-04) — só local, não publicado
+## O retorno que a IA prometeu — 22/12/2026 (RF-CON-05, RF-MET-04) — no ar na Imova
 
 Pedido: "pode construir no local, sem gastar com api". Só na Imova; na KOMUNE nenhuma função muda. Nada chama IA, nada manda mensagem de WhatsApp, e o caminho de envio e o de entrada não foram tocados.
 
@@ -13770,4 +13770,6 @@ Pedido: "pode construir no local, sem gastar com api". Só na Imova; na KOMUNE n
 
 **Limite conhecido:** a regra vê que a equipe respondeu, não se a resposta trouxe o que foi pedido.
 
-**Pendente:** publicar (com o ok do dono).
+**Publicado na Imova em 22/12/2026, 15h35** ("pode publicar na Imova e levar tudo para a main"), do commit `2dbee973`: banco com 346 migrações e site `imova-70sw375ln` (para voltar: `imova-8ah9t5zxe`). O robô não mudou e a KOMUNE não foi publicada. Conferido depois: funções do banco iguais às provadas, nenhuma rotina com erro, Meu dia e Relatórios com os números da simulação.
+
+**O aviso no celular só sai nas primeiras horas da espera:** quem já esperava há dias (Meu dia, "Precisa de você") aparece na tela, sem aviso novo.
