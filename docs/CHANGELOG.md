@@ -13688,18 +13688,17 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 **Conferido:** Vitest web 2.857, workers 1.067, schema 118 (dois já falhavam na `main`: faltava `desfechoAoConcluir` no teste); tipos e lint limpos. pgTAP: 281 a 284 novos (126 provas), e os outros 257 arquivos iguais a antes das mudanças no mesmo banco. KOMUNE montada do zero: as cinco migrações aplicam, e das funções que ela já tinha só mudam três da leitura, que lá está desligada. Telas percorridas no localhost, computador e celular.
 
 **NO AR na Imova desde 22/12/2026 às 13h01** (commit a1213fa8, de cópia limpa; antes, o ar era todo da `main`):
-- robô: `imova-worker-ai` v45, imagem `vendas-a1213fa8` (volta: `fly deploy --image registry.fly.io/imova-worker-ai:v20-e21ea9d5`);
+- robô: `imova-worker-ai` v45, imagem `vendas-a1213fa8`, trocado às 13h10 pela v46, `resumo-57d6db40`, com o conserto do resumo (volta ao que havia antes de tudo: `fly deploy --image registry.fly.io/imova-worker-ai:v20-e21ea9d5`);
 - banco: as cinco migrações, 339 no total; as 19 funções conferidas são iguais às testadas;
 - site: `imova-fhiy7g65g` (volta: `imova-q7arjohb9`). KOMUNE não publicada.
 - Conferido depois: 18 leituras feitas em um minuto, US$ 0,0167 ao todo, nenhuma mensagem saiu, nenhuma rotina com falha.
 
-**Achado depois de publicar (consertado no código, ainda não publicado):** quando o resumo guardado tinha preço colado na área ("R$ 1.700.000, 450 m²" parece telefone), a leitura ia sem ele, e o resumo novo esquecia o que veio antes. Aconteceu com três clientes às 13h01; o texto antigo está em `ai_runs`. Agora entra um "e" entre os dois números e nada se perde. Nos 442 resumos reais já escritos: a versão no ar perderia 3, a corrigida nenhum. Vitest workers 1.071.
+**Achado depois de publicar (conserto no ar desde as 13h10, robô v46):** quando o resumo guardado tinha preço colado na área ("R$ 1.700.000, 450 m²" parece telefone), a leitura ia sem ele, e o resumo novo esquecia o que veio antes. Aconteceu com três clientes às 13h01; o texto antigo está em `ai_runs`. Agora entra um "e" entre os dois números e nada se perde. Nos 442 resumos reais já escritos: a primeira versão perderia 3, a corrigida nenhum. Vitest workers 1.071.
 
 **Uma conversa ainda não é lida:** o cliente escreveu "3000-3600" e a conferência lê como telefone fixo. O filtro não foi afrouxado.
 
 **Pendente:**
-- Publicar o robô de novo com o conserto do resumo (abaixo) e devolver os três resumos que se perderam.
-- Levar a branch à `main` (nada foi enviado ao GitHub).
+- Devolver os três resumos que se perderam (grava na ficha de três clientes; espera o ok do dono).
 - As 76 promessas antigas continuam abertas; dar baixa nelas pede uma releitura de cerca de US$ 0,08.
 - Achado de passagem: seis migrações da `main` já não aplicam no banco da KOMUNE, porque leem tabelas que só existem na Imova (`portal_leads`, `ia_atendimento`): 20261123170000, 20261203170000, 20261209220000, 20261209240000, 20261210160000 e 20261210180000. Precisam da guarda antes da próxima publicação do banco dela.
 - Decisões do dono: ver o plano de vendas (advogado, dias fixos de visita, anúncios).
