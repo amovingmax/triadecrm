@@ -316,7 +316,7 @@ export type Dia = string;
  * semana, mesmo dia, outra pergunta — não "o que tenho hoje", e sim "em que
  * ordem eu ando".
  */
-export type Visao = 'dia' | 'semana' | 'rota';
+export type Visao = 'dia' | 'semana' | 'rota' | 'visitas';
 
 // ---------------------------------------------------------------------------
 // Calendário: aritmética de dias civis, sem depender do fuso do aparelho

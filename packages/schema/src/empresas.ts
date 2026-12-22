@@ -211,6 +211,14 @@ export interface Empresa {
      */
     agendaComImovel: boolean;
     /**
+     * Os dias de visita (22/12/2026): a aba "Dias de visita" na Agenda, onde a equipe
+     * abre um dia com os imóveis, os horários e quem atende, vê quem chamar (com o
+     * motivo de cada um) e marca no horário livre; os horários livres dentro do aviso do
+     * pedido de visita; e a linha do dia em "Para decidir". Só da Imova: no banco da
+     * KOMUNE a migração 20261222233000 não cria nada.
+     */
+    diasDeVisita: boolean;
+    /**
      * O e-mail de reunião marcada, remarcada e cancelada (RF-AGE-05), que o
      * worker-wa manda pelo Resend. Desligado, a Agenda não promete e-mail ("O
      * time é avisado por e-mail") nem acusa o que não saiu ("O time não foi
@@ -407,6 +415,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       avisoDeDecisao: false,
       lembreteDeVisita: false,
       agendaComImovel: false,
+      diasDeVisita: false,
       emailDeReuniao: true,
       caixasDeConversa: true,
       clientesEParceiros: false,
@@ -479,6 +488,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       avisoDeDecisao: true,
       lembreteDeVisita: true,
       agendaComImovel: true,
+      diasDeVisita: true,
       // Sem Resend no `imova-worker-wa` (11/11/2026): a Agenda não promete e-mail.
       emailDeReuniao: false,
       caixasDeConversa: false,

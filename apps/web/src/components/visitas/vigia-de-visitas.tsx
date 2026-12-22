@@ -51,6 +51,13 @@ import {
   textoDaDecisao,
   textoDaResposta,
 } from './pedidos-de-visita';
+import {
+  buscarHorariosAbertos,
+  chaveDosHorariosAbertos,
+  diaDoHorario,
+  DIAS_DE_VISITA_NA_EMPRESA,
+  type HorarioAberto,
+} from './dias-de-visita';
 
 /**
  * O aviso dos pedidos de visita presencial (24/11/2026), só na Imova e só para admin.
@@ -293,6 +300,61 @@ function Previa({
   );
 }
 
+const SEM_DIAS: readonly HorarioAberto[] = [];
+
+/**
+ * Os horários livres dos dias de visita que mostram o imóvel do pedido (22/12/2026): um
+ * toque preenche o dia e a hora. Sem dia aberto, nada aparece e o aviso fica como era.
+ */
+function HorariosLivres({
+  abertos,
+  dia,
+  hora,
+  aoEscolher,
+}: {
+  abertos: readonly HorarioAberto[];
+  dia: string | null;
+  hora: string;
+  aoEscolher: (dia: string, hora: string) => void;
+}) {
+  if (abertos.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-medium">Horários livres dos dias de visita</p>
+      {abertos.slice(0, 3).map((a) => (
+        <div key={`${a.dia}-${a.responsavel ?? ''}`} className="space-y-1.5">
+          <p className="text-xs text-muted-foreground">
+            {a.data}
+            {a.responsavel === null ? '' : ` · ${a.responsavel} atende`}
+          </p>
+          <div
+            role="group"
+            aria-label={`Horários livres de ${a.data}`}
+            className="flex flex-wrap gap-1.5"
+          >
+            {a.horas.map((h) => {
+              const ativo = dia === a.dia && hora === h;
+              return (
+                <Button
+                  key={h}
+                  type="button"
+                  size="sm"
+                  variant={ativo ? 'default' : 'outline'}
+                  aria-pressed={ativo}
+                  className="toque max-md:h-10 max-md:px-3.5"
+                  onClick={() => aoEscolher(a.dia, h)}
+                >
+                  {horaTexto(h)}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Problema({ children }: { children: React.ReactNode }) {
   return (
     <p role="alert" className="text-xs font-medium text-morno-texto">
@@ -320,6 +382,21 @@ function CartaoDoPedido({
   const [motivo, setMotivo] = useState<string>(MOTIVOS_DE_NAO[0]);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  const consultaDosDias = useQuery({
+    queryKey: chaveDosHorariosAbertos(p.anuncioId),
+    queryFn: () => buscarHorariosAbertos(p.anuncioId),
+    enabled: DIAS_DE_VISITA_NA_EMPRESA && (modo === 'aceitar' || modo === 'agendar'),
+    staleTime: 15_000,
+  });
+  const abertos = consultaDosDias.data ?? SEM_DIAS;
+  // Num horário de um dia aberto, a visita vai para a agenda de quem atende o dia.
+  const agendaDe = (dia: string | null, hora: string): string => {
+    const aberto = dia === null ? null : diaDoHorario(abertos, dia, hora);
+    return aberto === null
+      ? 'na sua Agenda'
+      : `na agenda de ${aberto.responsavel ?? 'quem atende'}`;
+  };
 
   const instante = new Date(agora);
   const horaDoAceite = p.hora ?? horaAceitar;
@@ -457,7 +534,7 @@ function CartaoDoPedido({
                 onChange={(e) => setHoraAceitar(e.target.value)}
                 className={CAMPO}
               >
-                {horariosDoPeriodo(p.periodo).map((h) => (
+                {[...new Set([...horariosDoPeriodo(p.periodo), horaAceitar])].sort().map((h) => (
                   <option key={h} value={h}>
                     {horaTexto(h)}
                   </option>
@@ -465,6 +542,14 @@ function CartaoDoPedido({
               </select>
             </div>
           )}
+          {p.hora === null ? (
+            <HorariosLivres
+              abertos={abertos.filter((a) => a.dia === p.data)}
+              dia={p.data}
+              hora={horaAceitar}
+              aoEscolher={(_, h) => setHoraAceitar(h)}
+            />
+          ) : null}
           {problemaDoAceite === null && p.data !== null ? (
             <>
               <Previa
@@ -474,8 +559,8 @@ function CartaoDoPedido({
               />
               <p className="text-xs text-muted-foreground">
                 {janela?.fechada
-                  ? 'A visita entra na sua Agenda, mas esta mensagem não chega: avise o cliente com um modelo, pela conversa.'
-                  : 'A visita entra na sua Agenda como confirmada.'}
+                  ? `A visita entra ${agendaDe(p.data, horaDoAceite)}, mas esta mensagem não chega: avise o cliente com um modelo, pela conversa.`
+                  : `A visita entra ${agendaDe(p.data, horaDoAceite)} como confirmada.`}
               </p>
             </>
           ) : (
@@ -498,6 +583,12 @@ function CartaoDoPedido({
       {modo === 'agendar' && (
         <div className="space-y-3 rounded-xl bg-muted p-3">
           <p className="text-sm font-semibold">Escolha o dia e o horário</p>
+          <HorariosLivres
+            abertos={abertos}
+            dia={agendar.dia}
+            hora={agendar.hora}
+            aoEscolher={(dia, hora) => setAgendar({ dia, hora })}
+          />
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1.5">
               <Label htmlFor={`visita-dia-${p.id}`}>Dia</Label>
@@ -530,8 +621,8 @@ function CartaoDoPedido({
                 {propostaNaoChega
                   ? 'Com a janela fechada, a proposta não chega ao cliente. Mande um modelo pela conversa e proponha quando ele responder.'
                   : saida.decisao === 'aprovada'
-                    ? 'Cabe no que o cliente pediu: a visita entra na sua Agenda como confirmada.'
-                    : 'O horário fica reservado na sua Agenda até o cliente responder.'}
+                    ? `Cabe no que o cliente pediu: a visita entra ${agendaDe(agendar.dia, agendar.hora)} como confirmada.`
+                    : `O horário fica reservado ${agendaDe(agendar.dia, agendar.hora)} até o cliente responder.`}
               </p>
             </>
           ) : (

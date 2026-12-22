@@ -36,6 +36,8 @@ export interface PedidoDeVisita {
   readonly lugar: string | null;
   /** O código do anúncio, para o admin. */
   readonly codigo: string | null;
+  /** O anúncio do pedido (para os horários dos dias de visita), ou null. */
+  readonly anuncioId: string | null;
   /** O dia que a IA entendeu (AAAA-MM-DD), ou null. */
   readonly data: string | null;
   readonly periodo: Periodo | null;
@@ -133,6 +135,7 @@ export function lerPedido(valor: unknown): PedidoDeVisita | null {
     titulo: texto(v.titulo) ?? maiuscula(imovel.replace(/^(o|a) /, '')),
     lugar: texto(v.lugar),
     codigo: texto(v.imovel_codigo),
+    anuncioId: texto(v.anuncio_id),
     data: data !== null && DIA_ISO.test(data) ? data : null,
     periodo: PERIODOS_VALIDOS.find((p) => p === v.periodo) ?? null,
     hora: hora !== null && HORA_HHMM.test(hora) ? hora : null,
@@ -354,11 +357,33 @@ export interface Aviso {
 function porQueAAgendaRecusou(r: ResultadoDaDecisao): Aviso {
   if (r.agendaMotivo === 'horario_ocupado') {
     return {
-      titulo: 'Esse horário já está ocupado na sua Agenda',
+      titulo: 'Esse horário já está ocupado na Agenda',
       descricao:
         r.conflitos.length > 0
           ? `Já tem: ${r.conflitos.join(', ')}. Escolha outro horário.`
           : 'Escolha outro horário.',
+      tom: 'erro',
+    };
+  }
+  // 22/12/2026: o horário é de um dia de visita aberto, e quem atende é outra pessoa.
+  if (r.agendaMotivo === 'horario_cheio') {
+    return {
+      titulo: 'Esse horário do dia de visita já está ocupado',
+      descricao: 'Outro cliente ficou com ele. Escolha outro horário livre.',
+      tom: 'erro',
+    };
+  }
+  if (r.agendaMotivo === 'ja_marcado') {
+    return {
+      titulo: 'Esse cliente já tem visita nesse dia',
+      descricao: 'Veja na Agenda, em Dias de visita.',
+      tom: 'erro',
+    };
+  }
+  if (r.agendaMotivo === 'sem_responsavel') {
+    return {
+      titulo: 'O dia de visita está sem quem atenda',
+      descricao: 'Escolha a pessoa em Agenda, Dias de visita, e aprove de novo.',
       tom: 'erro',
     };
   }
@@ -419,7 +444,7 @@ export function textoDaDecisao(decisao: Decisao, r: ResultadoDaDecisao): Aviso {
       descricao: !r.mensagemSaiu
         ? SEM_MENSAGEM
         : r.naAgenda
-          ? 'O cliente recebeu a confirmação e a visita está na sua Agenda.'
+          ? 'O cliente recebeu a confirmação e a visita está na Agenda.'
           : 'O cliente recebeu a confirmação. Marque a visita na Agenda: a conversa não tem ficha.',
       tom: r.mensagemSaiu && r.naAgenda ? 'sucesso' : 'aviso',
     };
@@ -430,7 +455,7 @@ export function textoDaDecisao(decisao: Decisao, r: ResultadoDaDecisao): Aviso {
       descricao: !r.mensagemSaiu
         ? SEM_MENSAGEM
         : r.naAgenda
-          ? 'O cliente recebeu a proposta, e o horário ficou reservado na sua Agenda até ele responder.'
+          ? 'O cliente recebeu a proposta, e o horário ficou reservado na Agenda até ele responder.'
           : 'O cliente recebeu a proposta; a resposta dele chega na conversa.',
       tom: r.mensagemSaiu ? 'sucesso' : 'aviso',
     };

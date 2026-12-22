@@ -286,3 +286,16 @@ export function useTextoDigitado(fioId: string | null): [string, (texto: string)
 export function esquecerTextoDigitado(dono: string | null, fioId: string): void {
   guardar(dono, comTexto(textosDe(dono), fioId, '', Date.now()));
 }
+
+/**
+ * Um texto que outra tela preparou (o convite do dia de visita, 22/12/2026) entra na
+ * caixa daquela conversa, para a pessoa ler, mudar e enviar. Devolve `false`, sem mexer
+ * em nada, quando já há outro texto por enviar: o que a pessoa escreveu vale mais.
+ */
+export function deixarNaCaixa(dono: string, fioId: string, texto: string): boolean {
+  const textos = textosDe(dono);
+  const atual = textos.get(fioId)?.texto.trim() ?? '';
+  if (atual !== '' && atual !== texto.trim()) return false;
+  guardar(dono, comTexto(textos, fioId, texto, Date.now()));
+  return true;
+}

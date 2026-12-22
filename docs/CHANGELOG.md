@@ -13773,3 +13773,24 @@ Pedido: "pode construir no local, sem gastar com api". Só na Imova; na KOMUNE n
 **Publicado na Imova em 22/12/2026, 15h35** ("pode publicar na Imova e levar tudo para a main"), do commit `2dbee973`: banco com 346 migrações e site `imova-70sw375ln` (para voltar: `imova-8ah9t5zxe`). O robô não mudou e a KOMUNE não foi publicada. Conferido depois: funções do banco iguais às provadas, nenhuma rotina com erro, Meu dia e Relatórios com os números da simulação.
 
 **O aviso no celular só sai nas primeiras horas da espera:** quem já esperava há dias (Meu dia, "Precisa de você") aparece na tela, sem aviso novo.
+
+## Dias de visita — 22/12/2026 (RF-AGE-03, RF-AGE-04) — só local, não publicado
+
+Pedido: "pode seguir para a próxima melhoria, sem gastar com api". Só na Imova (módulo `diasDeVisita`); no banco da KOMUNE a migração não cria nada. Nada chama IA, nada manda mensagem, e o caminho de envio e o de entrada do WhatsApp não foram tocados.
+
+**O defeito, medido em produção (só leitura):** em 30 dias chegaram 58 clientes e 1 marcou visita. Quem pergunta por um terreno ouve "vou verificar a agenda", porque não existe um dia aberto para oferecer. E ninguém vê, num lugar só, quem já demonstrou interesse naquele terreno: por Pipa passaram 31 pessoas que ainda podem ser chamadas, 12 delas quentes, mornas ou que já falaram em visitar.
+
+**O que entrou (branch `vender-mais-terrenos`, migração `20261222233000`):**
+- **Agenda → Dias de visita:** a equipe abre um dia com os imóveis, os horários, quem atende, quantos clientes por horário e uma frase para o convite. Admin, gestor e SDR.
+- **Quem chamar:** os clientes ligados aos imóveis do dia (o interesse lido, o anúncio da Meta por onde chegaram, o pedido de visita), em ordem: já falaram em visitar, quentes, mornos, pararam. Cada um com o motivo e até quando dá para escrever. Ficam fora quem não tem interesse, o proprietário, quem pediu para sair, o negócio encerrado e quem já tem visita.
+- **Chamar** põe o convite, com os horários livres, na caixa da conversa; quem lê, muda e envia é a pessoa. Com a janela de 24 h fechada, a tela mostra o texto para dizer por telefone. Um texto que a pessoa já tinha na caixa não é apagado. Só conta como "enviado" quando a mensagem sai.
+- **Marcar** põe o cliente num horário livre, na agenda de quem atende o dia, mesmo que outra pessoa marque, e deixa a confirmação pronta. Horário cheio, ocupado por outro compromisso e cliente repetido são recusados.
+- **O aviso do pedido de visita** mostra os horários livres; o pedido aprovado num deles entra no dia, na agenda de quem atende.
+- **Meu dia → Para decidir:** o dia aberto (até 14 dias à frente) com horário livre e gente por chamar.
+- **A agenda de quem atende** fica ocupada da primeira à última visita, e o Calendly não oferece reunião nesse intervalo.
+
+**O que não muda:** sábado, domingo e feriado continuam sem visita (30/09/2026); a IA não marca nem oferece dia (nota 43 do caderno); o código do imóvel não aparece no convite; cancelar o dia não cancela as visitas marcadas.
+
+**Conferido:** pgTAP 291 (76 provas), também no banco montado do zero; os outros 267 arquivos dão o mesmo resultado de antes. KOMUNE e Imova montadas do zero com 347 migrações, sem erro. Vitest web 2.879 e schema 118; tipos e lint limpos. O caminho inteiro percorrido no Chrome, em computador e celular, com clientes de exemplo. Com 2.000 conversas, 600 interessados e 3 dias abertos, o "Para decidir" vai de 1,8 para 4,2 s; no tamanho de hoje (300 conversas, 35 interessados, 2 dias abertos), de 0,36 para 0,63 s.
+
+**Decisões do dono:** liberar o sábado só para dia de visita; a IA oferecer os dias abertos (muda a nota 43 e pede a bateria paga antes); usar modelo pago para chamar quem está com a janela fechada.

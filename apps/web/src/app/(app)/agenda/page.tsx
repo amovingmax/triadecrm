@@ -6,6 +6,7 @@ import { carregarContextoDaAgenda } from '@/components/agenda/dados';
 import { ESPELHO_NA_EMPRESA } from '@/components/agenda/espelho-no-google';
 import { TelaAgenda } from '@/components/agenda/tela-agenda';
 import { hojeEmNatal, type Dia, type Visao } from '@/components/agenda/tipos';
+import { DIAS_DE_VISITA_NA_EMPRESA } from '@/components/visitas/dias-de-visita';
 
 export const metadata: Metadata = { title: 'Agenda' };
 
@@ -52,6 +53,7 @@ export default async function Pagina({
       agoraIso={agora.toISOString()}
       diaInicial={diaDaUrl(params.dia) ?? hoje}
       visaoInicial={visaoDaUrl(params.visao)}
+      diaDeVisitaInicial={idDaUrl(params.dia_de_visita)}
       // Só o admin: é ele quem roda a conferência e liga o espelho. O banco
       // deixa o gestor ler também (`agenda_espelho_estado`).
       mostrarEspelho={ESPELHO_NA_EMPRESA && sessao.papel === 'admin'}
@@ -59,9 +61,15 @@ export default async function Pagina({
   );
 }
 
-/** `?visao=semana` e `?visao=rota`; qualquer outra coisa é o dia. */
+/** `?visao=semana`, `rota` e, na Imova, `visitas`; qualquer outra coisa é o dia. */
 function visaoDaUrl(valor: string | string[] | undefined): Visao {
+  if (valor === 'visitas') return DIAS_DE_VISITA_NA_EMPRESA ? 'visitas' : 'dia';
   return valor === 'semana' || valor === 'rota' ? valor : 'dia';
+}
+
+/** `?dia_de_visita=`: o dia que o "Para decidir" do Meu dia apontou. */
+function idDaUrl(valor: string | string[] | undefined): string | null {
+  return typeof valor === 'string' && /^[0-9a-f-]{36}$/i.test(valor) ? valor : null;
 }
 
 /** `?dia=2026-09-10`, quando é uma data de calendário de verdade. */

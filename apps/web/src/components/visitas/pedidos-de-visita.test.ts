@@ -65,6 +65,7 @@ describe('o pedido como o banco devolve', () => {
       titulo: 'Terreno em Praia de Tabatinga',
       lugar: 'Nísia Floresta/RN',
       codigo: 'TE0004_IMOVA',
+      anuncioId: 'a1',
       data: '2026-11-26',
       periodo: 'manha',
       hora: null,
@@ -208,7 +209,7 @@ describe('o que o aviso diz depois da decisão', () => {
   it('aceita: confirmação e Agenda; sem ficha, lembra de marcar; sem mensagem, avisa', () => {
     expect(textoDaDecisao('aprovada', ok)).toEqual({
       titulo: 'Visita aceita',
-      descricao: 'O cliente recebeu a confirmação e a visita está na sua Agenda.',
+      descricao: 'O cliente recebeu a confirmação e a visita está na Agenda.',
       tom: 'sucesso',
     });
     expect(textoDaDecisao('aprovada', { ...ok, naAgenda: false }).tom).toBe('aviso');
@@ -220,7 +221,7 @@ describe('o que o aviso diz depois da decisão', () => {
   it('outro horário: a proposta e a reserva; não é possível: nada sai', () => {
     expect(textoDaDecisao('outro_dia', ok)).toMatchObject({
       titulo: 'Novo horário enviado',
-      descricao: expect.stringMatching(/reservado na sua Agenda/),
+      descricao: expect.stringMatching(/reservado na Agenda/),
     });
     expect(textoDaDecisao('recusada', lerResultado({ ok: true })).descricao).toMatch(
       /Nada foi enviado/,
@@ -239,7 +240,7 @@ describe('o que o aviso diz depois da decisão', () => {
     });
     expect(ocupado.conflitos).toEqual(['Visita: Lia Campos']);
     expect(textoDaDecisao('aprovada', ocupado)).toEqual({
-      titulo: 'Esse horário já está ocupado na sua Agenda',
+      titulo: 'Esse horário já está ocupado na Agenda',
       descricao: 'Já tem: Visita: Lia Campos. Escolha outro horário.',
       tom: 'erro',
     });

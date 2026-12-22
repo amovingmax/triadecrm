@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   TETO_DE_TEXTOS,
@@ -9,6 +9,8 @@ import {
   paraGuardar,
   previaDoDigitado,
   type TextoDigitado,
+  deixarNaCaixa,
+  esquecerTextoDigitado,
 } from './texto-digitado';
 
 /**
@@ -118,5 +120,26 @@ describe('o que a lista mostra depois de "Rascunho:"', () => {
     expect(previaDoDigitado('')).toBeNull();
     expect(previaDoDigitado(null)).toBeNull();
     expect(previaDoDigitado(undefined)).toBeNull();
+  });
+});
+
+describe('o texto que outra tela deixa na caixa (o convite do dia de visita)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('entra na caixa vazia, e não apaga o que a pessoa já escreveu', () => {
+    vi.stubGlobal('window', {
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      addEventListener: () => {},
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+    });
+    vi.stubGlobal('document', { addEventListener: () => {} });
+    expect(deixarNaCaixa('ari', 'c1', 'Oi, Caio!')).toBe(true);
+    // De novo o mesmo texto: continua valendo.
+    expect(deixarNaCaixa('ari', 'c1', 'Oi, Caio!')).toBe(true);
+    // Outro texto por enviar: não mexe.
+    expect(deixarNaCaixa('ari', 'c1', 'Outro convite')).toBe(false);
+    esquecerTextoDigitado('ari', 'c1');
+    expect(deixarNaCaixa('ari', 'c1', 'Outro convite')).toBe(true);
   });
 });

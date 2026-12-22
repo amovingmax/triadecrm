@@ -11345,6 +11345,181 @@ export type Database = {
         }
         Relationships: []
       }
+      visita_dia_chamados: {
+        Row: {
+          conversation_id: string
+          dia_id: string
+          em: string
+          por: string | null
+          situacao: string
+        }
+        Insert: {
+          conversation_id: string
+          dia_id: string
+          em?: string
+          por?: string | null
+          situacao?: string
+        }
+        Update: {
+          conversation_id?: string
+          dia_id?: string
+          em?: string
+          por?: string | null
+          situacao?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visita_dia_chamados_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_dia_chamados_dia_id_fkey"
+            columns: ["dia_id"]
+            isOneToOne: false
+            referencedRelation: "visita_dias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_dia_chamados_por_fkey"
+            columns: ["por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_dia_chamados_por_fkey"
+            columns: ["por"]
+            isOneToOne: false
+            referencedRelation: "team_directory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      visita_dia_imoveis: {
+        Row: {
+          anuncio_id: string
+          dia_id: string
+        }
+        Insert: {
+          anuncio_id: string
+          dia_id: string
+        }
+        Update: {
+          anuncio_id?: string
+          dia_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visita_dia_imoveis_anuncio_id_fkey"
+            columns: ["anuncio_id"]
+            isOneToOne: false
+            referencedRelation: "anuncios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_dia_imoveis_anuncio_id_fkey"
+            columns: ["anuncio_id"]
+            isOneToOne: false
+            referencedRelation: "anuncios_na_lista"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_dia_imoveis_dia_id_fkey"
+            columns: ["dia_id"]
+            isOneToOne: false
+            referencedRelation: "visita_dias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      visita_dias: {
+        Row: {
+          atualizado_em: string
+          cancelado_em: string | null
+          cancelado_por: string | null
+          criado_em: string
+          criado_por: string | null
+          dia: string
+          horarios: string[]
+          id: string
+          por_horario: number
+          recado: string | null
+          responsavel_id: string | null
+        }
+        Insert: {
+          atualizado_em?: string
+          cancelado_em?: string | null
+          cancelado_por?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          dia: string
+          horarios: string[]
+          id?: string
+          por_horario?: number
+          recado?: string | null
+          responsavel_id?: string | null
+        }
+        Update: {
+          atualizado_em?: string
+          cancelado_em?: string | null
+          cancelado_por?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          dia?: string
+          horarios?: string[]
+          id?: string
+          por_horario?: number
+          recado?: string | null
+          responsavel_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visita_dias_cancelado_por_fkey"
+            columns: ["cancelado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_dias_cancelado_por_fkey"
+            columns: ["cancelado_por"]
+            isOneToOne: false
+            referencedRelation: "team_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_dias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_dias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "team_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_dias_responsavel_id_fkey"
+            columns: ["responsavel_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_dias_responsavel_id_fkey"
+            columns: ["responsavel_id"]
+            isOneToOne: false
+            referencedRelation: "team_directory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       visita_imoveis: {
         Row: {
           anuncio_id: string | null
@@ -14497,6 +14672,37 @@ export type Database = {
       }
       visita_definir_imovel: {
         Args: { p_anuncio_id?: string; p_endereco?: string; p_task_id: string }
+        Returns: Json
+      }
+      visita_dia_cancelar: { Args: { p_id: string }; Returns: Json }
+      visita_dia_chamar: {
+        Args: { p_conversa: string; p_id: string }
+        Returns: Json
+      }
+      visita_dia_marcar: {
+        Args: { p_conversa: string; p_hora: string; p_id: string }
+        Returns: Json
+      }
+      visita_dia_nao_pode: {
+        Args: { p_conversa: string; p_desfazer?: boolean; p_id: string }
+        Returns: Json
+      }
+      visita_dia_quem_chamar: { Args: { p_id: string }; Returns: Json }
+      visita_dia_salvar: {
+        Args: {
+          p_anuncios: string[]
+          p_dia: string
+          p_horarios: string[]
+          p_id?: string
+          p_por_horario: number
+          p_recado?: string
+          p_responsavel: string
+        }
+        Returns: Json
+      }
+      visita_dias_lista: { Args: never; Returns: Json }
+      visita_horarios_abertos: {
+        Args: { p_anuncio?: string }
         Returns: Json
       }
       visita_marcar: {

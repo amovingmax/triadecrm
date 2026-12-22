@@ -10,6 +10,7 @@ import {
   ChevronDown,
   Gem,
   HardHat,
+  MapPinned,
   MessageCircleQuestion,
   MessageCircleWarning,
   NotebookPen,
@@ -55,6 +56,7 @@ export type TipoDeDecisao =
   | 'visita'
   | 'visita_como_foi'
   | 'visita_sem_dia'
+  | 'dia_de_visita'
   | 'etapa'
   | 'mensagem_falhou'
   | 'mercado'
@@ -113,6 +115,7 @@ const TIPOS: readonly TipoDeDecisao[] = [
   'visita',
   'visita_como_foi',
   'visita_sem_dia',
+  'dia_de_visita',
   'etapa',
   'mensagem_falhou',
   'mercado',
@@ -169,6 +172,10 @@ export function tituloDaDecisao(g: GrupoParaDecidir): string {
       return n === 1
         ? '1 cliente falou em visitar e está sem data'
         : `${n} clientes falaram em visitar e estão sem data`;
+    case 'dia_de_visita':
+      return n === 1
+        ? 'Dia de visita com horário livre'
+        : `${n} dias de visita com horário livre`;
     case 'mensagem_falhou':
       return n === 1
         ? '1 cliente não recebeu a nossa última mensagem'
@@ -246,7 +253,10 @@ export function detalheDaDecisao(g: GrupoParaDecidir): string {
 export function segundaLinha(g: GrupoParaDecidir): string {
   const unico = g.itens?.length === 1 ? g.itens[0] : undefined;
   const contaTudo =
-    g.tipo === 'visita_sem_dia' || g.tipo === 'visita_como_foi' || g.tipo === 'mensagem_falhou';
+    g.tipo === 'visita_sem_dia' ||
+    g.tipo === 'visita_como_foi' ||
+    g.tipo === 'dia_de_visita' ||
+    g.tipo === 'mensagem_falhou';
   if (unico?.detalhe && contaTudo) {
     return [unico.nome, unico.detalhe].filter(Boolean).join(' · ');
   }
@@ -269,6 +279,7 @@ const MARCA: Record<TipoDeDecisao, { icone: typeof Gem; botao: string }> = {
   visita: { icone: CalendarCheck, botao: 'Ver' },
   visita_como_foi: { icone: CalendarSearch, botao: 'Dizer como foi' },
   visita_sem_dia: { icone: CalendarPlus, botao: 'Oferecer data' },
+  dia_de_visita: { icone: MapPinned, botao: 'Quem chamar' },
   etapa: { icone: Workflow, botao: 'Decidir' },
   mensagem_falhou: { icone: MessageCircleWarning, botao: 'Ver' },
   mercado: { icone: ShieldCheck, botao: 'Conferir' },
