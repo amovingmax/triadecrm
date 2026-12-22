@@ -13812,7 +13812,7 @@ Pedidos: "me mande scripts sql para que possamos fazer análises do que está fu
 
 **Publicado na Imova em 22/12/2026, 16h17**, do commit `96c7e2e7`: só banco, 347 migrações. Conferido depois: nenhuma função de `app` aberta para fora, Lotes de clientes lê os 78 clientes para quem está logado, nenhuma rotina com erro. No GitHub, os quatro trabalhos ficaram verdes, o que não acontecia desde 16/09/2026.
 
-## Dias de visita — 22/12/2026 (RF-AGE-03, RF-AGE-04) — só local, não publicado
+## Dias de visita — 22/12/2026 (RF-AGE-03, RF-AGE-04) — no ar na Imova
 
 Pedido: "pode seguir para a próxima melhoria, sem gastar com api". Só na Imova (módulo `diasDeVisita`); no banco da KOMUNE a migração não cria nada. Nada chama IA, nada manda mensagem, e o caminho de envio e o de entrada do WhatsApp não foram tocados.
 
@@ -13829,6 +13829,8 @@ Pedido: "pode seguir para a próxima melhoria, sem gastar com api". Só na Imova
 
 **O que não muda:** sábado, domingo e feriado continuam sem visita (30/09/2026); a IA não marca nem oferece dia (nota 43 do caderno); o código do imóvel não aparece no convite; cancelar o dia não cancela as visitas marcadas.
 
-**Conferido:** pgTAP 291 (76 provas), também no banco montado do zero; os outros 267 arquivos dão o mesmo resultado de antes. KOMUNE e Imova montadas do zero com 347 migrações, sem erro. Vitest web 2.879 e schema 118; tipos e lint limpos. O caminho inteiro percorrido no Chrome, em computador e celular, com clientes de exemplo. Com 2.000 conversas, 600 interessados e 3 dias abertos, o "Para decidir" vai de 1,8 para 4,2 s; no tamanho de hoje (300 conversas, 35 interessados, 2 dias abertos), de 0,36 para 0,63 s.
+**Conferido:** pgTAP 291 (76 provas), também no banco montado do zero; os outros 267 arquivos dão o mesmo resultado de antes. KOMUNE montada do zero com 347 migrações e Imova com 348, sem erro. Vitest web 2.879 e schema 118; tipos e lint limpos. O caminho inteiro percorrido no Chrome, em computador e celular, com clientes de exemplo. Com 2.000 conversas, 600 interessados e 3 dias abertos, o "Para decidir" vai de 1,8 para 4,2 s; no tamanho de hoje (300 conversas, 35 interessados, 2 dias abertos), de 0,36 para 0,63 s.
+
+**Publicado na Imova em 22/12/2026, com o "pode" do dono:** banco com 348 migrações (`20261222233000`) e site `imova-3n7tw13ku`, da versão `7e3326f7`. As 23 funções no ar são iguais às provadas; as rotinas do banco seguem sem falha. O robô e a KOMUNE não mudaram. Para voltar: site `imova-70sw375ln` e as três funções trocadas (`visita_pedido_decidir`, `para_decidir`, `agenda_ocupada`), guardadas em `~/triadecrm-backups/imova-antes-dias-de-visita-20261222.sql`. Nenhum dia foi aberto: quem abre é a equipe.
 
 **Decisões do dono:** liberar o sábado só para dia de visita; a IA oferecer os dias abertos (muda a nota 43 e pede a bateria paga antes); usar modelo pago para chamar quem está com a janela fechada.
