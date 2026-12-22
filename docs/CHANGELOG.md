@@ -13732,3 +13732,25 @@ Pedido: "Quero consertar coisas que não mexam com gastos da IA". Nada aqui cham
 - Do dono: acertar o anúncio do TE0008, que virou 6 lotes.
 - Quem é responsável por conversas precisa ligar os avisos: 75 estão com um perfil sem aparelho.
 - Ficaram de fora por mexerem com gasto de IA: o teto mensal e a retomada automática.
+
+## O retorno que a IA prometeu — 22/12/2026 (RF-CON-05, RF-MET-04) — só local, não publicado
+
+Pedido: "pode construir no local, sem gastar com api". Só na Imova; na KOMUNE nenhuma função muda. Nada chama IA, nada manda mensagem de WhatsApp, e o caminho de envio e o de entrada não foram tocados.
+
+**O defeito, medido em produção (só leitura):**
+- quem ouve "vou verificar e já te retorno" espera sem prazo nem cobrança: em 22/12, cinco clientes seguiam sem o que pediram, o mais antigo desde 01/12;
+- a fala que só promete (sem passar a conversa) contava como resposta: um cliente que pediu fotos em 16/12 não aparecia em lugar nenhum de "Precisa de você";
+- a IA repetir "ainda estou verificando", a segunda parte de uma passagem em duas mensagens e o "Boa tarde!" sozinho da equipe também contavam (84 das 324 mensagens da equipe em 45 dias são só saudação);
+- "Promessas em dia", nos Relatórios, lia o "cumprido" que ninguém marca (2 de 68) e dava 0% para todos.
+
+**O que entrou (branch `vender-mais-terrenos`):**
+- **A regra** (`20261222220000`): a promessa fica devendo até uma pessoa responder (mais que uma saudação), a pergunta ou a visita ser decidida, alguém marcar "Já resolvi" ou a conversa ser concluída. Outra fala da IA não paga a promessa dela. `app.retornos_da_ia` diz quando, como e por quem cada uma foi paga; a espera, a lista do Meu dia, a tarefa da passagem e a conclusão automática leem essa conta. Conversa devendo não é mais concluída sozinha.
+- **"Já resolvi"** (`public.espera_resolver`, tabela `esperas_resolvidas`): no Meu dia e na conversa (depois de 1 h de espera). Tira da lista quem foi atendido por fora do CRM, sem enviar nada; o cliente que escreve de novo volta; quem marcou desfaz em até 1 h.
+- **Lembrete**: um só, a quem atende, quando faltam até 2 h de expediente para a janela grátis de 24 h fechar. Usa o aviso "Cliente esperando resposta".
+- **Prazo e medida** (`20261222230000`): 4 h de expediente (`retorno_min`, em `app_settings`, chave `primeira_resposta`). "Precisa de você" mostra o que o cliente pediu e "Passou do prazo". Em Relatórios → Funil e equipe, o cartão dos retornos prometidos e a coluna "Retornos em dia" por pessoa.
+
+**Conferido:** pgTAP 290 (67 provas), também no banco montado do zero; os outros 266 arquivos dão o mesmo resultado de antes. Vitest web 2.867; tipos e lint limpos. KOMUNE e Imova montadas do zero com 346 migrações, sem erro. A regra simulada com os dados de produção acha exatamente os cinco clientes que esperam. Com 800 clientes e 400 promessas, o Meu dia vai de 0,20 para 0,25 s. Telas vistas no Chrome, em computador e celular.
+
+**Limite conhecido:** a regra vê que a equipe respondeu, não se a resposta trouxe o que foi pedido.
+
+**Pendente:** publicar (com o ok do dono).

@@ -87,6 +87,7 @@ import {
 } from './montagem';
 import { BotaoDoLinkDaAgenda } from './enviar-link-da-agenda';
 import { CaixaDeResposta } from './responder';
+import { FaixaDaEspera } from './ja-resolvi';
 import { useRolagemNoFim } from './rolagem-no-fim';
 import {
   type DependenciasDaMeta,
@@ -856,6 +857,11 @@ export function Conversa({
                 ) : null
               }
             />
+          ) : null}
+          {/* Quem espera há mais de uma hora (22/12/2026, só na Imova): "Já resolvi"
+              para quem falou com o cliente por fora do CRM. */}
+          {fio && eu?.podeEscrever ? (
+            <FaixaDaEspera conversaId={fio.id} nome={item.nome} desde={esperandoDesde} />
           ) : null}
           {/* Só no computador de teste e só na conversa do treino da IA. */}
           {fio ? <ClienteDeTeste fioId={fio.id} className="mx-1" /> : null}

@@ -11,6 +11,7 @@ import {
   type FaixaDeResposta,
   type LinhaPessoaVende,
   type PainelFunilEquipe,
+  type RetornosPrometidos,
 } from './dados-vende';
 import {
   contagem,
@@ -46,6 +47,8 @@ import {
   tituloDasPerguntas,
   tituloDoFunilLongo,
   tituloDosCanais,
+  tempoDoRetorno,
+  tituloDosRetornos,
 } from './formatos-vende';
 import {
   ALVO,
@@ -156,6 +159,7 @@ function Conteudo({ dados }: { dados: PainelFunilEquipe }) {
         <Canais dados={dados} />
       </div>
 
+      {dados.retornos ? <Retornos retornos={dados.retornos} /> : null}
       <Equipe dados={dados} />
       <Mensagens dados={dados} />
     </div>
@@ -603,6 +607,60 @@ const PASSOS: readonly Passo[] = [
   },
 ];
 
+/**
+ * Os retornos que a IA prometeu (22/12/2026): "vou verificar e te retorno" só vale
+ * se alguém volta. Quem está esperando agora aparece no Meu dia, em "Precisa de você".
+ */
+function Retornos({ retornos: r }: { retornos: RetornosPrometidos }) {
+  const prazo = minutos(r.prazo_min);
+  const quadros = [
+    { numero: contagem(r.no_prazo), texto: 'respondidos no prazo' },
+    { numero: contagem(r.atrasados), texto: 'respondidos com atraso' },
+    { numero: contagem(r.vencidos), texto: 'vencidos, sem resposta', alerta: true },
+    { numero: contagem(r.sem_retorno), texto: 'encerrados sem resposta', alerta: true },
+    { numero: contagem(r.esperando), texto: 'esperando, dentro do prazo' },
+  ];
+  return (
+    <Cartao
+      titulo={tituloDosRetornos(r)}
+      sub={`Quando a IA diz “vou verificar”, a equipe tem ${prazo} de expediente para voltar.`}
+      ajuda={
+        <>
+          Conta cada “vou verificar” da IA: o que ela passou para a equipe, perguntou aos admins ou
+          pediu de visita. Vale como retorno a resposta de uma pessoa (saudação sozinha não), a
+          decisão no Meu dia ou o “Já resolvi”.
+        </>
+      }
+    >
+      {contagem(r.total) === 0 ? (
+        <SemDado>Nenhum “vou verificar” da IA no período.</SemDado>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+            {quadros.map((q) => (
+              <Quadrinho
+                key={q.texto}
+                numero={
+                  <span className={cn(q.alerta && q.numero > 0 && 'text-quente-texto')}>
+                    {inteiro(q.numero)}
+                  </span>
+                }
+                texto={q.texto}
+              />
+            ))}
+          </div>
+          <Rodape>
+            {numero(r.em_dia_pct) === null
+              ? 'Ainda não há retorno respondido ou vencido para calcular a porcentagem.'
+              : `${pct(r.em_dia_pct)} em dia${tempoDoRetorno(r.tempo_min)}.`}{' '}
+            Quem espera agora está no Meu dia, em “Precisa de você”.
+          </Rodape>
+        </>
+      )}
+    </Cartao>
+  );
+}
+
 function Equipe({ dados }: { dados: PainelFunilEquipe }) {
   const equipe = lista(dados.equipe);
   const ia = dados.ia;
@@ -632,7 +690,7 @@ function Equipe({ dados }: { dados: PainelFunilEquipe }) {
                   <th scope="col" className="py-2 pr-2 pl-4 text-left font-semibold md:pl-5">
                     Pessoa
                   </th>
-                  {['Atendeu', '1ª resposta', 'Visitas marcadas', 'Visita → proposta', 'Fechou', 'Promessas em dia'].map((c) => (
+                  {['Atendeu', '1ª resposta', 'Visitas marcadas', 'Visita → proposta', 'Fechou', 'Retornos em dia'].map((c) => (
                     <th key={c} scope="col" className="px-2 py-2 text-right font-semibold">
                       {c}
                     </th>
@@ -660,6 +718,11 @@ function Equipe({ dados }: { dados: PainelFunilEquipe }) {
                         <span className="inline-flex items-center justify-end gap-1">
                           {baixa ? <AlertTriangle className="size-3.5" aria-hidden="true" /> : null}
                           {pct(promessas)}
+                          {promessas !== null && contagem(p.retornos) > 0 ? (
+                            <span className="font-normal text-muted-foreground">
+                              de {inteiro(contagem(p.retornos))}
+                            </span>
+                          ) : null}
                           {baixa ? <span className="sr-only">, abaixo de 65%</span> : null}
                         </span>
                       </td>
@@ -684,7 +747,10 @@ function Equipe({ dados }: { dados: PainelFunilEquipe }) {
               </tbody>
             </table>
           </div>
-          <Rodape>Promessas em dia abaixo de 65% aparecem com o sinal de alerta.</Rodape>
+          <Rodape>
+            Retornos em dia: dos “vou verificar” da IA, quantos a pessoa respondeu no prazo. Abaixo de
+            65% aparece o sinal de alerta.
+          </Rodape>
         </>
       )}
     </Cartao>

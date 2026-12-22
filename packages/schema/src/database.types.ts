@@ -5491,6 +5491,48 @@ export type Database = {
           },
         ]
       }
+      esperas_resolvidas: {
+        Row: {
+          compromissos: string[]
+          conversation_id: string
+          desfeita_em: string | null
+          id: string
+          resolvida_em: string
+          resolvida_por: string | null
+        }
+        Insert: {
+          compromissos?: string[]
+          conversation_id: string
+          desfeita_em?: string | null
+          id?: string
+          resolvida_em?: string
+          resolvida_por?: string | null
+        }
+        Update: {
+          compromissos?: string[]
+          conversation_id?: string
+          desfeita_em?: string | null
+          id?: string
+          resolvida_em?: string
+          resolvida_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "esperas_resolvidas_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "esperas_resolvidas_resolvida_por_fkey"
+            columns: ["resolvida_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       feedback_da_ia: {
         Row: {
           comentario: string | null
@@ -13269,6 +13311,7 @@ export type Database = {
       envio_em_massa_publico: { Args: { p_filtro: Json }; Returns: Json[] }
       envio_em_massa_teto: { Args: never; Returns: Json }
       envios_em_massa_lista: { Args: never; Returns: Json[] }
+      espera_resolver: { Args: { p_conversa: string; p_desfazer?: boolean }; Returns: Json }
       esperas_para_avisar: {
         Args: never
         Returns: {

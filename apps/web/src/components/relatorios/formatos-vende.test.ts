@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { LinhaImovel, LinhaPessoaVende, Previsao } from './dados-vende';
+import type {
+  LinhaImovel,
+  LinhaPessoaVende,
+  Previsao,
+  RetornosPrometidos,
+} from './dados-vende';
 import {
   comoCorrigirLacuna,
   oQueMudouNaVersao,
@@ -52,6 +57,8 @@ import {
   tituloDoMaisProcurado,
   tituloDoRanking,
   tituloDosCanais,
+  tempoDoRetorno,
+  tituloDosRetornos,
   tituloDosDonos,
   trechosDaLinha,
   versaoCurta,
@@ -476,6 +483,36 @@ describe('frases-título', () => {
       'Equipe: Ana faz proposta em 63% das visitas; a média é 35%',
     );
     expect(tituloDaEquipe([])).toBe('Equipe: os três passos que decidem a venda');
+  });
+
+  it('retornos que a IA prometeu (22/12/2026)', () => {
+    const r = (total: number, resto: Partial<RetornosPrometidos> = {}): RetornosPrometidos => ({
+      total,
+      no_prazo: 0,
+      atrasados: 0,
+      vencidos: 0,
+      esperando: 0,
+      sem_retorno: 0,
+      em_dia_pct: null,
+      tempo_min: null,
+      prazo_min: 240,
+      ...resto,
+    });
+    expect(tituloDosRetornos(r(12, { no_prazo: 9, vencidos: 2, esperando: 1 }))).toBe(
+      'Dos 12 retornos que a IA prometeu, 9 saíram no prazo; 3 clientes ainda esperam',
+    );
+    expect(tituloDosRetornos(r(2, { no_prazo: 1, atrasados: 1 }))).toBe(
+      'Dos 2 retornos que a IA prometeu, 1 saiu no prazo',
+    );
+    expect(tituloDosRetornos(r(1, { vencidos: 1 }))).toBe(
+      'O retorno que a IA prometeu não saiu no prazo; 1 cliente ainda espera',
+    );
+    expect(tituloDosRetornos(r(1, { esperando: 1 }))).toBe('A IA prometeu 1 retorno, ainda no prazo');
+    expect(tituloDosRetornos(r(0))).toBe('A IA não prometeu retorno no período');
+    expect(tituloDosRetornos(null)).toBe('A IA não prometeu retorno no período');
+    expect(tempoDoRetorno(35)).toBe('; metade das respostas saiu em até 35 min de expediente');
+    expect(tempoDoRetorno(0)).toBe('; metade das respostas saiu na hora');
+    expect(tempoDoRetorno(null)).toBe('');
   });
 
   it('IA', () => {

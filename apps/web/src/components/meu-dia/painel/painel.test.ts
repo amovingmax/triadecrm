@@ -10,6 +10,7 @@ import {
   iniciais,
   janelaFechando,
   maisDoMesmo,
+  retornoPrometido,
   nomeDoImovel,
   progressoDaMeta,
   proximaVisita,
@@ -231,6 +232,10 @@ describe('lerPainel', () => {
             detalhe: 'Pergunta as medidas',
             quando: '2026-12-01T09:00:19-03:00',
             acao: 'responder',
+            conversa: 'c1',
+            prometido_em: '2026-12-01T09:01:00-03:00',
+            pediu: 'Quais as medidas do terreno?',
+            vencida: true,
           },
         ],
       },
@@ -255,6 +260,10 @@ describe('lerPainel', () => {
           acao: 'responder',
           janelaAte: null,
           outros: 0,
+          conversa: null,
+          prometidoEm: null,
+          pediu: null,
+          vencida: false,
         },
         {
           tipo: 'espera',
@@ -265,6 +274,10 @@ describe('lerPainel', () => {
           acao: 'responder',
           janelaAte: null,
           outros: 0,
+          conversa: 'c1',
+          prometidoEm: '2026-12-01T09:01:00-03:00',
+          pediu: 'Quais as medidas do terreno?',
+          vencida: true,
         },
       ],
     });
@@ -288,6 +301,14 @@ describe('lerPainel', () => {
 
 describe('precisa de você: uma linha por cliente (22/12/2026)', () => {
   const agora = Date.parse('2026-12-22T14:00:00-03:00');
+
+  it('diz desde quando a IA prometeu um retorno', () => {
+    expect(retornoPrometido('2026-12-22T11:00:00-03:00', agora)).toBe('A IA prometeu retorno há 3 h');
+    expect(retornoPrometido('2026-12-21T18:17:00-03:00', agora)).toBe(
+      'A IA prometeu retorno ontem, 18:17',
+    );
+    expect(retornoPrometido('2026-12-01T09:00:00-03:00', agora)).toBe('A IA prometeu retorno em 01/12');
+  });
 
   it('avisa só quando a janela fecha nas próximas 4 horas', () => {
     expect(janelaFechando('2026-12-22T17:56:00-03:00', agora)).toBe('Responder até 17:56');

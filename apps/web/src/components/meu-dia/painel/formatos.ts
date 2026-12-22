@@ -130,6 +130,16 @@ export function esperaDesde(iso: string | null, agora: number = Date.now()): str
 }
 
 /**
+ * A IA disse "vou verificar" e ninguém voltou (22/12/2026): "A IA prometeu retorno
+ * há 3 h", "A IA prometeu retorno ontem, 15:38", "A IA prometeu retorno em 01/12".
+ */
+export function retornoPrometido(iso: string, agora: number = Date.now()): string {
+  const quando = haQuanto(iso, agora);
+  if (!quando || quando === 'agora') return 'A IA prometeu retorno agora';
+  return `A IA prometeu retorno ${/^\d/.test(quando) ? `em ${quando}` : quando}`;
+}
+
+/**
  * "Responder até 17:56", quando a janela de 24 h fecha nas próximas 4 horas (depois disso, só
  * com modelo pago). Fora disso, nada: a hora em toda linha viraria enfeite.
  */

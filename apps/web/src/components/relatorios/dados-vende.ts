@@ -288,11 +288,33 @@ export type LinhaPessoaVende = {
   propostas: number;
   visita_proposta_pct: number | null;
   fechou: number;
+  /** % dos retornos que a IA prometeu e a pessoa deu no prazo (22/12/2026). */
   promessas_em_dia_pct: number | null;
+  /** De quantos retornos essa conta é feita. */
+  retornos?: number;
   /** Comissão provável parada agora, em reais. */
   parado_valor: number;
   /** Mediana de dias entre a visita e a proposta. */
   dias_visita_proposta: number | null;
+};
+
+/**
+ * Os retornos que a IA prometeu no período ("vou verificar e te retorno"), pela
+ * situação (22/12/2026). `esperando` = ainda dentro do prazo, fora da porcentagem.
+ */
+export type RetornosPrometidos = {
+  total: number;
+  no_prazo: number;
+  atrasados: number;
+  /** Ninguém respondeu e o prazo passou. */
+  vencidos: number;
+  esperando: number;
+  /** A conversa foi encerrada (ou o aviso ignorado) sem ninguém responder. */
+  sem_retorno: number;
+  em_dia_pct: number | null;
+  /** Mediana até a resposta, em minutos de expediente. */
+  tempo_min: number | null;
+  prazo_min: number;
 };
 
 export type PainelFunilEquipe = {
@@ -329,6 +351,8 @@ export type PainelFunilEquipe = {
   canais: { canal: string; leads_pct: number; vendas_pct: number }[] | null;
   equipe: LinhaPessoaVende[];
   ia: { atendeu: number; primeira_resposta_min: number | null; visitas_marcadas: number };
+  /** Ausente enquanto o banco não tiver a conta. */
+  retornos?: RetornosPrometidos | null;
   mensagens: { texto: string; enviados: number; visitas_pct: number }[];
   mensagens_media_visita_pct: number | null;
 };

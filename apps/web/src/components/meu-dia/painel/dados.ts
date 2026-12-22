@@ -119,6 +119,14 @@ export type Pendencia = {
   janelaAte?: string | null;
   /** Quantas outras pendências do mesmo cliente ficaram atrás desta linha. */
   outros?: number;
+  /** A conversa de quem espera, para o "Já resolvi" (só em `espera`). */
+  conversa?: string | null;
+  /** Desde quando a IA prometeu um retorno que ninguém deu; nulo = não prometeu. */
+  prometidoEm?: string | null;
+  /** O que o cliente pediu, nas palavras dele. */
+  pediu?: string | null;
+  /** O retorno prometido passou do prazo (4 h de expediente). */
+  vencida?: boolean;
 };
 
 export type PainelDoDia = {
@@ -326,6 +334,10 @@ function lerPrecisa(v: unknown): PainelDoDia['precisa'] {
           acao: umDe(x.acao, ['responder', 'abrir', 'ligar'] as const) ?? 'abrir',
           janelaAte: texto(x.janela_ate),
           outros: numero(x.outros),
+          conversa: texto(x.conversa),
+          prometidoEm: texto(x.prometido_em),
+          pediu: texto(x.pediu),
+          vencida: x.vencida === true,
         },
       ];
     }),

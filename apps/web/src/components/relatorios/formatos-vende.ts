@@ -5,6 +5,7 @@ import type {
   LacunaDaIA,
   LinhaImovel,
   LinhaPessoaVende,
+  RetornosPrometidos,
   LinhaSituacao,
   NivelDeInteresse,
   Premissas,
@@ -994,6 +995,31 @@ export function tituloDaEquipe(equipe: readonly LinhaPessoaVende[]): string {
     return 'Equipe: os três passos que decidem a venda';
   }
   return `Equipe: ${melhor.nome} faz proposta em ${pct(melhor.visita_proposta_pct)} das visitas; a média é ${time}%`;
+}
+
+/** "; metade das respostas saiu em até 35 min de expediente" (fora do expediente, na hora). */
+export function tempoDoRetorno(mediana: number | null): string {
+  const m = numero(mediana);
+  if (m === null) return '';
+  return Math.round(m) < 1
+    ? '; metade das respostas saiu na hora'
+    : `; metade das respostas saiu em até ${minutos(m)} de expediente`;
+}
+
+/** "Dos 12 retornos que a IA prometeu, 9 saíram no prazo; 3 clientes ainda esperam". */
+export function tituloDosRetornos(r: RetornosPrometidos | null | undefined): string {
+  const total = contagem(r?.total);
+  if (total === 0) return 'A IA não prometeu retorno no período';
+  const noPrazo = contagem(r?.no_prazo);
+  const esperam = contagem(r?.vencidos) + contagem(r?.esperando);
+  const inicio =
+    total === 1
+      ? `O retorno que a IA prometeu ${noPrazo === 1 ? 'saiu' : 'não saiu'} no prazo`
+      : `Dos ${inteiro(total)} retornos que a IA prometeu, ${inteiro(noPrazo)} ${plural(noPrazo, 'saiu', 'saíram')} no prazo`;
+  if (total === 1 && contagem(r?.esperando) === 1) return 'A IA prometeu 1 retorno, ainda no prazo';
+  return esperam > 0
+    ? `${inicio}; ${inteiro(esperam)} ${plural(esperam, 'cliente ainda espera', 'clientes ainda esperam')}`
+    : inicio;
 }
 
 /** "A mensagem que mais marca visita chega a 46%; a média é 24%". */

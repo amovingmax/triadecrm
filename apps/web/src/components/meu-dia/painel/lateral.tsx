@@ -12,6 +12,7 @@ import {
 
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
+import { BotaoJaResolvi } from '@/components/conversas/ja-resolvi';
 
 import type { IaDoPainel, ImovelEmAlta, Pendencia, PeriodoDoPainel } from './dados';
 import {
@@ -22,6 +23,7 @@ import {
   horaDe,
   janelaFechando,
   maisDoMesmo,
+  retornoPrometido,
   textoDoEvento,
 } from './formatos';
 import { Bloco, FotoDoImovel, LinkDoBloco } from './pecas';
@@ -134,7 +136,8 @@ const MARCA_DA_PENDENCIA: Record<
   espera: {
     icone: Hourglass,
     classe: 'bg-quente-fundo text-quente-texto',
-    rotulo: (p, agora) => esperaDesde(p.quando, agora),
+    rotulo: (p, agora) =>
+      p.prometidoEm ? retornoPrometido(p.prometidoEm, agora) : esperaDesde(p.quando, agora),
   },
   ia: {
     icone: Hand,
@@ -166,7 +169,9 @@ const ROTULO_DA_ACAO: Record<Pendencia['acao'], string> = {
  * o mais antigo primeiro, desde 09/12/2026; tarefa vencida; tarefa de hoje), cada
  * um com o porquê e um botão.
  * O resto continua na lista completa ("Ver todas"). Desde 22/12/2026, uma linha por
- * cliente, e quem tem a janela de 24 h fechando em até 4 h vem primeiro.
+ * cliente, e quem tem a janela de 24 h fechando em até 4 h vem primeiro. Também de
+ * 22/12: quem ouviu "vou verificar" da IA traz o que pediu e se passou do prazo, e
+ * "Já resolvi" tira da lista quem foi atendido por fora do CRM.
  */
 export function PrecisaDeVoce({
   total,
@@ -198,7 +203,10 @@ export function PrecisaDeVoce({
             return (
               <li
                 key={`${p.tipo}-${p.titulo}-${i}`}
-                className="flex items-center gap-3 border-t border-border/60 px-2 py-2.5 first:border-t-0"
+                className={cn(
+                  'flex gap-3 border-t border-border/60 px-2 py-2.5 first:border-t-0',
+                  p.tipo === 'espera' ? 'items-start' : 'items-center',
+                )}
               >
                 <span
                   aria-hidden="true"
@@ -210,15 +218,37 @@ export function PrecisaDeVoce({
                   <Icone className="size-4.5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{p.titulo}</p>
-                  <p className="truncate text-[12.5px] text-muted-foreground">
+                  <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
+                    <span className="max-w-full truncate">{p.titulo}</span>
+                    {p.vencida ? (
+                      <span className="shrink-0 rounded-full bg-quente-fundo px-2 py-0.5 text-[11px] font-semibold text-quente-texto">
+                        Passou do prazo
+                      </span>
+                    ) : null}
+                  </p>
+                  <p
+                    className={cn(
+                      'text-[12.5px] text-muted-foreground',
+                      p.tipo === 'espera' ? 'text-pretty' : 'truncate',
+                    )}
+                  >
                     {fechando ? (
                       <span className="font-semibold text-quente-texto">{fechando} · </span>
                     ) : null}
                     {p.tipo === 'ia' && p.detalhe ? p.detalhe : marca.rotulo(p, agora)}
-                    {p.tipo !== 'ia' && p.detalhe ? ` · ${p.detalhe}` : ''}
+                    {p.tipo !== 'ia' && p.detalhe && !p.pediu ? ` · ${p.detalhe}` : ''}
                     {maisDoMesmo(p.outros ?? 0)}
                   </p>
+                  {p.pediu ? (
+                    <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug">“{p.pediu}”</p>
+                  ) : null}
+                  {p.tipo === 'espera' && p.conversa ? (
+                    <BotaoJaResolvi
+                      conversaId={p.conversa}
+                      nome={p.titulo}
+                      className="mt-0.5 text-muted-foreground hover:text-foreground"
+                    />
+                  ) : null}
                 </div>
                 {p.caminho ? (
                   <Link
