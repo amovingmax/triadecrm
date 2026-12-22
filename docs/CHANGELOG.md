@@ -13695,10 +13695,11 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 
 **Achado depois de publicar (conserto no ar desde as 13h10, robô v46):** quando o resumo guardado tinha preço colado na área ("R$ 1.700.000, 450 m²" parece telefone), a leitura ia sem ele, e o resumo novo esquecia o que veio antes. Aconteceu com três clientes às 13h01; o texto antigo está em `ai_runs`. Agora entra um "e" entre os dois números e nada se perde. Nos 442 resumos reais já escritos: a primeira versão perderia 3, a corrigida nenhum. Vitest workers 1.071.
 
+Os três resumos foram devolvidos em 22/12, com o ok do dono: o texto antigo inteiro e, em dois deles, o fato mais novo no fim (preço corrigido; sem escritura).
+
 **Uma conversa ainda não é lida:** o cliente escreveu "3000-3600" e a conferência lê como telefone fixo. O filtro não foi afrouxado.
 
 **Pendente:**
-- Devolver os três resumos que se perderam (grava na ficha de três clientes; espera o ok do dono).
 - As 76 promessas antigas continuam abertas; dar baixa nelas pede uma releitura de cerca de US$ 0,08.
 - Achado de passagem: seis migrações da `main` já não aplicam no banco da KOMUNE, porque leem tabelas que só existem na Imova (`portal_leads`, `ia_atendimento`): 20261123170000, 20261203170000, 20261209220000, 20261209240000, 20261210160000 e 20261210180000. Precisam da guarda antes da próxima publicação do banco dela.
 - Decisões do dono: ver o plano de vendas (advogado, dias fixos de visita, anúncios).
