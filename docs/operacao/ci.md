@@ -4,12 +4,13 @@ Arquivo: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). Roda em *
 para `main`** e em **todo push para `main`**.
 
 O CI existe para responder uma pergunta só: *isto continua funcionando em uma máquina que não é a
-sua?* Por isso ele nunca usa o banco de desenvolvimento de ninguém — sobe um Supabase novo, aplica
-as migrações na ordem, roda a semente e derruba tudo no fim.
+sua?* Por isso ele nunca usa o banco de desenvolvimento de ninguém — monta um banco novo para cada
+empresa, aplica as migrações na ordem, roda o seed dela e derruba tudo no fim.
 
 ## O que ele roda
 
-Dois trabalhos em paralelo. Cada um para no primeiro passo vermelho.
+Quatro trabalhos em paralelo: a aplicação, o app de celular (`apps/app`) e um banco para cada
+empresa, KOMUNE e Imova.
 
 ### 1. Aplicação — lint, tipos e testes
 
@@ -25,24 +26,37 @@ Node vem do `.nvmrc` (22) e o pnpm do campo `packageManager` do `package.json` (
 versões que `source scripts/dev-env.sh` seleciona na máquina de quem desenvolve. O armazém do pnpm
 fica em cache, com chave derivada do `pnpm-lock.yaml`.
 
-### 2. Banco — migrações, `db lint` e pgTAP
+### 2. Banco — um por empresa: migrações, `db lint` e pgTAP
+
+As migrações são as mesmas nas duas empresas, e muitas olham `app.identidade` para criar ou pular as
+peças de cada uma. Por isso o CI monta dois bancos, cada um na sua máquina, e roda em cada um só os
+testes que valem para ele. Quem separa é o [`scripts/banco-de-teste.mjs`](../../scripts/banco-de-teste.mjs).
 
 | passo | comando | por quê |
 | --- | --- | --- |
-| subir e migrar | `supabase start -x studio,imgproxy,vector,realtime,edge-runtime` | banco vazio, migrações na ordem, depois `supabase/seed.sql` |
-| esquema | `supabase db lint --local --level warning --fail-on error --schema public,app` | erro de tipagem em função ou view derruba o CI; aviso aparece no registro e não derruba (desde 22/12/2026: 68 avisos paravam o trabalho aqui e o pgTAP nem rodava). O recorte de schema existe porque o PostGIS (migração 20260905000600) traz funções PL/pgSQL próprias no schema `extensions` que emitem avisos — código de terceiro, que não é nosso para consertar |
-| pgTAP | `supabase test db --local` | RLS por papel, funções, esteira de ingestão, cadências e pré-cadastro |
-| limpeza | `supabase stop --no-backup` (sempre, mesmo em falha) | não deixa contêiner nem volume para trás |
+| preparar | `node scripts/banco-de-teste.mjs preparar <empresa> <pasta>` | copia migrações, seed e testes da empresa para uma pasta à parte e grava a identidade logo depois da migração que a cria, como foi em produção |
+| subir e migrar | `supabase db start --workdir <pasta>` | banco vazio, migrações na ordem, depois o seed da empresa (`supabase/seed.sql` ou `supabase/empresas/imova/seed.sql`) |
+| esquema | `supabase db lint … --schema public,app` e `node scripts/banco-de-teste.mjs esquema <empresa> <arquivo>` | erro de tipagem em função ou view derruba o CI; aviso é contado e não derruba. O recorte de schema existe porque o PostGIS (migração 20260905000600) traz funções PL/pgSQL próprias no schema `extensions` que emitem avisos — código de terceiro, que não é nosso para consertar |
+| pgTAP | `supabase test db --local --workdir <pasta>` | RLS por papel, funções, esteira de ingestão, atendimento, anúncios. Roda mesmo com o passo do esquema vermelho |
+| limpeza | `supabase stop --no-backup --workdir <pasta>` (sempre, mesmo em falha) | não deixa contêiner nem volume para trás |
 
-Ficam de fora do `-x` os contêineres que as migrações e o pgTAP não usam (Studio, imgproxy, vector,
-realtime, edge-runtime). Banco, Auth, PostgREST, Storage e Kong sobem — o Auth é quem cria o schema
-`auth`, de que as migrações dependem (gatilho de domínio permitido em `auth.users`).
+O `supabase db start` liga só o Postgres. Os schemas `auth`, `storage` e `realtime`, de que as
+migrações dependem, o próprio comando cria antes de aplicá-las.
+
+**De quem é cada teste.** Sem nada dito, o arquivo roda nos dois bancos. É de uma empresa só quando:
+
+- começa com a trava `raise exception 'pgTAP NNN é da Imova: …'`, o costume para teste novo da Imova; ou
+- está em `SO_DA_KOMUNE` ou `SO_DA_IMOVA`, no `scripts/banco-de-teste.mjs`, com o motivo.
+
+Teste novo que passou na sua empresa e falhou na outra: descubra por quê antes de marcar. Só se marca
+o que depende de cadastro ou de regra que a outra empresa não tem; o resto é defeito, do teste ou do
+produto. Erro do `db lint` só entra em `LINT_CONFERIDO` depois de lida a função inteira.
 
 > **A diferença que mais pega:** na sua máquina o banco já tem a semente aplicada de execuções
 > anteriores; no CI ele nasce vazio e **as migrações rodam ANTES da `supabase/seed.sql`**. Migração
 > que insere linha citando slug de catálogo (desfecho, modelo de mensagem, áudio) só passa se o
-> catálogo for criado por outra **migração** — nunca pela semente. Para reproduzir o CI aqui:
-> `supabase db reset --local` (apaga os dados locais de desenvolvimento).
+> catálogo for criado por outra **migração** — nunca pela semente. Para ver isso aqui, monte o banco
+> do zero como em "Reproduzir o CI na sua máquina".
 
 > **A segunda que mais pega:** dois arquivos de migração com o **mesmo carimbo de versão**
 > (o prefixo `20260904001802_`, por exemplo). A versão é a chave primária de
@@ -77,21 +91,35 @@ source scripts/dev-env.sh          # Node 22 pelo nvm + docker do OrbStack
 pnpm install --frozen-lockfile
 pnpm lint && pnpm typecheck && pnpm test
 
-supabase db reset --local          # apaga os dados locais; é o equivalente ao banco novo do CI
-pnpm db:lint
-pnpm db:test
+# O banco de uma empresa (aqui a KOMUNE; troque por imova). Não toca no banco de desenvolvimento.
+empresa=komune
+pasta=$(mktemp -d)
+export SUPABASE_AUTH_GOOGLE_CLIENT_ID=ci SUPABASE_AUTH_GOOGLE_SECRET=ci
+
+node scripts/banco-de-teste.mjs preparar $empresa "$pasta"
+supabase db start --workdir "$pasta"
+supabase db lint --local --workdir "$pasta" --schema public,app --level warning \
+  --fail-on none --output-format json > "$pasta/lint.json"
+node scripts/banco-de-teste.mjs esquema $empresa "$pasta/lint.json"
+supabase test db --local --workdir "$pasta"
+supabase stop --no-backup --workdir "$pasta"
 ```
 
-Se não quiser perder o banco de desenvolvimento, dá para simular o CI em uma cópia isolada: copie
-`supabase/` para uma pasta fora do repositório, troque `project_id` e as portas no `config.toml` e
-rode `supabase start --workdir <cópia>`. Foi assim que este workflow foi validado.
+- **Um arquivo só:** `supabase test db --local --workdir "$pasta" "$pasta"/supabase/tests/52_*.sql`. A
+  pasta é uma cópia: mudou o teste no repositório, copie-o de novo.
+- **As duas empresas ao mesmo tempo:** pode, cada banco tem nome e portas próprios (583xx e 584xx). Só
+  o `supabase stop` é um de cada vez.
+- **`pnpm db:test`** roda todos os arquivos no banco de desenvolvimento, que é de uma empresa só: os
+  testes da outra falham lá. O que vale é o resultado acima.
 
 ## Proteção do ramo `main`
 
 Depois do primeiro CI verde, em **Settings → Branches → Add branch ruleset** para `main`:
 
 - exigir pull request antes de mesclar (o Matheus revisa, CLAUDE.md);
-- exigir os dois *status checks* — `Aplicação — lint, tipos e testes` e `Banco — migrações, db lint e pgTAP`;
+- exigir os quatro *status checks*: `Aplicação — lint, tipos e testes`, `App de celular — lint, tipos,
+  testes e empacotamento`, `Banco da KOMUNE — migrações, db lint e pgTAP` e `Banco da Imova —
+  migrações, db lint e pgTAP`;
 - exigir que o ramo esteja atualizado com `main` antes de mesclar.
 
 ## Versões fixadas e como subir

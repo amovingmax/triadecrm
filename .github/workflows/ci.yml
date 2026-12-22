@@ -3,12 +3,11 @@
 #
 # O que este arquivo garante antes de qualquer código entrar em `main`:
 #   1. a aplicação passa em lint, tipos e testes (Node 22 + pnpm 11, como na máquina de quem desenvolve);
-#   2. o banco NASCE DO ZERO: sobe o Supabase local, aplica as migrações na ordem e roda a semente;
-#   3. o esquema passa no `supabase db lint` e a suíte pgTAP (RLS, funções, esteira, cadências) fica verde.
+#   2. o banco de CADA EMPRESA (KOMUNE e Imova) nasce do zero: migrações na ordem e o seed dela;
+#   3. em cada um, o esquema passa no `supabase db lint` e os testes pgTAP daquela empresa ficam verdes.
 #
-# Os dois trabalhos rodam em paralelo e param no primeiro passo vermelho: quem abriu o PR
-# descobre em minutos o que quebrou, e o resumo do fim de cada trabalho diz o comando exato
-# para reproduzir a falha na própria máquina.
+# Os trabalhos rodam em paralelo: quem abriu o PR descobre em minutos o que quebrou, e o resumo
+# do fim de cada um diz o comando exato para reproduzir a falha na própria máquina.
 #
 # Segredos: NENHUM valor sensível mora aqui. Ver docs/operacao/ci.md, "Segredos".
 # ============================================================================
@@ -103,13 +102,20 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # --------------------------------------------------------------------------
-  # 2) Banco: migrações do zero, semente, db lint e pgTAP.
-  #    Nada aqui toca banco remoto: a stack sobe e morre dentro da máquina do CI.
+  # 2) Banco: um por empresa, do zero — migrações, seed, db lint e pgTAP.
+  #    Nada aqui toca banco remoto: cada banco sobe e morre dentro da máquina do CI.
   # --------------------------------------------------------------------------
   banco:
-    name: Banco — migrações, db lint e pgTAP
+    name: Banco da ${{ matrix.nome }} — migrações, db lint e pgTAP
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      # Uma empresa vermelha não esconde o resultado da outra.
+      fail-fast: false
+      matrix:
+        include:
+          - { empresa: komune, nome: KOMUNE }
+          - { empresa: imova, nome: Imova }
     env:
       # O config.toml resolve estes dois `env(...)` para o login Google (RF-ADM-01). Nenhum dos dois
       # é usado pelas migrações nem pelo pgTAP: sem segredo cadastrado, o valor de reserva mantém o
@@ -120,18 +126,26 @@ jobs:
       - name: Baixar o repositório
         uses: actions/checkout@v4
 
+      - name: Instalar o Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
       - name: Instalar o Supabase CLI
         uses: supabase/setup-cli@v1
         with:
           # Mesma versão usada no desenvolvimento (ver docs/operacao/ci.md para subir).
           version: 2.109.0
 
-      - name: Subir o Supabase local e aplicar migrações e semente
+      - name: Separar as migrações, o seed e os testes da ${{ matrix.nome }}
+        id: preparar
+        # O script diz por que um `supabase start` comum não serve e de quem é cada teste.
+        run: node scripts/banco-de-teste.mjs preparar ${{ matrix.empresa }} "$RUNNER_TEMP/banco"
+
+      - name: Subir o banco e aplicar migrações e seed
         id: subir
-        run: |
-          # Sobem só os contêineres de que as migrações e o pgTAP precisam (banco, auth, api).
-          # Studio, imgproxy, vector, realtime e edge-runtime ficam de fora para economizar minutos.
-          supabase start -x studio,imgproxy,vector,realtime,edge-runtime
+        # `db start` liga só o Postgres: as migrações e o pgTAP não usam o resto da stack.
+        run: supabase db start --workdir "$RUNNER_TEMP/banco"
 
       - name: supabase db lint
         id: lint
@@ -142,33 +156,48 @@ jobs:
         # 20260905000600 para as rotas de visita. Código de terceiro, dentro de uma
         # extensão, não é nosso para consertar — e deixá-lo reprovando o CI treinaria
         # todo mundo a ignorar o passo.
-        # `--fail-on error`: aviso aparece no registro, só erro reprova. Com `--fail-on warning`,
-        # 68 avisos (nenhum erro) paravam o trabalho aqui e o pgTAP, logo abaixo, nem rodava.
-        run: supabase db lint --local --level warning --fail-on error --schema public,app
+        # Só erro reprova; aviso é contado e não reprova.
+        run: |
+          supabase db lint --local --workdir "$RUNNER_TEMP/banco" --schema public,app \
+            --level warning --fail-on none --output-format json > "$RUNNER_TEMP/lint.json"
+          node scripts/banco-de-teste.mjs esquema ${{ matrix.empresa }} "$RUNNER_TEMP/lint.json"
 
       - name: Testes do banco (pgTAP)
         id: pgtap
-        run: supabase test db --local
+        # Roda mesmo com o lint vermelho: um erro de esquema não pode esconder os testes.
+        if: ${{ !cancelled() && steps.subir.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          supabase test db --local --workdir "$RUNNER_TEMP/banco" 2>&1 | tee "$RUNNER_TEMP/pgtap.txt"
 
       - name: O que quebrou
         if: failure()
         run: |
           {
-            echo '### CI vermelho — Banco'
+            echo '### CI vermelho — Banco da ${{ matrix.nome }}'
             echo ''
-            echo '| passo | resultado | como reproduzir |'
-            echo '| --- | --- | --- |'
-            echo '| subir e migrar | ${{ steps.subir.outcome || 'não chegou a rodar' }} | `supabase db reset --local` (recria o banco local do zero — apaga os dados de desenvolvimento) |'
-            echo '| db lint | ${{ steps.lint.outcome || 'não chegou a rodar' }} | `pnpm db:lint` |'
-            echo '| pgTAP | ${{ steps.pgtap.outcome || 'não chegou a rodar' }} | `pnpm db:test` |'
+            echo '| passo | resultado |'
+            echo '| --- | --- |'
+            echo '| preparar | ${{ steps.preparar.outcome || 'não chegou a rodar' }} |'
+            echo '| subir e migrar | ${{ steps.subir.outcome || 'não chegou a rodar' }} |'
+            echo '| db lint | ${{ steps.lint.outcome || 'não chegou a rodar' }} |'
+            echo '| pgTAP | ${{ steps.pgtap.outcome || 'não chegou a rodar' }} |'
             echo ''
-            echo 'Falha só no CI e não na sua máquina quase sempre quer dizer **migração que depende de dado que a semente cria**:'
-            echo 'no CI o banco nasce vazio e as migrações rodam ANTES da `supabase/seed.sql`.'
+            if grep -q '^Test Summary Report' "$RUNNER_TEMP/pgtap.txt" 2>/dev/null; then
+              echo '```'
+              sed -n '/^Test Summary Report/,$p' "$RUNNER_TEMP/pgtap.txt"
+              echo '```'
+              echo ''
+            fi
+            echo 'Para repetir na sua máquina: "Reproduzir o CI", em `docs/operacao/ci.md` (empresa: `${{ matrix.empresa }}`).'
+            echo ''
+            echo 'Teste novo que falhou só no banco da outra empresa: veja de quem ele é em `scripts/banco-de-teste.mjs`.'
+            echo 'Migração que falhou só aqui quase sempre depende de dado que o seed cria: o banco nasce vazio e as migrações rodam ANTES dele.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Derrubar a stack
+      - name: Derrubar o banco
         if: always()
-        run: supabase stop --no-backup
+        run: supabase stop --no-backup --workdir "$RUNNER_TEMP/banco"
 
   # --------------------------------------------------------------------------
   # 3) App de celular (apps/app): projeto pnpm à parte, com lockfile próprio
