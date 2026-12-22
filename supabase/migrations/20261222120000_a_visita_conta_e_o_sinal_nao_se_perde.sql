@@ -39,6 +39,8 @@ create table if not exists public.visita_resultados (
   conversation_id uuid references public.conversations (id) on delete set null,
   resultado       text not null check (resultado in ('gostou', 'nao_gostou', 'nao_foi', 'remarcou')),
   observacao      text check (observacao is null or char_length(observacao) <= 500),
+  -- A tarefa do próximo passo que este resultado abriu (corrigir o resultado a troca).
+  proxima_task_id uuid references public.tasks (id) on delete set null,
   registrado_por  uuid references public.profiles (id) on delete set null,
   registrado_em   timestamptz not null default now()
 );
@@ -47,6 +49,7 @@ comment on table public.visita_resultados is
 create index if not exists visita_resultados_org on public.visita_resultados (organization_id);
 create index if not exists visita_resultados_conversa on public.visita_resultados (conversation_id);
 create index if not exists visita_resultados_quem on public.visita_resultados (registrado_por);
+create index if not exists visita_resultados_proxima on public.visita_resultados (proxima_task_id);
 alter table public.visita_resultados enable row level security;
 drop policy if exists visita_resultados_select on public.visita_resultados;
 create policy visita_resultados_select on public.visita_resultados for select to authenticated
@@ -58,7 +61,8 @@ grant select on public.visita_resultados to service_role;
 create or replace view app.visitas_todas as
 select r.id, r.organization_id, r.deal_id, r.conversation_id, r.dono_id, r.titulo, r.formato,
        r.local, r.inicio, r.fim, r.estado, r.marcada_por, r.marcada_por_id, r.confirmada_em,
-       r.task_id, r.criada_em, r.atualizada_em
+       r.task_id, r.criada_em, r.atualizada_em, r.observacao,
+       r.contact_id, r.link, r.confirmada_por, r.remarcada_de
   from public.reunioes r
 union all
 select t.id, t.organization_id, t.deal_id,
@@ -66,20 +70,28 @@ select t.id, t.organization_id, t.deal_id,
        t.assignee_id, t.title, 'presencial'::text, null::text,
        t.due_at, t.due_at + interval '1 hour',
        case
-         when t.status = 'cancelled'::app.task_status then 'cancelada'
          when vr.resultado = 'nao_foi' then 'nao_compareceu'
-         when vr.resultado = 'remarcou' then 'remarcada'
-         when vr.resultado is not null or t.status = 'done'::app.task_status then 'realizada'
+         -- Remarcou: o dia novo é outra visita; esta não conta.
+         when vr.resultado = 'remarcou' then 'cancelada'
+         when vr.resultado is not null then 'realizada'
+         when t.status = 'cancelled'::app.task_status then 'cancelada'
+         -- A tarefa que fechou junto com a conversa não prova que a visita aconteceu
+         -- (a mesma regra de `app.funil_etapa_calcular`).
+         when t.status = 'done'::app.task_status and t.concluida_com_conversa is null then 'realizada'
+         -- O outro dia que a equipe propôs e o cliente ainda não confirmou.
+         when p.situacao = 'outro_dia' and p.resposta_do_cliente is null then 'a_confirmar'
          when p.resposta_do_cliente = 'confirmou' then 'confirmada'
          else 'marcada'
        end,
        -- O pedido que a IA levou ao admin é visita que a IA trouxe.
        case when p.id is not null then 'robo' else 'pessoa' end,
        coalesce(p.decidido_por, t.created_by),
-       p.respondido_em, t.id, t.created_at, t.updated_at
+       p.respondido_em, t.id, t.created_at, t.updated_at, vr.observacao,
+       t.contact_id, null::text, p.respondido_por, null::uuid
   from public.tasks t
   left join lateral (
-    select v.id, v.conversation_id, v.resposta_do_cliente, v.decidido_por, v.respondido_em
+    select v.id, v.conversation_id, v.situacao, v.resposta_do_cliente, v.decidido_por, v.respondido_em,
+           v.respondido_por
       from public.visita_pedidos v
      where v.task_id = t.id
      order by v.criado_em desc
