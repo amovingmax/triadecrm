@@ -190,13 +190,22 @@ models:
         description: "Foi apagada no CRM? Ex.: where not apagada"
 
   - name: fato_negocio
-    description: "NEGÓCIOS. Em que etapa do funil cada negócio está hoje, a temperatura e há quantos dias está parado ali. Cada linha = um negócio, como está agora."
+    description: "NEGÓCIOS. Em que etapa do funil cada negócio está hoje, a temperatura e há quantos dias está parado ali. Cada linha = um negócio, como está agora. Para tirar os Parceiros: where e_cliente. O funil de Captação é quase todo de Parceiros."
     columns:
       - name: negocio_id
         description: "Código do negócio. Serve para juntar com fato_lead e fato_visita, onde se chama deal_id."
         data_tests: [unique, not_null]
       - name: organization_id
         description: "Código da ficha da pessoa. Serve para juntar com fato_lead."
+      - name: perfil
+        description: "De quem é o negócio: 'cliente' ou um tipo de Parceiro ('colaborador' = corretor parceiro, 'proprietario', 'inquilino', 'sem_tag'). Ex.: where perfil = 'inquilino'"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['cliente', 'proprietario', 'colaborador', 'inquilino', 'sem_tag']}
+      - name: e_cliente
+        description: "É negócio de cliente (e não de Parceiro)? Use em quase toda conta do funil de Clientes. Ex.: where e_cliente and funil_slug = 'produtor'"
+        data_tests: [not_null]
       - name: responsavel_id
         description: "Código de quem da equipe cuida do negócio. Vazio = sem dono. Ex.: where responsavel_id is null"
       - name: funil_slug
