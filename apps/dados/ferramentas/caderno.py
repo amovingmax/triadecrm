@@ -41,6 +41,7 @@ def main() -> None:
     print(f"Caderno de SQL em {url}", flush=True)
     print(de_quando)
     print("Esquemas: bronze (cru), prata (limpo), historico (versões), ouro (fatos e métricas);")
+    print("facil (as tabelas da ouro com nomes que se explicam: facil.leads, facil.negocios...);")
     if tem_meu:
         print("meu (o que é seu, guardado). Ctrl+C fecha.", flush=True)
     else:

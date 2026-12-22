@@ -51,10 +51,11 @@ case "${1:-}" in
     fi
     foto=$($PY ferramentas/foto.py terminal)   # tira a foto e mostra de quando são os dados
     echo "DuckDB no Terminal. Escreva o SQL e termine com ; (ponto e vírgula)."
+    echo "As tabelas com nomes fáceis: facil.leads, facil.mensagens, facil.negocios...  Todas: show tables from triade.facil;"
     echo "Comandos: .tables (lista as tabelas) · .help · .quit (sai)"
     # A foto entra só para leitura e o lugar padrão é `meu`: a tabela que você criar fica guardada,
     # com ou sem `meu.` na frente. O caminho de busca deixa escrever ouro.fato_lead como sempre.
-    esquemas="triade.ouro,triade.prata,triade.historico,triade.bronze"
+    esquemas="triade.facil,triade.ouro,triade.prata,triade.historico,triade.bronze"
     if [[ -n $(lsof -t dados/meu.duckdb 2>/dev/null) ]]; then   # um programa por vez (regra do DuckDB)
       echo "Atenção: meu está aberto no caderno (lab sql), então aqui dá para consultar, não para guardar."
       echo "Para usar meu aqui: feche o caderno (Ctrl+C na janela dele) e abra o terminal de novo."

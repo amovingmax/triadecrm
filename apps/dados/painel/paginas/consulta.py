@@ -22,7 +22,7 @@ with st.expander("Tabelas e colunas do armazém"):
     colunas = sql("""
         select schema_name || '.' || table_name as tabela, string_agg(column_name, ', ') as colunas
         from duckdb_columns()
-        where database_name = 'triade' and schema_name in ('bronze', 'prata', 'historico', 'ouro')
+        where database_name = 'triade' and schema_name in ('bronze', 'prata', 'historico', 'ouro', 'facil')
           and not starts_with(table_name, '_dlt')
         group by all order by 1
     """)
