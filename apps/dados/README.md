@@ -7,7 +7,7 @@ O laboratório analítico do Tríade: tira os dados do CRM, organiza num armazé
 CRM (Supabase, esquema analitica) ──E──► bronze   [dlt, incremental]
                                   ──T──► prata → ouro (fatos, dimensões, métricas)   [dbt]
                                   ──L──► relatório (mercado.html, atendimento.html) e, depois, o CRM
-tudo num arquivo só: dados/triade.duckdb (DuckDB, esquemas bronze, prata, historico e ouro)
+tudo num arquivo só: dados/triade.duckdb (DuckDB, esquemas bronze, prata, historico, ouro e facil)
 ```
 
 ## Rodar
@@ -158,7 +158,13 @@ catálogo, e as views da prata guardam esse nome.
 
 ## Consultar à mão
 
-Cada tabela e coluna da `ouro` tem explicação dentro do banco (vem dos `.yml`, pelo `persist_docs`):
+O esquema **`facil`** tem as mesmas tabelas da `ouro` com nomes que se explicam sozinhos: `facil.leads`,
+`facil.mensagens`, `facil.negocios`, `facil.qual_canal_traz_visita`... São views (`models/facil/`), sempre
+iguais à `ouro`: porcentagens de 0 a 100 e os códigos em inglês traduzidos (`'in'` → `'recebida'`). O
+painel, os relatórios e os testes continuam na `ouro`. Coluna nova na `ouro`: acrescente também em
+`models/facil/`. Consultas prontas em `consultas/`.
+
+Cada tabela e coluna da `ouro` e da `facil` tem explicação dentro do banco (vem dos `.yml`, pelo `persist_docs`):
 
 ```sql
 .tables      -- no lab terminal: a lista das tabelas
