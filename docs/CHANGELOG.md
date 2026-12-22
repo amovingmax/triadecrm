@@ -13713,7 +13713,7 @@ Pedido: "Quero consertar coisas que não mexam com gastos da IA". Nada aqui cham
 **O defeito, medido em produção (só leitura):**
 - 13 avisos de cliente esperando, em 14 dias, foram para um responsável sem celular nem navegador ligado. Ninguém viu;
 - 91 próximas ações estavam vencidas, e 78 eram de gente já concluída ou de Parceiro (inquilino, colaborador);
-- 21 clientes estavam sugeridos para imóveis: 5 para um rascunho e 7 para o TE0007, que o caderno da IA dava como vendido (**o dono corrigiu em 22/12: não foi vendido**);
+- 21 clientes estavam sugeridos para imóveis: 5 para um rascunho e 7 para o TE0007 (o lote de 1.338 m² foi vendido, mas o anúncio vale para os 6 lotes de Pipa: essas 7 sugestões estão certas; dono, 22/12);
 - os relatórios contavam inquilino e colaborador como lead, e "Pipa" aparecia em várias linhas de texto livre;
 - um lead do portal ficou "Em atendimento" com a mensagem recusada pela Meta (07/12, pagamento da conta).
 
@@ -13728,7 +13728,7 @@ Pedido: "Quero consertar coisas que não mexam com gastos da IA". Nada aqui cham
 **Conferido:** pgTAP 285 a 289 novos (107 provas); os outros 259 arquivos dão o mesmo resultado de antes. Vitest web 2.862, workers 1.071, schema 118; tipos e lint limpos. Bancos montados do zero: KOMUNE e Imova, 344 migrações cada, sem erro; a KOMUNE fica com as mesmas 743 funções. O quadro do Funil com 800 clientes: 80 ms antes, 110 ms depois (a primeira versão levava 1,4 s e foi trocada). Telas no localhost, computador e celular.
 
 **Pendente:**
-- **TE0007 (1.338 m²) não foi vendido** (dono, 22/12): não marcar. As 7 sugestões estão certas. O caderno da IA (notas 54, 79, 83 e 84) ainda diz "já foi vendido", e a IA repete isso aos clientes: corrigir quando o dono confirmar como ele está à venda.
+- **Não marcar o TE0007 como vendido** (dono, 22/12): o lote de 1.338 m² foi vendido, mas o anúncio segue no ar para vender os 6 lotes.
 - Do dono: acertar o anúncio do TE0008, que virou 6 lotes.
 - Quem é responsável por conversas precisa ligar os avisos: 75 estão com um perfil sem aparelho.
 - Ficaram de fora por mexerem com gasto de IA: o teto mensal e a retomada automática.

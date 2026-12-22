@@ -39,7 +39,7 @@ Mudar o caderno é grátis. Conferir se a IA segue a regra pede a bateria de tes
 
 ## 3. Anúncio da Meta
 
-**Pausar já** o texto de João Pessoa: ele ainda diz "Restam 4 lotes: 1 de 1.338, 3 de 2.000 m²", e os três de 2.000 m² não existem mais (viraram 6 lotes). O de 1.338 m² não foi vendido (dono, 22/12). Dos 7 interessados que ele trouxe, nenhum ficou quente.
+**Pausar já** o texto de João Pessoa: ele ainda diz "Restam 4 lotes: 1 de 1.338, 3 de 2.000 m²", e esses lotes não existem mais: o de 1.338 m² foi vendido e os três de 2.000 m² viraram 6 lotes. Dos 7 interessados que ele trouxe, nenhum ficou quente.
 
 **Texto novo (Pipa e Natal), depois da resposta do advogado:**
 
@@ -66,8 +66,7 @@ Devem chegar menos leads, e mais preparados. O alvo é que mais de 55% continuem
 - **TE0001:** "valorização garantida".
 - **TE0004:** "vista permanente", "excelente retorno" e "pronto para venda".
 - **TE0003:** "Esquina" no título (não confirmada) e o ponto do mapa, que é o mesmo do TE0002.
-- **TE0008:** o destaque pago mostra três lotes que não existem mais. Pausar, ou trocar pelos textos abaixo depois do advogado.
-- **TE0007:** não foi vendido (dono, 22/12). O destaque continua.
+- **TE0007 e TE0008:** os dois destaques ainda mostram os lotes antigos. Trocar pelos textos abaixo depois do advogado. O TE0007 continua no ar, para vender os 6 lotes (dono, 22/12).
 
 ### TE0004, Tabatinga (R$ 650.000)
 
@@ -126,10 +125,10 @@ Nos dois, [CONFIRMAR] bairro, medidas de frente e fundo e a opção de área mai
 
 ### TE0007 e TE0008, Pipa: só depois do advogado
 
-- **TE0007 fica como está** enquanto o de 1.338 m² estiver à venda (dono, 22/12). O lote 02 pede um anúncio próprio: "Terreno em Pipa com 1.072 m² por R$ 268 mil - Vizinho ao Parque Estadual Mata da Pipa". Preço 268000, área 1072.
+- **TE0007 vira o lote 02:** "Terreno em Pipa com 1.072 m² por R$ 268 mil - Vizinho ao Parque Estadual Mata da Pipa". Preço 268000, área 1072.
 - **TE0008 vira os lotes 05 e 06:** "2 terrenos em Pipa com 1.464 m² cada, R$ 366 mil cada - Vizinhos ao Parque Mata da Pipa". Preço 366000, área 1464.
 - Nos dois, dizer: pagamento à vista, casa em até 10% do lote, a situação do documento com a frase que o advogado liberar, e a lista dos outros lotes.
-- Trocar nas notas 54, 79, 83 e 84 do caderno o que diz que o de 1.338 m² está vendido. Sem isso a IA continua recusando quem chega pelo TE0007.
+- Na mesma hora, tirar da nota 54 do caderno que o TE0007 está vendido: vendido é só o lote de 1.338 m², e o anúncio vale para os 6 lotes.
 
 ## 5. A planta que o cliente entende
 
