@@ -5,121 +5,121 @@ version: 2
 
 models:
   - name: fato_anuncio
-    description: "Um anúncio de terceiros por linha (sem os da própria Imova, sem repetidos), com a comparação de preço com os parecidos e o histórico de preço."
+    description: "CONCORRÊNCIA. Os anúncios dos outros no mercado: preço, preço por m², região e se o preço caiu. Cada linha = um anúncio. Já compara o m² com a mediana dos parecidos. Sem os anúncios da Imova e sem repetidos."
     columns:
       - name: anuncio_id
-        description: "Código do anúncio na coleta."
+        description: "Código do anúncio. Cada um aparece uma vez só."
         data_tests: [unique, not_null]
       - name: fonte
-        description: "Site de onde veio (ex.: chavesnamao-mcp, catalogue-imoveis, lopes)."
+        description: "O site de onde veio: 'chavesnamao-mcp' (portal Chaves na Mão, a maioria), 'lopes', 'ibeda', 'catalogue-imoveis'... Ex.: where fonte = 'lopes'"
       - name: modo
-        description: "venda ou aluguel."
+        description: "'venda' ou 'aluguel'. Filtre sempre: misturar os dois estraga qualquer conta de preço. Ex.: where modo = 'venda'"
       - name: tipo
-        description: "Tipo do imóvel como o site informa (apartamento, casa, terreno...)."
+        description: "O tipo do imóvel, mais geral: 'apartamento', 'casa', 'casa_condominio', 'terreno', 'loja', 'sala', 'galpao', 'predio'. Ex.: where tipo = 'terreno'"
       - name: sub
-        description: "Tipo refinado, usado para comparar com os parecidos: separa casa de casa_condominio, terreno de terreno_condominio."
+        description: "Tipo do imóvel mais detalhado: 'apartamento', 'casa', 'casa_condominio', 'terreno', 'terreno_condominio', 'gleba', 'loja', 'sala', 'galpao', 'predio'. Prefira esta coluna a tipo para comparar preços. Ex.: where sub = 'terreno_condominio'"
       - name: regiao_id
-        description: "Código da região."
+        description: "Código da região. No dia a dia, use a coluna regiao, que tem o nome."
       - name: regiao
-        description: "Nome da região (bairro ou grupo de bairros)."
+        description: "Bairro ou região, com acento: 'Ponta Negra', 'Capim Macio', 'Pipa', 'Tirol'... Ex.: where regiao = 'Ponta Negra'"
       - name: cidade
-        description: "Cidade da região."
+        description: "A cidade: 'Natal', 'Parnamirim', 'Extremoz', 'Tibau do Sul' (Pipa) ou 'Nísia Floresta'. Ex.: where cidade = 'Natal'"
       - name: preco
-        description: "Preço pedido, em reais (venda) ou reais por mês (aluguel)."
+        description: "O preço pedido, em reais: o total na venda, o valor do aluguel no aluguel. Ex.: where preco <= 500000"
       - name: area_ref
-        description: "Área em m² usada na conta do preço por m² (a do terreno, no terreno; a útil, no resto)."
+        description: "A área em m² usada para calcular o preço por m²: a do terreno, em terreno; a útil, nos outros."
       - name: preco_m2
-        description: "Preço por m²: preco ÷ area_ref."
+        description: "O preço de cada m², em reais (preco dividido por area_ref). É o jeito justo de comparar imóveis de tamanhos diferentes."
       - name: mediana_m2
-        description: "Mediana do preço por m² dos parecidos: mesma região, modo e sub. Calculada pelo Cientista."
+        description: "O preço por m² típico dos parecidos (mesma região, mesmo tipo, mesma venda ou aluguel): metade cobra menos, metade cobra mais."
       - name: razao_mediana
-        description: "preco_m2 ÷ mediana_m2. 1 = igual aos parecidos; 0,8 = 20% mais barato; 1,2 = 20% mais caro."
+        description: "Caro ou barato perto dos parecidos: 1 = igual, 0.8 = 20% mais barato, 1.2 = 20% mais caro. Ex.: where razao_mediana < 0.8 and not preco_m2_suspeito"
       - name: preco_m2_suspeito
-        description: "Sim se o m² é menos de 1/5 ou mais de 5 vezes o dos parecidos: quase sempre erro de digitação no site. Fica fora da comparação."
+        description: "O preço por m² está absurdo, quase sempre erro de digitação no site? Tire das contas de m². Ex.: where not preco_m2_suspeito"
       - name: faixa_preco
-        description: "Comparação com os parecidos: abaixo (mais de 10% mais barato), na média (até 10% de diferença), acima, ou sem comparação (sem parecidos, sem área ou preço suspeito)."
+        description: "A comparação já pronta: 'abaixo dos parecidos', 'na média' (até 10% de diferença), 'acima dos parecidos' ou 'sem comparação'. Ex.: where faixa_preco = 'abaixo dos parecidos'"
         data_tests:
           - accepted_values:
               arguments: {values: ['abaixo dos parecidos', 'na média', 'acima dos parecidos', 'sem comparação']}
       - name: primeira_vez_visto
-        description: "Primeira coleta em que o anúncio apareceu."
+        description: "Quando vimos o anúncio pela primeira vez. Não é a data em que ele foi publicado."
       - name: ultima_vez_visto
-        description: "Última coleta em que o anúncio apareceu."
+        description: "A última vez que o anúncio apareceu na coleta."
       - name: saiu_do_ar_em
-        description: "Quando o anúncio saiu do ar (só marcado quando a busca no site veio completa). Sair do ar não quer dizer vendido."
+        description: "Quando notamos que o anúncio saiu do ar. Vazio = continua no ar. Sair não quer dizer vendido."
       - name: saiu
-        description: "Sim se saiu do ar."
+        description: "Saiu do ar? Não quer dizer vendido: pode ter sido retirado ou vencido. Ex.: where not saiu"
       - name: busca_completa
-        description: "Sim se a busca daquele site veio inteira. Numa busca cortada, sumir não quer dizer sair."
+        description: "Conseguimos ler o site inteiro na busca deste anúncio? Para contar quem saiu do ar, use só os verdadeiros. Ex.: where busca_completa"
       - name: ja_estava_no_ar
-        description: "Sim se apareceu até 3 dias depois da primeira coleta: já estava no ar quando a coleta começou (não é anúncio novo)."
+        description: "Já estava no ar quando a coleta começou (23/11/2026)? Para ver só anúncio novo: where not ja_estava_no_ar"
       - name: dias_observado
-        description: "Dias entre a primeira vez que foi visto e a saída (ou a última vez visto)."
+        description: "Há quantos dias acompanhamos o anúncio, até ele sair ou até a última vez visto. Não é o tempo total no ar: ele pode ser mais antigo que a coleta."
         data_tests: [not_null]
       - name: mudancas_preco
-        description: "Quantas vezes o preço mudou."
+        description: "Quantas vezes o preço mudou, para cima ou para baixo. 0 = nunca."
       - name: quedas_preco
-        description: "Quantas dessas mudanças foram para baixo."
+        description: "Quantas vezes o preço BAIXOU. Bom para achar dono com pressa. Ex.: where quedas_preco > 0"
       - name: preco_inicial
-        description: "O preço da primeira vez que foi visto."
+        description: "O preço da primeira vez que vimos o anúncio, em reais."
       - name: variacao_preco
-        description: "Quanto o preço mudou desde o início: preco ÷ preco_inicial - 1. -0,05 = caiu 5%."
+        description: "Quanto o preço mudou desde o início: -0.05 = baixou 5%, 0.10 = subiu 10%, 0 = igual. Ex.: where variacao_preco < -0.05"
 
   - name: giro_do_mercado
-    description: "O giro: dos anúncios que estavam no ar no dia de referência (26/11/2026), quantos saíram do ar até a última coleta. Sair do ar não é venda. Três recortes: por tipo; por região e tipo; por tipo e faixa de preço."
+    description: "O QUE SAI MAIS RÁPIDO DO MERCADO? Dos anúncios que estavam no ar em 26/11/2026, quantos já saíram. Conta pronta: cada linha = um grupo de anúncios. Sair do ar não quer dizer vendido. Escolha um recorte só, senão conta o mesmo anúncio três vezes: where recorte = 'tipo'."
     columns:
       - name: recorte
-        description: "Como as linhas foram agrupadas: tipo, região e tipo, ou tipo e faixa de preço."
+        description: "Como os anúncios foram agrupados: 'tipo', 'região e tipo' ou 'tipo e faixa de preço'. Escolha SEMPRE um só, senão conta em triplo. Ex.: where recorte = 'tipo'"
       - name: modo
-        description: "venda ou aluguel."
+        description: "'venda' ou 'aluguel'. Ex.: where modo = 'venda'"
       - name: sub
-        description: "Tipo refinado do imóvel."
+        description: "Tipo do imóvel mais detalhado: 'apartamento', 'casa', 'casa_condominio', 'terreno', 'terreno_condominio', 'gleba', 'loja', 'sala', 'galpao', 'predio'."
       - name: regiao
-        description: "A região (só no recorte região e tipo)."
+        description: "Bairro ou região, com acento: 'Ponta Negra', 'Capim Macio', 'Pipa', 'Tirol'... Só vem preenchida com recorte = 'região e tipo'."
       - name: faixa_preco
-        description: "A faixa de preço (só no recorte tipo e faixa de preço)."
+        description: "Preço perto dos parecidos: 'abaixo dos parecidos', 'na média', 'acima dos parecidos' ou 'sem comparação'. Só vem preenchida com recorte = 'tipo e faixa de preço'."
       - name: no_ar_no_inicio
-        description: "Anúncios no ar no dia de referência."
+        description: "Quantos anúncios do grupo estavam no ar no começo da contagem."
       - name: sairam
-        description: "Quantos deles saíram do ar até a última coleta."
+        description: "Desses, quantos já saíram do ar. Sair não quer dizer vendido."
       - name: pct_sairam
-        description: "sairam ÷ no_ar_no_inicio (0,18 = 18%)."
+        description: "O giro: a parte que saiu. 0.18 = 18%. Quanto maior, mais rápido o grupo sai do mercado."
         data_tests: [not_null]
       - name: amostra_pequena
-        description: "Sim se havia menos de 30 anúncios no início."
+        description: "Menos de 30 anúncios no grupo, poucos para confiar no giro? Ex.: where not amostra_pequena"
       - name: de
-        description: "Dia de referência (início da contagem)."
+        description: "O dia em que a contagem começa."
       - name: ate
-        description: "Dia da última coleta (fim da contagem)."
+        description: "O dia da última coleta, em que a contagem termina."
 
   - name: quedas_de_preco
-    description: "Quem baixou o preço desde que foi visto pela primeira vez, por modo, tipo e região."
+    description: "ONDE OS CONCORRENTES ESTÃO BAIXANDO O PREÇO? Quantos anúncios baixaram e de quanto foi a queda. Conta pronta: cada linha = venda ou aluguel, de um tipo de imóvel, numa região."
     columns:
       - name: modo
-        description: "venda ou aluguel."
+        description: "'venda' ou 'aluguel'. Ex.: where modo = 'venda'"
       - name: sub
-        description: "Tipo refinado do imóvel."
+        description: "Tipo do imóvel mais detalhado: 'apartamento', 'casa', 'casa_condominio', 'terreno', 'terreno_condominio', 'gleba', 'loja', 'sala', 'galpao', 'predio'."
       - name: regiao
-        description: "A região."
+        description: "Bairro ou região, com acento: 'Ponta Negra', 'Capim Macio', 'Pipa', 'Tirol'... Ex.: where regiao = 'Ponta Negra'"
       - name: anuncios
-        description: "Anúncios do grupo."
+        description: "Quantos anúncios há no grupo."
       - name: baixaram
-        description: "Quantos baixaram o preço ao menos uma vez."
+        description: "Desses, quantos baixaram o preço pelo menos uma vez."
       - name: pct_baixaram
-        description: "baixaram ÷ anuncios."
+        description: "A parte que baixou: 0.08 = 8%. Quanto maior, mais donos cedendo no preço naquela região."
       - name: queda_mediana
-        description: "Mediana da variação de preço de quem baixou (-0,05 = 5% abaixo do preço inicial)."
+        description: "O desconto típico de quem baixou, sempre negativo ou zero: -0.07 = 7% abaixo do preço inicial. Vazio = ninguém baixou."
       - name: amostra_pequena
-        description: "Sim se o grupo tem menos de 30 anúncios."
+        description: "Menos de 30 anúncios no grupo, poucos para confiar? Ex.: where not amostra_pequena"
 
   - name: oferta_por_coleta
-    description: "A cada dia de coleta, quantos anúncios entraram e quantos saíram do ar, por região."
+    description: "ESTÁ ENTRANDO OU SAINDO ANÚNCIO? Quantos anúncios novos apareceram e quantos saíram do ar em cada dia de coleta. Conta pronta: cada linha = um dia numa região."
     columns:
       - name: dia_coleta
-        description: "Dia da coleta."
+        description: "O dia em que os sites foram lidos. Ex.: where dia_coleta >= date '2026-12-01'"
       - name: regiao
-        description: "A região."
+        description: "Bairro ou região, com acento: 'Ponta Negra', 'Capim Macio', 'Pipa', 'Tirol'... Ex.: where regiao = 'Ponta Negra'"
       - name: entraram
-        description: "Anúncios vistos pela primeira vez nesse dia."
+        description: "Quantos anúncios apareceram pela primeira vez nesse dia."
       - name: sairam
-        description: "Anúncios que saíram do ar nesse dia."
+        description: "Quantos anúncios notamos que saíram do ar nesse dia. Sair não quer dizer vendido."
