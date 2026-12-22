@@ -278,8 +278,11 @@ export function itensDeAtencao(e: {
 }): ItemDeAtencao[] {
   const itens: ItemDeAtencao[] = [];
   const vivos = e.anuncios.filter((a) => !a.excluido_em);
+  // O vendido ou alugado não pede foto, texto nem volta ao ar (22/12/2026); o que
+  // ainda ocupa vaga ou está no ar pela metade continua pedindo.
+  const aVender = vivos.filter((a) => !a.vendido_em);
 
-  const semFotos = vivos
+  const semFotos = aVender
     .map((a) => ({ a, faltam: fotosQueFaltam(a, e.porAnuncio.get(a.id)) }))
     .filter((x) => x.faltam > 0);
   if (semFotos.length) {
@@ -318,7 +321,7 @@ export function itensDeAtencao(e: {
     });
   }
 
-  for (const a of vivos) {
+  for (const a of aVender) {
     if (a.situacao !== 'rascunho' || situacaoForaDoCrm(a) === 'ativo') continue;
     const pend = a.pendencias ?? [];
     if (pend.length === 0) continue;
@@ -376,7 +379,7 @@ export function itensDeAtencao(e: {
     });
   }
 
-  const prontos = vivos.filter(naoPublicadoPronto);
+  const prontos = aVender.filter(naoPublicadoPronto);
   if (prontos.length && (e.vagasLivres === null || e.vagasLivres > 0)) {
     const porVisitas = [...prontos].sort(
       (x, y) => (y.no_canal_pro_visualizacoes ?? 0) - (x.no_canal_pro_visualizacoes ?? 0),

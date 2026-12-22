@@ -537,6 +537,12 @@ export type AnuncioNaLista = {
    * (20261119120000): falta trazer o pino do mapa. Null em banco anterior.
    */
   falta_pino?: boolean | null;
+  /**
+   * Quando admin ou gestor marcou o imóvel como vendido ou alugado (22/12/2026).
+   * O marcado sai das sugestões e do "Precisa de você", esteja ou não no ar.
+   * Null em banco anterior.
+   */
+  vendido_em?: string | null;
 };
 
 /**

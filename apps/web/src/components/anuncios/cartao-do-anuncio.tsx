@@ -14,6 +14,7 @@ import {
   EllipsisVertical,
   Eye,
   Flame,
+  Handshake,
   ImageOff,
   Layers,
   MapPin,
@@ -65,6 +66,7 @@ import {
   CHAVE_DOS_ANUNCIOS,
   escolherDestaque,
   excluirAnuncio,
+  marcarVendido,
   publicarAnuncio,
   restaurarAnuncio,
   tirarDoAr,
@@ -92,8 +94,10 @@ import {
   type SituacaoDoCanalPro,
   tipoDeImovel,
 } from './tipos';
+import { DialogoVendido, SeloVendido } from './vendido';
+import { fraseDoVendido, rotuloDoVendido } from './vendido-frases';
 
-type Agindo = null | 'publicar' | 'tirar' | 'destaque' | 'excluir' | 'restaurar';
+type Agindo = null | 'publicar' | 'tirar' | 'destaque' | 'excluir' | 'restaurar' | 'vendido';
 
 /** Grade (foto 4:3 em cima) ou lista (foto pequena à esquerda), 24/11/2026. */
 export type ModoDaLista = 'grade' | 'lista';
@@ -185,7 +189,9 @@ export function CartaoDoAnuncio({
   const cliente = useQueryClient();
   const [agindo, setAgindo] = useState<Agindo>(null);
   const [excluir, setExcluir] = useState(false);
+  const [vender, setVender] = useState(false);
 
+  const vendido = !!a.vendido_em;
   const excluido = a.excluido_em !== null;
   const estado = estadoDoCartao(a);
   const linkDoAnuncio = `/anuncios/${a.id}`;
@@ -260,6 +266,33 @@ export function CartaoDoAnuncio({
     });
   }
 
+  async function vendidoOuNao(marcar: boolean, tirarJunto: boolean) {
+    setAgindo('vendido');
+    const r = await marcarVendido(a.id, marcar, tirarJunto);
+    setAgindo(null);
+    if (!r.ok) {
+      toast.error(marcar ? 'Não deu para marcar.' : 'Não deu para desmarcar.', {
+        description: fraseDaRecusa(r.motivo),
+      });
+      return;
+    }
+    setVender(false);
+    atualizar();
+    if (!marcar) {
+      toast.success(`${a.codigo} voltou a ser oferecido.`);
+      return;
+    }
+    toast.success(`${a.codigo} marcado como ${rotuloDoVendido(a.negocio).toLowerCase()}.`, {
+      description: fraseDoVendido(r.sugestoes, tirarJunto),
+      action: { label: 'Desfazer', onClick: () => void desfazerVendido(tirarJunto) },
+    });
+  }
+
+  async function desfazerVendido(voltarAoAr: boolean) {
+    await vendidoOuNao(false, false);
+    if (voltarAoAr) await publicar();
+  }
+
   async function trocarDestaque(destaque: Destaque) {
     if (destaque === a.destaque) return;
     setAgindo('destaque');
@@ -319,6 +352,9 @@ export function CartaoDoAnuncio({
           {agindo === 'restaurar' ? 'Restaurando...' : 'Restaurar'}
         </Button>
       );
+    } else if (vendido && !foraDoArquivo(a)) {
+      // Vendido não pede fotos, correção nem para voltar ao ar: fica sem botão.
+      acao = null;
     } else if (faltamFotos > 0 && a.fotos === 0) {
       acao = (
         <Button className={cn('toque h-11 md:h-9', larguraDaAcao)} onClick={aoSincronizar}>
@@ -373,6 +409,8 @@ export function CartaoDoAnuncio({
       aoCopiar={() => void copiarCodigo()}
       aoPublicar={() => void publicar()}
       aoTirar={() => void tirar()}
+      aoMarcarVendido={() => setVender(true)}
+      aoDesmarcarVendido={() => void vendidoOuNao(false, false)}
       aoDestacar={(d) => void trocarDestaque(d)}
       aoExcluir={() => setExcluir(true)}
       aoRestaurar={() => void restaurar()}
@@ -509,7 +547,10 @@ export function CartaoDoAnuncio({
             {linhaDasCopias}
 
             <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 border-t border-hairline pt-2.5">
-              <EtiquetaDaSituacao estado={estado} />
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                {vendido ? <SeloVendido em={a.vendido_em} negocio={a.negocio} /> : null}
+                <EtiquetaDaSituacao estado={estado} />
+              </span>
               <span className="flex items-center gap-2.5 text-[12.5px] text-muted-foreground">
                 {visualizacoesNoCanalPro}
                 {contatos !== null ? (
@@ -553,6 +594,7 @@ export function CartaoDoAnuncio({
               ) : null}
             </p>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted-foreground">
+              {vendido ? <SeloVendido em={a.vendido_em} negocio={a.negocio} /> : null}
               <EtiquetaDaSituacao estado={estado} />
               {destaque ? (
                 <span className="inline-flex h-6 items-center gap-1 rounded-full bg-menta-fundo px-2 font-semibold text-menta-texto">
@@ -571,6 +613,18 @@ export function CartaoDoAnuncio({
           <div className="-mt-1 -mr-1">{menu}</div>
         </article>
       )}
+
+      {podePublicar && !excluido ? (
+        <DialogoVendido
+          aberto={vender}
+          aoFechar={() => setVender(false)}
+          codigo={a.codigo}
+          negocio={a.negocio}
+          noAr={a.situacao === 'no_ar'}
+          ocupado={agindo === 'vendido'}
+          aoConfirmar={(tirarJunto) => void vendidoOuNao(true, tirarJunto)}
+        />
+      ) : null}
 
       {podePublicar && !excluido ? (
         <DialogoExcluir
@@ -690,6 +744,8 @@ function MenuDoAnuncio({
   aoCopiar,
   aoPublicar,
   aoTirar,
+  aoMarcarVendido,
+  aoDesmarcarVendido,
   aoDestacar,
   aoExcluir,
   aoRestaurar,
@@ -703,6 +759,8 @@ function MenuDoAnuncio({
   aoCopiar: () => void;
   aoPublicar: () => void;
   aoTirar: () => void;
+  aoMarcarVendido: () => void;
+  aoDesmarcarVendido: () => void;
   aoDestacar: (d: Destaque) => void;
   aoExcluir: () => void;
   aoRestaurar: () => void;
@@ -791,6 +849,20 @@ function MenuDoAnuncio({
                   : motivoParaNaoPublicar
                     ? `Pôr no ar (${motivoParaNaoPublicar})`
                     : 'Pôr no ar'}
+              </DropdownMenuItem>
+            )}
+            {/* O banco anterior não tem a marca: sem a coluna, o item não aparece. */}
+            {a.vendido_em === undefined ? null : a.vendido_em ? (
+              <DropdownMenuItem disabled={agindo !== null} onSelect={aoDesmarcarVendido}>
+                <Handshake aria-hidden="true" />
+                {agindo === 'vendido'
+                  ? 'Desmarcando...'
+                  : `Desmarcar “${rotuloDoVendido(a.negocio)}”`}
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem disabled={agindo !== null} onSelect={aoMarcarVendido}>
+                <Handshake aria-hidden="true" />
+                {rotuloDoVendido(a.negocio)}
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />

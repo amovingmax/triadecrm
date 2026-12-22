@@ -278,6 +278,11 @@ describe('itensDeAtencao', () => {
       '1 anúncio do Canal Pro ainda sem cartão no CRM',
     );
   });
+  it('o vendido não pede foto, texto nem volta ao ar; a cópia ativa dele ainda ocupa vaga', () => {
+    const vendidos = anuncios.map((a) => ({ ...a, vendido_em: '2026-12-22T12:00:00Z' }));
+    const depois = itensDeAtencao({ anuncios: vendidos, porAnuncio, soltas: [], vagasLivres: 3 });
+    expect(depois.map((i) => i.id)).toEqual(['copias']);
+  });
   it('não publicado pronto aparece só com vaga livre', () => {
     const pronto = { ...SIMONE, fotos: 47, pendencias: [] };
     const j = juntarDoCanalPro([pronto], LISTA);

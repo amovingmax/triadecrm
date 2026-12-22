@@ -159,6 +159,23 @@ export async function tirarDoAr(id: string): Promise<Resultado> {
   return resultado(data, error);
 }
 
+/**
+ * Marca o imóvel como vendido ou alugado, ou desfaz (22/12/2026). Com `tirarDoAr`,
+ * o anúncio sai do ar junto. O banco devolve quantas sugestões abertas ele tinha.
+ */
+export async function marcarVendido(
+  id: string,
+  vendido: boolean,
+  tirarDoAr = false,
+): Promise<Resultado<{ sugestoes: number; no_ar: boolean }>> {
+  const { data, error } = await createClient().rpc('anuncio_vendido', {
+    p_id: id,
+    p_vendido: vendido,
+    p_tirar_do_ar: tirarDoAr,
+  });
+  return resultado(data, error);
+}
+
 export async function escolherDestaque(id: string, destaque: Destaque): Promise<Resultado> {
   const { data, error } = await createClient().rpc('anuncio_destaque', {
     p_id: id,

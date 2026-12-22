@@ -2339,6 +2339,8 @@ export type Database = {
           titulo: string
           updated_at: string
           vagas: number | null
+          vendido_em: string | null
+          vendido_por: string | null
           video_youtube: string | null
         }
         Insert: {
@@ -2389,6 +2391,8 @@ export type Database = {
           titulo?: string
           updated_at?: string
           vagas?: number | null
+          vendido_em?: string | null
+          vendido_por?: string | null
           video_youtube?: string | null
         }
         Update: {
@@ -2439,6 +2443,8 @@ export type Database = {
           titulo?: string
           updated_at?: string
           vagas?: number | null
+          vendido_em?: string | null
+          vendido_por?: string | null
           video_youtube?: string | null
         }
         Relationships: [
@@ -2508,6 +2514,20 @@ export type Database = {
           {
             foreignKeyName: "anuncios_publicado_por_fkey"
             columns: ["publicado_por"]
+            isOneToOne: false
+            referencedRelation: "team_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "anuncios_vendido_por_fkey"
+            columns: ["vendido_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "anuncios_vendido_por_fkey"
+            columns: ["vendido_por"]
             isOneToOne: false
             referencedRelation: "team_directory"
             referencedColumns: ["id"]
@@ -12399,6 +12419,7 @@ export type Database = {
           updated_at: string | null
           vagas: number | null
           video_youtube: string | null
+          vendido_em: string | null
         }
         Relationships: [
           {
@@ -13001,6 +13022,10 @@ export type Database = {
       anuncio_restaurar: { Args: { p_id: string }; Returns: Json }
       anuncio_salvar: { Args: { p_dados: Json; p_id?: string }; Returns: Json }
       anuncio_tirar_do_ar: { Args: { p_id: string }; Returns: Json }
+      anuncio_vendido: {
+        Args: { p_id: string; p_tirar_do_ar?: boolean; p_vendido: boolean }
+        Returns: Json
+      }
       anuncios_caminho_do_lead: { Args: never; Returns: Json }
       api_atender: {
         Args: {

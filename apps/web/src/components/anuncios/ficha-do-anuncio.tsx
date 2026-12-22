@@ -24,6 +24,8 @@ import { EmpresasQuePodemComprar } from './compradoras/empresas-que-podem-compra
 import { PublicoDoAnuncio } from './publico/publico-do-anuncio';
 import { formatarDia, qualidadeDoAnuncio } from './regras-do-cartao';
 import { type AnuncioNaLista, formatarPreco, precoDoAnuncio, tipoDeImovel } from './tipos';
+import { SeloVendido } from './vendido';
+import { rotuloDoVendido } from './vendido-frases';
 
 /**
  * A ficha do anúncio (18/11/2026): abre por cima da lista ao clicar no cartão.
@@ -201,9 +203,16 @@ function Conteudo({
 
         <section className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
+            {a.vendido_em ? <SeloVendido em={a.vendido_em} negocio={a.negocio} /> : null}
             <EtiquetaDaSituacao estado={estado} />
           </div>
           <p className="text-sm text-muted-foreground">{estado.dica}</p>
+          {a.vendido_em ? (
+            <p className="text-sm text-muted-foreground">
+              Marcado como {rotuloDoVendido(a.negocio).toLowerCase()} em {formatarDia(a.vendido_em)}
+              : não é mais sugerido a ninguém. Para desfazer, use o menu ⋮ do cartão.
+            </p>
+          ) : null}
           {a.ultima_leitura_do_portal ? (
             <p className="text-xs text-muted-foreground">
               Última leitura do Grupo OLX {formatarQuando(a.ultima_leitura_do_portal)}.
@@ -239,11 +248,12 @@ function Conteudo({
           </dl>
         </section>
 
-        {!excluido && (a.situacao === 'no_ar' || a.situacao === 'rascunho') ? (
+        {!excluido && !a.vendido_em && (a.situacao === 'no_ar' || a.situacao === 'rascunho') ? (
           <PublicoDoAnuncio anuncioId={a.id} rascunho={a.situacao === 'rascunho'} />
         ) : null}
 
         {!excluido &&
+        !a.vendido_em &&
         a.tipo === 'terreno' &&
         (a.situacao === 'no_ar' || a.situacao === 'rascunho') ? (
           <EmpresasQuePodemComprar anuncioId={a.id} />
