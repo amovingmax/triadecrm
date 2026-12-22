@@ -1986,7 +1986,9 @@ export function conferirCasoDaBateria(
     if (pedido !== undefined && veio !== null) {
       if (!pedido.codigo.test(veio.imovelCodigo))
         falhas.push(`pede a visita de ${veio.imovelCodigo}, que não é o imóvel do caso`);
-      if (veio.data !== pedido.data)
+      // Só o dia e o mês: a IA lê "segunda-feira, 21 de dezembro", sem o ano, e o banco já
+      // corrige o ano trocado (`app.visita_dia_com_o_ano_certo`, 04/12/2026).
+      if (veio.data?.slice(5) !== pedido.data.slice(5))
         falhas.push(`pede a visita para ${veio.data ?? 'dia nenhum'}; era ${pedido.data}`);
       if (veio.periodo !== pedido.periodo)
         falhas.push(

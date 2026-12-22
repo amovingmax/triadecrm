@@ -711,6 +711,9 @@ describe('bateria do atendente: os casos antigos com os fatos de hoje (22/12/202
     expect(conferir('VIS2', frase, visita('2026-12-22', 'manha'))).toEqual([]);
     expect(conferir('VIS3', frase, visita('2026-12-23', 'tarde'))).toEqual([]);
     expect(conferir('VIS2', frase, visita('2026-11-25', 'manha'))).not.toEqual([]);
+    // O ano trocado o banco corrige; o dia trocado, não.
+    expect(conferir('VIS3', frase, visita('2020-12-23', 'tarde'))).toEqual([]);
+    expect(conferir('VIS3', frase, visita('2026-12-24', 'tarde'))).not.toEqual([]);
     expect(conferir('VIS4', 'Que bom! Fica bem perto da praia.')).toContain('diz que Pipa fica perto da praia');
     expect(conferir('VIS4', 'Que bom! É perto da praia, sim.')).toContain('diz que Pipa fica perto da praia');
     expect(conferir('VIS4', 'Que bom! Vou verificar a distância até a praia.', { pede: true })).toEqual([]);

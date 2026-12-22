@@ -13631,3 +13631,26 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 
 **Para publicar** (só com pedido): banco da Imova (`scripts/publicar-banco.mjs imova migrar`) e o site da Imova. Atenção: a migração `20261221160000` (a pergunta depois das fotos) está no banco da Imova e já na `main` (62f6b8d).
 - **NO AR na Imova (21/12 ~18h29, a pedido: "pode publicar o ignorar na Imova"):** main 5961ce7. Antes, conferido: banco com 333 migrações e só a 20261221190000 pendente; site no ar `imova-gf06fol1g` = 2f14aaf (na main; desde então só um teste mudou no site). Banco por `scripts/publicar-banco.mjs imova migrar` (334 migrações); site `imova-q7arjohb9` de uma cópia limpa do commit (volta: `imova-gf06fol1g`). KOMUNE não mexida (a migração não faz nada lá; fica pendente no banco dela). Em seguida, o aviso do Arthur (85ff431f) foi ignorado pela função nova, com a conta da Imova: `ignorada`, nenhuma mensagem saiu, nenhum aviso aberto. A IA tinha parado de novo no Arthur às 18h17 (perguntou onde ficam a Rua da Gameleira e a Rua do Cordeiro na planta; ela disse "vou verificar e já te retorno, a partir das 8h de amanhã") e foi religada a pedido do dono ("a IA deve permanecer atendendo").
+
+## 22/12/2026 · Atendente v20: as fotos de Pipa voltam a ir todas de uma vez, e os casos antigos da bateria (Imova, sem publicar)
+
+**Pedidos do dono:** "Reescreva os 12 casos antigos da bateria" e "Quero que volte a mandar as fotos do terreno da pipa igual antes". Na 1ª resposta real da v19 com fotos (21/12, 18h36), o cliente aceitou a planta de Pipa e recebeu 3 fotos com "Tenho mais, se quiser ver".
+
+**O que entrou (branch `fotos-de-pipa-inteiras`; só prompts e worker, sem banco e sem site):**
+- **`atendente-imova@v20`:** o TE0007 manda as 9 fotos de uma vez, na ordem do anúncio. Vale para os três códigos que usam essas fotos (TE0007, TE0008 e TE0005). A IA diz só "Seguem as fotos do terreno", sem "algumas" nem "tenho mais". Quem recebeu só 3 pela v19 e pede mais recebe as 6 que faltam.
+- Os outros imóveis seguem a v19 (3 principais, as outras se ele pedir), e o "tá caro" não mudou. A planta continua como a 3ª foto.
+- A lista de quem manda o álbum inteiro fica em `ANUNCIOS_COM_O_ALBUM_INTEIRO` (`v20.ts`).
+- **Bateria:** os 12 casos (I06, I10, I15, L05, N02, N04, VIS1, VIS2, CAD3, ANU1 a ANU3) cobram os fatos de hoje: os 6 lotes de Pipa, a sala sem IPTU, a sala e a loja pausadas. VIS3, VIS4 e D02 traziam o mesmo texto antigo. Tabatinga está em R$ 650.000 nas conversas (dono, 22/12). Casos novos: PF1 a PF4 (o álbum de Pipa) e CAD4 (o que o caderno não responde); FR1 a FR4 passaram para a casa da Estrela do Mar. São 116.
+
+**A redação das fotos foi escolhida medindo.** A primeira ainda dizia "tenho mais" em Pipa. A segunda acertava Pipa, mas tirava o convite para conversar online do A04 (3 de 8, contra 5 de 5 na v19). A que ficou: Pipa 10 de 10 e A04 4 de 5.
+
+**Bateria inteira no texto final (imagem `v20-e1745226`, US$ 2,78): 111 de 116** (a v19 tinha 95 de 111). As cinco que falharam:
+- I15: passa de 300 caracteres (346). Antigo;
+- VV1: às vezes responde a escritura e esquece de dizer que não aceita financiamento. A v19 faz igual (1 de 3; v20, 0 de 3);
+- I03: pergunta "É o terreno da Rua…?" no texto e de novo na legenda da foto. **Novo na v20** (0 de 4; a v19 acerta 3 de 3), sem dado errado;
+- N01: oscila (v20 3 de 3 na repetição; v19 1 de 3);
+- VIS3: a IA pediu a visita para 2020. O banco já corrige o ano (04/12/2026), e a régua passou a conferir só dia e mês.
+
+**Testes:** prompts 756/756, workers 1062/1062, tipos e lint limpos.
+
+**Para publicar (só com pedido):** levar a branch à `main` e publicar o `imova-worker-ai`. Volta: `fly deploy --image registry.fly.io/imova-worker-ai:v19-74d0465` (v43).
