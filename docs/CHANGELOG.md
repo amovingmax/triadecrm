@@ -13809,3 +13809,5 @@ Pedidos: "me mande scripts sql para que possamos fazer análises do que está fu
 - **`public.clientes_para_lotes` e `app.ia_atendente_enfileirar` saem da KOMUNE**, onde não funcionavam nem eram chamadas. Na Imova ficam como estão.
 - **Conferido:** os dois bancos montados do zero passam inteiros, KOMUNE com 4.724 provas e Imova com 6.875, e nenhum erro no `db lint`.
 - **KOMUNE em produção: nada a publicar.** Correção da entrada anterior: as funções só sobravam no banco montado a partir da `main`. O que está no ar parou em 18/11/2026, com 120 migrações pendentes; lá nenhuma das seis funções existe e nenhuma função de `app` está aberta. Esta migração entra quando as pendentes forem publicadas, o que é outra decisão.
+
+**Publicado na Imova em 22/12/2026, 16h17**, do commit `96c7e2e7`: só banco, 347 migrações. Conferido depois: nenhuma função de `app` aberta para fora, Lotes de clientes lê os 78 clientes para quem está logado, nenhuma rotina com erro. No GitHub, os quatro trabalhos ficaram verdes, o que não acontecia desde 16/09/2026.
