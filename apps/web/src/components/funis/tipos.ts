@@ -141,6 +141,20 @@ export function rotuloFormatoReuniao(slug: string): string {
  */
 export type EstadoProximaAcao = 'sem' | 'hoje' | 'agendada' | 'atrasada';
 
+/** Quem está fora do jogo e não espera próxima ação (22/12/2026). */
+export type ForaDoJogo = 'concluido' | 'parceiro';
+
+export const FORA_DO_JOGO: Record<ForaDoJogo, { rotulo: string; descricao: string }> = {
+  concluido: {
+    rotulo: 'Concluído',
+    descricao: 'Conversa concluída: volta sozinho quando a pessoa escrever.',
+  },
+  parceiro: {
+    rotulo: 'Parceiro',
+    descricao: 'Inquilino, colaborador ou proprietário: não espera próxima ação de venda.',
+  },
+};
+
 export const SEMAFORO_PROXIMA_ACAO: Record<
   EstadoProximaAcao,
   { rotulo: string; descricao: string }
@@ -210,6 +224,13 @@ export type CartaoQuadro = {
   next_action: string | null;
   next_action_at: string | null;
   next_action_state: EstadoProximaAcao;
+  /**
+   * Por que o negócio está fora do jogo (22/12/2026, só na Imova): a conversa foi
+   * concluída, ou a pessoa é inquilino, colaborador ou proprietário. Vem do banco
+   * (`app.fora_do_jogo`), que também põe estes no fim da coluna. `null` ou
+   * ausente = em jogo.
+   */
+  parada?: ForaDoJogo | null;
   updated_at: string;
   /** Valor estimado da oportunidade, em reais (Fase 2). `null` = ninguém pôs. */
 };

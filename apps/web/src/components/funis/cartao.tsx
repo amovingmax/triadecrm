@@ -12,7 +12,7 @@ import {
   rotuloResponsavel,
 } from './cartao-formatos';
 import { SemaforoProximaAcao } from './semaforo';
-import type { CartaoQuadro } from './tipos';
+import { FORA_DO_JOGO, type CartaoQuadro } from './tipos';
 
 /**
  * O cartão do funil (RF-FUN-02). É a unidade de trabalho da Heloísa: ela varre uma
@@ -105,7 +105,10 @@ export function CartaoNegocio({
 }: PropsCartaoNegocio) {
   const destino = href === undefined ? `/parceiros/${cartao.organization_id}` : href;
   const categoriaELocal = formatarCategoriaELocal(cartao);
-  const parado = cartao.is_rotting ? formatarParado(cartao.days_in_stage) : null;
+  // Quem está fora do jogo (concluído, parceiro) não está "parado": ninguém tem o que fazer.
+  const foraDoJogo = cartao.parada ? FORA_DO_JOGO[cartao.parada] : null;
+  const parado =
+    cartao.is_rotting && !foraDoJogo ? formatarParado(cartao.days_in_stage) : null;
   // ===========================================================================
   // O CARTÃO LIMPO (29/09/2026)
   // ===========================================================================
@@ -133,7 +136,7 @@ export function CartaoNegocio({
   return (
     <article
       ref={ref}
-      data-parado={cartao.is_rotting ? '' : undefined}
+      data-parado={parado ? '' : undefined}
       data-arrastando={arrastando ? '' : undefined}
       className={cn(
         'group/cartao relative flex w-full flex-col gap-3 rounded-xl bg-card p-4',
@@ -210,6 +213,14 @@ export function CartaoNegocio({
               {parado.numero ? <span className="numerico">{parado.numero}</span> : null}
               {parado.unidade ? <span className="text-[0.85em]">{parado.unidade}</span> : null}
             </span>
+          </span>
+        ) : foraDoJogo && cartao.next_action_state === 'sem' ? (
+          <span
+            title={foraDoJogo.descricao}
+            className="shrink-0 text-xs whitespace-nowrap text-muted-foreground"
+          >
+            {foraDoJogo.rotulo}
+            <span className="sr-only">. {foraDoJogo.descricao}</span>
           </span>
         ) : (
           <SemaforoProximaAcao estado={cartao.next_action_state} quando={cartao.next_action_at} />
