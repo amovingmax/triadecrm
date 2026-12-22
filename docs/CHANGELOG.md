@@ -13706,6 +13706,8 @@ Os três resumos foram devolvidos em 22/12, com o ok do dono: o texto antigo int
 
 ## Consertos sem gasto de IA na Imova — 22/12/2026 (RF-CON-05, RF-FUN-03, RF-MET-04)
 
+**No ar na Imova desde 22/12/2026 às 13h57 e na `main` (0297c4a9)**, a pedido do dono ("pode publicar na Imova e levar tudo para a main"). Banco com 344 migrações; site `imova-8ah9t5zxe` (volta: `imova-fhiy7g65g`); o robô não mudou (`imova-worker-ai` v46). KOMUNE não publicada. Conferido em produção logo depois: próximas ações vencidas de 91 para 12, sugestões na tela de 21 para 16, o lead do portal de 07/12 de volta a "Novo", 84 rotinas do banco sem erro, nenhuma mensagem enviada e nenhuma chamada de IA.
+
 Pedido: "Quero consertar coisas que não mexam com gastos da IA". Nada aqui chama IA nem manda mensagem de WhatsApp. O caminho de envio e o de entrada não foram tocados. Tudo só na Imova; na KOMUNE, nenhuma função muda.
 
 **O defeito, medido em produção (só leitura):**
@@ -13726,7 +13728,6 @@ Pedido: "Quero consertar coisas que não mexam com gastos da IA". Nada aqui cham
 **Conferido:** pgTAP 285 a 289 novos (107 provas); os outros 259 arquivos dão o mesmo resultado de antes. Vitest web 2.862, workers 1.071, schema 118; tipos e lint limpos. Bancos montados do zero: KOMUNE e Imova, 344 migrações cada, sem erro; a KOMUNE fica com as mesmas 743 funções. O quadro do Funil com 800 clientes: 80 ms antes, 110 ms depois (a primeira versão levava 1,4 s e foi trocada). Telas no localhost, computador e celular.
 
 **Pendente:**
-- Publicar na Imova (banco e site; o robô não muda) e levar à `main`: espera o ok do dono.
-- Do dono, depois de publicado: marcar o TE0007 como vendido (tira 7 sugestões) e acertar o anúncio do TE0008, que virou 6 lotes.
+- Do dono: marcar o TE0007 como vendido (tira 7 sugestões) e acertar o anúncio do TE0008, que virou 6 lotes.
 - Quem é responsável por conversas precisa ligar os avisos: 75 estão com um perfil sem aparelho.
 - Ficaram de fora por mexerem com gasto de IA: o teto mensal e a retomada automática.
