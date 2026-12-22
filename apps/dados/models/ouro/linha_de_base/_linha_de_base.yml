@@ -2,53 +2,53 @@ version: 2
 
 models:
   - name: serie_das_metricas
-    description: "O valor de cada métrica (e de cada recorte) em cada dia em que o pipeline rodou. Só cresce: é a série que mostra se o número melhorou."
+    description: "HISTÓRICO DAS MÉTRICAS. Quanto cada métrica valia em cada dia em que o laboratório rodou, para ver a evolução. Cada linha = uma métrica, num recorte, num dia. Para só comparar o começo com agora, use linha_de_base."
     columns:
       - name: chave
-        description: "Dia, métrica e recorte juntos (ex.: 2026-12-21|lead_para_visita|total). Uma linha por chave."
+        description: "Dia, métrica e recorte colados num código só. Serve para não gravar a mesma medição duas vezes."
         data_tests: [unique, not_null]
       - name: dia_medicao
-        description: "Dia em que a métrica foi medida."
+        description: "O dia da medição. Use em order by dia_medicao para ver a evolução."
       - name: metrica
-        description: "Qual métrica: lead_para_visita, tempo_de_resposta_x_visita, minutos_ate_resposta, dias_ate_fechar, taxa_de_fechamento, giro_do_mercado."
+        description: "O que está sendo medido: 'lead_para_visita', 'tempo_de_resposta_x_visita', 'minutos_ate_resposta', 'taxa_de_fechamento', 'dias_ate_fechar' ou 'giro_do_mercado'. Ex.: where metrica = 'lead_para_visita' and recorte = 'total'"
         data_tests:
           - accepted_values:
               arguments:
                 values: ['lead_para_visita', 'tempo_de_resposta_x_visita', 'minutos_ate_resposta',
                          'dias_ate_fechar', 'taxa_de_fechamento', 'giro_do_mercado']
       - name: recorte
-        description: "O pedaço medido: um canal, uma faixa de resposta, um tipo de imóvel, ou total."
+        description: "De qual pedaço é o número: um canal ('placa'), uma espera ('até 5 min'), um tipo de imóvel ou 'total'. Ex.: where recorte = 'total'"
       - name: unidade
-        description: "Unidade do valor: proporção (0,05 = 5%), minutos ou dias."
+        description: "Como ler o valor: 'proporção' (0.05 = 5%), 'minutos' ou 'dias'."
       - name: valor
-        description: "O valor medido. Vazio = sem dados para medir."
+        description: "O número medido nesse dia. Vazio = não havia dados para medir."
       - name: n
-        description: "Quantos casos entraram na conta (a amostra)."
+        description: "Quantos casos entraram na conta. Com poucos, desconfie do valor."
       - name: medido_em
-        description: "Data e hora da medição."
+        description: "Data e hora exatas em que a conta rodou."
 
   - name: linha_de_base
-    description: "Primeiro valor medido de cada métrica (a base) ao lado do último, e a diferença. Uma linha por métrica e recorte."
+    description: "MELHOROU OU PIOROU? O primeiro valor medido de cada métrica ao lado do mais recente, com a diferença. Cada linha = uma métrica num recorte (ex.: um canal)."
     columns:
       - name: metrica
-        description: "Qual métrica (as mesmas de serie_das_metricas)."
+        description: "O que está sendo medido: 'lead_para_visita', 'tempo_de_resposta_x_visita', 'minutos_ate_resposta', 'taxa_de_fechamento', 'dias_ate_fechar' ou 'giro_do_mercado'. Ex.: where metrica = 'lead_para_visita'"
       - name: recorte
-        description: "O pedaço medido: um canal, uma faixa, um tipo, ou total."
+        description: "De qual pedaço é o número: um canal ('placa'), uma espera ('até 5 min'), um tipo de imóvel ou 'total'. Ex.: where recorte = 'total'"
       - name: unidade
-        description: "proporção, minutos ou dias."
+        description: "Como ler os valores: 'proporção' (0.05 = 5%), 'minutos' ou 'dias'."
       - name: valor_base
-        description: "O primeiro valor medido com amostra."
+        description: "ANTES: o primeiro valor medido."
       - name: n_base
-        description: "A amostra da primeira medição."
+        description: "Quantos casos entraram na conta de antes. Com poucos, desconfie."
       - name: dia_base
-        description: "Dia da primeira medição."
+        description: "O dia da primeira medição."
       - name: valor_atual
-        description: "O valor da medição mais recente."
+        description: "AGORA: o valor mais recente."
       - name: n_atual
-        description: "A amostra da medição mais recente."
+        description: "Quantos casos entraram na conta de agora. Com poucos, desconfie."
       - name: dia_atual
-        description: "Dia da medição mais recente."
+        description: "O dia da medição mais recente."
       - name: medicoes
-        description: "Quantos dias foram medidos."
+        description: "Em quantos dias diferentes a métrica foi medida."
       - name: diferenca
-        description: "valor_atual - valor_base. Positivo = subiu."
+        description: "AGORA menos ANTES. Positivo = o número subiu, o que é bom em taxa de visita e ruim em minutos de espera."
