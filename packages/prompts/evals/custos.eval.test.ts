@@ -253,11 +253,11 @@ describe('preços e conta por chamada', () => {
         // que o confere e a localização só quando perguntam (+1.003, em cache).
         // 12.267 desde a v19 (21/12/2026): as fotos resumidas, o "tá caro" e o campo
         // `fotosQuais` na saída (+807, em cache).
-        // 12.465 desde a v20 (22/12/2026): o álbum de Pipa inteiro na lista das fotos.
-        tokensDeSistema: 12465,
+        // 12.381 desde a v20 (22/12/2026): o álbum de Pipa inteiro na lista das fotos.
+        tokensDeSistema: 12381,
         tokensDaMensagem: 165,
         tokensDeSaida: 134,
-        semCache: 0.00133,
+        semCache: 0.00132,
         comCache: 0.00021,
       },
       {

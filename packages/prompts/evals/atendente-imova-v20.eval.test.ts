@@ -84,8 +84,8 @@ describe('a v20: o texto', () => {
     );
     expect(bloco).not.toContain('nunca todas de uma vez');
     // O exemplo de "tenho mais" era o do terreno: a IA o copiava em Pipa (bateria de 22/12).
-    expect(bloco).toContain('"Claro! Seguem\n    as fotos do terreno."');
-    expect(bloco).toContain('algumas fotos da casa; tenho mais, se quiser ver.');
+    expect(bloco).toContain('"Seguem as fotos do terreno.", sem "algumas" nem "tenho mais"');
+    expect(bloco).toContain('"Seguem algumas\n  fotos da casa; tenho mais, se quiser ver."');
     expect(bloco).not.toContain('algumas fotos do terreno');
     expect(bloco).toContain('primeiro vão as 3 principais');
   });

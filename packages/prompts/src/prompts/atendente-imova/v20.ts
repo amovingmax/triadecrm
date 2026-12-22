@@ -67,29 +67,24 @@ se ele pedir. Em \`fotosQuais\`:`;
 
 /**
  * A frase que acompanha as fotos. Na 1ª bateria da v20 (22/12/2026) o exemplo da v19 ("Seguem
- * algumas fotos do terreno; tenho mais") ainda valia para Pipa em 3 de 6 respostas: os dois
- * casos ficam separados, e o exemplo de "tenho mais" passa a ser o de uma casa.
+ * algumas fotos do terreno; tenho mais") ainda valia para Pipa: agora a frase de Pipa vem
+ * primeiro, e a de "tenho mais" é a de uma casa. A redação é curta de propósito: a mais longa
+ * também acertava Pipa, mas tirava o convite do A04 (escritura no auge) em 5 de 8 respostas.
  */
 const A_FRASE_NA_V19 = `Diga numa frase curta que seguem algumas fotos e que tem mais, se ele
   quiser ver, sem descrevê-las. Ex.: "Claro! Seguem algumas fotos do terreno; tenho mais, se
   quiser ver." Com até ${FOTOS_DE_UMA_VEZ_ATE} fotos, diga só que seguem as fotos.`;
-const A_FRASE_NA_V20 = `Diga numa frase curta, sem descrevê-las, conforme o imóvel:
-  - o que vai inteiro (todos os terrenos de Pipa): só que seguem as fotos. Ex.: "Claro! Seguem
-    as fotos do terreno." Ele recebe todas nesta resposta: nunca diga "algumas fotos", "tenho
-    mais" nem "se quiser ver mais".
-  - os outros: que seguem algumas fotos e que tem mais, se ele quiser ver. Ex.: "Claro! Seguem
-    algumas fotos da casa; tenho mais, se quiser ver."`;
-
-const AS_OUTRAS_NA_V19 = `Vão as que faltam: diga numa frase
-  curta que seguem as outras fotos.`;
-const AS_OUTRAS_NA_V20 = `${AS_OUTRAS_NA_V19} No imóvel que vai inteiro, só quando ele recebeu
-  nesta conversa menos fotos do que o anúncio tem.`;
+const A_FRASE_NA_V20 = `Diga numa frase curta, sem descrevê-las: no que vai inteiro,
+  "Seguem as fotos do terreno.", sem "algumas" nem "tenho mais", porque ele recebe todas agora; nos outros, "Seguem algumas
+  fotos da casa; tenho mais, se quiser ver."`;
 
 /** O bloco AS FOTOS DO IMÓVEL da v20: o da v19 com o álbum inteiro marcado na lista. */
 export function blocoDasFotosV20(fotos: readonly FotosQueAIaManda[]): string {
-  let bloco = trocarUmaVez(blocoDasFotosV19(fotos), COMO_VAO_NA_V19, COMO_VAO_NA_V20);
-  bloco = trocarUmaVez(bloco, A_FRASE_NA_V19, A_FRASE_NA_V20);
-  bloco = trocarUmaVez(bloco, AS_OUTRAS_NA_V19, AS_OUTRAS_NA_V20);
+  const bloco = trocarUmaVez(
+    trocarUmaVez(blocoDasFotosV19(fotos), COMO_VAO_NA_V19, COMO_VAO_NA_V20),
+    A_FRASE_NA_V19,
+    A_FRASE_NA_V20,
+  );
   const inteiros = new Set(
     fotos.filter((f) => mandaOAlbumInteiro(f.fotos_de)).map((f) => f.codigo),
   );
