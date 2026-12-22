@@ -26,7 +26,8 @@ if execucao.exists():
     c2.metric("Situação", "boa" if info["ok"] else "falhou",
               delta=None if info["ok"] else info.get("etapa"), delta_color="inverse")
     c3.metric("Dias desde a rodada", dias,
-              help="O agendamento roda segunda e quinta às 7h30. Mais de 4 dias: algo ficou para trás.")
+              help="O agendamento roda todo dia, às 7h30 ou quando o Mac liga. Com o Mac em uso, o "
+                   "normal é 0.")
     if not info["ok"]:
         st.error(f"Falhou em {info['etapa']}: {info.get('motivo')}")
 
