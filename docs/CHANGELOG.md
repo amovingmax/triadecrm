@@ -13682,7 +13682,7 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 - **Agenda no celular:** a tela não passa mais da largura.
 - **Plano de vendas** com textos prontos: `docs/operacao/vender-terrenos-imova.md`.
 
-**Revisão por agentes independentes:** 14 defeitos confirmados, todos consertados antes de publicar. Os dois graves: a primeira migração quebrava no banco da KOMUNE, e responder "Não foi" soltava a retomada automática para o cliente.
+**Revisão por agentes independentes:** 13 defeitos confirmados; 12 consertados. O 13º, o painel do funil passar de 8 s com cerca de 5 mil conversas (hoje são centenas), ganhou só dois índices. Os dois graves: a primeira migração quebrava no banco da KOMUNE, e responder "Não foi" soltava a retomada automática para o cliente.
 
 **Conferido:** Vitest web 2.857, workers 1.067, schema 118 (dois já falhavam na `main`: faltava `desfechoAoConcluir` no teste); tipos e lint limpos. pgTAP: 281 a 284 novos (126 provas), e os outros 257 arquivos iguais a antes das mudanças no mesmo banco. KOMUNE montada do zero: as cinco migrações aplicam, e das funções que ela já tinha só mudam três da leitura, que lá está desligada. Telas percorridas no localhost, computador e celular.
 

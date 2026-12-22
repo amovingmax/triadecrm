@@ -1019,10 +1019,13 @@ async function lerCliente(
   // E a data da promessa que, colada no prazo dela, parecia telefone (22/12/2026).
   const semDatas = leituraSemDatasColadas(leituraDoClienteV3, protegida.entrada, contato);
   if (semDatas.ficouDeFora.length > 0) {
-    contexto.logger.warn('leitura do cliente: uma data parecia telefone, e parte da ficha ficou de fora desta leitura', {
-      conversation_id: entrada.conversationId,
-      ficou_de_fora: semDatas.ficouDeFora,
-    });
+    contexto.logger.warn(
+      'leitura do cliente: uma data parecia telefone, e parte da ficha ficou de fora desta leitura',
+      {
+        conversation_id: entrada.conversationId,
+        ficou_de_fora: semDatas.ficouDeFora,
+      },
+    );
   }
 
   const executada = await executar(contexto, leituraDoClienteV3, semDatas.entrada, contato, {
