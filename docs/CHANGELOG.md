@@ -13800,3 +13800,12 @@ Pedidos: "me mande scripts sql para que possamos fazer análises do que está fu
 **Conferido:** `dbt build` completo numa cópia do armazém, 149 de 149; cada coluna comparada com a da `ouro`, linha a linha; os 79 exemplos das explicações rodam; as cinco consultas dão o mesmo resultado com os nomes antigos e com os novos. Já vale no armazém deste Mac e entra na rodada diária.
 
 **Pendente:** a equipe registrar visitas e fechamentos. Hoje há 1 visita combinada em 77 leads de cliente e nenhum fechamento, então os números dizem o que gera conversa, não o que vende.
+
+## Função interna fechada para fora, e duas sobras da Imova na KOMUNE — 22/12/2026
+
+**Pedido do usuário** ("pode criar, subir pra main e publicar nos dois bancos"). São os dois itens que ficaram vermelhos na entrada "um banco por empresa". Migração `20261222231000`.
+
+- **Quatro funções de texto do schema `app`** (`lote_criterios_validos`, `lote_tipo_do_texto`, `lote_finalidade_do_texto` e `compradoras_cidade`) deixam de ser executáveis pela chave pública. Só funções do próprio banco as chamam, e para elas nada muda.
+- **`public.clientes_para_lotes` e `app.ia_atendente_enfileirar` saem da KOMUNE**, onde não funcionavam nem eram chamadas. Na Imova ficam como estão.
+- **Conferido:** os dois bancos montados do zero passam inteiros, KOMUNE com 4.724 provas e Imova com 6.875, e nenhum erro no `db lint`.
+- **KOMUNE em produção: nada a publicar.** Correção da entrada anterior: as funções só sobravam no banco montado a partir da `main`. O que está no ar parou em 18/11/2026, com 120 migrações pendentes; lá nenhuma das seis funções existe e nenhuma função de `app` está aberta. Esta migração entra quando as pendentes forem publicadas, o que é outra decisão.
