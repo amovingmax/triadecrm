@@ -13632,7 +13632,7 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 **Para publicar** (só com pedido): banco da Imova (`scripts/publicar-banco.mjs imova migrar`) e o site da Imova. Atenção: a migração `20261221160000` (a pergunta depois das fotos) está no banco da Imova e já na `main` (62f6b8d).
 - **NO AR na Imova (21/12 ~18h29, a pedido: "pode publicar o ignorar na Imova"):** main 5961ce7. Antes, conferido: banco com 333 migrações e só a 20261221190000 pendente; site no ar `imova-gf06fol1g` = 2f14aaf (na main; desde então só um teste mudou no site). Banco por `scripts/publicar-banco.mjs imova migrar` (334 migrações); site `imova-q7arjohb9` de uma cópia limpa do commit (volta: `imova-gf06fol1g`). KOMUNE não mexida (a migração não faz nada lá; fica pendente no banco dela). Em seguida, o aviso do Arthur (85ff431f) foi ignorado pela função nova, com a conta da Imova: `ignorada`, nenhuma mensagem saiu, nenhum aviso aberto. A IA tinha parado de novo no Arthur às 18h17 (perguntou onde ficam a Rua da Gameleira e a Rua do Cordeiro na planta; ela disse "vou verificar e já te retorno, a partir das 8h de amanhã") e foi religada a pedido do dono ("a IA deve permanecer atendendo").
 
-## 22/12/2026 · Atendente v20: as fotos de Pipa voltam a ir todas de uma vez, e os casos antigos da bateria (Imova, sem publicar)
+## 22/12/2026 · Atendente v20: as fotos de Pipa voltam a ir todas de uma vez, e os casos antigos da bateria (Imova)
 
 **Pedidos do dono:** "Reescreva os 12 casos antigos da bateria" e "Quero que volte a mandar as fotos do terreno da pipa igual antes". Na 1ª resposta real da v19 com fotos (21/12, 18h36), o cliente aceitou a planta de Pipa e recebeu 3 fotos com "Tenho mais, se quiser ver".
 
@@ -13653,4 +13653,9 @@ Pergunta do dono: "a IA só responde ao áudio depois que alguém clica na conve
 
 **Testes:** prompts 756/756, workers 1062/1062, tipos e lint limpos.
 
-**Para publicar (só com pedido):** levar a branch à `main` e publicar o `imova-worker-ai`. Volta: `fly deploy --image registry.fly.io/imova-worker-ai:v19-74d0465` (v43).
+**NO AR na Imova (22/12 ~11h05, a pedido do usuário: "Pode levar para a main e publicar a v20"):**
+- antes, conferido: o worker no ar (v43, `v19-74d0465`) estava na `main`, e a `main` não tinha andado (bed78b28);
+- a `main` foi para e21ea9d5 (avanço direto) e o worker saiu de uma cópia limpa desse commit: release v44, imagem `v20-e21ea9d5`;
+- banco e site não mudaram; KOMUNE não mexida;
+- volta: `fly deploy --image registry.fly.io/imova-worker-ai:v19-74d0465` (v43);
+- falta ver a 1ª conversa real em que Pipa manda as 9 fotos.
