@@ -242,7 +242,9 @@ def main() -> None:
     de, ate = con.sql("select min(de), min(ate) from ouro.giro_do_mercado").fetchone()
 
     tipos = con.sql("""
-        select modo, sub, no_ar_no_inicio, sairam, pct_sairam from ouro.giro_do_mercado
+        select modo, sub, no_ar_no_inicio, sairam, pct_sairam, no_mercado_no_inicio,
+               case when concentrado then regiao_principal end, pct_regiao_principal
+        from ouro.giro_do_mercado
         where recorte = 'tipo' and not amostra_pequena order by modo desc, no_ar_no_inicio desc
     """).fetchall()
     faixas = con.sql("""
@@ -263,11 +265,16 @@ def main() -> None:
                median(variacao_preco) filter (where quedas_preco > 0) q
         from ouro.fato_anuncio group by all having n >= 5 order by n desc
     """).fetchall()
-    total = con.sql("select count(*) from ouro.fato_anuncio").fetchone()[0]
+    total, no_ar = con.sql("select count(*), count(*) filter (where no_ar) from ouro.fato_anuncio").fetchone()
 
     def giro(modo, sub):
         return next((t for t in tipos if t[0] == modo and t[1] == sub), None)
 
+    def onde(t) -> str:
+        """Mais da metade dos acompanhados é de uma região só? Diz qual, junto do número."""
+        return f" ({pct(t[7])} são de {t[6]})" if t[6] else ""
+
+    dias = (ate - de).days
     ap_aluguel = giro("aluguel", "apartamento")
     ap_venda = giro("venda", "apartamento")
     q_venda = next(q for q in quedas if q[0] == "venda")
@@ -293,7 +300,7 @@ def main() -> None:
     )
     maximo_t = max((t[4] for t in tipos), default=1)
     linhas_tipo = "".join(
-        barra(f"{NOME_TIPO.get(t[1], t[1])} · {t[0]}", t[4], t[2], t[3], maximo_t) for t in tipos
+        barra(f"{NOME_TIPO.get(t[1], t[1])} · {t[0]}{onde(t)}", t[4], t[2], t[3], maximo_t) for t in tipos
     )
     tabela_quedas = "".join(
         f"<tr><td>{e(NOME_TIPO.get(s, s))} · {e(m)}</td><td>{n}</td><td>{pct(-q)}</td></tr>"
@@ -309,12 +316,13 @@ def main() -> None:
 <body class="viz-root"><main>
 <nav>Mercado · <a href="atendimento.html">Atendimento</a></nav>
 <h1>Mercado da Imova: giro e preço</h1>
-<p class="sub">Anúncios de terceiros coletados pelo Cientista. Janela de {dia(de)} a {dia(ate)} de 2026
-({(ate - de).days} dias). {f"{total:,}".replace(",", ".")} anúncios distintos, sem repetidos e sem os da Imova.</p>
+<p class="sub">Anúncios de terceiros coletados pelo Cientista. Janela de {de:%d/%m/%Y} a {ate:%d/%m/%Y}
+({dias} dias). {num(total)} anúncios distintos desde o começo da coleta, sem repetidos e sem os da Imova;
+{num(no_ar)} estão no ar.</p>
 
 <div class="herois">
-  <div class="heroi"><b>{pct(ap_aluguel[4])}</b><span>dos apartamentos para alugar saíram do ar em {(ate - de).days} dias</span></div>
-  <div class="heroi"><b>{pct(ap_venda[4])}</b><span>dos apartamentos à venda saíram do ar no mesmo período</span></div>
+  <div class="heroi"><b>{pct(ap_aluguel[4])}</b><span>dos apartamentos para alugar acompanhados saíram do ar em {dias} dias{e(onde(ap_aluguel))}</span></div>
+  <div class="heroi"><b>{pct(ap_venda[4])}</b><span>dos apartamentos à venda acompanhados saíram do ar no mesmo período{e(onde(ap_venda))}</span></div>
   <div class="heroi"><b>{pct(q_venda[2] / q_venda[1])}</b><span>dos anúncios à venda baixaram o preço desde que foram vistos</span></div>
 </div>
 
@@ -340,8 +348,8 @@ def main() -> None:
 <h2>Como ler</h2>
 <div class="aviso"><ul>
 <li><b>Sair do ar não é venda.</b> Pode ser vendido, alugado, retirado pelo dono ou anúncio vencido. É o melhor sinal de giro que a coleta pública dá.</li>
-<li><b>Só entram buscas completas.</b> O Cientista só marca a saída quando a busca no portal veio inteira; numa busca cortada, sumir não quer dizer sair.</li>
-<li><b>Ainda é cedo para venda.</b> Com {(ate - de).days} dias, o aluguel já mostra o efeito do preço; a venda gira devagar e precisa de alguns meses de coleta.</li>
+<li><b>Só entram buscas completas.</b> O Cientista só marca a saída quando a busca no portal veio inteira; numa busca cortada, sumir não quer dizer sair. Por isso o giro acompanha só uma parte dos anúncios: {num(ap_venda[2])} dos {num(ap_venda[5])} apartamentos à venda, por exemplo. Onde uma região só pesa mais que a metade, o nome dela vem junto.</li>
+<li><b>A janela tem sempre {dias} dias</b> e anda a cada coleta, para dar para comparar um relatório com o outro. É curta para a venda, que gira devagar: use para comparar os tipos entre si.</li>
 <li>Grupos com menos de 30 anúncios ficam de fora.</li>
 </ul></div>
 </main></body></html>

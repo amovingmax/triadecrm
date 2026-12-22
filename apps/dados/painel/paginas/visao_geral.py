@@ -13,7 +13,10 @@ total = sql("""
 """).iloc[0]
 resposta = um("select median(minutos_ate_resposta) from ouro.fato_lead where e_cliente")
 fechou = um("select count(*) filter (where fechou) from ouro.fato_lead where e_cliente")
-anuncios = um("select count(*) from ouro.fato_anuncio where not saiu")
+anuncios = sql("""
+    select count(*) filter (where no_ar) no_ar, count(*) filter (where situacao = 'vencido') vencidos
+    from ouro.fato_anuncio
+""").iloc[0]
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Leads de Clientes", num(total.leads),
@@ -47,8 +50,9 @@ grafico = alt.Chart(semanas).mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRigh
 st.altair_chart(grafico, use_container_width=True)
 
 c5, c6 = st.columns(2)
-c5.metric("Anúncios no ar no mercado", num(anuncios),
-          help="Anúncios de Natal e região vistos na última coleta do Cientista.")
+c5.metric("Anúncios no ar no mercado", num(anuncios.no_ar),
+          help="Anúncios de Natal e região que apareceram nos últimos 8 dias, a mesma regra do CRM. "
+               f"Outros {num(anuncios.vencidos)} sumiram há mais tempo, sem saída confirmada, e não contam.")
 c6.metric("Leads que esperaram mais de 2 h", num(um("""
     select count(*) from ouro.fato_lead
     where e_cliente and faixa_resposta in ('2 a 24 h', 'mais de 24 h', 'sem resposta')

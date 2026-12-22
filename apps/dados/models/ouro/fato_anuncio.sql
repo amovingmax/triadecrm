@@ -4,6 +4,9 @@
 -- digitação no portal (apartamento à venda por R$ 270, área de 2 m²): ~80 de 5.364 em 21/12/2026.
 -- O anúncio continua (conta no giro), mas sai da comparação de preço ('sem comparação') e das
 -- contas de m² do painel.
+-- "situacao" e "no_ar" seguem a regra do CRM: no ar é quem apareceu nos últimos 8 dias. "vencido" é
+-- quem sumiu há mais tempo sem saída confirmada, porque a busca dele não lê o site inteiro. Até
+-- 22/12/2026 ele contava como no ar (833 anúncios a mais no painel).
 {% set suspeito %}
     (a.preco_m2 < 0.2 * c.mediana_m2 or a.preco_m2 > 5 * c.mediana_m2)
 {% endset %}
@@ -45,6 +48,12 @@ select
     a.ultima_vez_visto,
     a.saiu_do_ar_em,
     a.saiu_do_ar_em is not null                             as saiu,
+    case
+        when a.saiu_do_ar_em is not null then 'saiu'
+        when a.estado = 'ok' then 'no ar'
+        else 'vencido'
+    end                                                     as situacao,
+    a.saiu_do_ar_em is null and a.estado = 'ok'             as no_ar,
     a.busca_completa,
     a.primeira_vez_visto::date <= (select dia from primeira_coleta) + 3
                                                             as ja_estava_no_ar,

@@ -1,5 +1,7 @@
 -- Prata: os anúncios de terceiros da última extração, com tipos certos.
 -- Fica com um por grupo de repetidos (representante) e tira os da própria Imova.
+-- `estado` é o do CRM: 'ok' (visto há 8 dias ou menos) ou 'vencido' (saiu, ou sumiu há mais tempo).
+-- Os outros (absurdo, escondido, contestado pela equipe) o CRM não conta, e aqui também não.
 with ultima as (
     select * from {{ source('bronze', 'mercado_anuncios') }}
 )
@@ -26,5 +28,5 @@ select
 from ultima
 where representante
   and not coalesce(nosso_imovel, false)
-  and estado <> 'fora'
+  and estado in ('ok', 'vencido')
   and preco > 0
