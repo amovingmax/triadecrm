@@ -13872,3 +13872,7 @@ Pedido do dono: "Apenas quero que o agente identifique e prospecte esses terreno
 **Corrigido:** a busca do dono pedia o RN inteiro, mas o que caía fora das 18 regiões acompanhadas era recusado na coleta. Agora entra sem região: aparece na lista, sem comparação de preço, e não entra nas contas do mercado. O repasse, só nesse caso, entra avisando que há parcelas a assumir.
 
 **Limite:** é suspeita, não prova. Pode ser um corretor com um anúncio só; quem confere é a equipe, abrindo o anúncio.
+
+**Conferido:** os dois bancos montados do zero, `db lint` sem erro e todos os pgTAP verdes (Imova 7.026, com o 293 novo; KOMUNE 4.724, onde a migração não cria nada). Vitest workers 1.087 e web 2.887; tipos, lint e formatação limpos. A aba vista no Chrome, em computador e celular. E uma rodada inteira no portal de verdade, sem gravar no CRM: 531 pedidos em 10 minutos, estado lido inteiro, 4 terrenos marcados; esses mesmos anúncios, passados num banco local, chegaram à lista como o esperado.
+
+**Publicado na Imova em 23/12/2026, com o "pode" do dono:** banco com 350 migrações (`20261223200000`), robô `imova-worker-mercado` v5 e site `imova-q9cjq343t`, da versão `134e08a9`. As oito funções no ar são iguais às provadas, e as 117 oportunidades que existiam seguem iguais. A lista enche na primeira rodada, em 24/12, às 6h. A KOMUNE, o robô do WhatsApp e a IA não mudaram. Para voltar: site `imova-5pbvibom5`, robô v4 e as cinco funções de `~/triadecrm-backups/imova-antes-parece-ser-do-dono-20261223.sql` (o passo a passo está no topo da migração).
