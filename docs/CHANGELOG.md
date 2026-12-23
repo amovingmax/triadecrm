@@ -13900,3 +13900,11 @@ Pedido do dono: melhorar o atendimento dos lotes de Pipa, com respostas mais hum
 **Pendente:** "a Imova confirmou que..." e a frase da visita dentro do texto do robô (versão nova, janeiro, com a bateria inteira); a vista de cima com os 6 lotes marcados.
 
 **Para voltar:** notas em `~/Documents/imova-caderno-ia-2026-12-23-humanizada/` (arquivos ANTES; apagar a nota de id 90) e funções em `~/triadecrm-backups/imova-antes-da-espera-humanizada-20261223.sql`.
+
+## 23/12/2026: os testes do banco param de depender da hora e do feriado
+
+- **O que acontecia:** quem enviava código para a main depois das 17h45 via o GitHub vermelho sem defeito nenhum. Os testes 70, 90, 104 e 108 pediam um envio de mensagem, e a janela de horário (seg–sex até 17h45, sem domingo nem feriado) recusava, como deve.
+- **O conserto:** nesses quatro, a janela fica aberta dentro da transação do teste, como já era no 43 e no 47. A regra de verdade não mudou, e quem a prova continua sendo o 17, o 24 e o 53.
+- **Mais dois, presos ao calendário:** o 94 criava um feriado de teste que, a partir de 24/12, caía em 06/01/2027 (Santos Reis, já cadastrado) e parava por repetição; o 13 falharia no próprio dia de Natal.
+- **Provado** nos dois bancos montados do zero, depois das 17h45 (Imova 206 arquivos, KOMUNE 135), e os seis testes também em cópias com o relógio em 24/12, 25/12 e 27/12 (o 13 só na KOMUNE, onde ele roda).
+- Só arquivos de teste: nada muda no site, no banco no ar nem no robô.

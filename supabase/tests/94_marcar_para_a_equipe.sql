@@ -250,8 +250,10 @@ select is(
   2, 'cada visita marcada pelo gestor gerou um aviso');
 
 -- Sábado, domingo e feriado: a visita é recusada, para si ou para a equipe.
+-- Se o dia já é feriado municipal de verdade (06/01/2027, para quem roda em 24/12), ele serve.
 insert into public.holidays (date, name, scope)
-values ((select d from dia94) + 7, 'Feriado de teste (pgTAP 94)', 'municipal');
+values ((select d from dia94) + 7, 'Feriado de teste (pgTAP 94)', 'municipal')
+on conflict do nothing;
 select pg_temp.entrar(pg_temp.p('gestor'), 'gestor');
 insert into r94 values ('visita_no_sabado',
   public.visita_marcar(pg_temp.f('org_c'),

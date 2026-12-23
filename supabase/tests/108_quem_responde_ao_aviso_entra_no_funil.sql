@@ -17,6 +17,17 @@
 begin;
 select plan(17);
 
+-- O relógio não decide este teste (23/12/2026): a janela de horário fica aberta DENTRO
+-- da transação, como no 43 e no 47. Sem isto, rodar depois das 17h45, no domingo ou em
+-- feriado dava vermelho sem defeito nenhum. Quem prova a janela é o 17, o 24 e o 53.
+create or replace function app.janela_do_canal(p_channel app.channel,
+                                               p_at timestamptz default now(),
+                                               p_respondeu boolean default false)
+returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('aberta', true, 'motivo', null, 'abre_em', null,
+                            'fecha_em', now() + interval '4 hours')
+$$;
+
 create function pg_temp.entrar(p_uid uuid, p_papel text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',

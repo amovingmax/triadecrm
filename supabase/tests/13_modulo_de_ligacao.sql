@@ -389,6 +389,9 @@ select is((select count(*)::int from public.call_batch_items i
 -- =====================================================================
 -- 6. A janela recusa NO BANCO ao puxar da fila
 -- =====================================================================
+-- O feriado de HOJE sai da transação, como no 15: rodando no Natal, o motivo da recusa
+-- seria o feriado, e não a faixa fechada que esta parte prova.
+delete from public.holidays where date = pg_temp.hoje();
 -- Faixa fechada o dia inteiro: prova que proximo_da_fila consulta app.call_window.
 create or replace function app.call_window_hours(p_dow int)
 returns table (de numeric, ate numeric) language sql immutable set search_path = '' as $$
