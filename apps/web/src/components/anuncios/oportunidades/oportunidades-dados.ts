@@ -12,6 +12,10 @@
  * manda em cada cartão a conta contra os de TAMANHO QUASE IGUAL (`perto`) e se ela entra
  * (`melhor`): pelo menos 4 desse tamanho para comparar, pede pelo menos 35% menos que eles, e no
  * máximo um outro desse tamanho pede tão pouco (vários pedindo o mesmo é o preço do lugar).
+ *
+ * "Direto com o dono" (23/12/2026, migração 20261223150000): os terrenos anunciados pelo próprio
+ * dono e sem imobiliária. Entram baratos ou não, sem IA, e podem não ter com quem comparar. O
+ * CRM não fala com o dono: a tela dá a mensagem pronta, e quem abre o anúncio e fala é a equipe.
  */
 import { createClient } from '@/lib/supabase/client';
 
@@ -34,6 +38,13 @@ export interface DonoDaOportunidade {
   readonly link: string | null;
 }
 
+/** O que há em anúncio de imobiliária parecido com o terreno do dono: é para comparar, não é prova. */
+export interface NaImobiliaria {
+  readonly parecidos: number;
+  /** O anúncio mais próximo, só se for http(s). */
+  readonly url: string | null;
+}
+
 export interface Oportunidade {
   readonly id: string;
   readonly situacao: SituacaoDaOportunidade;
@@ -48,9 +59,10 @@ export interface Oportunidade {
   readonly area: number;
   readonly preco: number;
   readonly m2: number;
-  readonly mediana: number;
+  /** Nula só no terreno do dono sem parecidos na região. */
+  readonly mediana: number | null;
   readonly parecidos: number;
-  readonly razao: number;
+  readonly razao: number | null;
   /** A conta do mesmo tamanho; null quando não há nenhum desse tamanho para comparar. */
   readonly perto: ContaDoMesmoTamanho | null;
   /** Entre as melhores (a regra é do banco). */
@@ -64,6 +76,10 @@ export interface Oportunidade {
   readonly decididoEm: string | null;
   /** Com o dono achado, Captado e Não deu passam a ser do funil de Captação. */
   readonly dono: DonoDaOportunidade | null;
+  /** Anunciado pelo próprio dono, sem imobiliária. */
+  readonly doDono: boolean;
+  /** Só no terreno do dono, e só quando há algo parecido. */
+  readonly naImobiliaria: NaImobiliaria | null;
 }
 
 export interface ListaDeOportunidades {
@@ -105,6 +121,13 @@ function lerDono(bruto: unknown): DonoDaOportunidade | null {
   return { nome, etapa: texto(v.etapa), link: caminhoInterno(v.link) };
 }
 
+function lerNaImobiliaria(bruto: unknown): NaImobiliaria | null {
+  const v = (bruto ?? {}) as Record<string, unknown>;
+  const parecidos = numero(v.parecidos);
+  if (parecidos === null || parecidos < 1) return null;
+  return { parecidos: Math.round(parecidos), url: urlSegura(v.url) };
+}
+
 function lerPerto(bruto: unknown): ContaDoMesmoTamanho | null {
   const v = (bruto ?? {}) as Record<string, unknown>;
   const n = numero(v.n);
@@ -125,17 +148,11 @@ export function lerOportunidade(bruto: unknown): Oportunidade | null {
   const mediana = numero(v.mediana);
   const parecidos = numero(v.parecidos);
   const razao = numero(v.razao);
+  const doDono = v.do_dono === true;
   if (id === null || situacao === null) return null;
-  if (
-    area === null ||
-    preco === null ||
-    m2 === null ||
-    mediana === null ||
-    parecidos === null ||
-    razao === null
-  ) {
-    return null;
-  }
+  if (area === null || preco === null || m2 === null || parecidos === null) return null;
+  // Sem a conta não há cartão, menos no terreno do dono: ali o que importa é não ter imobiliária.
+  if (!doDono && (mediana === null || razao === null)) return null;
   return {
     id,
     situacao,
@@ -162,6 +179,8 @@ export function lerOportunidade(bruto: unknown): Oportunidade | null {
     decididoPor: texto(v.decidido_por),
     decididoEm: texto(v.decidido_em),
     dono: lerDono(v.dono),
+    doDono,
+    naImobiliaria: doDono ? lerNaImobiliaria(v.na_imobiliaria) : null,
   };
 }
 
@@ -181,12 +200,19 @@ export function asMelhores(lista: readonly Oportunidade[]): Oportunidade[] {
     .sort((a, b) => (a.perto?.razao ?? 1) - (b.perto?.razao ?? 1));
 }
 
-export type AbaDasOportunidades = 'todas' | 'melhores';
+/** As da aba "Direto com o dono": as mais baratas para a região primeiro; sem conta, no fim. */
+export function asDoDono(lista: readonly Oportunidade[]): Oportunidade[] {
+  return lista
+    .filter((o) => o.doDono)
+    .sort((a, b) => (a.razao ?? Infinity) - (b.razao ?? Infinity) || 0);
+}
 
-/** `?aba=melhores` abre a aba das melhores (é o caminho do aviso no celular). */
+export type AbaDasOportunidades = 'todas' | 'dono' | 'melhores';
+
+/** `?aba=melhores` e `?aba=dono` abrem as abas delas (são o caminho do aviso no celular). */
 export function abaDaUrl(valor: unknown): AbaDasOportunidades {
   const v = Array.isArray(valor) ? valor[0] : valor;
-  return v === 'melhores' ? 'melhores' : 'todas';
+  return v === 'melhores' || v === 'dono' ? v : 'todas';
 }
 
 export async function carregarOportunidades(): Promise<ListaDeOportunidades> {
@@ -218,7 +244,39 @@ export function ondeFica(o: Oportunidade): string {
 
 /** Quanto menos o anúncio pede que a mediana dos parecidos, em porcentagem inteira. */
 export function quantoMenos(o: Oportunidade): number {
-  return Math.max(0, Math.round((1 - o.razao) * 100));
+  return o.razao === null ? 0 : Math.max(0, Math.round((1 - o.razao) * 100));
+}
+
+/** "56% menos", "na média" (até 3% de diferença) ou "20% a mais": o terreno do dono pode ser caro. */
+export function comparado(o: Oportunidade): string | null {
+  if (o.razao === null) return null;
+  const pct = Math.round((1 - o.razao) * 100);
+  if (Math.abs(pct) <= 3) return 'na média';
+  return pct > 0 ? `${pct}% menos` : `${-pct}% a mais`;
+}
+
+/** Pede menos que os parecidos, fora da faixa do "na média": é o que o selo destaca. */
+export function pedeMenos(o: Oportunidade): boolean {
+  return o.razao !== null && Math.round((1 - o.razao) * 100) > 3;
+}
+
+/** "2 anúncios de imobiliária se parecem com este." */
+export function fraseDaImobiliaria(x: NaImobiliaria): string {
+  return x.parecidos === 1
+    ? 'Um anúncio de imobiliária se parece com este terreno. Compare as fotos antes de falar com o dono.'
+    : `${x.parecidos} anúncios de imobiliária se parecem com este terreno. Compare as fotos antes de falar com o dono.`;
+}
+
+/**
+ * A primeira mensagem ao dono, para copiar e mandar pelo anúncio. Texto fixo, sem IA: se apresenta,
+ * diz de onde veio e pergunta logo se já há corretor. Não promete nada nem fala de preço.
+ */
+export function mensagemParaODono(o: Oportunidade): string {
+  return (
+    `Olá! Vi o seu anúncio do ${o.loteEmCondominio ? 'lote' : 'terreno'} de ${metros(o.area)} em ${ondeFica(o)}. ` +
+    'Aqui é da Imova, imobiliária de Natal. Ele ainda está à venda? ' +
+    'E algum corretor ou imobiliária já está vendendo para você?'
+  );
 }
 
 /**
@@ -243,7 +301,7 @@ export function fraseDosIguais(o: Oportunidade): string | null {
 
 /** A largura da barra do m² deste anúncio, relativa à mediana dos parecidos (0 a 100). */
 export function larguraDaBarra(o: Oportunidade): number {
-  return Math.min(100, Math.max(4, Math.round(o.razao * 100)));
+  return Math.min(100, Math.max(4, Math.round((o.razao ?? 0) * 100)));
 }
 
 const DIA_E_MES = new Intl.DateTimeFormat('pt-BR', {

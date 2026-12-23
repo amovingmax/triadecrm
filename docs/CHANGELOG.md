@@ -13834,3 +13834,24 @@ Pedido: "pode seguir para a próxima melhoria, sem gastar com api". Só na Imova
 **Publicado na Imova em 22/12/2026, com o "pode" do dono:** banco com 348 migrações (`20261222233000`) e site `imova-3n7tw13ku`, da versão `7e3326f7`. As 23 funções no ar são iguais às provadas; as rotinas do banco seguem sem falha. O robô e a KOMUNE não mudaram. Para voltar: site `imova-70sw375ln` e as três funções trocadas (`visita_pedido_decidir`, `para_decidir`, `agenda_ocupada`), guardadas em `~/triadecrm-backups/imova-antes-dias-de-visita-20261222.sql`. Nenhum dia foi aberto: quem abre é a equipe.
 
 **Decisões do dono:** liberar o sábado só para dia de visita; a IA oferecer os dias abertos (muda a nota 43 e pede a bateria paga antes); usar modelo pago para chamar quem está com a janela fechada.
+
+## Terreno direto com o dono, no agente Oportunidades — 23/12/2026 (só na Imova, nada em produção)
+
+Pedido do dono: prospectar terrenos anunciados só pelo próprio proprietário, ainda sem imobiliária, e quem faz isso é o agente de oportunidades do CRM.
+
+**Entregue (branch local `oportunidades-do-dono`):**
+
+- **O Cientista procura.** Três buscas novas no começo da rodada do Chaves na Mão (terreno, terreno comercial, terreno em condomínio, RN inteiro), pela porta oficial e com o filtro "direto com proprietário". Só marca o anúncio (`direto_com_dono`) quando o portal confirma que aplicou o filtro.
+- **O Oportunidades avalia**, nas rodadas que já existem (segunda e quinta): todo terreno do dono entra, barato ou não; sai o que já está anunciado por outra conta (o mesmo terreno), conferido de novo a cada rodada; o preço por m² é comparado com o dos parecidos. É conta do banco: nenhuma chamada de IA.
+- **A tela** ganhou a aba "Direto com o dono" (`/anuncios/oportunidades?aba=dono`), com o selo, a comparação de preço, o alerta com link quando há anúncio parecido de imobiliária e a mensagem pronta para copiar. "Vamos atrás" cria a tarefa de falar com o dono, e o aviso no celular abre a aba.
+- **O selo de preço** só fica em destaque quando o anúncio pede menos que a região.
+
+**O que não faz:** não manda a primeira mensagem. A porta oficial não dá nome nem telefone, e a Meta exige permissão antes de a empresa escrever. Quem abre o anúncio e fala com o dono é uma pessoa.
+
+**Limite conhecido:** em 23/12/2026 o filtro devolve 0 terrenos no RN (38 no PR, 44 em SP, 3 no CE). A aba pode ficar vazia até alguém anunciar.
+
+**Conferido:** os dois bancos montados do zero, com `db lint` sem erro e todos os pgTAP verdes (Imova 6.985, com o 292 novo; KOMUNE 4.724, onde a migração não cria nada). Vitest workers 1.074 e web 2.885; tipos, lint e formatação limpos. A aba aberta no Chrome, em computador e celular, com terrenos de exemplo.
+
+**Para publicar:** banco (`20261223150000`), depois o worker que coleta o mercado, depois o site. Só na Imova.
+
+**Decisão do dono:** liberar uma pessoa para olhar a OLX no celular, sem robô e sem o nome da Imova (hoje a regra de 18/11/2026 é zero acesso).

@@ -20,8 +20,15 @@
  * nunca ficam completas: os anúncios delas saem do ar só pela validade da
  * régua (anúncio não visto há 8 dias vence). O mesmo vale para quem era de uma
  * busca que saiu do plano (o rótulo mudou): fica órfão e vence pela validade.
+ *
+ * Terreno direto com o dono (23/12/2026): as primeiras buscas da rodada pedem os
+ * terrenos do RN com o filtro oficial "direto com proprietário" e os marcam com
+ * `direto_com_dono`, para o agente Oportunidades (`app.oportunidades_do_dono`).
+ * Só marca quando a resposta confirma que o filtro foi aplicado
+ * (`appliedFilters.amenities`): se o portal o ignorasse, a busca traria os
+ * terrenos de imobiliária e todos virariam "do dono".
  */
-import { anuncioDeSite, type Recusa } from '../anuncio';
+import { anuncioDeSite, ehRecusa, type Recusa } from '../anuncio';
 import { Impressao, LoteDeAnuncios } from '../lote';
 import { limparTitulo, logradouroDe, semAcento, slug } from '../texto';
 import type { Coletor, ContextoDoColetor, ItemAnuncio, ResultadoDoColetor } from '../tipos';
@@ -33,10 +40,17 @@ const MAX_PAGINAS = 20;
 export interface Tarefa {
   prio: number;
   rotulo: string;
-  filtros: Record<string, string | number | undefined>;
+  filtros: Record<string, string | number | readonly string[] | undefined>;
   paginas: number;
   dividir: boolean;
+  /** A busca só traz anúncio do próprio dono: os achados levam a marca MARCA_DO_DONO. */
+  doDono?: boolean;
 }
+
+/** O filtro do portal, com o nome que a ferramenta oficial documenta. */
+export const FILTRO_DO_DONO = 'direto com proprietário';
+/** A marca do anúncio achado com o filtro (`mercado_anuncios.marcas_do_coletor`). */
+export const MARCA_DO_DONO = 'direto_com_dono';
 
 const V = 'venda';
 const A = 'aluguel';
@@ -123,6 +137,19 @@ export function montarPlano(): Tarefa[] {
       },
       o,
     );
+
+  // 0) terreno direto com o dono, no RN inteiro (o que cai fora das regiões é recusado
+  // depois). Vem antes de tudo: o lote guarda a primeira vez que vê cada anúncio, e
+  // é nela que a marca precisa estar.
+  for (const t of TERRENO)
+    p.push({
+      prio: 0,
+      rotulo: `${t} direto com o dono no RN`,
+      filtros: { state: 'RN', transaction: V, propertyType: t, amenities: [FILTRO_DO_DONO] },
+      paginas: MAX_PAGINAS,
+      dividir: false,
+      doDono: true,
+    });
 
   // 1) combinações em que a Imova tem imóvel (todas as páginas)
   for (const t of TERRENO) natal('Capim Macio', t); // Cidade Jardim sai pelo título
@@ -253,6 +280,13 @@ export function buscaCompleta(
   return vistos > 0 && total > 0 && paginaLida >= paginas && total <= POR_PAGINA * MAX_PAGINAS;
 }
 
+/** O portal confirmou, na resposta, que filtrou por "direto com proprietário"? */
+export function filtrouPeloDono(resposta: { appliedFilters?: unknown }): boolean {
+  const aplicados = resposta.appliedFilters as { amenities?: unknown } | null | undefined;
+  const lista = Array.isArray(aplicados?.amenities) ? aplicados.amenities : [];
+  return lista.some((x) => typeof x === 'string' && semAcento(x) === semAcento(FILTRO_DO_DONO));
+}
+
 const FAIXAS: Record<string, Array<[number, number | null]>> = {
   venda: [
     [0, 150000],
@@ -300,6 +334,7 @@ export function normalizar(
   consultaId: string,
   hashDaPagina: string | null,
   ctx: Pick<ContextoDoColetor, 'regioes' | 'dia'>,
+  marcas: string[] = [],
 ): ItemAnuncio | Recusa {
   const loc = r.location ?? {};
   if (loc.state && loc.state !== 'RN') return { recusa: 'fora do RN' };
@@ -331,6 +366,7 @@ export function normalizar(
       data_dado: ctx.dia,
       hash_bruto: hashDaPagina,
       consulta_id: consultaId,
+      marcas,
       bruto: paraBruto(r),
     },
     ctx.regioes,
@@ -404,6 +440,7 @@ export class ClienteMcp {
     resposta: {
       results?: ResultadoDoPortal[];
       pagination?: { totalResults?: number; totalPages?: number };
+      appliedFilters?: unknown;
     };
     sha256: string | null;
   }> {
@@ -423,6 +460,7 @@ export class ClienteMcp {
       resposta: JSON.parse(texto) as {
         results?: ResultadoDoPortal[];
         pagination?: { totalResults?: number; totalPages?: number };
+        appliedFilters?: unknown;
       },
       sha256,
     };
@@ -460,6 +498,8 @@ export const coletorChavesNaMao: Coletor = {
     const tarefasLidas: Array<Record<string, unknown>> = [];
     const agora = ctx.agora ?? Date.now;
     let interrompida = false;
+    let filtroDoDono = true;
+    let doDono = 0;
 
     const info = await mcp.conectar();
     const fila = montarPlano();
@@ -483,13 +523,26 @@ export const coletorChavesNaMao: Coletor = {
           const pag = resposta.pagination ?? {};
           total = pag.totalResults ?? total;
           const resultados = resposta.results ?? [];
+          if (tf.doDono && !filtrouPeloDono(resposta)) {
+            // Não é erro da rodada: as outras buscas seguem valendo para a saída do ar.
+            filtroDoDono = false;
+            ctx.logger.warn('chaves na mão: o portal não confirmou o filtro do dono', {
+              busca: tf.rotulo,
+            });
+            break;
+          }
           impressao.somar({
             tarefa: tf.rotulo,
             pagina: pg,
             pagination: pag,
             results: resultados.map(paraBruto),
           });
-          for (const r of resultados) itens.push(normalizar(r, consultaId, sha256, ctx));
+          for (const r of resultados) {
+            const marcas = tf.doDono ? [MARCA_DO_DONO] : [];
+            const x = normalizar(r, consultaId, sha256, ctx, marcas);
+            if (tf.doDono && !ehRecusa(x)) doDono += 1;
+            itens.push(x);
+          }
           // Busca grande demais: divide por faixa de preço (só nas prioritárias).
           if (
             pg === 1 &&
@@ -555,6 +608,8 @@ export const coletorChavesNaMao: Coletor = {
         buscas_completas: consultasCompletas.length,
         buscas_no_plano: fila.length,
         interrompida,
+        terrenos_do_dono: doDono,
+        filtro_do_dono_confirmado: filtroDoDono,
         enviados: lote.ids.size,
         banco: lote.resumo,
         recusas: lote.recusas,

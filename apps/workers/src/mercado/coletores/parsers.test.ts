@@ -9,7 +9,16 @@ import { Regioes, type RegiaoDoBanco } from '../regioes';
 import { limparTitulo, sinaisDe, tipoDe } from '../texto';
 import type { Gravador, ItemAnuncio, LinhaIndice } from '../tipos';
 import { lerDoZip } from '../zip';
-import { buscaCompleta, lerJsonRpc, montarPlano, normalizar, paraBruto } from './chavesnamao';
+import {
+  buscaCompleta,
+  coletorChavesNaMao,
+  filtrouPeloDono,
+  lerJsonRpc,
+  MARCA_DO_DONO,
+  montarPlano,
+  normalizar,
+  paraBruto,
+} from './chavesnamao';
 import { lerVrsync } from './feeds';
 import { atosDoTexto, linhasDoAto, linhasDoObrasgov, tirarDadoPessoal } from './obras';
 import {
@@ -273,7 +282,10 @@ describe('o item que vai ao banco', () => {
 describe('Chaves na Mão (MCP oficial)', () => {
   it('o plano começa pelo que a Imova tem e não repete busca', () => {
     const plano = montarPlano();
-    expect(plano[0]?.prio).toBe(1);
+    // Os terrenos direto com o dono vêm antes de tudo (23/12/2026).
+    expect(plano.slice(0, 3).every((t) => t.doDono === true && t.prio === 0)).toBe(true);
+    expect(plano.slice(3).some((t) => t.doDono)).toBe(false);
+    expect(plano[3]?.prio).toBe(1);
     expect(plano.length).toBeGreaterThan(100);
     expect(new Set(plano.map((t) => t.rotulo)).size).toBe(plano.length);
     expect(plano.every((t) => t.filtros.state === 'RN')).toBe(true);
@@ -326,6 +338,101 @@ describe('Chaves na Mão (MCP oficial)', () => {
     expect(
       normalizar({ ...r, location: { state: 'PB', city: 'João Pessoa' } }, 'x', null, ctx),
     ).toEqual({ recusa: 'fora do RN' });
+  });
+
+  it('só acredita no filtro do dono quando a resposta o confirma', () => {
+    expect(filtrouPeloDono({ appliedFilters: { amenities: ['Direto com Proprietario'] } })).toBe(
+      true,
+    );
+    expect(filtrouPeloDono({ appliedFilters: { amenities: [] } })).toBe(false);
+    expect(filtrouPeloDono({ appliedFilters: { amenities: ['piscina'] } })).toBe(false);
+    expect(filtrouPeloDono({ appliedFilters: { state: 'RN' } })).toBe(false);
+    expect(filtrouPeloDono({})).toBe(false);
+  });
+
+  /** Uma rodada inteira com um portal de mentira: um terreno do dono, que também aparece na busca do bairro. */
+  async function rodada(confirmaOFiltro: boolean) {
+    const terreno = (id: string) => ({
+      id,
+      title: `Terreno ${id}`,
+      url: `https://www.chavesnamao.com.br/imovel/terreno-a-venda-rn-natal-capim-macio/id-${id}/`,
+      propertyType: 'Terreno / Lote',
+      transaction: 'venda',
+      priceBRL: 400000,
+      areaM2: 450,
+      location: { state: 'RN', city: 'Natal', neighborhood: 'Capim Macio' },
+    });
+    const enviados: ItemAnuncio[] = [];
+    const responder = (corpo: string) => {
+      const { method, params } = JSON.parse(corpo) as {
+        method: string;
+        params: { arguments?: { filters: Record<string, unknown> } };
+      };
+      if (method === 'tools/list') return { tools: [{ name: 'search_realty_listings' }] };
+      if (method !== 'tools/call') return {};
+      const f = params.arguments?.filters ?? {};
+      const doDono = Array.isArray(f.amenities);
+      const results =
+        f.propertyType !== 'terreno'
+          ? []
+          : doDono
+            ? [terreno('111')]
+            : f.neighborhood === 'Capim Macio'
+              ? [terreno('111'), terreno('222')]
+              : [];
+      const texto = JSON.stringify({
+        results,
+        pagination: { totalResults: results.length, totalPages: results.length > 0 ? 1 : 0 },
+        appliedFilters: confirmaOFiltro ? f : { ...f, amenities: undefined },
+      });
+      return { content: [{ type: 'text', text: texto }] };
+    };
+    const r = await coletorChavesNaMao.coletar({
+      ...ctx,
+      fonte: { url: 'https://www.chavesnamao.com.br/api/mcp/' },
+      prazo: Date.now() + 60_000,
+      logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
+      navegador: {
+        parada: null,
+        pedidos: 0,
+        pagina: (_url: string, o: { corpo: string }) =>
+          Promise.resolve({
+            status: 200,
+            cabecalhos: {},
+            tipo: 'application/json',
+            sha256: 'a'.repeat(64),
+            erro: null,
+            texto: JSON.stringify({ jsonrpc: '2.0', id: 1, result: responder(o.corpo) }),
+          }),
+      },
+      gravador: {
+        anuncios: (itens: ItemAnuncio[]) => {
+          enviados.push(...itens);
+          return Promise.resolve({
+            novos: itens.length,
+            atualizados: 0,
+            ignorados: 0,
+            recusados: 0,
+            erros: [],
+          });
+        },
+      },
+    } as unknown as Parameters<typeof coletorChavesNaMao.coletar>[0]);
+    return { r, marcas: Object.fromEntries(enviados.map((x) => [x.id_externo, x.marcas ?? []])) };
+  }
+
+  it('o terreno do dono leva a marca e a mantém quando reaparece na busca do bairro', async () => {
+    const { r, marcas } = await rodada(true);
+    expect(marcas['111']).toContain(MARCA_DO_DONO);
+    expect(marcas['222']).not.toContain(MARCA_DO_DONO);
+    expect(r.detalhes).toMatchObject({ terrenos_do_dono: 1, filtro_do_dono_confirmado: true });
+  });
+
+  it('sem a confirmação do filtro, ninguém é marcado e a rodada continua completa', async () => {
+    const { r, marcas } = await rodada(false);
+    expect(marcas['111']).not.toContain(MARCA_DO_DONO);
+    expect(r.completa).toBe(true);
+    expect(r.detalhes).toMatchObject({ terrenos_do_dono: 0, filtro_do_dono_confirmado: false });
   });
 
   it('lê a resposta JSON-RPC em JSON puro e em evento SSE', () => {

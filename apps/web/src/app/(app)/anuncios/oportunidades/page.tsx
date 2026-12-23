@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: 'Oportunidades de captação' };
  * do aviso "Oportunidade de captação" no celular.
  *
  * `?aba=melhores` abre a aba "As melhores" (01/12/2026): é o toque no aviso quando alguma das
- * novas está entre elas.
+ * novas está entre elas. `?aba=dono` abre "Direto com o dono" (23/12/2026).
  */
 export default async function Pagina({
   searchParams,

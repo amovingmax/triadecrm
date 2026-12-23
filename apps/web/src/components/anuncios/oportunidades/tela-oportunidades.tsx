@@ -4,7 +4,16 @@ import { useId, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, Check, ExternalLink, Search, Star, UserRoundCheck, X } from 'lucide-react';
+import {
+  BadgeCheck,
+  Check,
+  Copy,
+  ExternalLink,
+  Search,
+  Star,
+  UserRoundCheck,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
@@ -21,16 +30,20 @@ import {
   MOTIVOS_DE_NAO_SERVE,
   type Oportunidade,
   acharODono,
+  asDoDono,
   asMelhores,
   carregarOportunidades,
+  comparado,
   decidirOportunidade,
+  fraseDaImobiliaria,
   fraseDaRecusa,
   fraseDoMesmoTamanho,
   fraseDosIguais,
   larguraDaBarra,
+  mensagemParaODono,
+  pedeMenos,
   ondeEstaODono,
   ondeFica,
-  quantoMenos,
   quemFoiAtras,
   reais,
   tituloDoCartao,
@@ -49,7 +62,37 @@ import {
  * Duas abas (01/12/2026, pedido do dono): "Todas" e "As melhores", só as boas de fato pela conta
  * do mesmo tamanho (a regra é do banco). `?aba=melhores` abre a segunda: é o toque no aviso do
  * celular quando há alguma entre as melhores.
+ *
+ * "Direto com o dono" (23/12/2026): os terrenos que o próprio dono anuncia, sem imobiliária, baratos
+ * ou não. O cartão traz a primeira mensagem pronta para copiar e avisa quando algum anúncio de
+ * imobiliária se parece com o terreno.
  */
+
+const TEXTO_DA_ABA: Readonly<
+  Record<AbaDasOportunidades, { descricao: string; titulo: string; vazio: string }>
+> = {
+  todas: {
+    descricao:
+      'Terrenos anunciados por outros que pedem por m² bem menos que os parecidos da mesma região, e os anunciados pelo próprio dono. A IA já tirou os baratos que parecem erro do anúncio. Vale procurar o dono, ou a imobiliária para uma parceria?',
+    titulo: 'Para olhar',
+    vazio:
+      'Nenhuma oportunidade para olhar agora. A coleta do mercado roda segunda e quinta de manhã, e as novas aparecem aqui assim que ela acaba.',
+  },
+  dono: {
+    descricao:
+      'Terrenos que o próprio dono anuncia. O agente tira os que já aparecem com imobiliária e compara o preço com o da região. Copie a mensagem, abra o anúncio e fale com o dono.',
+    titulo: 'Direto com o dono',
+    vazio:
+      'Nenhum terreno anunciado pelo próprio dono agora. O agente procura no Rio Grande do Norte segunda e quinta de manhã e avisa no celular quando achar.',
+  },
+  melhores: {
+    descricao:
+      'Só as que continuam baratas comparadas com terrenos de tamanho quase igual: pedem pelo menos 35% menos que eles, e no máximo um outro desse tamanho pede tão pouco. Quando vários pedem o mesmo, é o preço do lugar.',
+    titulo: 'As melhores para olhar',
+    vazio: 'Nenhuma entre as melhores agora. As outras continuam em Todas.',
+  },
+};
+
 export function TelaOportunidades({ abaInicial = 'todas' }: { abaInicial?: AbaDasOportunidades }) {
   const consulta = useQuery({
     queryKey: CHAVE_DAS_OPORTUNIDADES,
@@ -69,14 +112,18 @@ export function TelaOportunidades({ abaInicial = 'todas' }: { abaInicial?: AbaDa
     window.history.replaceState(
       null,
       '',
-      nova === 'melhores' ? '/anuncios/oportunidades?aba=melhores' : '/anuncios/oportunidades',
+      nova === 'todas' ? '/anuncios/oportunidades' : `/anuncios/oportunidades?aba=${nova}`,
     );
   }
   const todas = consulta.data?.abertas ?? [];
   const melhores = asMelhores(todas);
+  const doDono = asDoDono(todas);
   const naDasMelhores = aba === 'melhores';
-  const abertas = naDasMelhores ? melhores : todas;
-  const emAndamento = (consulta.data?.emAndamento ?? []).filter((o) => !naDasMelhores || o.melhor);
+  const abertas = { todas, dono: doDono, melhores }[aba];
+  const emAndamento = (consulta.data?.emAndamento ?? []).filter(
+    (o) => aba === 'todas' || (aba === 'dono' ? o.doDono : o.melhor),
+  );
+  const textos = TEXTO_DA_ABA[aba];
 
   return (
     <div className="flex w-full max-w-6xl flex-col gap-5">
@@ -86,11 +133,7 @@ export function TelaOportunidades({ abaInicial = 'todas' }: { abaInicial?: AbaDa
           <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
             Oportunidades de captação
           </h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            {naDasMelhores
-              ? 'Só as que continuam baratas comparadas com terrenos de tamanho quase igual: pedem pelo menos 35% menos que eles, e no máximo um outro desse tamanho pede tão pouco. Quando vários pedem o mesmo, é o preço do lugar.'
-              : 'Terrenos anunciados por outros que pedem por m² bem menos que os parecidos da mesma região. A IA já tirou os que parecem erro do anúncio. Vale procurar o dono, ou a imobiliária para uma parceria?'}
-          </p>
+          <p className="max-w-2xl text-sm text-muted-foreground">{textos.descricao}</p>
         </div>
         {consulta.isSuccess ? (
           <SeletorDeAba<AbaDasOportunidades>
@@ -99,6 +142,7 @@ export function TelaOportunidades({ abaInicial = 'todas' }: { abaInicial?: AbaDa
             aoTrocar={trocarAba}
             itens={[
               { id: 'todas', rotulo: 'Todas', contagem: todas.length },
+              { id: 'dono', rotulo: 'Direto com o dono', contagem: doDono.length },
               { id: 'melhores', rotulo: 'As melhores', contagem: melhores.length },
             ]}
           />
@@ -118,14 +162,12 @@ export function TelaOportunidades({ abaInicial = 'todas' }: { abaInicial?: AbaDa
         <>
           <section aria-labelledby="para-olhar" className="flex flex-col gap-3">
             <h2 id="para-olhar" className="text-sm font-semibold">
-              {naDasMelhores ? 'As melhores para olhar' : 'Para olhar'}{' '}
+              {textos.titulo}{' '}
               <span className="numerico text-muted-foreground">· {abertas.length}</span>
             </h2>
             {abertas.length === 0 ? (
               <p className="sombra-base rounded-xl bg-card p-5 text-sm text-muted-foreground">
-                {naDasMelhores
-                  ? 'Nenhuma entre as melhores agora. As outras continuam em Todas.'
-                  : 'Nenhuma oportunidade para olhar agora. A coleta do mercado roda segunda e quinta de manhã, e as novas aparecem aqui assim que ela acaba.'}
+                {textos.vazio}
               </p>
             ) : (
               <ul className="grid gap-3 lg:grid-cols-2">
@@ -170,6 +212,15 @@ function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelh
   const comDono = andamento && o.dono !== null;
   const motivos = escolhendo === 'nao_deu' ? MOTIVOS_DE_NAO_DEU : MOTIVOS_DE_NAO_SERVE;
 
+  async function copiarMensagem() {
+    try {
+      await navigator.clipboard.writeText(mensagemParaODono(o));
+      toast.success('Mensagem copiada', { description: 'Abra o anúncio e mande por lá.' });
+    } catch {
+      toast.error('Não deu para copiar. Selecione o texto e copie.');
+    }
+  }
+
   async function decidir(acao: AcaoDaOportunidade, comMotivo: string | null = null) {
     setEnviando(true);
     setErro(null);
@@ -189,7 +240,12 @@ function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelh
       return;
     }
     const frases: Record<AcaoDaOportunidade, [string, string]> = {
-      vamos_atras: ['Está no seu Meu dia', 'A tarefa de procurar o dono ficou com você.'],
+      vamos_atras: [
+        'Está no seu Meu dia',
+        o.doDono
+          ? 'A tarefa de falar com o dono ficou com você.'
+          : 'A tarefa de procurar o dono ficou com você.',
+      ],
       nao_serve: ['Tirada da lista', 'Ela não volta, mesmo que o anúncio continue no ar.'],
       captado: ['Captado!', 'A tarefa foi concluída.'],
       nao_deu: ['Anotado', 'A tarefa foi concluída.'],
@@ -239,6 +295,12 @@ function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelh
         <div className="min-w-0">
           <p className="font-semibold">{tituloDoCartao(o)}</p>
           <p className="text-sm text-muted-foreground">{ondeFica(o)}</p>
+          {o.doDono ? (
+            <p className="mt-1 mr-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+              <UserRoundCheck className="size-3" aria-hidden />
+              Direto com o dono
+            </p>
+          ) : null}
           {o.melhor && !naDasMelhores ? (
             <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-menta px-2 py-0.5 text-xs font-semibold text-menta-tinta">
               <Star className="size-3" aria-hidden />
@@ -252,30 +314,38 @@ function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelh
         </div>
       </div>
 
-      {/* A conta: o m² deste anúncio contra a mediana dos parecidos. */}
-      <div className="flex flex-col gap-1.5" aria-label="Comparação com os parecidos">
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <span>
-            Os <span className="numerico">{o.parecidos}</span> parecidos pedem{' '}
-            <span className="numerico font-medium">{reais(o.mediana)}/m²</span>
-          </span>
-          <span className="numerico rounded-full bg-menta px-2 py-0.5 font-semibold text-menta-tinta">
-            {quantoMenos(o)}% menos
-          </span>
+      {/* A conta: o m² deste anúncio contra a mediana dos parecidos. O terreno do dono pode não ter. */}
+      {o.mediana !== null && o.razao !== null ? (
+        <div className="flex flex-col gap-1.5" aria-label="Comparação com os parecidos">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span>
+              Os <span className="numerico">{o.parecidos}</span> parecidos pedem{' '}
+              <span className="numerico font-medium">{reais(o.mediana)}/m²</span>
+            </span>
+            {/* Só o mais barato que a região ganha destaque: "47% a mais" não é boa notícia. */}
+            <span
+              className={cn(
+                'numerico rounded-full px-2 py-0.5 font-semibold',
+                pedeMenos(o) ? 'bg-menta text-menta-tinta' : 'bg-muted text-foreground',
+              )}
+            >
+              {comparado(o)}
+            </span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <div
+              className="h-full rounded-full bg-primary"
+              style={{ width: `${larguraDaBarra(o)}%` }}
+            />
+          </div>
+          {naDasMelhores && o.perto ? (
+            <p className="text-xs">
+              <span className="font-semibold">Do mesmo tamanho:</span> {fraseDoMesmoTamanho(o)}{' '}
+              <span className="text-muted-foreground">{fraseDosIguais(o)}</span>
+            </p>
+          ) : null}
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-          <div
-            className="h-full rounded-full bg-primary"
-            style={{ width: `${larguraDaBarra(o)}%` }}
-          />
-        </div>
-        {naDasMelhores && o.perto ? (
-          <p className="text-xs">
-            <span className="font-semibold">Do mesmo tamanho:</span> {fraseDoMesmoTamanho(o)}{' '}
-            <span className="text-muted-foreground">{fraseDosIguais(o)}</span>
-          </p>
-        ) : null}
-      </div>
+      ) : null}
 
       {o.porque ? (
         <p className="text-sm">
@@ -286,6 +356,39 @@ function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelh
         <p className="text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">Antes de procurar:</span> {o.conferir}
         </p>
+      ) : null}
+
+      {o.naImobiliaria ? (
+        <p className="rounded-lg border border-border bg-muted/50 p-3 text-sm">
+          {fraseDaImobiliaria(o.naImobiliaria)}{' '}
+          {o.naImobiliaria.url ? (
+            <a
+              href={o.naImobiliaria.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-primary hover:underline"
+            >
+              Ver o mais parecido
+              <span className="sr-only"> (abre em outra aba)</span>
+            </a>
+          ) : null}
+        </p>
+      ) : null}
+      {o.doDono && !comDono ? (
+        <div className="flex flex-col gap-1.5 rounded-lg border border-border p-3 text-sm">
+          <p className="text-xs font-semibold">Mensagem pronta para o dono</p>
+          <p>{mensagemParaODono(o)}</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="toque h-11 self-start md:h-9"
+            onClick={() => void copiarMensagem()}
+          >
+            <Copy aria-hidden />
+            Copiar a mensagem
+          </Button>
+        </div>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

@@ -6,16 +6,21 @@ vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ rpc }) }));
 import {
   abaDaUrl,
   acharODono,
+  asDoDono,
   asMelhores,
   caminhoInterno,
+  comparado,
+  fraseDaImobiliaria,
   fraseDaRecusa,
   fraseDoMesmoTamanho,
   fraseDosIguais,
   larguraDaBarra,
   lerLista,
   lerOportunidade,
+  mensagemParaODono,
   ondeEstaODono,
   ondeFica,
+  pedeMenos,
   quantoMenos,
   quemFoiAtras,
   reais,
@@ -164,6 +169,79 @@ describe('as melhores', () => {
     expect(abaDaUrl(['melhores'])).toBe('melhores');
     expect(abaDaUrl(undefined)).toBe('todas');
     expect(abaDaUrl('qualquer')).toBe('todas');
+  });
+});
+
+describe('Direto com o dono (23/12/2026)', () => {
+  const DO_DONO = {
+    ...BRUTA,
+    do_dono: true,
+    melhor: false,
+    na_imobiliaria: { mesmo: 0, parecidos: 2, url: 'https://www.exemplo.com.br/imovel/2' },
+  };
+
+  it('entra mesmo sem parecidos para comparar, sem inventar conta', () => {
+    const o = lerOportunidade({ ...DO_DONO, mediana: null, razao: null, parecidos: 0 })!;
+    expect(o.doDono).toBe(true);
+    expect(o.mediana).toBeNull();
+    expect(comparado(o)).toBeNull();
+    expect(quantoMenos(o)).toBe(0);
+  });
+
+  it('diz se está barato, na média ou caro', () => {
+    const com = (razao: number) => comparado(lerOportunidade({ ...DO_DONO, razao })!);
+    expect(com(0.44)).toBe('56% menos');
+    expect(com(1.02)).toBe('na média');
+    expect(com(1.2)).toBe('20% a mais');
+  });
+
+  it('só destaca quem pede menos que a região', () => {
+    const com = (razao: number | null) => pedeMenos(lerOportunidade({ ...DO_DONO, razao })!);
+    expect(com(0.44)).toBe(true);
+    expect(com(0.98)).toBe(false);
+    expect(com(1.47)).toBe(false);
+  });
+
+  it('avisa quando imobiliária tem algo parecido, só com link de verdade', () => {
+    const o = lerOportunidade(DO_DONO)!;
+    expect(o.naImobiliaria).toEqual({
+      parecidos: 2,
+      url: 'https://www.exemplo.com.br/imovel/2',
+    });
+    expect(fraseDaImobiliaria(o.naImobiliaria!)).toContain('2 anúncios de imobiliária');
+    expect(fraseDaImobiliaria({ parecidos: 1, url: null })).toMatch(/^Um anúncio/);
+    expect(
+      lerOportunidade({ ...DO_DONO, na_imobiliaria: { mesmo: 0, parecidos: 0, url: null } })!
+        .naImobiliaria,
+    ).toBeNull();
+    expect(
+      lerOportunidade({
+        ...DO_DONO,
+        na_imobiliaria: { parecidos: 1, url: 'javascript:alert(1)' },
+      })!.naImobiliaria!.url,
+    ).toBeNull();
+    // Fora do dono, o campo não vale.
+    expect(lerOportunidade({ ...DO_DONO, do_dono: false })!.naImobiliaria).toBeNull();
+  });
+
+  it('a mensagem se apresenta, diz de onde veio e pergunta se já há corretor', () => {
+    expect(mensagemParaODono(lerOportunidade(DO_DONO)!)).toBe(
+      'Olá! Vi o seu anúncio do terreno de 360 m² em Parque das Nações, Parnamirim. ' +
+        'Aqui é da Imova, imobiliária de Natal. Ele ainda está à venda? ' +
+        'E algum corretor ou imobiliária já está vendendo para você?',
+    );
+  });
+
+  it('a aba só tem os do dono, os mais baratos primeiro e os sem conta no fim', () => {
+    const lista = [
+      lerOportunidade({ ...DO_DONO, id: 'sem', mediana: null, razao: null, parecidos: 0 })!,
+      lerOportunidade({ ...DO_DONO, id: 'sem2', mediana: null, razao: null, parecidos: 0 })!,
+      lerOportunidade({ ...DO_DONO, id: 'caro', razao: 1.3 })!,
+      lerOportunidade(BRUTA)!,
+      lerOportunidade({ ...DO_DONO, id: 'barato', razao: 0.6 })!,
+    ];
+    expect(asDoDono(lista).map((o) => o.id)).toEqual(['barato', 'caro', 'sem', 'sem2']);
+    expect(abaDaUrl('dono')).toBe('dono');
   });
 });
 
