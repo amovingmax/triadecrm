@@ -13835,7 +13835,7 @@ Pedido: "pode seguir para a próxima melhoria, sem gastar com api". Só na Imova
 
 **Decisões do dono:** liberar o sábado só para dia de visita; a IA oferecer os dias abertos (muda a nota 43 e pede a bateria paga antes); usar modelo pago para chamar quem está com a janela fechada.
 
-## Terreno direto com o dono, no agente Oportunidades — 23/12/2026 (só na Imova, nada em produção)
+## Terreno direto com o dono, no agente Oportunidades — 23/12/2026 — no ar na Imova
 
 Pedido do dono: prospectar terrenos anunciados só pelo próprio proprietário, ainda sem imobiliária, e quem faz isso é o agente de oportunidades do CRM.
 
@@ -13852,6 +13852,6 @@ Pedido do dono: prospectar terrenos anunciados só pelo próprio proprietário, 
 
 **Conferido:** os dois bancos montados do zero, com `db lint` sem erro e todos os pgTAP verdes (Imova 6.985, com o 292 novo; KOMUNE 4.724, onde a migração não cria nada). Vitest workers 1.074 e web 2.885; tipos, lint e formatação limpos. A aba aberta no Chrome, em computador e celular, com terrenos de exemplo.
 
-**Para publicar:** banco (`20261223150000`), depois o worker que coleta o mercado, depois o site. Só na Imova.
+**Publicado na Imova em 23/12/2026, com o "pode" do dono:** banco com 349 migrações (`20261223150000`), robô `imova-worker-mercado` v4 e site `imova-5pbvibom5`, da versão `a6ef0002`. As oito funções no ar são iguais às provadas e as 117 oportunidades que existiam seguem iguais. As três buscas novas, feitas no portal de verdade, confirmaram o filtro: 0 terrenos no RN e 38 no PR, que serviu de controle. A primeira rodada é a de 24/12, às 6h. A KOMUNE, o robô do WhatsApp e a IA não mudaram. Para voltar: site `imova-3n7tw13ku`, robô v3 e as cinco funções trocadas, guardadas antes (o passo a passo está no topo da migração).
 
-**Decisão do dono:** liberar uma pessoa para olhar a OLX no celular, sem robô e sem o nome da Imova (hoje a regra de 18/11/2026 é zero acesso).
+**Decisão do dono em 23/12/2026:** ninguém olha a OLX por enquanto; segue a regra de 18/11/2026, zero acesso.
