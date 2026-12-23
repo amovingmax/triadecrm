@@ -16,6 +16,10 @@
  * "Direto com o dono" (23/12/2026, migração 20261223150000): os terrenos anunciados pelo próprio
  * dono e sem imobiliária. Entram baratos ou não, sem IA, e podem não ter com quem comparar. O
  * CRM não fala com o dono: a tela dá a mensagem pronta, e quem abre o anúncio e fala é a equipe.
+ *
+ * "Parecem ser do dono" (23/12/2026, migração 20261223200000): o anunciante só tem aquele anúncio no
+ * portal e ninguém mais anuncia o terreno. É suspeita: ficam num grupo à parte da mesma aba, sem
+ * mensagem pronta, e o cartão pede para conferir quem anuncia.
  */
 import { createClient } from '@/lib/supabase/client';
 
@@ -76,8 +80,10 @@ export interface Oportunidade {
   readonly decididoEm: string | null;
   /** Com o dono achado, Captado e Não deu passam a ser do funil de Captação. */
   readonly dono: DonoDaOportunidade | null;
-  /** Anunciado pelo próprio dono, sem imobiliária. */
+  /** Anunciado pelo próprio dono, sem imobiliária (confirmado pelo portal, ou só parece). */
   readonly doDono: boolean;
+  /** Só parece ser do dono: o anunciante tem um anúncio só. Nunca verdadeiro sem `doDono`. */
+  readonly donoProvavel: boolean;
   /** Só no terreno do dono, e só quando há algo parecido. */
   readonly naImobiliaria: NaImobiliaria | null;
 }
@@ -180,6 +186,7 @@ export function lerOportunidade(bruto: unknown): Oportunidade | null {
     decididoEm: texto(v.decidido_em),
     dono: lerDono(v.dono),
     doDono,
+    donoProvavel: doDono && v.dono_provavel === true,
     naImobiliaria: doDono ? lerNaImobiliaria(v.na_imobiliaria) : null,
   };
 }
@@ -205,6 +212,18 @@ export function asDoDono(lista: readonly Oportunidade[]): Oportunidade[] {
   return lista
     .filter((o) => o.doDono)
     .sort((a, b) => (a.razao ?? Infinity) - (b.razao ?? Infinity) || 0);
+}
+
+/** Os dois grupos da aba: o que o portal confirma e o que só parece ser do dono. */
+export function separarDoDono(lista: readonly Oportunidade[]): {
+  confirmados: Oportunidade[];
+  provaveis: Oportunidade[];
+} {
+  const todos = asDoDono(lista);
+  return {
+    confirmados: todos.filter((o) => !o.donoProvavel),
+    provaveis: todos.filter((o) => o.donoProvavel),
+  };
 }
 
 export type AbaDasOportunidades = 'todas' | 'dono' | 'melhores';

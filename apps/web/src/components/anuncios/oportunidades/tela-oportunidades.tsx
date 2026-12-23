@@ -12,6 +12,7 @@ import {
   Search,
   Star,
   UserRoundCheck,
+  UserRoundSearch,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -46,6 +47,7 @@ import {
   ondeFica,
   quemFoiAtras,
   reais,
+  separarDoDono,
   tituloDoCartao,
 } from './oportunidades-dados';
 
@@ -65,7 +67,8 @@ import {
  *
  * "Direto com o dono" (23/12/2026): os terrenos que o próprio dono anuncia, sem imobiliária, baratos
  * ou não. O cartão traz a primeira mensagem pronta para copiar e avisa quando algum anúncio de
- * imobiliária se parece com o terreno.
+ * imobiliária se parece com o terreno. Na mesma aba, à parte, "Parecem ser do dono": o anunciante só
+ * tem aquele anúncio no portal. É suspeita, então o cartão pede para conferir e não traz mensagem.
  */
 
 const TEXTO_DA_ABA: Readonly<
@@ -73,14 +76,14 @@ const TEXTO_DA_ABA: Readonly<
 > = {
   todas: {
     descricao:
-      'Terrenos anunciados por outros que pedem por m² bem menos que os parecidos da mesma região, e os anunciados pelo próprio dono. A IA já tirou os baratos que parecem erro do anúncio. Vale procurar o dono, ou a imobiliária para uma parceria?',
+      'Terrenos anunciados por outros que pedem por m² bem menos que os parecidos da mesma região, e os que são ou parecem ser anunciados pelo próprio dono. A IA já tirou os baratos que parecem erro do anúncio. Vale procurar o dono, ou a imobiliária para uma parceria?',
     titulo: 'Para olhar',
     vazio:
       'Nenhuma oportunidade para olhar agora. A coleta do mercado roda segunda e quinta de manhã, e as novas aparecem aqui assim que ela acaba.',
   },
   dono: {
     descricao:
-      'Terrenos que o próprio dono anuncia. O agente tira os que já aparecem com imobiliária e compara o preço com o da região. Copie a mensagem, abra o anúncio e fale com o dono.',
+      'Terrenos do Rio Grande do Norte anunciados pelo próprio dono, ou que parecem ser, sem imobiliária. O agente procura segunda e quinta de manhã e tira da lista os que já aparecem com uma.',
     titulo: 'Direto com o dono',
     vazio:
       'Nenhum terreno anunciado pelo próprio dono agora. O agente procura no Rio Grande do Norte segunda e quinta de manhã e avisa no celular quando achar.',
@@ -119,7 +122,9 @@ export function TelaOportunidades({ abaInicial = 'todas' }: { abaInicial?: AbaDa
   const melhores = asMelhores(todas);
   const doDono = asDoDono(todas);
   const naDasMelhores = aba === 'melhores';
-  const abertas = { todas, dono: doDono, melhores }[aba];
+  const { confirmados, provaveis } = separarDoDono(todas);
+  const abertas = { todas, dono: confirmados, melhores }[aba];
+  const soProvaveis = aba === 'dono' && confirmados.length === 0 && provaveis.length > 0;
   const emAndamento = (consulta.data?.emAndamento ?? []).filter(
     (o) => aba === 'todas' || (aba === 'dono' ? o.doDono : o.melhor),
   );
@@ -160,23 +165,45 @@ export function TelaOportunidades({ abaInicial = 'todas' }: { abaInicial?: AbaDa
         </p>
       ) : (
         <>
-          <section aria-labelledby="para-olhar" className="flex flex-col gap-3">
-            <h2 id="para-olhar" className="text-sm font-semibold">
-              {textos.titulo}{' '}
-              <span className="numerico text-muted-foreground">· {abertas.length}</span>
-            </h2>
-            {abertas.length === 0 ? (
-              <p className="sombra-base rounded-xl bg-card p-5 text-sm text-muted-foreground">
-                {textos.vazio}
-              </p>
-            ) : (
+          {/* Sem nenhum confirmado, o grupo dos que parecem fala sozinho: não se abre com um vazio. */}
+          {soProvaveis ? null : (
+            <section aria-labelledby="para-olhar" className="flex flex-col gap-3">
+              <h2 id="para-olhar" className="text-sm font-semibold">
+                {textos.titulo}{' '}
+                <span className="numerico text-muted-foreground">· {abertas.length}</span>
+              </h2>
+              {abertas.length === 0 ? (
+                <p className="sombra-base rounded-xl bg-card p-5 text-sm text-muted-foreground">
+                  {textos.vazio}
+                </p>
+              ) : (
+                <ul className="grid gap-3 lg:grid-cols-2">
+                  {abertas.map((o) => (
+                    <CartaoDaOportunidade key={o.id} o={o} naDasMelhores={naDasMelhores} />
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {aba === 'dono' && provaveis.length > 0 ? (
+            <section aria-labelledby="parecem-do-dono" className="flex flex-col gap-3">
+              <div>
+                <h2 id="parecem-do-dono" className="text-sm font-semibold">
+                  Parecem ser do dono{' '}
+                  <span className="numerico text-muted-foreground">· {provaveis.length}</span>
+                </h2>
+                <p className="max-w-2xl text-sm text-muted-foreground">
+                  O portal não confirma que é o dono: pode ser um corretor com um anúncio só.
+                </p>
+              </div>
               <ul className="grid gap-3 lg:grid-cols-2">
-                {abertas.map((o) => (
+                {provaveis.map((o) => (
                   <CartaoDaOportunidade key={o.id} o={o} naDasMelhores={naDasMelhores} />
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          ) : null}
 
           {emAndamento.length > 0 ? (
             <section aria-labelledby="em-andamento" className="flex flex-col gap-3">
@@ -242,9 +269,11 @@ function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelh
     const frases: Record<AcaoDaOportunidade, [string, string]> = {
       vamos_atras: [
         'Está no seu Meu dia',
-        o.doDono
-          ? 'A tarefa de falar com o dono ficou com você.'
-          : 'A tarefa de procurar o dono ficou com você.',
+        o.donoProvavel
+          ? 'A tarefa de conferir se é do dono ficou com você.'
+          : o.doDono
+            ? 'A tarefa de falar com o dono ficou com você.'
+            : 'A tarefa de procurar o dono ficou com você.',
       ],
       nao_serve: ['Tirada da lista', 'Ela não volta, mesmo que o anúncio continue no ar.'],
       captado: ['Captado!', 'A tarefa foi concluída.'],
@@ -295,7 +324,12 @@ function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelh
         <div className="min-w-0">
           <p className="font-semibold">{tituloDoCartao(o)}</p>
           <p className="text-sm text-muted-foreground">{ondeFica(o)}</p>
-          {o.doDono ? (
+          {o.donoProvavel ? (
+            <p className="mt-1 mr-1 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-foreground">
+              <UserRoundSearch className="size-3" aria-hidden />
+              Parece ser do dono
+            </p>
+          ) : o.doDono ? (
             <p className="mt-1 mr-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
               <UserRoundCheck className="size-3" aria-hidden />
               Direto com o dono
@@ -374,7 +408,7 @@ function CartaoDaOportunidade({ o, naDasMelhores }: { o: Oportunidade; naDasMelh
           ) : null}
         </p>
       ) : null}
-      {o.doDono && !comDono ? (
+      {o.doDono && !o.donoProvavel && !comDono ? (
         <div className="flex flex-col gap-1.5 rounded-lg border border-border p-3 text-sm">
           <p className="text-xs font-semibold">Mensagem pronta para o dono</p>
           <p>{mensagemParaODono(o)}</p>

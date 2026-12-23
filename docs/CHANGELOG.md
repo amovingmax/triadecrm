@@ -13855,3 +13855,20 @@ Pedido do dono: prospectar terrenos anunciados só pelo próprio proprietário, 
 **Publicado na Imova em 23/12/2026, com o "pode" do dono:** banco com 349 migrações (`20261223150000`), robô `imova-worker-mercado` v4 e site `imova-5pbvibom5`, da versão `a6ef0002`. As oito funções no ar são iguais às provadas e as 117 oportunidades que existiam seguem iguais. As três buscas novas, feitas no portal de verdade, confirmaram o filtro: 0 terrenos no RN e 38 no PR, que serviu de controle. A primeira rodada é a de 24/12, às 6h. A KOMUNE, o robô do WhatsApp e a IA não mudaram. Para voltar: site `imova-3n7tw13ku`, robô v3 e as cinco funções trocadas, guardadas antes (o passo a passo está no topo da migração).
 
 **Decisão do dono em 23/12/2026:** ninguém olha a OLX por enquanto; segue a regra de 18/11/2026, zero acesso.
+
+## "Parece ser do dono" e o RN inteiro, no agente Oportunidades — 23/12/2026
+
+Pedido do dono: "Apenas quero que o agente identifique e prospecte esses terrenos e liste para a gente". Só na Imova. Nada chama IA, nada manda mensagem, ninguém é procurado.
+
+**Por que:** quase nenhum dono marca "direto com proprietário" no portal (0 dos cerca de 1.500 terrenos do RN em 23/12/2026). O outro sinal é a conta de quem anuncia: imobiliária tem dezenas de anúncios, e o dono costuma ter um só.
+
+**Entregue (branch `oportunidades-do-dono`, migração `20261223200000`):**
+
+- **O Cientista reconhece o anunciante único** (`dono-provavel.ts`): o terreno à venda que é o único anúncio da conta em tudo o que a rodada leu, sem um igual em outra conta e sem título de loteadora ou imobiliária ganha a marca `anunciante_unico`. A conta é um número que vem no caminho da foto; não é nome nem telefone.
+- **O RN inteiro.** A rodada passou a ler os terrenos do estado todo (cerca de 105 pedidos a mais, dentro do teto de 600). O que não é do dono só é contado, não entra na base. Se essa leitura parar no meio, ninguém é marcado e o estudo do mercado segue normal.
+- **O Oportunidades lista em separado:** na aba "Direto com o dono", o grupo "Parecem ser do dono" vem depois dos confirmados, com o selo "Parece ser do dono", o pedido de conferir quem anuncia e sem mensagem pronta. A tarefa e o aviso no celular dizem "conferir se é do dono" e "parece ser do dono".
+- **Sai sozinho** quando a leitura do estado inteiro deixa de marcá-lo, quando o terreno aparece com imobiliária ou quando o anúncio sai do ar. O que alguém já foi atrás fica.
+
+**Corrigido:** a busca do dono pedia o RN inteiro, mas o que caía fora das 18 regiões acompanhadas era recusado na coleta. Agora entra sem região: aparece na lista, sem comparação de preço, e não entra nas contas do mercado. O repasse, só nesse caso, entra avisando que há parcelas a assumir.
+
+**Limite:** é suspeita, não prova. Pode ser um corretor com um anúncio só; quem confere é a equipe, abrindo o anúncio.

@@ -226,3 +226,8 @@ export function sinaisDe(texto: unknown, tipoDaFonte: unknown): Sinais {
 /** Repasse, ágio, cota, fração ou permuta: o anúncio não é o preço do imóvel inteiro. */
 export const ehRepasseOuCota = (titulo: unknown): boolean =>
   /repasse|agio|\bcota\b|fracao|multipropriedade|timeshare|permuta/.test(semAcento(titulo));
+
+/** Só repasse (a pessoa passa o lote e as parcelas): é o terreno inteiro, com outro preço. */
+export const ehSoRepasse = (titulo: unknown): boolean =>
+  /repasse/.test(semAcento(titulo)) &&
+  !/\bcota\b|fracao|multipropriedade|timeshare|permuta/.test(semAcento(titulo));

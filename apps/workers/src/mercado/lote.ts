@@ -59,6 +59,20 @@ export class LoteDeAnuncios {
     if (this.pendentes.length >= this.tamanho) await this.esvaziar(false);
   }
 
+  /**
+   * Manda de novo, já com a marca que só se sabe no fim da rodada, terrenos que podem já ter
+   * ido sem ela: o banco atualiza a mesma linha. Não conta como anúncio lido.
+   */
+  async remarcar(itens: ReadonlyArray<ItemAnuncio | Recusa>): Promise<number> {
+    const bons = itens.filter((x): x is ItemAnuncio => !ehRecusa(x) && !temLinkBloqueado(x));
+    for (let i = 0; i < bons.length; i += this.tamanho) {
+      const r = await this.gravador.anuncios(bons.slice(i, i + this.tamanho));
+      this.resumo.novos += r.novos;
+      for (const e of r.erros) if (this.resumo.erros.length < 20) this.resumo.erros.push(e);
+    }
+    return bons.length;
+  }
+
   /** Manda o que falta. `tudo` = inclusive o resto menor que um lote. */
   async esvaziar(tudo = true): Promise<void> {
     while (this.pendentes.length >= this.tamanho || (tudo && this.pendentes.length > 0)) {

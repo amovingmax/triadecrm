@@ -27,8 +27,14 @@
  * Só marca quando a resposta confirma que o filtro foi aplicado
  * (`appliedFilters.amenities`): se o portal o ignorasse, a busca traria os
  * terrenos de imobiliária e todos virariam "do dono".
+ *
+ * E o terreno que PARECE ser do dono (23/12/2026): as últimas buscas da rodada leem os
+ * terrenos do RN inteiro, por faixa de preço, e quem anuncia uma coisa só ganha a marca
+ * `anunciante_unico` (`../dono-provavel.ts`). Dessas buscas só esses vão ao banco: os outros
+ * terrenos de fora das regiões continuam fora do estudo.
  */
 import { anuncioDeSite, ehRecusa, type Recusa } from '../anuncio';
+import { Anunciantes, MARCA_DO_UNICO } from '../dono-provavel';
 import { Impressao, LoteDeAnuncios } from '../lote';
 import { limparTitulo, logradouroDe, semAcento, slug } from '../texto';
 import type { Coletor, ContextoDoColetor, ItemAnuncio, ResultadoDoColetor } from '../tipos';
@@ -45,12 +51,29 @@ export interface Tarefa {
   dividir: boolean;
   /** A busca só traz anúncio do próprio dono: os achados levam a marca MARCA_DO_DONO. */
   doDono?: boolean;
+  /** Leitura do estado inteiro: serve para contar os anúncios de cada conta, e não vai ao banco. */
+  soContar?: boolean;
 }
 
 /** O filtro do portal, com o nome que a ferramenta oficial documenta. */
 export const FILTRO_DO_DONO = 'direto com proprietário';
 /** A marca do anúncio achado com o filtro (`mercado_anuncios.marcas_do_coletor`). */
 export const MARCA_DO_DONO = 'direto_com_dono';
+
+/** Faixas de preço que cabem em 300 anúncios (a maior tinha 191 em 23/12/2026). */
+const FAIXAS_DO_ESTADO: Array<[number | undefined, number | undefined]> = [
+  [undefined, 60_000],
+  [60_000, 100_000],
+  [100_000, 160_000],
+  [160_000, 220_000],
+  [220_000, 300_000],
+  [300_000, 400_000],
+  [400_000, 550_000],
+  [550_000, 800_000],
+  [800_000, 1_300_000],
+  [1_300_000, 2_500_000],
+  [2_500_000, undefined],
+];
 
 const V = 'venda';
 const A = 'aluguel';
@@ -138,9 +161,9 @@ export function montarPlano(): Tarefa[] {
       o,
     );
 
-  // 0) terreno direto com o dono, no RN inteiro (o que cai fora das regiões é recusado
-  // depois). Vem antes de tudo: o lote guarda a primeira vez que vê cada anúncio, e
-  // é nela que a marca precisa estar.
+  // 0) terreno direto com o dono, no RN inteiro (entra também o de fora das regiões). Vem
+  // antes de tudo: o lote guarda a primeira vez que vê cada anúncio, e é nela que a marca
+  // precisa estar.
   for (const t of TERRENO)
     p.push({
       prio: 0,
@@ -254,6 +277,18 @@ export function montarPlano(): Tarefa[] {
     cid('Tibau do Sul', 'Pipa', t, A, { prio: 5, paginas: 2 });
   }
   cid('Extremoz', null, 'casa', A, { prio: 5, paginas: 2 });
+
+  // 6) todos os terrenos do RN, para achar quem tem um anúncio só. Por último: se o tempo ou o
+  // teto de pedidos acabar, quem perde é esta leitura, e não a coleta do estudo.
+  for (const [lo, hi] of FAIXAS_DO_ESTADO)
+    p.push({
+      prio: 6,
+      rotulo: `terreno no RN (R$ ${lo ?? 0}–${hi ?? '+'})`,
+      filtros: { state: 'RN', transaction: V, propertyType: 'terreno', minPrice: lo, maxPrice: hi },
+      paginas: MAX_PAGINAS,
+      dividir: false,
+      soContar: true,
+    });
   return p.sort((a, b) => a.prio - b.prio);
 }
 
@@ -335,6 +370,7 @@ export function normalizar(
   hashDaPagina: string | null,
   ctx: Pick<ContextoDoColetor, 'regioes' | 'dia'>,
   marcas: string[] = [],
+  foraDasRegioes = false,
 ): ItemAnuncio | Recusa {
   const loc = r.location ?? {};
   if (loc.state && loc.state !== 'RN') return { recusa: 'fora do RN' };
@@ -370,6 +406,7 @@ export function normalizar(
       bruto: paraBruto(r),
     },
     ctx.regioes,
+    { foraDasRegioes },
   );
 }
 
@@ -500,6 +537,10 @@ export const coletorChavesNaMao: Coletor = {
     let interrompida = false;
     let filtroDoDono = true;
     let doDono = 0;
+    const anunciantes = new Anunciantes<ResultadoDoPortal>();
+    const idsDoDono = new Set<string>();
+    const lidasAteOFim = new Set<string>();
+    let estadoInteiro = true;
 
     const info = await mcp.conectar();
     const fila = montarPlano();
@@ -507,7 +548,9 @@ export const coletorChavesNaMao: Coletor = {
       const tf = fila[i];
       if (!tf) continue;
       if (agora() > ctx.prazo - 5_000 || ctx.navegador.parada) {
-        interrompida = true;
+        // As buscas do estado vêm por último: parar nelas não deixa o estudo pela metade.
+        if (tf.soContar) estadoInteiro = false;
+        else interrompida = true;
         break;
       }
       const consultaId = slug(tf.rotulo);
@@ -538,9 +581,14 @@ export const coletorChavesNaMao: Coletor = {
             results: resultados.map(paraBruto),
           });
           for (const r of resultados) {
+            anunciantes.somar(r, consultaId, sha256);
+            if (tf.soContar) continue;
             const marcas = tf.doDono ? [MARCA_DO_DONO] : [];
-            const x = normalizar(r, consultaId, sha256, ctx, marcas);
-            if (tf.doDono && !ehRecusa(x)) doDono += 1;
+            const x = normalizar(r, consultaId, sha256, ctx, marcas, tf.doDono);
+            if (tf.doDono && !ehRecusa(x)) {
+              doDono += 1;
+              idsDoDono.add(x.id_externo);
+            }
             itens.push(x);
           }
           // Busca grande demais: divide por faixa de preço (só nas prioritárias).
@@ -567,18 +615,27 @@ export const coletorChavesNaMao: Coletor = {
           }
           const ultima = !pag.totalPages || pg >= pag.totalPages || resultados.length === 0;
           if (ultima) {
-            completa = buscaCompleta(pag, pg, itens.length);
+            completa = buscaCompleta(pag, pg, tf.soContar ? resultados.length : itens.length);
             break;
           }
         }
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
+        const parar = /429|403|pediu para parar|não saiu/.test(msg);
+        if (tf.soContar) {
+          // Sem o estado inteiro ninguém é marcado; a rodada do estudo segue valendo.
+          ctx.logger.warn('chaves na mão: a leitura do estado parou', { busca: tf.rotulo, msg });
+          estadoInteiro = false;
+          break;
+        }
         erros.push(`${tf.rotulo}: ${msg}`);
-        if (/429|403|pediu para parar|não saiu/.test(msg)) interrompida = true;
+        if (parar) interrompida = true;
       }
+      if (tf.soContar && !completa) estadoInteiro = false;
       if (!dividida) {
         await lote.consulta(itens, completa);
-        if (completa) consultasCompletas.push(consultaId);
+        if (completa) lidasAteOFim.add(consultaId);
+        if (completa && !tf.soContar) consultasCompletas.push(consultaId);
       }
       tarefasLidas.push({
         rotulo: tf.rotulo,
@@ -591,6 +648,24 @@ export const coletorChavesNaMao: Coletor = {
       if (interrompida) break;
     }
     await lote.esvaziar();
+
+    // Quem tem um anúncio só. Se faltou ler um pedaço do estado, ninguém é marcado.
+    const leuTudo = estadoInteiro && !interrompida;
+    let pareceDoDono = 0;
+    if (leuTudo) {
+      const itens = anunciantes
+        .unicos()
+        .filter(({ anuncio }) => !idsDoDono.has(String(anuncio.id)))
+        .map(({ anuncio, consultaId, hash }) => {
+          const x = normalizar(anuncio, consultaId, hash, ctx, [MARCA_DO_UNICO], true);
+          return ehRecusa(x) ? x : { ...x, consulta_completa: lidasAteOFim.has(consultaId) };
+        });
+      pareceDoDono = await lote.remarcar(itens);
+    } else {
+      ctx.logger.warn('chaves na mão: o estado não foi lido inteiro; ninguém marcado como dono', {
+        interrompida,
+      });
+    }
     ctx.logger.info('chaves na mão: rodada lida', {
       buscas: tarefasLidas.length,
       completas: consultasCompletas.length,
@@ -610,6 +685,9 @@ export const coletorChavesNaMao: Coletor = {
         interrompida,
         terrenos_do_dono: doDono,
         filtro_do_dono_confirmado: filtroDoDono,
+        contas_no_estado: anunciantes.contas,
+        estado_lido_inteiro: leuTudo,
+        parece_do_dono: pareceDoDono,
         enviados: lote.ids.size,
         banco: lote.resumo,
         recusas: lote.recusas,

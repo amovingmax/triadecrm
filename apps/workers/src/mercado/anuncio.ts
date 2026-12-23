@@ -19,12 +19,14 @@ import type { Regioes } from './regioes';
 import type { ItemAnuncio } from './tipos';
 import {
   ehRepasseOuCota,
+  ehSoRepasse,
   limparTitulo,
   logradouroDe,
   sinaisDe,
   tipoDe,
   TIPOS_CONSTRUIDOS,
 } from './texto';
+import { MARCA_DE_REPASSE } from './dono-provavel';
 
 export interface CamposLidos {
   id_externo: string;
@@ -91,20 +93,35 @@ function coordenada(lat: unknown, lng: unknown): { lat: number; lng: number } | 
   return { lat: Math.round(a * 1e6) / 1e6, lng: Math.round(o * 1e6) / 1e6 };
 }
 
-export function anuncioDeSite(o: CamposLidos, regioes: Regioes): ItemAnuncio | Recusa {
+export interface OpcoesDoAnuncio {
+  /**
+   * Terreno do dono (ou que parece ser): vale no estado inteiro, então entra mesmo fora das
+   * regiões do estudo, sem região, e aí também o repasse (com a marca `repasse`). Sem região
+   * ele não entra em conta nenhuma do mercado; dentro das regiões a régua é a de sempre.
+   */
+  foraDasRegioes?: boolean;
+}
+
+export function anuncioDeSite(
+  o: CamposLidos,
+  regioes: Regioes,
+  opcoes: OpcoesDoAnuncio = {},
+): ItemAnuncio | Recusa {
   const tipo = tipoDe(o.tipoTexto ?? '', o.titulo ?? '') ?? tipoDe(o.titulo ?? '', o.titulo ?? '');
   if (!tipo || tipo === 'rural' || tipo === 'outro')
     return { recusa: `tipo fora do estudo (${o.tipoTexto ?? '?'})` };
   const url = urlCanonica(o.url);
   if (!url) return { recusa: 'sem link' };
   if (urlBloqueada(url)) return { recusa: 'link de domínio proibido' };
-  if (ehRepasseOuCota(o.titulo)) return { recusa: 'repasse, ágio, cota ou fração' };
   const reg = regioes.regiaoDe({
     cidade: o.cidade,
     bairro: o.bairro,
     texto: `${o.titulo ?? ''} ${o.bairro ?? ''}`,
   });
-  if (!reg) return { recusa: o.cidade ? 'fora das regiões do estudo' : 'sem cidade' };
+  const semRegiao = !reg && opcoes.foraDasRegioes === true && tipo === 'terreno' && !!o.cidade;
+  const repasse = semRegiao && ehSoRepasse(o.titulo);
+  if (ehRepasseOuCota(o.titulo) && !repasse) return { recusa: 'repasse, ágio, cota ou fração' };
+  if (!reg && !semRegiao) return { recusa: o.cidade ? 'fora das regiões do estudo' : 'sem cidade' };
 
   const titulo = limparTitulo(o.titulo);
   const sinais = sinaisDe(o.titulo ?? '', o.tipoTexto ?? '');
@@ -126,7 +143,8 @@ export function anuncioDeSite(o: CamposLidos, regioes: Regioes): ItemAnuncio | R
   }
 
   const marcas = new Set(o.marcas ?? []);
-  if (reg.porTitulo) marcas.add('regiao_pelo_titulo');
+  if (reg?.porTitulo) marcas.add('regiao_pelo_titulo');
+  if (repasse) marcas.add(MARCA_DE_REPASSE);
   const ponto = coordenada(o.lat, o.lng);
   const logradouro = o.logradouro
     ? String(o.logradouro)
@@ -153,7 +171,7 @@ export function anuncioDeSite(o: CamposLidos, regioes: Regioes): ItemAnuncio | R
     bairro: o.bairro ? String(o.bairro).slice(0, 120) : null,
     cidade: o.cidade ? String(o.cidade).slice(0, 120) : null,
     logradouro: logradouro ? logradouro.slice(0, 200) : null,
-    regiao_id: reg.regiao,
+    regiao_id: reg?.regiao ?? null,
     // Ponto dado pelo site: nunca se sabe se é o do imóvel ou o do bairro.
     // Fica "aproximada" e não serve para distância nem para identidade.
     lat: ponto?.lat ?? null,

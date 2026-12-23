@@ -24,6 +24,7 @@ import {
   quantoMenos,
   quemFoiAtras,
   reais,
+  separarDoDono,
   tituloDoCartao,
   urlSegura,
 } from './oportunidades-dados';
@@ -242,6 +243,34 @@ describe('Direto com o dono (23/12/2026)', () => {
     ];
     expect(asDoDono(lista).map((o) => o.id)).toEqual(['barato', 'caro', 'sem', 'sem2']);
     expect(abaDaUrl('dono')).toBe('dono');
+  });
+});
+
+describe('Parece ser do dono (23/12/2026)', () => {
+  const parece = { ...BRUTA, do_dono: true, dono_provavel: true, razao: null, mediana: null };
+
+  it('lê a suspeita, que só existe na via do dono', () => {
+    expect(lerOportunidade(parece)).toMatchObject({ doDono: true, donoProvavel: true });
+    expect(lerOportunidade({ ...BRUTA, do_dono: true })).toMatchObject({ donoProvavel: false });
+    expect(lerOportunidade({ ...BRUTA, dono_provavel: true })).toMatchObject({
+      doDono: false,
+      donoProvavel: false,
+    });
+  });
+
+  it('fica num grupo à parte dos confirmados, e fora da via do dono em nenhum dos dois', () => {
+    const lista = lerLista({
+      abertas: [
+        { ...parece, id: 'p1' },
+        { ...BRUTA, id: 'c1', do_dono: true },
+        { ...BRUTA, id: 'x1' },
+        { ...parece, id: 'p2', razao: 0.8, mediana: 500 },
+      ],
+      em_andamento: [],
+    }).abertas;
+    const { confirmados, provaveis } = separarDoDono(lista);
+    expect(confirmados.map((o) => o.id)).toEqual(['c1']);
+    expect(provaveis.map((o) => o.id)).toEqual(['p2', 'p1']);
   });
 });
 
