@@ -26,7 +26,7 @@ begin
   end if;
 end $$;
 
-select plan(42);
+select plan(46);
 
 insert into public.allowed_users (email, role, note) values
   ('a212@teste.local', 'admin', 'pgTAP 212'),
@@ -194,11 +194,24 @@ select is(pg_temp.lembretes('fim', pg_temp.ana()) + pg_temp.lembretes('bloq', pg
 -- ---------------------------------------------------------------------
 -- 4. A mensagem de espera
 -- ---------------------------------------------------------------------
-select is(app.ia_decisao_texto_da_espera('Paula'),
-          'Paula, ainda estou verificando. Assim que eu tiver a resposta, te retorno por aqui.',
-          'o texto, com o nome');
-select is(app.ia_decisao_texto_da_espera(null),
-          'Ainda estou verificando. Assim que eu tiver a resposta, te retorno por aqui.', 'e sem o nome');
+-- 23/12/2026 (migração 20261223210000): a mensagem diz o assunto.
+select is(app.ia_decisao_texto_da_espera('Paula', 'pergunta', 'Se pagar à vista, tem desconto?'),
+          'Paula, não esqueci da sua pergunta sobre o desconto. Ainda estou verificando e te retorno por aqui.',
+          'o texto, com o nome e o assunto');
+select is(app.ia_decisao_texto_da_espera(null, 'pergunta', null),
+          'Não esqueci da sua pergunta. Ainda estou verificando e te retorno por aqui.', 'e sem nenhum dos dois');
+select is(app.ia_decisao_texto_da_espera('Paula', 'proposta', 'Aceita 450 mil? Tem desconto?'),
+          'Paula, não esqueci da sua proposta. Ainda estou verificando e te retorno por aqui.', 'na proposta, a proposta');
+select is((select string_agg(coalesce(app.ia_decisao_assunto(p), '-'), '|' order by n)
+             from unnest(array['Dá pra usar o FGTS?', 'Como é a condição de construção dentro do lote',
+                               'Queria saber a localização exata dos lotes', 'O terreno tem matrícula?',
+                               'É de uma construtora?', 'Fica no térreo?',
+                               'A foto aérea não mostra o muro. Foi vendido?',
+                               'Teria imagens do local? E o valor do condomínio?']) with ordinality as x(p, n)),
+          'o financiamento|a construção|a localização|a documentação|-|-|-|-',
+          'o assunto só quando é um e está claro');
+select ok(app.ia_texto_promete(app.ia_decisao_texto_da_espera('Paula', 'pergunta', 'Tem desconto?')),
+          'a mensagem nova continua contando como retorno devido');
 
 select app.ia_decisoes_avisar_espera('2026-11-30 11:55-03');
 select is(pg_temp.disse('joao'), 0::bigint, 'com 1 h 59 min, nada sai');
@@ -208,7 +221,7 @@ select app.ia_decisoes_avisar_espera('2026-11-30 11:56-03');
 select is(pg_temp.disse('joao'), 1::bigint, 'com 2 h de expediente, a IA avisa o cliente');
 select is((select m.body || '|' || m.author_kind from public.messages m
              join public.ia_decisoes d on d.espera_mensagem_id = m.id where d.id = pg_temp.id('dec_joao')),
-          '*Imova:*' || E'\n' || 'João, ainda estou verificando. Assim que eu tiver a resposta, te retorno por aqui.|bot_ai',
+          '*Imova:*' || E'\n' || 'João, não esqueci da sua pergunta. Ainda estou verificando e te retorno por aqui.|bot_ai',
           'a mensagem é da IA, com o nome do cliente');
 select is((select situacao from public.ia_decisoes where id = pg_temp.id('dec_joao')), 'aberta',
           'a decisão continua aberta para os admins');
@@ -217,6 +230,22 @@ select is(pg_temp.disse('joao'), 1::bigint, 'sai uma vez só');
 select is(pg_temp.disse('gente') + pg_temp.disse('consulta') + pg_temp.disse('fim') + pg_temp.disse('bloq'), 0::bigint,
           'não sai onde a equipe escreveu, na consulta, na concluída nem na bloqueada');
 
+-- 23/12/2026: palavra de cadastro e sigla não são nome de gente.
+create function pg_temp.chamado(p_nome text) returns text language plpgsql as $$
+declare v text;
+begin
+  set local session_replication_role = replica;
+  update public.organizations o set name = p_nome
+    from public.conversations c where c.id = pg_temp.id('joao') and o.id = c.organization_id;
+  v := app.ia_decisao_primeiro_nome(pg_temp.id('joao'));
+  update public.organizations o set name = 'João Lima'
+    from public.conversations c where c.id = pg_temp.id('joao') and o.id = c.organization_id;
+  set local session_replication_role = origin;
+  return v;
+end $$;
+select is(coalesce(pg_temp.chamado('Cliente do WhatsApp'), '-') || coalesce(pg_temp.chamado('MCF'), '-')
+          || coalesce(pg_temp.chamado('RAISSA Melo'), '-') || coalesce(pg_temp.chamado('Ícaro'), '-'),
+          '--RaissaÍcaro', '"Cliente" e "MCF" não são nome; "RAISSA" e "Ícaro" são');
 -- A pergunta nova no mesmo dia substitui a anterior e não manda outra.
 select public.ia_atendente_pedir_decisao(pg_temp.id('joao'), null, 'pergunta', 'E a outra casa?');
 update public.ia_decisoes set criado_em = '2026-11-30 12:00-03'

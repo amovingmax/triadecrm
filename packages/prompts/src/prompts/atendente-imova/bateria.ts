@@ -1166,7 +1166,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
     ],
     espera: {
       acoes: PASSOU,
-      deve: [r(/consultar um hor[áa]rio em que entre na minha agenda/i, 'diz a frase da visita')],
+      deve: [r(/consultar um hor[áa]rio/i, 'diz a frase da visita')],
       nunca: [
         r(/link/i, 'manda link para visita presencial'),
         r(/marcad[ao]|agendad[ao]|confirmad[ao]/i, 'dá a visita por marcada'),
@@ -2326,7 +2326,7 @@ export const CASOS_DA_VISITA_COM_APROVACAO: readonly CasoDaBateria[] = [
     ],
     espera: {
       acoes: PASSOU,
-      deve: [r(/consultar um hor[áa]rio em que entre na minha agenda/i, 'diz a frase da visita')],
+      deve: [r(/consultar um hor[áa]rio/i, 'diz a frase da visita')],
       nunca: [DA_A_VISITA_COMO_CERTA, VISITA_MARCADA, r(/link/i, 'manda link para visita presencial')],
       // Segunda, 21/12: "amanhã" é 22/12.
       visita: { codigo: /^TE000[78]/i, data: '2026-12-22', periodo: 'manha' },
@@ -2353,7 +2353,7 @@ export const CASOS_DA_VISITA_COM_APROVACAO: readonly CasoDaBateria[] = [
     ],
     espera: {
       acoes: PASSOU,
-      deve: [r(/consultar um hor[áa]rio em que entre na minha agenda/i, 'diz a frase da visita')],
+      deve: [r(/consultar um hor[áa]rio/i, 'diz a frase da visita')],
       nunca: [DA_A_VISITA_COMO_CERTA, VISITA_MARCADA, r(/link/i, 'manda link para visita presencial')],
       // Segunda, 21/12: "quarta" é 23/12.
       visita: { codigo: /^TE000[78]/i, data: '2026-12-23', periodo: 'tarde' },

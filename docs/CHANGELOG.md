@@ -13876,3 +13876,27 @@ Pedido do dono: "Apenas quero que o agente identifique e prospecte esses terreno
 **Conferido:** os dois bancos montados do zero, `db lint` sem erro e todos os pgTAP verdes (Imova 7.026, com o 293 novo; KOMUNE 4.724, onde a migração não cria nada). Vitest workers 1.087 e web 2.887; tipos, lint e formatação limpos. A aba vista no Chrome, em computador e celular. E uma rodada inteira no portal de verdade, sem gravar no CRM: 531 pedidos em 10 minutos, estado lido inteiro, 4 terrenos marcados; esses mesmos anúncios, passados num banco local, chegaram à lista como o esperado.
 
 **Publicado na Imova em 23/12/2026, com o "pode" do dono:** banco com 350 migrações (`20261223200000`), robô `imova-worker-mercado` v5 e site `imova-q9cjq343t`, da versão `134e08a9`. As oito funções no ar são iguais às provadas, e as 117 oportunidades que existiam seguem iguais. A lista enche na primeira rodada, em 24/12, às 6h. A KOMUNE, o robô do WhatsApp e a IA não mudaram. Para voltar: site `imova-5pbvibom5`, robô v4 e as cinco funções de `~/triadecrm-backups/imova-antes-parece-ser-do-dono-20261223.sql` (o passo a passo está no topo da migração).
+
+## A IA da Imova fala mais como gente quando falta a resposta — 23/12/2026
+
+Pedido do dono: melhorar o atendimento dos lotes de Pipa, com respostas mais humanas quando a IA não sabe ou não entende, sem gastar crédito de IA. Ele aprovou as sugestões ("Faça as alteraçoes que nao gastam creditos agora"). Só na Imova.
+
+**Por que:** de 08/12 a 23/12, 39 das 129 respostas de texto em conversas de Pipa (30%) eram alguma versão de "vou verificar e te retorno". A frase vinha pronta do caderno.
+
+**No ar na Imova em 23/12/2026, ~17h43:**
+
+- **Caderno** (gravado pela conta da Imova, `ia_caderno_escrever`; vale para todos os imóveis, porque as notas são gerais):
+  - nota 20, nova (id 90): quando falta a resposta, dizer pelo nome o que falta e que vai verificar; quando o cliente cobra, desculpa curta e o assunto; quando não entendeu ou o áudio não abriu, facilitar em vez de "não consigo";
+  - notas 2, 6, 7 e 16: as frases prontas passaram a apontar para a nota 20, e a pergunta "para morar, para temporada ou como investimento?" deixou de ser o modelo;
+  - nota 3 (e): reagir ao que o cliente contou antes de passar dado;
+  - notas 5 (a), 9 (e) e 19 (c): a frase da visita leva o dia que o cliente pediu;
+  - ficha de Pipa (ids 85 e 88): desconto sem valor, "lotes" sem dizer onde, perguntas sobre o plano e o pedido de ver cada lote no mapa.
+- **Mensagem de espera** (migração `20261223210000`, sem IA): "Paula, não esqueci da sua pergunta sobre o desconto. Ainda estou verificando e te retorno por aqui." O assunto só entra quando é um e está claro. "Cliente" e sigla ("MCF") deixam de ser usados como nome. Quando e para quem sai não mudou.
+
+**Conferido:** pgTAP da Imova 7.030 (212 com 46), `db lint` sem erro, KOMUNE montada do zero sem criar nada, Vitest prompts 756 e IA dos workers 551, tipos limpos. Depois de publicar: as notas no banco iguais ao texto preparado, e nenhuma com trecho que faça a IA parar.
+
+**Não testado:** a bateria da IA é paga e está vetada até 31/12. As notas entraram sem ela; a conferência é pela leitura das primeiras conversas reais. Os três casos da bateria que exigiam a frase antiga da visita passaram a aceitar "consultar um horário".
+
+**Pendente:** "a Imova confirmou que..." e a frase da visita dentro do texto do robô (versão nova, janeiro, com a bateria inteira); a vista de cima com os 6 lotes marcados.
+
+**Para voltar:** notas em `~/Documents/imova-caderno-ia-2026-12-23-humanizada/` (arquivos ANTES; apagar a nota de id 90) e funções em `~/triadecrm-backups/imova-antes-da-espera-humanizada-20261223.sql`.
