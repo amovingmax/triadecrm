@@ -4,9 +4,19 @@ version: 2
 # As descrições também vão para o banco (persist_docs), visíveis em duckdb_columns().
 
 models:
-  - name: fato_anuncio
-    description: "CONCORRÊNCIA. Os anúncios dos outros no mercado: preço, preço por m², região e se o preço caiu. Cada linha = um anúncio. Já compara o m² com a mediana dos parecidos. Sem os anúncios da Imova e sem repetidos."
+  - name: comparacao_dos_anuncios
+    description: "BASTIDOR (conta pronta). O preço de cada anúncio perto dos parecidos, e o que ele tem de estranho. No dia a dia, use facil.anuncios_dos_concorrentes."
     columns:
+      - name: anuncio_id
+        description: "Código do anúncio. Cada um aparece uma vez só."
+        data_tests: [unique, not_null]
+  - name: fato_anuncio
+    description: "CONCORRÊNCIA. Os anúncios dos outros no mercado: preço, preço por m², região e se o preço caiu. Cada linha = um anúncio. Já compara o m² com a mediana dos parecidos. Sem os anúncios da Imova. Com nomes fáceis: facil.anuncios_dos_concorrentes."
+    columns:
+      - name: link
+        description: "O endereço do anúncio no site. Copie e abra no navegador. Se o anúncio saiu do ar, a página pode não abrir. Vazio = ainda não foi lido do CRM."
+      - name: titulo
+        description: "O título que o anunciante escreveu."
       - name: anuncio_id
         description: "Código do anúncio. Cada um aparece uma vez só."
         data_tests: [unique, not_null]
@@ -29,9 +39,17 @@ models:
       - name: area_ref
         description: "A área em m² usada para calcular o preço por m²: a do terreno, em terreno; a útil, nos outros."
       - name: preco_m2
-        description: "O preço de cada m², em reais (preco dividido por area_ref). É o jeito justo de comparar imóveis de tamanhos diferentes."
+        description: "O preço de cada m², em reais (preco dividido por area_ref). Terreno grande costuma ter o m² mais barato: compare com os parecidos (razao_mediana)."
       - name: mediana_m2
-        description: "O preço por m² típico dos parecidos (mesma região, mesmo tipo, mesma venda ou aluguel): metade cobra menos, metade cobra mais."
+        description: "O preço por m² do meio entre os parecidos (no ar, mesma região, tipo, venda ou aluguel e tamanho próximo). Vazio = menos de 5 parecidos."
+      - name: parecidos
+        description: "Com quantos anúncios parecidos o preço foi comparado."
+      - name: bairro
+        description: "O bairro que o anunciante escreveu. A região pode juntar vários bairros."
+      - name: repetido
+        description: "O mesmo imóvel (região, tipo, preço e área iguais) já está em outra linha?"
+      - name: avisos
+        description: "O que o próprio anúncio tem de estranho, separado por ponto e vírgula. Vazio = nada estranho."
       - name: razao_mediana
         description: "Caro ou barato perto dos parecidos: 1 = igual, 0.8 = 20% mais barato, 1.2 = 20% mais caro. Ex.: where razao_mediana < 0.8 and not preco_m2_suspeito"
       - name: preco_m2_suspeito
@@ -75,7 +93,7 @@ models:
         description: "Quanto o preço mudou desde o início: -0.05 = baixou 5%, 0.10 = subiu 10%, 0 = igual. Ex.: where variacao_preco < -0.05"
 
   - name: giro_do_mercado
-    description: "O QUE SAI MAIS RÁPIDO DO MERCADO? Dos anúncios que estavam no ar 21 dias antes da última coleta, quantos saíram nesses 21 dias. Conta pronta: cada linha = um grupo de anúncios. Sair do ar não quer dizer vendido. Escolha um recorte só, senão conta o mesmo anúncio três vezes: where recorte = 'tipo'. Só uma parte dos anúncios dá para medir: veja cobertura e concentrado."
+    description: "O QUE SAI MAIS RÁPIDO DO MERCADO? Dos anúncios que estavam no ar 21 dias antes da última coleta, quantos saíram nesses 21 dias. Conta pronta: cada linha = um grupo de anúncios. Sair do ar não quer dizer vendido. Escolha um recorte só, senão conta o mesmo anúncio três vezes: where recorte = 'tipo'. Só uma parte dos anúncios dá para medir: veja cobertura e concentrado. Com nomes fáceis: facil.o_que_sai_mais_rapido_do_mercado."
     columns:
       - name: recorte
         description: "Como os anúncios foram agrupados: 'tipo', 'região e tipo' ou 'tipo e faixa de preço'. Escolha SEMPRE um só, senão conta em triplo. Ex.: where recorte = 'tipo'"
@@ -113,7 +131,7 @@ models:
         description: "O dia da última coleta, em que a contagem termina."
 
   - name: quedas_de_preco
-    description: "ONDE OS CONCORRENTES ESTÃO BAIXANDO O PREÇO? Quantos anúncios baixaram e de quanto foi a queda. Conta pronta: cada linha = venda ou aluguel, de um tipo de imóvel, numa região."
+    description: "ONDE OS CONCORRENTES ESTÃO BAIXANDO O PREÇO? Quantos anúncios baixaram e de quanto foi a queda. Conta pronta: cada linha = venda ou aluguel, de um tipo de imóvel, numa região. Com nomes fáceis: facil.onde_os_precos_estao_caindo."
     columns:
       - name: modo
         description: "'venda' ou 'aluguel'. Ex.: where modo = 'venda'"
@@ -133,10 +151,10 @@ models:
         description: "Menos de 30 anúncios no grupo, poucos para confiar? Ex.: where not amostra_pequena"
 
   - name: oferta_por_coleta
-    description: "ESTÁ ENTRANDO OU SAINDO ANÚNCIO? Quantos anúncios novos apareceram e quantos saíram do ar em cada dia de coleta. Conta pronta: cada linha = um dia numa região."
+    description: "ESTÁ ENTRANDO OU SAINDO ANÚNCIO? Quantos anúncios novos apareceram e quantos saíram do ar em cada dia de coleta. Conta pronta: cada linha = um dia numa região. Com nomes fáceis: facil.anuncios_que_entraram_e_sairam."
     columns:
       - name: dia_coleta
-        description: "O dia em que os sites foram lidos. Ex.: where dia_coleta >= date '2026-12-01'"
+        description: "O dia em que os sites foram lidos. Ex.: where dia_coleta >= dia('01/12/2026')"
       - name: regiao
         description: "Bairro ou região, com acento: 'Ponta Negra', 'Capim Macio', 'Pipa', 'Tirol'... Ex.: where regiao = 'Ponta Negra'"
       - name: entraram

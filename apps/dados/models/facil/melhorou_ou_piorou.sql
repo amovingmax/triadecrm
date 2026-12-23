@@ -1,6 +1,6 @@
 -- Melhorou ou piorou: a ouro.linha_de_base com nomes fáceis.
 select
-  metrica as o_que_foi_medido,
+  {{ nome_da_medida('metrica') }} as o_que_foi_medido,
   recorte as de_qual_grupo,
   case when unidade = 'proporção' then 'porcentagem' else unidade end as como_ler_o_numero,
   case when unidade = 'proporção' then round(100 * valor_base, 1) else valor_base end as valor_antes,

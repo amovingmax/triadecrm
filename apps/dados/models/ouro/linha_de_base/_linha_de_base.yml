@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: serie_das_metricas
-    description: "HISTÓRICO DAS MÉTRICAS. Quanto cada métrica valia em cada dia em que o laboratório rodou, para ver a evolução. Cada linha = uma métrica, num recorte, num dia. Para só comparar o começo com agora, use linha_de_base."
+    description: "HISTÓRICO DAS MÉTRICAS. Quanto cada métrica valia em cada dia em que o laboratório rodou, para ver a evolução. Cada linha = uma métrica, num recorte, num dia. Para só comparar o começo com agora, use linha_de_base. Com nomes fáceis: facil.historico_das_medicoes."
     columns:
       - name: chave
         description: "Dia, métrica e recorte colados num código só. Serve para não gravar a mesma medição duas vezes."
@@ -28,7 +28,7 @@ models:
         description: "Data e hora exatas em que a conta rodou."
 
   - name: linha_de_base
-    description: "MELHOROU OU PIOROU? O primeiro valor medido de cada métrica ao lado do mais recente, com a diferença. Cada linha = uma métrica num recorte (ex.: um canal)."
+    description: "MELHOROU OU PIOROU? O primeiro valor medido de cada métrica ao lado do mais recente, com a diferença. Cada linha = uma métrica num recorte (ex.: um canal). Com nomes fáceis: facil.melhorou_ou_piorou."
     columns:
       - name: metrica
         description: "O que está sendo medido: 'lead_para_visita', 'tempo_de_resposta_x_visita', 'minutos_ate_resposta', 'taxa_de_fechamento', 'dias_ate_fechar' ou 'giro_do_mercado'. Ex.: where metrica = 'lead_para_visita'"

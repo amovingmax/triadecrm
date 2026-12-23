@@ -6,7 +6,7 @@ version: 2
 
 models:
   - name: dim_canal
-    description: "LISTA DOS CANAIS. Traduz o código do canal para o nome da tela (nao_identificado = Não identificado). Cada linha = um canal, mesmo sem nenhum lead. Use junto com fato_lead, pela coluna canal."
+    description: "LISTA DOS CANAIS. Traduz o código do canal para o nome da tela (nao_identificado = Não identificado). Cada linha = um canal, mesmo sem nenhum lead. Use junto com fato_lead, pela coluna canal. Com nomes fáceis: facil.lista_de_canais."
     columns:
       - name: canal
         description: "O canal em código. Serve para juntar com fato_lead (coluna canal)."
@@ -17,7 +17,7 @@ models:
         description: "A ordem de exibição, de 1 a 5. Use em order by ordem."
 
   - name: dim_etapa
-    description: "LISTA DAS ETAPAS. As etapas dos funis Clientes e Captação de imóveis, na ordem, com a temperatura de cada uma. Cada linha = uma etapa. Use junto com fato_negocio, pela coluna etapa_id."
+    description: "LISTA DAS ETAPAS. As etapas dos funis Clientes e Captação de imóveis, na ordem, com a temperatura de cada uma. Cada linha = uma etapa. Use junto com fato_negocio, pela coluna etapa_id. Com nomes fáceis: facil.lista_de_etapas."
     columns:
       - name: etapa_id
         description: "Código da etapa. Serve para juntar com fato_negocio (coluna etapa_id)."
@@ -50,7 +50,7 @@ models:
         description: "Saiu de uso? Fica só pela história. Ex.: where not aposentada"
 
   - name: fato_lead
-    description: "LEADS. Quem chegou pelo WhatsApp, por qual canal, em quanto tempo foi respondido e se marcou visita. Cada linha = um lead que chegou (a mesma pessoa pode voltar e contar de novo). Para tirar os Parceiros: where e_cliente. Sem conversas de teste; visita e fechamento contam até a próxima chegada da mesma conversa."
+    description: "LEADS. Quem chegou pelo WhatsApp, por qual canal, em quanto tempo foi respondido e se marcou visita. Cada linha = um lead que chegou (a mesma pessoa pode voltar e contar de novo). Para tirar os Parceiros: where e_cliente. Sem conversas de teste; visita e fechamento contam até a próxima chegada da mesma conversa. Com nomes fáceis: facil.leads."
     columns:
       - name: chegada_id
         description: "Código do lead. Serve para juntar com fato_mensagem (coluna chegada_id)."
@@ -82,7 +82,7 @@ models:
       - name: inicio_em
         description: "Data e hora exatas em que o lead chegou. Para filtrar por dia, a coluna dia é mais fácil."
       - name: dia
-        description: "O dia em que o lead chegou, sem a hora. A coluna para filtrar por data. Ex.: where dia >= date '2026-12-01'"
+        description: "O dia em que o lead chegou, sem a hora. A coluna para filtrar por data. Ex.: where dia >= dia('01/12/2026')"
       - name: semana
         description: "A semana em que chegou, representada pela segunda-feira dela. Use para contar leads por semana: group by semana."
       - name: no_horario
@@ -125,7 +125,7 @@ models:
         description: "Quantos dias da chegada até fechar. Vazio = não fechou."
 
   - name: fato_mensagem
-    description: "MENSAGENS. Quem falou, quando e se foi entregue e lida: a IA, a equipe ou o cliente (na coluna quem, ele é contato). Cada linha = uma mensagem de WhatsApp. O texto não vem (não sai do CRM). Sem conversas de teste."
+    description: "MENSAGENS. Quem falou, quando e se foi entregue e lida: a IA, a equipe ou o cliente (na coluna quem, ele é contato). Cada linha = uma mensagem de WhatsApp. O texto não vem (não sai do CRM). Sem conversas de teste. Com nomes fáceis: facil.mensagens."
     columns:
       - name: mensagem_id
         description: "Código da mensagem. Cada um aparece uma vez só."
@@ -169,7 +169,7 @@ models:
       - name: em
         description: "Data e hora da mensagem. Use para pôr a conversa em ordem: order by em."
       - name: dia
-        description: "O dia da mensagem, sem a hora. A coluna para filtrar por data. Ex.: where dia = date '2026-12-21'"
+        description: "O dia da mensagem, sem a hora. A coluna para filtrar por data. Ex.: where dia = dia('21/12/2026')"
       - name: semana
         description: "A semana da mensagem, representada pela segunda-feira dela. Use com group by semana."
       - name: hora
@@ -190,7 +190,7 @@ models:
         description: "Foi apagada no CRM? Ex.: where not apagada"
 
   - name: fato_negocio
-    description: "NEGÓCIOS. Em que etapa do funil cada negócio está hoje, a temperatura e há quantos dias está parado ali. Cada linha = um negócio, como está agora. Para tirar os Parceiros: where e_cliente. O funil de Captação é quase todo de Parceiros."
+    description: "NEGÓCIOS. Em que etapa do funil cada negócio está hoje, a temperatura e há quantos dias está parado ali. Cada linha = um negócio, como está agora. Para tirar os Parceiros: where e_cliente. O funil de Captação é quase todo de Parceiros. Com nomes fáceis: facil.negocios."
     columns:
       - name: negocio_id
         description: "Código do negócio. Serve para juntar com fato_lead e fato_visita, onde se chama deal_id."
@@ -248,7 +248,7 @@ models:
         description: "Desde quando o laboratório acompanha este negócio. Começou em 18/12/2026: mudança anterior a isso não aparece aqui."
 
   - name: fato_visita
-    description: "VISITAS. As visitas combinadas: para quando, de qual imóvel e se aconteceu. Cada linha = uma visita. Junta as da IA (aprovadas pela equipe), da Agenda e das reuniões presenciais, sem repetir; cancelada não entra."
+    description: "VISITAS. As visitas combinadas: para quando, de qual imóvel e se aconteceu. Cada linha = uma visita. Junta as da IA (aprovadas pela equipe), da Agenda e das reuniões presenciais, sem repetir; cancelada não entra. Com nomes fáceis: facil.visitas."
     columns:
       - name: visita_id
         description: "Código da visita. O começo diz de onde veio: pedido:, tarefa: ou reuniao:."
@@ -275,7 +275,7 @@ models:
         description: "Código do imóvel visitado. Ex.: where imovel_codigo = 'TE0007'"
 
   - name: lead_para_visita_por_canal
-    description: "QUAL CANAL TRAZ VISITA? De cada canal, quantos leads de cliente marcaram visita em até 14 dias. Conta pronta: cada linha = um canal, e a linha total junta todos. A taxa usa só quem chegou há 14 dias ou mais (leads_maduros)."
+    description: "QUAL CANAL TRAZ VISITA? De cada canal, quantos leads de cliente marcaram visita em até 14 dias. Conta pronta: cada linha = um canal, e a linha total junta todos. A taxa usa só quem chegou há 14 dias ou mais (leads_maduros). Com nomes fáceis: facil.qual_canal_traz_visita."
     columns:
       - name: canal
         description: "Canal em código, ou 'total' na linha que junta todos. Ex.: where canal = 'placa'"
@@ -300,7 +300,7 @@ models:
         description: "Poucos leads (menos de 30 maduros) para confiar na taxa? Se verdadeiro, um lead a mais já muda tudo."
 
   - name: tempo_de_resposta_x_visita
-    description: "RESPONDER RÁPIDO TRAZ VISITA? Compara a taxa de visita de quem esperou pouco com a de quem esperou muito. Conta pronta: cada linha = uma faixa de espera, e a linha total junta todas. A faixa rápida é quase toda da IA (veja pct_ia)."
+    description: "RESPONDER RÁPIDO TRAZ VISITA? Compara a taxa de visita de quem esperou pouco com a de quem esperou muito. Conta pronta: cada linha = uma faixa de espera, e a linha total junta todas. A faixa rápida é quase toda da IA (veja pct_ia). Com nomes fáceis: facil.responder_rapido_traz_visita."
     columns:
       - name: faixa_resposta
         description: "Quanto o lead esperou: 'até 5 min', '5 a 30 min', '30 min a 2 h', '2 a 24 h', 'mais de 24 h', 'sem resposta', ou 'total' na linha que junta todas."
@@ -325,7 +325,7 @@ models:
         description: "Poucos leads (menos de 30 maduros) para confiar na taxa?"
 
   - name: dias_ate_fechar
-    description: "QUANTO DEMORA PARA FECHAR? Dias da chegada do lead até o fechamento, e quantos fecham. Conta pronta: cada linha = um canal, e a linha total junta todos. Fica vazia enquanto a equipe não registrar fechamentos."
+    description: "QUANTO DEMORA PARA FECHAR? Dias da chegada do lead até o fechamento, e quantos fecham. Conta pronta: cada linha = um canal, e a linha total junta todos. Fica vazia enquanto a equipe não registrar fechamentos. Com nomes fáceis: facil.quanto_demora_para_fechar."
     columns:
       - name: canal
         description: "Canal em código, ou 'total' na linha que junta todos. Ex.: where canal = 'placa'"

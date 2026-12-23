@@ -13908,3 +13908,45 @@ Pedido do dono: melhorar o atendimento dos lotes de Pipa, com respostas mais hum
 - **Mais dois, presos ao calendário:** o 94 criava um feriado de teste que, a partir de 24/12, caía em 06/01/2027 (Santos Reis, já cadastrado) e parava por repetição; o 13 falharia no próprio dia de Natal.
 - **Provado** nos dois bancos montados do zero, depois das 17h45 (Imova 206 arquivos, KOMUNE 135), e os seis testes também em cópias com o relógio em 24/12, 25/12 e 27/12 (o 13 só na KOMUNE, onde ele roda).
 - Só arquivos de teste: nada muda no site, no banco no ar nem no robô.
+
+## Laboratório de dados: tabelas que se explicam — 23/12/2026
+
+**Pedido do usuário** ("Preciso que as tabelas fiquem mais intuitivas e fácil de entender o que aquela tabela faz"). Só o laboratório, neste Mac: nada muda no CRM e não há custo.
+
+- **Índice:** `facil.comece_por_aqui` lista as tabelas com a pergunta que cada uma responde, o que é uma linha, com quem se junta e um exemplo pronto. O `lab terminal` abre mostrando essa lista.
+- **Dicionário:** `facil.dicionario_das_colunas` diz o que é cada coluna de cada tabela, e dá para procurar por palavra. Lê os comentários do próprio banco, então não envelhece.
+- **Quatro assuntos que faltavam:** `conversas` (quem falou por último, há quantos dias parou), `mudancas_de_etapa` (o caminho de cada negócio no funil), `imoveis_da_imova` (preço, m², visitas) e `mudancas_de_preco_dos_concorrentes`.
+- **Colunas em outra ordem:** as tabelas da `facil` começam pelo que se lê (dia, canal, etapa) e os códigos ficam no fim. Nenhum nome de coluna mudou.
+- **Medições por extenso:** `o_que_foi_medido` diz "minutos até a primeira resposta" no lugar de `minutos_ate_resposta`.
+- **Bastidores com placa:** `bronze`, `prata` e `historico` ganharam explicação e apontam para a tabela fácil do mesmo assunto; a `ouro` também aponta. O rascunho da carga (`bronze_staging`) não aparece mais no caderno nem no terminal.
+- **Link e título de cada anúncio:** pedido do usuário no mesmo dia ("seria muito bom se tivéssemos os links de todos os anúncios"). `facil.anuncios_dos_concorrentes` ganhou `link_do_anuncio` e `titulo_do_anuncio`, e `mudancas_de_preco_dos_concorrentes` ganhou o link. Vêm pelo conector, só leitura (`extrair/links.py`, na rodada do dia), porque as views de `analitica` não têm essas colunas. Só busca o que falta; se o CRM não responder, ficam os de antes. Nenhuma página de site é aberta por robô.
+- **Teste novo:** `comece_por_aqui_completo` reprova se uma tabela ficar fora do índice ou se um exemplo parar de rodar.
+- **Conferido:** as 15 tabelas que já existiam têm os mesmos dados de antes; última mensagem, total de mensagens, etapa atual e mudanças de preço batem com a conta feita por outro caminho.
+
+## Laboratório de dados: a prova de que os dados estão certos — 23/12/2026
+
+**Pedido do usuário** ("É extremamente necessário que saibamos e consigamos certificar que os dados estão corretos, faça uma varredura no sistema"). Só o laboratório, neste Mac: nada muda no CRM e não há custo.
+
+- **O que a varredura provou:** a cópia é igual ao CRM em todas as linhas e colunas (16.056 linhas, 18 tabelas). Relidos hoje no servidor oficial do portal, 354 terrenos tinham a mesma área e o mesmo bairro, e 352 o mesmo preço (os outros 2 mudaram no portal depois da última leitura). Nos 7 sites de imobiliárias, 35 de 35 anúncios sorteados mostravam o preço e a área da tabela.
+- **O erro que ela achou:** `porcentagem_mais_caro_que_os_parecidos` enganava. Usava a mediana do CRM (`mercado_celulas`), que só conta as buscas lidas inteiras (em Parque das Nações, 7 terrenos, com 30 no ar), e misturava tamanhos: terreno grande, que tem o m² mais barato, aparecia sempre como pechincha.
+- **A conta nova** (`ouro.comparacao_dos_anuncios`): parecido é o anúncio no ar, da mesma região, tipo, venda ou aluguel e de tamanho próximo (de 20% menor a 25% maior), sem repetido, preço absurdo, "a partir de", leilão, vários imóveis juntos ou terreno já construído. Com menos de 5, fica vazia em vez de inventada. Dos 3.897 no ar, 2.827 têm comparação. A coluna nova `quantos_parecidos` diz em quantos ela se apoia.
+- **Aviso em cada anúncio:** `o_que_conferir` diz o que o próprio anúncio tem de estranho (o título fala em outra área ou outro preço, vários lotes juntos, não apareceu na última leitura...). Entraram também `bairro` e `anuncio_repetido`.
+- **A conferência de todo dia:** `extrair/conferir.py` compara a cópia com o CRM logo depois da extração, e a rodada para se mais de 5 linhas de uma tabela forem diferentes. `facil.conferencia_dos_dados` mostra 17 conferências, com o resultado e a consulta que lista os casos.
+- **Muda também:** o giro por faixa de preço, no relatório, passa a usar a comparação nova. O giro por tipo e por região e a linha de base não mudam.
+- **Teste que podia falhar à toa:** o da explicação de cada coluna rodava antes de as tabelas ficarem prontas; agora espera (`coluna_sem_explicacao`).
+- **Conferido:** a comparação refeita em Python, sem o SQL do modelo, deu igual nos 5.470 anúncios; com erros plantados numa cópia (preço trocado, mensagem apagada, link trocado, prova velha), a conferência acusou todos.
+- **O que não dá para garantir:** o que o anunciante escreveu. Antes de agir num anúncio, abrir o link.
+- **Decisão humana:** se a mediana do CRM (`app.mercado_confrontar_celulas`) deve passar a contar também as buscas parciais. A IA que atende e o agente de oportunidades não usam essa mediana.
+- **Falta registrar no CRM:** 16 clientes sem canal de chegada, 1 visita que já passou sem resultado e 2 negócios em "Visita marcada" sem visita na Agenda.
+
+## Laboratório de dados: datas no padrão brasileiro — 23/12/2026
+
+**Pedido do usuário** ("Atualmente o padrão é o americano e isso deve ser corrigido"). Só o laboratório, neste Mac: nada muda no CRM e não há custo.
+
+- **O que muda:** no caderno (`lab sql`) e no terminal (`lab terminal`) toda data aparece como 23/12/2026, também nas colunas com hora e no resumo da coluna, à direita. O painel e o relatório já eram assim.
+- **Só a aparência:** as colunas continuam data. Virar texto quebraria a ordem e os filtros sem avisar (01/12/2026 viria antes de 30/11/2026).
+- **Como:** o DuckDB não tem opção de formato. `ferramentas/datas_br.py` fica na frente da tela dele e troca só os dois trechos que desenham uma data; no terminal, troca a data nos resultados. Se o DuckDB mudar a tela, o caderno abre com a data americana e avisa. A trava que impede outro site de usar o caderno continua valendo.
+- **Filtro:** `where dia_da_chegada >= dia('08/12/2026')`. A função recusa ano com 2 números, que o DuckDB leria como ano 26. O jeito antigo (`date '2026-12-08'`) continua funcionando.
+- **`lab dia 16/12/2026`** passa a valer, junto com o formato antigo.
+- **Conferido:** 182 passos do `dbt build` sem erro; a mesma consulta com e sem a troca dá as mesmas linhas, na mesma ordem e com os mesmos gráficos; 14.400 datas de uma tabela grande trocadas no terminal, nenhuma pela metade.
+- **Fica como 2026-12-23:** o que é copiado ou baixado do caderno.

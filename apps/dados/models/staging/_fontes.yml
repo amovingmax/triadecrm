@@ -2,27 +2,51 @@ version: 2
 
 # Bronze: o que a extração (extrair/do_banco.py, ou extrair/pelo_conector.py na reserva) carregou
 # no esquema `bronze` do armazém. Sempre o estado atual de cada view; o histórico vem dos snapshots.
+# As descrições viram comentário no banco pela macro `comentar_bronze()`, no fim de cada rodada.
 sources:
   - name: bronze
     schema: bronze
     tables:
       - name: mercado_anuncios
+        description: "BASTIDOR (cópia crua do CRM). Os anúncios dos concorrentes. No dia a dia, use facil.anuncios_dos_concorrentes."
       - name: mercado_anuncio_precos
+        description: "BASTIDOR (cópia crua do CRM). Os preços que cada anúncio de concorrente já pediu. No dia a dia, use facil.mudancas_de_preco_dos_concorrentes."
       - name: mercado_coletas
+        description: "BASTIDOR (cópia crua do CRM). Cada leitura dos sites dos concorrentes. No dia a dia, use facil.anuncios_que_entraram_e_sairam."
       - name: mercado_regioes
+        description: "BASTIDOR (cópia crua do CRM). As regiões acompanhadas. No dia a dia, use facil.anuncios_dos_concorrentes."
+      # Lida por `extrair/links.py`, pelo conector: as views de `analitica` não têm título nem link.
+      - name: conferencia_da_copia
+        description: "BASTIDOR (dado cru). A prova da cópia: cada tabela do CRM comparada com a daqui, linha por linha (extrair/conferir.py). No dia a dia, use facil.conferencia_dos_dados."
+      - name: mercado_links
+        description: "BASTIDOR (cópia crua do CRM). O título e o link de cada anúncio de concorrente. No dia a dia, use facil.anuncios_dos_concorrentes."
       - name: mercado_celulas
+        description: "BASTIDOR (cópia crua do CRM). O preço por m² comum de cada região e tipo. No dia a dia, use facil.anuncios_dos_concorrentes."
       # Atendimento (só pela extração do banco, `extrair/do_banco.py`). Uma tabela pode faltar
       # quando a view estava vazia: os modelos leem pela macro `bronze()`, que devolve zero linhas.
       - name: conversas
+        description: "BASTIDOR (cópia crua do CRM). As conversas de WhatsApp. No dia a dia, use facil.conversas."
       - name: mensagens
+        description: "BASTIDOR (cópia crua do CRM). As mensagens de WhatsApp, sem o texto. No dia a dia, use facil.mensagens."
       - name: chegadas
+        description: "BASTIDOR (cópia crua do CRM). Cada chegada de lead. No dia a dia, use facil.leads."
       - name: desfechos
+        description: "BASTIDOR (cópia crua do CRM). Como cada atendimento terminou. No dia a dia, use facil.leads."
       - name: perfis
+        description: "BASTIDOR (cópia crua do CRM). Quem é Parceiro. No dia a dia, use facil.leads."
       - name: funis
+        description: "BASTIDOR (cópia crua do CRM). Os funis. No dia a dia, use facil.lista_de_etapas."
       - name: etapas
+        description: "BASTIDOR (cópia crua do CRM). As etapas dos funis. No dia a dia, use facil.lista_de_etapas."
       - name: negocios
+        description: "BASTIDOR (cópia crua do CRM). Os negócios. No dia a dia, use facil.negocios."
       - name: etapas_historico
+        description: "BASTIDOR (cópia crua do CRM). Cada mudança de etapa. No dia a dia, use facil.mudancas_de_etapa."
       - name: visitas
+        description: "BASTIDOR (cópia crua do CRM). As tarefas de visita da Agenda. No dia a dia, use facil.visitas."
       - name: visita_pedidos
+        description: "BASTIDOR (cópia crua do CRM). Os pedidos de visita que a IA combinou. No dia a dia, use facil.visitas."
       - name: reunioes
+        description: "BASTIDOR (cópia crua do CRM). As reuniões da Agenda. No dia a dia, use facil.visitas."
       - name: imoveis
+        description: "BASTIDOR (cópia crua do CRM). Os imóveis da Imova. No dia a dia, use facil.imoveis_da_imova."

@@ -3,7 +3,7 @@
 #
 #   lab sql      caderno de SQL do DuckDB no navegador (numa foto do armazém)
 #   lab terminal o DuckDB aqui no Terminal (numa foto só dele)
-#   lab dia      o resumo de hoje no Terminal (ou de outro dia: lab dia 2026-12-16)
+#   lab dia      o resumo de hoje no Terminal (ou de outro dia: lab dia 16/12/2026)
 #   lab painel   o painel com os números
 #   lab mapa     a documentação do dbt: de onde vem cada tabela, colunas e testes
 #   lab rodar    o pipeline inteiro agora (extrair, transformar, testar)
@@ -51,8 +51,11 @@ case "${1:-}" in
     fi
     foto=$($PY ferramentas/foto.py terminal)   # tira a foto e mostra de quando são os dados
     echo "DuckDB no Terminal. Escreva o SQL e termine com ; (ponto e vírgula)."
-    echo "As tabelas com nomes fáceis: facil.leads, facil.mensagens, facil.negocios...  Todas: show tables from triade.facil;"
-    echo "Comandos: .tables (lista as tabelas) · .help · .quit (sai)"
+    echo "O que é cada coluna: select coluna, o_que_significa from dicionario_das_colunas where tabela = 'leads';"
+    echo "Um exemplo pronto de cada tabela: select experimente from comece_por_aqui where tabela = 'leads';"
+    echo "Data num filtro: where dia_da_chegada >= dia('08/12/2026')"
+    echo "Texto cortado com …? Digite .mode line e rode de novo.  Para voltar às caixinhas: .mode duckbox"
+    echo "Para ver a lista abaixo de novo: from comece_por_aqui;   Para sair: .quit"
     # A foto entra só para leitura e o lugar padrão é `meu`: a tabela que você criar fica guardada,
     # com ou sem `meu.` na frente. O caminho de busca deixa escrever ouro.fato_lead como sempre.
     esquemas="triade.facil,triade.ouro,triade.prata,triade.historico,triade.bronze"
@@ -66,8 +69,10 @@ case "${1:-}" in
       guardar=(dados/meu.duckdb)
       esquemas="meu.main,$esquemas"
     fi
-    exec $DUCK -cmd "set TimeZone = 'America/Fortaleza'" -cmd "attach '$foto' as triade (read_only)" \
-      -cmd "set search_path = '$esquemas'" $guardar
+    # datas_br.py roda o DuckDB por dentro e mostra as datas como 23/12/2026
+    exec $PY ferramentas/datas_br.py $DUCK -cmd "set TimeZone = 'America/Fortaleza'" -cmd "attach '$foto' as triade (read_only)" \
+      -cmd "set search_path = '$esquemas'" \
+      -cmd "select tabela, o_que_ela_responde from triade.facil.comece_por_aqui" $guardar
     ;;
   dia)
     DUCK=$HOME/.duckdb/cli/1.4.5/duckdb
@@ -82,8 +87,11 @@ case "${1:-}" in
     elif [[ $2 =~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' ]]; then
       dia="date '$2'"
       titulo="${2[9,10]}/${2[6,7]}/${2[1,4]}"
+    elif [[ $2 =~ '^[0-9]{2}/[0-9]{2}/[0-9]{4}$' ]]; then
+      dia="dia('$2')"
+      titulo=$2
     else
-      echo "Escreva o dia como ano-mês-dia, por exemplo: lab dia 2026-12-16"
+      echo "Escreva o dia assim: lab dia 16/12/2026"
       exit 1
     fi
     # Foto própria: não mexe na do lab terminal, que pode estar aberta.

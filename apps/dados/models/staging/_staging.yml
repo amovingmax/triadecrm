@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: stg_anuncios
-    description: Anúncios de terceiros, um por grupo de repetidos, sem os da Imova.
+    description: "BASTIDOR (dado limpo). Anúncios de outras imobiliárias, já sem os repetidos e sem os da Imova. No dia a dia, use facil.anuncios_dos_concorrentes."
     columns:
       - name: anuncio_id
         data_tests: [unique, not_null]
@@ -18,14 +18,24 @@ models:
       - name: primeira_vez_visto
         data_tests: [not_null]
   - name: stg_precos
+    description: "BASTIDOR (dado limpo). Cada preço que um anúncio de concorrente já pediu, com o anterior ao lado. No dia a dia, use facil.mudancas_de_preco_dos_concorrentes."
     columns:
       - name: preco_id
         data_tests: [unique, not_null]
   - name: stg_coletas
+    description: "BASTIDOR (dado limpo). Os dias em que o Cientista leu os sites dos concorrentes. No dia a dia, use facil.anuncios_que_entraram_e_sairam."
     columns:
       - name: dia_coleta
         data_tests: [unique, not_null]
   - name: stg_regioes
+    description: "BASTIDOR (dado limpo). As regiões que o Cientista acompanha, com o nome e a cidade. No dia a dia, use facil.anuncios_dos_concorrentes."
     columns:
       - name: regiao_id
+        data_tests: [unique, not_null]
+  - name: stg_conferencia_da_copia
+    description: "BASTIDOR (dado limpo). Cada tabela do CRM comparada com a daqui, linha por linha, logo depois da cópia. No dia a dia, use facil.conferencia_dos_dados."
+  - name: stg_links
+    description: "BASTIDOR (dado limpo). O título e o link de cada anúncio de concorrente. No dia a dia, use facil.anuncios_dos_concorrentes."
+    columns:
+      - name: id
         data_tests: [unique, not_null]

@@ -2,10 +2,12 @@ version: 2
 
 models:
   - name: stg_conversas
+    description: "BASTIDOR (dado limpo). As conversas de WhatsApp, sem o texto. No dia a dia, use facil.conversas."
     columns:
       - name: id
         data_tests: [unique, not_null]
   - name: stg_mensagens
+    description: "BASTIDOR (dado limpo). As mensagens de WhatsApp, sem o texto. No dia a dia, use facil.mensagens."
     columns:
       - name: id
         data_tests: [unique, not_null]
@@ -19,6 +21,7 @@ models:
               arguments: {to: ref('stg_conversas'), field: id}
               config: {severity: warn}
   - name: stg_chegadas
+    description: "BASTIDOR (dado limpo). Cada vez que alguém chegou como lead, e por qual canal. No dia a dia, use facil.leads."
     columns:
       - name: id
         data_tests: [unique, not_null]
@@ -32,6 +35,7 @@ models:
           - relationships:
               arguments: {to: ref('canais'), field: canal}
   - name: stg_desfechos
+    description: "BASTIDOR (dado limpo). Como a equipe registrou o fim de cada atendimento (fechou, desistiu, pode voltar). No dia a dia, use facil.leads."
     columns:
       - name: id
         data_tests: [unique, not_null]
@@ -39,6 +43,7 @@ models:
         data_tests:
           - accepted_values: {arguments: {values: ['fechou', 'desistiu', 'pode_voltar']}}
   - name: stg_perfis
+    description: "BASTIDOR (dado limpo). Quem é Parceiro (corretor, proprietário, inquilino). Quem não está aqui é cliente. No dia a dia, use facil.leads."
     columns:
       - name: organization_id
         data_tests: [unique, not_null]
@@ -46,26 +51,34 @@ models:
         data_tests:
           - accepted_values: {arguments: {values: ['proprietario', 'colaborador', 'inquilino', 'sem_tag']}}
   - name: stg_negocios
+    description: "BASTIDOR (dado limpo). Os negócios, como estão agora no CRM. No dia a dia, use facil.negocios."
     columns:
       - name: id
         data_tests: [unique, not_null]
   - name: stg_etapas_historico
+    description: "BASTIDOR (dado limpo). Cada mudança de etapa, só com os números das etapas. No dia a dia, use facil.mudancas_de_etapa."
     columns:
       - name: id
         data_tests: [unique, not_null]
   - name: stg_visitas
+    description: "BASTIDOR (dado limpo). As tarefas de visita da Agenda. No dia a dia, use facil.visitas."
     columns:
       - name: id
         data_tests: [unique, not_null]
   - name: stg_visita_pedidos
+    description: "BASTIDOR (dado limpo). Os pedidos de visita que a IA combinou na conversa. No dia a dia, use facil.visitas."
     columns:
       - name: id
         data_tests: [unique, not_null]
   - name: stg_reunioes
+    description: "BASTIDOR (dado limpo). As reuniões da Agenda. No dia a dia, use facil.visitas."
     columns:
       - name: id
         data_tests: [unique, not_null]
   - name: stg_imoveis
+    description: "BASTIDOR (dado limpo). Os imóveis da Imova, sem endereço nem proprietário. No dia a dia, use facil.imoveis_da_imova."
     columns:
       - name: id
         data_tests: [unique, not_null]
+  - name: stg_etapas
+    description: "BASTIDOR (dado limpo). As etapas dos funis, como o CRM as guarda. No dia a dia, use facil.lista_de_etapas."

@@ -1,4 +1,4 @@
--- O resumo de um dia, para `lab dia` (hoje) ou `lab dia 2026-12-16`.
+-- O resumo de um dia, para `lab dia` (hoje) ou `lab dia 16/12/2026`.
 -- O lab.sh define o dia antes de ler este arquivo: set variable dia = ...
 -- Os mesmos SQLs funcionam colados no `lab terminal`, depois de `set variable dia = today();`.
 

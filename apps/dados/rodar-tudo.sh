@@ -12,10 +12,15 @@ export PYTHONWARNINGS=ignore
 if [[ -n "${ANALITICA_URL:-}" ]] || grep -q '^ANALITICA_URL=' .env 2>/dev/null; then
   echo "== E: extrair do banco (esquema analitica, só leitura, incremental)"
   .venv/bin/python extrair/do_banco.py
+  # A prova da cópia. Se der diferença, quem para a rodada é o teste copia_igual_ao_crm.
+  .venv/bin/python extrair/conferir.py
 else
   echo "== E: extrair pelo conector (só o mercado)"
   .venv/bin/python extrair/pelo_conector.py
 fi
+
+# Sem os links de hoje, o resto vale igual: ficam os de antes, e a próxima rodada busca os que faltam.
+.venv/bin/python extrair/links.py || echo "links: não deu para ler agora; ficam os de antes"
 
 echo "== T: transformar e testar"
 .venv/bin/dbt build --quiet

@@ -24,7 +24,10 @@ CRM da Imova ──dlt──► bronze ──dbt──► prata ──dbt──�
 - **prata**: as mesmas tabelas com nome, tipo e repetidos resolvidos (`models/staging/`).
 - **historico**: o que mudou de uma rodada para outra (`snapshots/`).
 - **ouro**: fatos (uma linha por lead, negócio, anúncio) e as métricas prontas (`models/ouro/`).
-- **facil**: a ouro com nomes que se explicam sozinhos (`facil.leads`, `facil.negocios`). Comece por aqui.
+- **facil**: as tabelas para consultar, com nomes que se explicam sozinhos. Comece por
+  `from facil.comece_por_aqui;`, que diz o que cada uma responde. O que é cada coluna está em
+  `facil.dicionario_das_colunas`. Se dá para confiar nos dados de hoje, em
+  `facil.conferencia_dos_dados`.
 
 O caderno, o terminal e o painel leem uma **foto** do armazém, para não travar a rodada do dia (às
 7h30, ou quando o Mac liga). Ao abrir, eles dizem de quando são os dados: se nada de hoje entrou, rode
@@ -39,24 +42,34 @@ Abra `./lab.sh sql`, crie um caderno novo e responda:
 
 1. Em que dia da semana chegam mais leads?
    ```sql
-   select dayname(inicio_em) as dia, count(*) as leads
-   from ouro.fato_lead
+   select dayname(dia_da_chegada) as dia_da_semana, count(*) as quantos_leads
+   from facil.leads
    where e_cliente
-   group by all
-   order by leads desc;
+   group by dia_da_semana
+   order by quantos_leads desc;
    ```
-2. E em que hora do dia? (troque `dayname(inicio_em)` por `hour(inicio_em)`)
+2. E em que hora do dia? (troque `dayname(dia_da_chegada)` por `hour(chegou_em)`)
 3. Guarde a resposta para usar depois:
    ```sql
    create or replace table meu.leads_por_hora as
-   select hour(inicio_em) as hora, count(*) as leads
-   from ouro.fato_lead where e_cliente group by all;
+   select hour(chegou_em) as hora, count(*) as quantos_leads
+   from facil.leads where e_cliente group by hora;
    ```
 
 O DuckDB escreve o dia em inglês (Monday, Tuesday...).
 
-Dica: `describe ouro.fato_lead` mostra as colunas; `summarize ouro.fato_lead` dá o resumo de
-cada uma (mínimo, máximo, nulos, distintos).
+Para escolher um período, escreva a data dentro de `dia()`, com o ano inteiro:
+
+```sql
+select dia_da_chegada, count(*) as quantos_leads
+from facil.leads
+where dia_da_chegada between dia('08/12/2026') and dia('21/12/2026')
+group by dia_da_chegada
+order by dia_da_chegada;
+```
+
+Dica: `describe facil.leads` mostra as colunas; `summarize facil.leads` dá o resumo de cada uma
+(mínimo, máximo, nulos, distintos).
 
 ## Exercício 2 · Transformar a pergunta em modelo (dbt)
 

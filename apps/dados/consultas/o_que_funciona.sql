@@ -13,7 +13,7 @@ select
 from facil.leads
 join facil.negocios on negocios.codigo_do_negocio = leads.codigo_do_negocio
 where leads.e_cliente
-  and leads.dia_da_chegada >= date '2026-11-30'
+  and leads.dia_da_chegada >= dia('30/11/2026')
 group by leads.canal_de_chegada, leads.detalhe_do_canal
 order by quantos_leads desc;
 

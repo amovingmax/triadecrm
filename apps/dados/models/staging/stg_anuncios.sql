@@ -2,6 +2,7 @@
 -- Fica com um por grupo de repetidos (representante) e tira os da própria Imova.
 -- `estado` é o do CRM: 'ok' (visto há 8 dias ou menos) ou 'vencido' (saiu, ou sumiu há mais tempo).
 -- Os outros (absurdo, escondido, contestado pela equipe) o CRM não conta, e aqui também não.
+{% set bairro_limpo = "trim(regexp_replace(replace(bairro, '&amp;', '&'), '&[a-z]+;', '', 'g'))" %}
 with ultima as (
     select * from {{ source('bronze', 'mercado_anuncios') }}
 )
@@ -13,10 +14,13 @@ select
     coalesce(sub, tipo)                 as sub,
     preco,
     area_ref,
+    area_util,
+    area_total,
     m2                                  as preco_m2,
     quartos,
     regiao_id,
-    bairro,
+    -- "pipa" e "Pipa" viram um só (a grafia mais comum), sem o resto de HTML ("Pipa &rsaquo;")
+    mode({{ bairro_limpo }}) over (partition by lower(strip_accents({{ bairro_limpo }}))) as bairro,
     cidade,
     estado,
     primeira_vez_visto::timestamptz     as primeira_vez_visto,

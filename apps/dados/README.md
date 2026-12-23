@@ -27,7 +27,7 @@ Os dados ficam em `dados/` (fora do git): o armazém `dados/triade.duckdb` e o e
 ```sh
 ./lab.sh sql      # caderno de SQL do DuckDB no navegador (localhost:4213)
 ./lab.sh terminal # o DuckDB no Terminal (instale uma vez: curl -fsSL https://install.duckdb.org | DUCKDB_VERSION=1.4.5 sh)
-./lab.sh dia      # o resumo de hoje no Terminal (ou: ./lab.sh dia 2026-12-16)
+./lab.sh dia      # o resumo de hoje no Terminal (ou: ./lab.sh dia 16/12/2026)
 ./lab.sh painel   # painel em Streamlit (localhost:8501)
 ./lab.sh mapa     # documentação do dbt, com o desenho das ligações (localhost:8580)
 ./lab.sh rodar    # o pipeline agora, pelo launchd
@@ -43,6 +43,11 @@ O que for seu fica no esquema `meu` (`dados/meu.duckdb`), que nunca é apagado e
 no terminal. No terminal ele é o lugar padrão: `create table teste as ...` já fica guardada. No
 caderno, escreva `meu.` na frente. Só um programa abre o `meu` por vez: com o caderno aberto, o
 terminal só consulta (e o contrário também), e avisa.
+
+**Datas:** o caderno e o terminal mostram `23/12/2026` (`ferramentas/datas_br.py`). Só o que aparece muda: a coluna
+continua data, então ordenar e contar dias seguem certos. Num filtro, escreva `dia('23/12/2026')`. Ao copiar ou baixar
+um resultado, a data vai como `2026-12-23`. O DuckDB não tem opção para isso; se um dia ele mudar a tela, o caderno
+abre com a data americana e avisa. Nunca guarde data como texto: em texto, 01/12 vem antes de 30/11.
 
 As páginas do painel ficam em `painel/paginas/`, uma por arquivo. Os exercícios para aprender
 mexendo estão no [GUIA.md](GUIA.md).
@@ -158,13 +163,29 @@ catálogo, e as views da prata guardam esse nome.
 
 ## Consultar à mão
 
-O esquema **`facil`** tem as mesmas tabelas da `ouro` com nomes que se explicam sozinhos: `facil.leads`,
-`facil.mensagens`, `facil.negocios`, `facil.qual_canal_traz_visita`... São views (`models/facil/`), sempre
-iguais à `ouro`: porcentagens de 0 a 100 e os códigos em inglês traduzidos (`'in'` → `'recebida'`). O
+O esquema **`facil`** é o de consultar à mão. `facil.comece_por_aqui` diz o que cada tabela responde e traz
+um exemplo; `facil.dicionario_das_colunas` diz o que é cada coluna. Ele tem as tabelas da `ouro` com nomes
+que se explicam sozinhos (`facil.leads`, `facil.mensagens`, `facil.negocios`...) e quatro assuntos que ela não
+tem: `conversas`, `mudancas_de_etapa`, `imoveis_da_imova` e `mudancas_de_preco_dos_concorrentes`. São views
+(`models/facil/`): porcentagens de 0 a 100 e os códigos em inglês traduzidos (`'in'` → `'recebida'`). O
 painel, os relatórios e os testes continuam na `ouro`. Coluna nova na `ouro`: acrescente também em
-`models/facil/`. Consultas prontas em `consultas/`.
+`models/facil/`. Tabela nova na `facil`: acrescente uma linha em `comece_por_aqui.sql` (o teste
+`comece_por_aqui_completo` cobra, e roda cada exemplo). Consultas prontas em `consultas/`.
 
-Cada tabela e coluna da `ouro` e da `facil` tem explicação dentro do banco (vem dos `.yml`, pelo `persist_docs`):
+**Dá para confiar?** `from facil.conferencia_dos_dados;` diz, na hora, o que foi conferido, quantos passaram e quantos
+têm problema, com a consulta que mostra quais (`veja_quais`). A prova da cópia é `extrair/conferir.py`: logo depois
+da extração, compara todas as linhas e colunas com o CRM; se passar de 5 linhas diferentes numa tabela, a rodada para.
+O que ela não prova é que quem anunciou escreveu a verdade: antes de agir num anúncio, leia `o_que_conferir` e abra o link.
+
+"Parecido" (`ouro.comparacao_dos_anuncios`) é: no ar, mesma região, tipo, venda ou aluguel e tamanho de 20% menor a 25%
+maior. Com menos de 5 parecidos a comparação fica vazia. A mediana do CRM (`mercado_celulas`) não entra mais: ela só
+conta as buscas lidas inteiras, e em muitas regiões saía de 1 a 7 anúncios.
+
+O título e o link dos anúncios de concorrentes vêm pelo conector (`extrair/links.py`), depois da extração: as views
+de `analitica` não têm essas colunas. Só lê o que falta, e uma falha não para a rodada.
+
+Cada tabela e coluna da `ouro` e da `facil` tem explicação dentro do banco (vem dos `.yml`, pelo `persist_docs`).
+As tabelas dos bastidores (`bronze`, `prata`, `historico`) também, e apontam para a tabela fácil do mesmo assunto:
 
 ```sql
 .tables      -- no lab terminal: a lista das tabelas

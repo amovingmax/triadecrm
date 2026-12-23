@@ -1,16 +1,12 @@
 -- Leads: a ouro.fato_lead com nomes fáceis.
 select
-  chegada_id as codigo_do_lead,
-  conversation_id as codigo_da_conversa,
-  deal_id as codigo_do_negocio,
-  organization_id as codigo_da_ficha,
-  perfil as tipo_de_pessoa,
-  e_cliente,
+  dia as dia_da_chegada,
   canal as canal_de_chegada,
   subcanal as detalhe_do_canal,
+  perfil as tipo_de_pessoa,
+  e_cliente,
   decidido_por as como_descobrimos_o_canal,
   inicio_em as chegou_em,
-  dia as dia_da_chegada,
   semana as semana_da_chegada,
   no_horario as chegou_no_horario_comercial,
   primeira_resposta_em as respondemos_em,
@@ -28,5 +24,9 @@ select
   desfecho as como_terminou,
   fechou_em as fechou_negocio_em,
   fechou as fechou_negocio,
-  dias_ate_fechar as dias_ate_fechar_negocio
+  dias_ate_fechar as dias_ate_fechar_negocio,
+  chegada_id as codigo_do_lead,
+  conversation_id as codigo_da_conversa,
+  deal_id as codigo_do_negocio,
+  organization_id as codigo_da_ficha
 from {{ ref('fato_lead') }}

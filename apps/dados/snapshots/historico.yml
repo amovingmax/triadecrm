@@ -7,7 +7,7 @@ version: 2
 snapshots:
   - name: hist_negocios
     relation: ref('stg_negocios')
-    description: Cada versão de cada negócio (etapa, situação, temperatura, dono) com o período em que valeu.
+    description: "MEMÓRIA. Como cada negócio era antes (etapa, situação, temperatura, dono). Cada linha = uma versão, que valeu de dbt_valid_from até dbt_valid_to (vazio = vale hoje). Nunca apague: o CRM não guarda isso. No dia a dia, use facil.negocios e facil.mudancas_de_etapa."
     config:
       unique_key: id
       strategy: check
@@ -16,7 +16,7 @@ snapshots:
 
   - name: hist_imoveis
     relation: ref('stg_imoveis')
-    description: Cada versão de cada imóvel da casa (situação e preços) com o período em que valeu.
+    description: "MEMÓRIA. Como cada imóvel da Imova era antes (situação e preços). Cada linha = uma versão, que valeu de dbt_valid_from até dbt_valid_to (vazio = vale hoje). Nunca apague: o CRM não guarda isso. No dia a dia, use facil.imoveis_da_imova."
     config:
       unique_key: id
       strategy: check

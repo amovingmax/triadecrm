@@ -16,6 +16,8 @@ models:
     staging:
       +materialized: view
       +schema: prata
+      +persist_docs:
+        relation: true
     ouro:
       +materialized: table
       +schema: ouro
@@ -23,7 +25,7 @@ models:
       +persist_docs:
         relation: true
         columns: true
-    # A ouro com nomes que se explicam sozinhos, para consultar à mão. Só views: não guarda nada.
+    # As tabelas para consultar à mão, com nomes que se explicam sozinhos. Só views: não guarda nada.
     facil:
       +materialized: view
       +schema: facil
@@ -35,8 +37,21 @@ models:
 seeds:
   triade_analytics:
     +schema: prata
+    +persist_docs:
+      relation: true
 
 # O histórico (o que o banco do CRM sobrescreve) mora num esquema próprio e nunca é apagado.
 snapshots:
   triade_analytics:
     +schema: historico
+    +persist_docs:
+      relation: true
+
+# dia('23/12/2026') escreve a data brasileira num filtro. No main, vale sem prefixo no caderno; no
+# facil, vale no terminal.
+on-run-start:
+  - "{{ criar_dia('main') }}"
+  - "{{ criar_dia('facil') }}"
+
+on-run-end:
+  - "{{ comentar_bronze() }}"

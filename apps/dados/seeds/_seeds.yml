@@ -1,0 +1,7 @@
+version: 2
+
+seeds:
+  - name: canais
+    description: "BASTIDOR (lista escrita à mão). O nome de cada canal de chegada. No dia a dia, use facil.lista_de_canais."
+  - name: faixas_de_resposta
+    description: "BASTIDOR (lista escrita à mão). Os grupos de tempo de espera ('até 5 min', '5 a 30 min'...) e o limite de cada um. No dia a dia, use facil.responder_rapido_traz_visita."

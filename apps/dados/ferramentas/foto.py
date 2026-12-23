@@ -50,6 +50,9 @@ def fotografar(pasta: str) -> pathlib.Path:
                 alvo.unlink()
     finally:
         trava.close()
+    # O rascunho que a carga deixa no armazém só atrapalha quem procura uma tabela na tela.
+    with duckdb.connect(str(destino)) as con:
+        con.execute("drop schema if exists bronze_staging cascade")
     return destino
 
 
