@@ -20,6 +20,7 @@ PAGINAS = {
         st.Page("paginas/atendimento.py", title="Atendimento", icon="💬"),
         st.Page("paginas/funil.py", title="Funil de negócios", icon="🧭"),
         st.Page("paginas/mercado.py", title="Mercado", icon="🏘️"),
+        st.Page("paginas/oportunidades.py", title="Oportunidades", icon="💰"),
     ],
     "Engenharia": [
         st.Page("paginas/saude.py", title="Saúde dos dados", icon="🩺"),

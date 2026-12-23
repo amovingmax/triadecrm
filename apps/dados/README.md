@@ -28,6 +28,8 @@ Os dados ficam em `dados/` (fora do git): o armazém `dados/triade.duckdb` e o e
 ./lab.sh sql      # caderno de SQL do DuckDB no navegador (localhost:4213)
 ./lab.sh terminal # o DuckDB no Terminal (instale uma vez: curl -fsSL https://install.duckdb.org | DUCKDB_VERSION=1.4.5 sh)
 ./lab.sh dia      # o resumo de hoje no Terminal (ou: ./lab.sh dia 16/12/2026)
+./lab.sh oportunidades # imóveis à venda abaixo do preço normal (ou: oportunidades pipa casa · todas · abrir 3)
+./lab.sh oportunidades painel # as mesmas no navegador, com preço, metragem e m² médios de cada região
 ./lab.sh painel   # painel em Streamlit (localhost:8501)
 ./lab.sh mapa     # documentação do dbt, com o desenho das ligações (localhost:8580)
 ./lab.sh rodar    # o pipeline agora, pelo launchd
@@ -38,6 +40,18 @@ Cada um lê uma **foto** do armazém (`dados/explorar/`, `dados/terminal/`, `dad
 `dados/mapa/`), tirada com o armazém aberto só para leitura. Assim, deixar um deles aberto não
 trava a rodada do dia. Ao abrir, cada um diz de quando são os dados (a última carga que veio do
 CRM) e avisa se a última rodada falhou.
+
+O `oportunidades` usa a conta de `consultas/oportunidades.sql`. Os arquivos dele ficam em `dados/`, fora do
+git:
+- `oportunidades_conferidas.csv`: o que se viu no anúncio. `decisao` é `ok` (vai para o começo), `duvida`
+  (para o fim) ou `descartar` (sai da conta). `area_certa` e `preco_certo` valem mais que os do site. Feito
+  à mão: apagar perde as conferências.
+- `titulos_dos_anuncios.json`: título e link, lidos do conector. Refeito sozinho se sumir.
+- `anuncios_fora_da_conta.csv`: o que o título tira da comparação (lançamento "a partir de", Caixa, vários
+  imóveis juntos, outra cidade, título sem sentido). As regras estão em `ferramentas/titulos.py`.
+
+Páginas do Chaves na Mão só podem ser abertas por uma pessoa: a condição da fonte (`mercado_fontes`) proíbe
+robô nas páginas e libera só o servidor oficial do portal, que dá preço, área e título, sem descrição.
 
 O que for seu fica no esquema `meu` (`dados/meu.duckdb`), que nunca é apagado e vale no caderno e
 no terminal. No terminal ele é o lugar padrão: `create table teste as ...` já fica guardada. No

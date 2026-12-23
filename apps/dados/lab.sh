@@ -4,6 +4,8 @@
 #   lab sql      caderno de SQL do DuckDB no navegador (numa foto do armazém)
 #   lab terminal o DuckDB aqui no Terminal (numa foto só dele)
 #   lab dia      o resumo de hoje no Terminal (ou de outro dia: lab dia 16/12/2026)
+#   lab oportunidades   imóveis à venda abaixo do preço normal (ou só de um lugar: lab oportunidades pipa)
+#   lab oportunidades painel   as mesmas oportunidades no navegador, com as médias de cada região
 #   lab painel   o painel com os números
 #   lab mapa     a documentação do dbt: de onde vem cada tabela, colunas e testes
 #   lab rodar    o pipeline inteiro agora (extrair, transformar, testar)
@@ -99,6 +101,25 @@ case "${1:-}" in
     echo "Resumo de $titulo"
     $DUCK -readonly -cmd "set TimeZone = 'America/Fortaleza'" -cmd "set variable dia = $dia" "$foto" \
       < ferramentas/resumo_do_dia.sql
+    ;;
+  oportunidades)
+    shift
+    if [[ "${1:-}" == painel ]]; then
+      endereco=http://localhost:8501/oportunidades
+      if curl -fs -o /dev/null http://localhost:8501/_stcore/health; then
+        echo "O painel já está aberto: $endereco (abrindo no navegador)."
+        echo "Para dados mais novos, clique em \"Pegar os dados mais novos\", na barra do lado."
+        open $endereco
+        exit 0
+      fi
+      # Espera o painel responder e só então abre o navegador na página certa.
+      (for _ in {1..60}; do
+        curl -fs -o /dev/null http://localhost:8501/_stcore/health && { open $endereco; break; }
+        sleep 0.5
+      done) &
+      exec $PY ferramentas/painel.py
+    fi
+    exec $PY ferramentas/oportunidades.py "$@"
     ;;
   painel)
     ja_aberta_na_porta "O painel" 8501 painel && exit 0

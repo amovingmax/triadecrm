@@ -13950,3 +13950,14 @@ Pedido do dono: melhorar o atendimento dos lotes de Pipa, com respostas mais hum
 - **`lab dia 16/12/2026`** passa a valer, junto com o formato antigo.
 - **Conferido:** 182 passos do `dbt build` sem erro; a mesma consulta com e sem a troca dá as mesmas linhas, na mesma ordem e com os mesmos gráficos; 14.400 datas de uma tabela grande trocadas no terminal, nenhuma pela metade.
 - **Fica como 2026-12-23:** o que é copiado ou baixado do caderno.
+
+## Laboratório de dados: imóveis abaixo do preço normal no Terminal — 22/12/2026
+
+**Pedido do usuário** ("quero que no terminal quando rodarmos o lab tenha um painel dedicado a isso"). O `lab oportunidades` mostra os imóveis à venda que pedem de 35% a 65% menos por m² que os parecidos (mesma região, mesmo tipo, tamanho quase igual).
+
+- **O que mostra:** preço pedido, quanto os parecidos pedem, a sobra estimada numa revenda, o que se viu na página e o link. Filtra por palavra (`lab oportunidades pipa casa`), mostra tudo (`todas`) e abre o anúncio (`abrir 3`).
+- **Onde está a regra:** `apps/dados/consultas/oportunidades.sql`, a mesma que roda no `lab terminal`.
+- **Título e link:** vêm do conector (só leitura), porque a view `analitica.mercado_anuncios` não tem essas colunas. Nada mudou em produção.
+- **No navegador:** `lab oportunidades painel` abre a página Oportunidades do painel (localhost), com cada imóvel ao lado do preço, da metragem e do preço por m² médios da região, e a tabela das regiões com a média e o valor do meio.
+- **Dados falsos corrigidos no mesmo dia:** área do terreno contada como da casa; casas da Lopes sem área construída; lançamentos "a partir de", vendas da Caixa, vários imóveis num anúncio, títulos sem sentido e repetidos, que saíram da comparação dos dois lados. A conta foi refeita por um caminho independente e deu o mesmo resultado.
+- **Pendente:** as conferências de página são feitas à mão e ficam só neste Mac (`dados/oportunidades_conferidas.csv`).

@@ -24,8 +24,9 @@ class RespostaCortada(RuntimeError):
 
 
 class Conector:
-    def __init__(self) -> None:
+    def __init__(self, espera_s: int = 120) -> None:
         self.url, self._auth = _config()
+        self.espera_s = espera_s
         self.sessao: str | None = None
         self._id = 0
         self._chamar("initialize", {
@@ -50,7 +51,7 @@ class Conector:
         if self.sessao:
             cab["Mcp-Session-Id"] = self.sessao
         req = urllib.request.Request(self.url, data=json.dumps(corpo).encode(), headers=cab)
-        with urllib.request.urlopen(req, timeout=120) as r:
+        with urllib.request.urlopen(req, timeout=self.espera_s) as r:
             self.sessao = r.headers.get("Mcp-Session-Id") or self.sessao
             bruto = r.read().decode()
         if notificacao or not bruto.strip():

@@ -7,6 +7,8 @@ o laboratório só **lê** a Imova (pelo usuário `analitica_leitura`).
 cd ~/triadecrm-dados/apps/dados
 ./lab.sh sql      # caderno de SQL do DuckDB  → http://localhost:4213
 ./lab.sh terminal # o mesmo DuckDB, direto no Terminal
+./lab.sh oportunidades  # imóveis à venda abaixo do preço normal
+./lab.sh oportunidades painel  # as mesmas no navegador → http://localhost:8501/oportunidades
 ./lab.sh painel   # painel (Streamlit)        → http://localhost:8501
 ./lab.sh mapa     # documentação do dbt       → http://localhost:8580
 ./lab.sh rodar    # o pipeline inteiro agora (extrair → transformar → testar)
