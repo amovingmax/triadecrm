@@ -13970,4 +13970,4 @@ Pedido do usuário: "assim que abrirmos o link devemos ir para a conversa dele e
 - **A correção (só tela, sem migração):** `fichaDaConversa` acha a ficha da conversa pedida e a tela abre a conversa dela, já no número certo; Parceiro abre na caixa Parceiros; concluída também abre. Os links antigos passam a funcionar sem refazer nada.
 - **No mesmo conserto:** a conversa aberta não fecha mais quando o cliente ganha a ficha, e o texto digitado continua na caixa. Na KOMUNE, o link de quem não tem ficha abre na caixa Clientes.
 - **Conferido:** no navegador, com a tela antiga (falha) e a nova (abre), no computador e no celular; Vitest, typecheck e lint do site. As caixas da KOMUNE foram conferidas ligando os módulos dela no banco de teste da Imova.
-- **Pendente:** publicar.
+- **No ar na Imova** desde 24/12/2026 (main `f3bd6088`, site `imova-ldf52akjh`, volta `imova-q9cjq343t`). A KOMUNE não foi publicada.
