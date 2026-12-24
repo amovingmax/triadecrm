@@ -7,16 +7,12 @@ import {
   codigoDoAnuncio,
   codigosNaCampanha,
   etiquetaDoAnuncio,
-  etiquetaDoVideo,
   imoveisParaEscolher,
   legendaDasTemperaturas,
-  motivoDaTemperatura,
   nomeDoAnuncio,
   numerosParaCopiar,
-  porqueDecidir,
   quantosNumeros,
   quemAtende,
-  quemTrouxe,
   separarAnuncios,
   situacaoDaPessoa,
   situacaoNaMeta,
@@ -84,10 +80,6 @@ describe('a situação e quem atende', () => {
 });
 
 describe('a temperatura', () => {
-  it('o motivo que vem primeiro no Funil', () => {
-    expect(motivoDaTemperatura(['preco', 'pediu_visita'])).toBe('pediu visita');
-    expect(motivoDaTemperatura([])).toBeNull();
-  });
   it('o resumo do anúncio, do quente ao frio', () => {
     const a: AnuncioDaMetaComPessoas = {
       id: '1',
@@ -130,12 +122,6 @@ describe('a etiqueta da conversa (igual à do banco)', () => {
       'Anúncio Meta · Um cantinho da Mata da Pipa',
     );
     expect(etiquetaDoAnuncio({ nome: '  ', titulo: null })).toBe('Anúncio Meta · sem título');
-  });
-  it('pelo vídeo: a parte comum dos nomes, ou o título', () => {
-    expect(etiquetaDoVideo({ nome: 'Pipa', titulo: 'Um cantinho da Mata da Pipa' })).toBe('Vídeo do anúncio · Pipa');
-    expect(etiquetaDoVideo({ nome: null, titulo: 'Um cantinho da Mata da Pipa' })).toBe(
-      'Vídeo do anúncio · Um cantinho da Mata da Pipa',
-    );
   });
 });
 
@@ -250,15 +236,9 @@ describe('escolher os anúncios (proposta D)', () => {
     expect(avisoDaCampanha({ campanha: null, imoveis: [] })).toBeNull();
   });
 
-  it('diz por que decidir e quem o anúncio trouxe', () => {
-    expect(porqueDecidir({ pessoas: [gente('Carla', '+1')], lido_da_meta_em: null })).toBe(
-      '1 pessoa já chegou por ele, e ninguém escolheu se ele fica nesta aba.',
-    );
-    expect(porqueDecidir({ pessoas: [], lido_da_meta_em: '2026-12-08T20:00:00Z' })).toBe('Novo na conta da Imova na Meta.');
-    expect(quemTrouxe([])).toBe('Ninguém ainda');
-    expect(quemTrouxe([gente('Carla', null)])).toBe('1 pessoa: Carla');
-    expect(quemTrouxe([gente('Ana', null), gente(null, null), gente('Caio', null)])).toBe('3 pessoas: Ana, sem nome e Caio');
+  it('diz a situação na Meta, e nada quando a leitura não disse', () => {
     expect(situacaoNaMeta('ativo')).toBe('Ativo na Meta');
+    expect(situacaoNaMeta('em_analise')).toBe('Em análise na Meta');
     expect(situacaoNaMeta(null)).toBeNull();
   });
 

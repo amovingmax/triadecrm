@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { cn } from '@/lib/utils';
-import { CHAVE_DOS_ANUNCIOS_DA_META } from '@/components/anuncios-da-meta/tela-anuncios-da-meta';
+import { CHAVE_DOS_ANUNCIOS_DA_META } from '@/components/anuncios-da-meta/chave';
 import { APARENCIA_DO_CANAL } from '@/components/conversas/canal-de-chegada-regra';
 
 import { chaveDoRelatorio, mensagemDoErro } from './dados';

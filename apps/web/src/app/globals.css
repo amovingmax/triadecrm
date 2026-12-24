@@ -1486,3 +1486,69 @@
     box-shadow: 0 0 0 3px var(--menta);
   }
 }
+
+/* ============================================================================
+   ANÚNCIOS DA META (24/12/2026, protótipo aprovado da Imova)
+   ----------------------------------------------------------------------------
+   A página de cada anúncio tem as cores dela, e só ela: o fundo um degrau mais
+   verde que o do resto do CRM (o dono achou o branco "cru"), a capa em petróleo
+   escuro, o aviso de parado em laranja e as bolinhas de cada pessoa. A tela se
+   anuncia com `data-tela`; fora dela nenhuma destas regras casa. O vermelho, o
+   laranja, o petróleo e o vazado das bolinhas foram medidos para quem não
+   distingue cores, e o quente tem miolo claro: a forma também diz.
+   ========================================================================== */
+:root[data-empresa='imova'] body:has([data-tela='anuncios-da-meta']) {
+  --background: #e6eeec;
+  --am-faixa: #d3e7e3;
+  --am-trilho: #d6e3e0;
+  --am-caixa: #f1f6f5;
+  --am-linha: #e2eae8;
+  --am-marcado: #e0f0ed;
+  --am-suave: #d9ebe8;
+  --am-suave-passa: #c8e0dc;
+  --am-suave-texto: #17524e;
+  --am-aviso-titulo: #123f3b;
+  --am-aviso-botao-texto: #ffffff;
+  --am-alerta: #fddfc0;
+  --am-alerta-titulo: #6b2f03;
+  --am-alerta-borda: #c98f58;
+  --am-quente: #c73838;
+  --am-morno: #e8921f;
+  --am-continuou: #2a9d92;
+  --am-vazia: #8fa8a3;
+  --am-miolo: #ffffff;
+  --am-chip-quente: #f9dfdf;
+  --am-chip-quente-texto: #a02626;
+  --am-chip-morno: #fde8cd;
+  --am-chip-morno-texto: #7f4406;
+  --am-chip-neutro: #e6eeec;
+  --am-chip-neutro-texto: #3d5a56;
+}
+
+.dark[data-empresa='imova'] body:has([data-tela='anuncios-da-meta']) {
+  --background: #0b1918;
+  --am-faixa: #1d3d39;
+  --am-trilho: #1c3734;
+  --am-caixa: #1c3734;
+  --am-linha: #2a4a46;
+  --am-marcado: #21453f;
+  --am-suave: #24504a;
+  --am-suave-passa: #2b5d56;
+  --am-suave-texto: #d3ece8;
+  --am-aviso-titulo: #d3ece8;
+  --am-aviso-botao-texto: #0b1918;
+  --am-alerta: #3f2510;
+  --am-alerta-titulo: #ffc68f;
+  --am-alerta-borda: #8a5c33;
+  --am-quente: #f0705f;
+  --am-morno: #f0a545;
+  --am-continuou: #4fb3a8;
+  --am-vazia: #7d9792;
+  --am-miolo: #152a28;
+  --am-chip-quente: #4a2320;
+  --am-chip-quente-texto: #ffb3a8;
+  --am-chip-morno: #45300f;
+  --am-chip-morno-texto: #ffcf8f;
+  --am-chip-neutro: #1c3734;
+  --am-chip-neutro-texto: #c3d6d3;
+}

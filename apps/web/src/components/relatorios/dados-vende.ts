@@ -642,6 +642,48 @@ export type PessoaDoAnuncioDaMeta = {
   /** De quem é a vez na conversa aberta: nulo quando concluída. */
   esperando: 'gente' | 'cliente' | null;
   responsavel: string | null;
+  /**
+   * Até onde a conversa foi (24/12/2026). O pico é a temperatura mais alta desde que a
+   * pessoa chegou, mesmo que tenha esfriado; continuou = escreveu depois da nossa resposta.
+   */
+  pico?: 'frio' | 'morno' | 'quente' | 'fora' | null;
+  pico_motivos?: string[];
+  continuou?: boolean;
+  visita?: boolean;
+  /** Não é cliente: aparece na lista e fica fora das contas. */
+  fora_da_conta?: 'proprietario' | 'parceiro' | null;
+  onde?: 'instagram' | 'facebook' | null;
+  /** O texto do anúncio que a pessoa viu: a `chave` de uma das `versoes`. */
+  versao?: string | null;
+  /** Só tocou no botão pronto do anúncio, ou escreveu a própria mensagem. */
+  como_chamou?: 'botao' | 'propria' | null;
+  /** O que está escrito no botão pronto. */
+  frase?: string | null;
+};
+
+/** Um texto do anúncio, e quando ele foi visto (24/12/2026). */
+export type VersaoDoAnuncioDaMeta = {
+  /** Igual em todo anúncio com o mesmo título e texto. */
+  chave: string;
+  titulo: string | null;
+  corpo: string | null;
+  videos: string[];
+  primeira_em: string;
+  ultima_em: string;
+};
+
+/** Quem pode ter vindo de um anúncio sem trazer o código dele (24/12/2026). */
+export type PessoaTalvezDoAnuncio = PessoaDoAnuncioDaMeta & {
+  grupo: string;
+  /** O que na conversa bate com o anúncio. `equipe`: a pista sumiu e ficou a resposta. */
+  pista: 'video' | 'predio' | 'rua' | 'medida' | 'imovel' | 'equipe';
+  trecho: string | null;
+  /** O mesmo imóvel também está nos portais: pode ter visto lá. */
+  nos_portais: boolean;
+  /** Quantas horas antes da primeira pessoa com o código. */
+  horas_antes: number | null;
+  /** O que a equipe disse; nulo = ninguém disse. */
+  veio: boolean | null;
 };
 
 /** Um imóvel do CRM ligado a um anúncio da Meta (08/12/2026). */
@@ -680,8 +722,19 @@ export type AnuncioDaMetaComPessoas = {
   campanha?: string | null;
   conjunto?: string | null;
   regiao?: string | null;
-  na_meta?: 'ativo' | 'pausado' | 'desativado' | 'rascunho' | null;
+  na_meta?: 'ativo' | 'pausado' | 'desativado' | 'rascunho' | 'em_analise' | null;
   lido_da_meta_em?: string | null;
+  /** "Terreno Pipa · público de Natal" (24/12/2026): grupo "Terreno Pipa", público "Natal". */
+  grupo?: string;
+  publico?: string | null;
+  cadastrado_em?: string | null;
+  /** O "Já vi" do aviso de parado: vale até alguém chegar depois disto. */
+  parada_vista_ate?: string | null;
+  versoes?: VersaoDoAnuncioDaMeta[];
+  /** A capa do imóvel, no balde `anuncios`. */
+  foto?: string | null;
+  /** A imagem que a conta da Meta mostra, para anúncio sem imóvel. */
+  foto_da_meta?: string | null;
   /** Nulos no anúncio posto à mão pelo código, antes da 1ª pessoa. */
   primeira_em: string | null;
   ultima_em: string | null;
@@ -727,6 +780,13 @@ export type AnunciosDaMeta = {
   /** Só para quem pode dar nome (admin e gestor); vazio para o resto. */
   imoveis_do_crm?: ImovelParaEscolher[];
   pelo_video?: VideoDoAnuncioDaMeta[];
+  /** Admin, gestor e SDR dizem quem veio do anúncio e marcam o "Já vi" (24/12/2026). */
+  pode_confirmar?: boolean;
+  /** A hora do banco: a conta dos dias não depende do relógio de quem olha. */
+  agora?: string;
+  /** A chave de leitura da conta da Meta (ads_read) está posta. */
+  le_a_conta?: boolean;
+  talvez?: PessoaTalvezDoAnuncio[];
 };
 
 /**
@@ -787,3 +847,31 @@ export const adicionarAnuncioDaMeta = (codigo: string, nome: string, imoveis: re
 
 /** Tira da tela o anúncio posto à mão por onde ninguém chegou (código digitado errado). */
 export const tirarAnuncioDaMeta = (anuncioId: string) => rpc<null>('anuncio_da_meta_tirar', { p_anuncio_id: anuncioId });
+
+/**
+ * Admin e gestor escolhem de uma vez os anúncios da aba (24/12/2026). `vistos` é o que
+ * estava na lista: o anúncio que chegou depois não é tocado.
+ */
+export const escolherAnunciosDaAba = (naAba: readonly string[], vistos: readonly string[]) =>
+  rpc<number>('anuncios_da_meta_escolher', { p_na_aba: [...naAba], p_vistos: [...vistos] });
+
+/** "Veio do anúncio" (true), "Não veio" (false) ou desfazer (null), para o grupo inteiro. */
+export const confirmarQuemVeioDoAnuncio = (conversaId: string, anuncios: readonly string[], veio: boolean | null) =>
+  rpc<null>('anuncio_da_meta_confirmar', { p_conversation_id: conversaId, p_anuncios: [...anuncios], p_veio: veio });
+
+/** O "Já vi" do aviso de anúncio parado, e o voltar atrás. */
+export const marcarParadaComoVista = (anuncios: readonly string[], visto: boolean) =>
+  rpc<null>('anuncios_da_meta_ja_vi', { p_anuncios: [...anuncios], p_visto: visto });
+
+/** Em que pé está a leitura da conta da Meta pedida pelo "Ver todos os anúncios". */
+export type ConferenciaDaConta = {
+  id: number | null;
+  situacao: 'sem_chave' | 'esperando' | 'feita' | 'erro';
+  lidos?: number;
+  novos?: number;
+  erro?: string | null;
+};
+
+export const conferirContaDaMeta = () => rpc<ConferenciaDaConta>('anuncios_da_meta_conferir', {});
+export const carregarConferenciaDaConta = (id: number) =>
+  rpc<ConferenciaDaConta>('anuncios_da_meta_conferencia', { p_id: id });

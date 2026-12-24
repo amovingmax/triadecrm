@@ -2,10 +2,9 @@
  * Os textos da tela Anúncios da Meta (07/12/2026).
  *
  * Quem conta é o banco (`relatorio_imova_anuncios_da_meta`); aqui só se põe em
- * palavras: o número para ler e para copiar, a situação da conversa, o motivo da
- * temperatura e o resumo das temperaturas de cada anúncio.
+ * palavras: o número para ler e para copiar, a situação da conversa e o resumo das
+ * temperaturas de cada anúncio. As contas da página ficam em `painel-regras.ts`.
  */
-import { motivoDoCodigo, ordenarMotivos } from '@/components/conversas/funil-regra';
 import { formatarTelefone } from '@/components/parceiros/formatos';
 
 import type {
@@ -47,12 +46,6 @@ export function situacaoDaPessoa(p: PessoaDoAnuncioDaMeta): string {
   return 'Aberta';
 }
 
-/** O primeiro motivo da temperatura, do jeito que o Funil mostra ("pediu visita"). */
-export function motivoDaTemperatura(motivos: readonly string[] | null | undefined): string | null {
-  const primeiro = ordenarMotivos(motivos ?? [])[0];
-  return primeiro ? motivoDoCodigo(primeiro).texto : null;
-}
-
 /** O primeiro nome de quem atende, ou "Ninguém". */
 export function quemAtende(nome: string | null | undefined): string {
   const primeiro = nome?.trim().split(/\s+/)[0];
@@ -85,11 +78,6 @@ export function legendaDasTemperaturas(fatias: readonly FatiaDeTemperatura[]): s
  */
 export function etiquetaDoAnuncio(a: Pick<AnuncioDaMetaComPessoas, 'nome' | 'titulo'>): string {
   return `Anúncio Meta · ${a.nome?.trim() || a.titulo?.trim() || 'sem título'}`;
-}
-
-/** A etiqueta de quem veio pelo vídeo do anúncio: a parte comum dos nomes, ou o título. */
-export function etiquetaDoVideo(v: Pick<VideoDoAnuncioDaMeta, 'nome' | 'titulo'>): string {
-  return `Vídeo do anúncio · ${v.nome?.trim() || v.titulo?.trim() || 'sem título'}`;
 }
 
 /**
@@ -211,22 +199,6 @@ export function avisoDaCampanha(
   return { tipo: 'sem_codigo', sugestao: dados.length > 0 ? `${campanha} · ${dados.join(' ')}` : null };
 }
 
-/** Por que o anúncio pede decisão. */
-export function porqueDecidir(a: Pick<AnuncioDaMetaComPessoas, 'pessoas' | 'lido_da_meta_em'>): string {
-  const n = a.pessoas.length;
-  if (n === 1) return '1 pessoa já chegou por ele, e ninguém escolheu se ele fica nesta aba.';
-  if (n > 1) return `${n} pessoas já chegaram por ele, e ninguém escolheu se ele fica nesta aba.`;
-  return a.lido_da_meta_em ? 'Novo na conta da Imova na Meta.' : 'Ninguém escolheu ainda.';
-}
-
-/** "Ninguém ainda", "1 pessoa: Carla" ou "3 pessoas: Ana, Bia e Caio". */
-export function quemTrouxe(pessoas: readonly Pick<PessoaDoAnuncioDaMeta, 'nome'>[]): string {
-  if (pessoas.length === 0) return 'Ninguém ainda';
-  const nomes = pessoas.map((p) => p.nome?.trim() || 'sem nome');
-  const lista = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`;
-  return `${nomes.length === 1 ? '1 pessoa' : `${nomes.length} pessoas`}: ${lista}`;
-}
-
 /** "Ativo na Meta", "Pausado na Meta"...; nulo quando a leitura não disse. */
 export function situacaoNaMeta(naMeta: AnuncioDaMetaComPessoas['na_meta']): string | null {
   switch (naMeta) {
@@ -238,6 +210,8 @@ export function situacaoNaMeta(naMeta: AnuncioDaMetaComPessoas['na_meta']): stri
       return 'Desativado na Meta';
     case 'rascunho':
       return 'Rascunho na Meta';
+    case 'em_analise':
+      return 'Em análise na Meta';
     default:
       return null;
   }
