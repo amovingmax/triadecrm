@@ -32,6 +32,23 @@ export function conversasForaDaBase(
 }
 
 /**
+ * A ficha da conversa pedida por `?cliente=` (24/12/2026), ou `null` se ela não
+ * tem ficha (ou não está na lista).
+ *
+ * O link leva o id da CONVERSA, e quem escreveu ganha ficha no minuto seguinte
+ * (Imova, 03/11/2026). A partir daí a conversa deixava de ser "de cliente sem
+ * ficha", o link não achava ninguém e caía na tela de entrada. Com a ficha em
+ * mãos, a tela abre a conversa dela, já no número pedido.
+ */
+export function fichaDaConversa(
+  fios: readonly Pick<FioCru, 'id' | 'organization_id'>[],
+  conversaId: string | null,
+): string | null {
+  if (conversaId === null) return null;
+  return fios.find((f) => f.id === conversaId)?.organization_id ?? null;
+}
+
+/**
  * O nome que a pessoa deixou no perfil do WhatsApp, ou o número inteiro.
  *
  * Até 05/10/2026 a aba mostrava "Número terminado em 4698". Rafael: "quero o

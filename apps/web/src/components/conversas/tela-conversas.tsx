@@ -53,7 +53,7 @@ import {
 import { BotaoDeFiltros, BuscaDaLista } from './filtros-conversas';
 import { local } from './formatos';
 import { ConversaForaDaBase, ListaForaDaBase } from './fora-da-base';
-import { conversasForaDaBase, nomeDoCliente } from './fora-da-base-dados';
+import { conversasForaDaBase, fichaDaConversa, nomeDoCliente } from './fora-da-base-dados';
 import { ListaConversas } from './lista-conversas';
 import { FiltroDaParceria } from './perfil-da-conversa';
 import {
@@ -210,7 +210,11 @@ export function TelaConversas({
   const [escolhidoId, setEscolhidoId] = useState<string | null>(organizacaoInicial);
   // Na Imova, desde Clientes e Parceiros, a aba "Clientes" é a própria lista de
   // Conversas: um link antigo com `?aba=fora` cai nela.
-  const [aba, setAba] = useState<AbaDaEsquerda>(abaQueExiste(abaInicial));
+  // Com as caixas (KOMUNE), quem não tem ficha mora na de Clientes: o link
+  // `?cliente=` abre nela, senão a conversa pedida não aparecia (24/12/2026).
+  const [aba, setAba] = useState<AbaDaEsquerda>(
+    CAIXAS && clienteInicial && abaInicial === 'conversas' ? 'fora' : abaQueExiste(abaInicial),
+  );
   /** Conversas › Lotes: o lote aberto e a separação dentro dele (aqui para sobreviver à conversa aberta no celular). */
   const [loteAberto, setLoteAberto] = useState<string | null>(null);
   const [separacao, setSeparacao] = useState<Separacao | null>(null);
@@ -394,10 +398,22 @@ export function TelaConversas({
   // escolha, a direita mostra a tela de entrada com a marca da empresa, como o
   // WhatsApp do computador (`TelaDeEntrada`). Até aqui o desktop abria sozinho a
   // primeira linha da lista.
-  const foraAberta =
-    aba === 'fora' || (!CAIXAS && (aba === 'conversas' || aba === 'lotes'))
-      ? clienteEscolhido
-      : null;
+  const abaMostraCliente = aba === 'fora' || (!CAIXAS && (aba === 'conversas' || aba === 'lotes'));
+  const foraAberta = abaMostraCliente ? clienteEscolhido : null;
+
+  // A conversa pedida por `?cliente=` já tem ficha (24/12/2026): abre a da ficha,
+  // no número pedido. Vale também para quem ganha a ficha com a conversa aberta,
+  // que antes fechava na cara de quem estava lendo. Só nas abas que mostram o
+  // cliente, para não tirar ninguém de Automáticas ou de Grupos.
+  const fichaDoPedido = abaMostraCliente
+    ? fichaDaConversa(consulta.data?.fios ?? [], foraId)
+    : null;
+  if (fichaDoPedido !== null && foraId !== null) {
+    setForaId(null);
+    setNumeroPedido({ org: fichaDoPedido, conversa: foraId });
+    setEscolhidoId(fichaDoPedido);
+    if (aba !== 'lotes') setAba(mapaParceiros?.has(fichaDoPedido) ? 'consultoria' : 'conversas');
+  }
 
   // A lista da caixa Clientes: as abertas ou, na gaveta, as concluídas; e a busca
   // por nome, telefone (a partir de 3 dígitos) ou, embaixo, pelo texto.
@@ -1069,8 +1085,9 @@ export function TelaConversas({
             data-area-visivel={telaCheia ? '' : undefined}
           >
             {/* A tela de entrada já aparece enquanto a lista carrega; só a
-                conversa pedida pelo endereço (`?org=`) espera, sem piscar o logo. */}
-            {consulta.isPending && escolhidoId !== null ? null : aberta ? (
+                conversa pedida pelo endereço (`?org=` ou `?cliente=`) espera, sem
+                piscar o logo. */}
+            {consulta.isPending && (escolhidoId !== null || foraId !== null) ? null : aberta ? (
               <Conversa
                 key={aberta.id}
                 item={aberta}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   conversasForaDaBase,
+  fichaDaConversa,
   fraseDoResultado,
   MOTIVOS_DA_FICHA,
   nomeDoCliente,
@@ -44,6 +45,20 @@ function fio(parcial: Partial<FioCru>): FioCru {
     ...parcial,
   };
 }
+
+describe('fichaDaConversa: o link `?cliente=` de quem já tem ficha', () => {
+  const fios = [fio({ id: 'sem' }), fio({ id: 'com', organization_id: 'org' })];
+
+  it('devolve a ficha, para a tela abrir a conversa dela', () => {
+    expect(fichaDaConversa(fios, 'com')).toBe('org');
+  });
+
+  it('sem ficha, sem pedido ou fora da lista: nada muda', () => {
+    expect(fichaDaConversa(fios, 'sem')).toBeNull();
+    expect(fichaDaConversa(fios, null)).toBeNull();
+    expect(fichaDaConversa(fios, 'outra')).toBeNull();
+  });
+});
 
 describe('conversasForaDaBase', () => {
   it('só as sem ficha, a mais recente primeiro', () => {

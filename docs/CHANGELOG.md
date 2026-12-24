@@ -13961,3 +13961,13 @@ Pedido do dono: melhorar o atendimento dos lotes de Pipa, com respostas mais hum
 - **No navegador:** `lab oportunidades painel` abre a página Oportunidades do painel (localhost), com cada imóvel ao lado do preço, da metragem e do preço por m² médios da região, e a tabela das regiões com a média e o valor do meio.
 - **Dados falsos corrigidos no mesmo dia:** área do terreno contada como da casa; casas da Lopes sem área construída; lançamentos "a partir de", vendas da Caixa, vários imóveis num anúncio, títulos sem sentido e repetidos, que saíram da comparação dos dois lados. A conta foi refeita por um caminho independente e deu o mesmo resultado.
 - **Pendente:** as conferências de página são feitas à mão e ficam só neste Mac (`dados/oportunidades_conferidas.csv`).
+
+## O link da conversa abre a conversa, de 24/12/2026 (RF-CON-05)
+
+Pedido do usuário: "assim que abrirmos o link devemos ir para a conversa dele e hoje vamos direto para a aba da conversa".
+
+- **O defeito:** `/conversas?cliente=<conversa>` só procurava entre as conversas sem ficha. Na Imova quem escreve ganha ficha no minuto seguinte, então o link não achava ninguém e caía na tela de entrada. Valia para o laboratório de dados, Agentes, Temperatura, leads do portal, os retornos da IA e o aviso por e-mail.
+- **A correção (só tela, sem migração):** `fichaDaConversa` acha a ficha da conversa pedida e a tela abre a conversa dela, já no número certo; Parceiro abre na caixa Parceiros; concluída também abre. Os links antigos passam a funcionar sem refazer nada.
+- **No mesmo conserto:** a conversa aberta não fecha mais quando o cliente ganha a ficha, e o texto digitado continua na caixa. Na KOMUNE, o link de quem não tem ficha abre na caixa Clientes.
+- **Conferido:** no navegador, com a tela antiga (falha) e a nova (abre), no computador e no celular; Vitest, typecheck e lint do site. As caixas da KOMUNE foram conferidas ligando os módulos dela no banco de teste da Imova.
+- **Pendente:** publicar.
