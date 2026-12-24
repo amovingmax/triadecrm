@@ -356,7 +356,9 @@ select is((select count(*)::int from public.deals d join t_deals t using (id)
 select is((select x.texto || ' | ' || x.motivo from public.funil_sugestoes x where x.conversation_id = pg_temp.c(14)),
           'O cliente fez uma proposta em ' || to_char((now() - interval '1 hour') at time zone 'America/Fortaleza', 'DD/MM')
           || '. | fez_proposta', 'a sugestão leva a frase com a data');
-select is((select count(*)::int from public.funil_sugestoes x where x::text like '%segredo%' or x::text like '%480%'), 0,
+-- Só as colunas de texto: na linha inteira, a hora com ",480" nos milésimos reprovava à toa (24/12/2026).
+select is((select count(*)::int from public.funil_sugestoes x
+            where concat_ws(' ', x.motivo, x.texto, x.situacao) ~ 'segredo|480'), 0,
           'sem texto nem valor do cliente');
 
 -- A visita foi remarcada: a mesma sugestão, com a data nova.

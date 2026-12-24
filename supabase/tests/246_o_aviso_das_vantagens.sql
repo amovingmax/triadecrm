@@ -107,7 +107,7 @@ select ok(not has_function_privilege('authenticated', 'app.vantagens_avisar(time
   'só o banco chama o aviso das vantagens');
 select is((select nome from app.avisos_catalogo() where tipo = 'vantagem'), 'Vantagem para aprovar',
   'o tipo novo aparece em "Avisos no celular"');
-select is((select count(*) from app.avisos_catalogo()), 17::bigint, 'os de antes da Imova continuam no catálogo (17 com o mercado, 10/12)');
+select is((select count(*) from app.avisos_catalogo()), 18::bigint, 'os de antes da Imova continuam no catálogo (18 com o anúncio parado, 24/12)');
 select has_column('public', 'mercado_argumentos', 'avisado_em', 'a vantagem guarda quando foi avisada');
 
 -- ---------------------------------------------------------------------
