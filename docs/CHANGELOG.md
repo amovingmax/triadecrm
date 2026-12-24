@@ -13972,7 +13972,7 @@ Pedido do usuário: "assim que abrirmos o link devemos ir para a conversa dele e
 - **Conferido:** no navegador, com a tela antiga (falha) e a nova (abre), no computador e no celular; Vitest, typecheck e lint do site. As caixas da KOMUNE foram conferidas ligando os módulos dela no banco de teste da Imova.
 - **No ar na Imova** desde 24/12/2026 (main `f3bd6088`, site `imova-ldf52akjh`, volta `imova-q9cjq343t`). A KOMUNE não foi publicada.
 
-## Cada anúncio da Meta com a sua página — 24/12/2026 (Imova; só no computador, nada em produção)
+## Cada anúncio da Meta com a sua página — 24/12/2026 — no ar na Imova
 
 **Pedido do dono**, sobre o protótipo aprovado: "Preciso que cada anuncio tenha essa estrutura [...] deve ter um botao em que verifica todos os anuncios em que temos e poderemos seleciona-los", e "Quero que suba com tudo funcionando e com os dados reais".
 
@@ -13983,5 +13983,6 @@ Pedido do usuário: "assim que abrirmos o link devemos ir para a conversa dele e
 - **Anúncio parado:** 2 dias sem ninguém na campanha, 5 num anúncio só. Avisa admin e gestor no celular uma vez por parada; "Já vi" silencia até chegar gente e parar de novo.
 - **Banco:** `20261224200000_cada_anuncio_da_meta_com_a_sua_pagina.sql`, só da Imova. Não escreve em mensagens nem conversas e não chama IA.
 - **Conferido:** as contas batem com o protótipo nos dados reais (Pipa 11/9/5/3, Natal 12/5/4/0, João Pessoa 7/3/1/0); pgTAP 294 (43 testes) e os 11 testes antigos da aba; 2.919 testes do site; todos os botões no Chrome, claro e escuro, de 390 a 1440 px, como gestor e como SDR.
-- **Pendente:** publicar (banco antes do site) quando o dono validar. A lista da conta inteira da Meta espera a chave de leitura (`ads_read`): sem ela, a tela mostra os anúncios que o CRM já conhece e diz isso. Essa leitura só foi testada com resposta simulada.
+- **No ar na Imova desde 24/12/2026, 11h47** ("Pode publicar na Imova"): banco com 352 migrações, site `imova-1noudox06`. As contas na produção deram as mesmas do teste. A KOMUNE não foi publicada (lá a migração não cria nada e a rota dá 404).
+- **Pendente:** a lista da conta inteira da Meta espera a chave de leitura (`ads_read`): sem ela, a tela mostra os anúncios que o CRM já conhece e diz isso. Essa leitura só foi testada com resposta simulada.
 - **Decisão humana:** criar a chave de leitura na Meta e guardar no Vault (`meta_anuncios_token`), com a conta em `app_settings['meta.anuncios']`.
