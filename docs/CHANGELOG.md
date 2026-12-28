@@ -13987,7 +13987,7 @@ Pedido do usuário: "assim que abrirmos o link devemos ir para a conversa dele e
 - **Pendente:** a lista da conta inteira da Meta espera a chave de leitura (`ads_read`): sem ela, a tela mostra os anúncios que o CRM já conhece e diz isso. Essa leitura só foi testada com resposta simulada.
 - **Decisão humana:** criar a chave de leitura na Meta e guardar no Vault (`meta_anuncios_token`), com a conta em `app_settings['meta.anuncios']`.
 
-## O direct do Instagram no CRM, de 28/12/2026 (RF-CON-05) — só na Imova, pronto e NÃO publicado
+## O direct do Instagram no CRM, de 28/12/2026 (RF-CON-05) — só na Imova, publicado e desligado
 
 Pedido do usuário: "Quero receber as mensagens do direct direto no crm também".
 
@@ -13999,7 +13999,9 @@ Pedido do usuário: "Quero receber as mensagens do direct direto no crm também"
 - **Defeitos achados nos testes e corrigidos:** apagar mensagem com duas fotos falhava; a busca de foto gastava as cinco tentativas em segundos quando chegavam várias mensagens (agora espera 2, 8, 18 e 32 minutos).
 - **Conferido:** bancos do zero das duas empresas (KOMUNE 4.724 testes, Imova 7.134, com o pgTAP 295 novo de 61); 12 testes do receptor; Vitest, tipos e lint do repositório; e o caminho inteiro no Chrome, computador e celular, com uma Meta de mentira.
 - **Não provado:** nada falou com a Meta de verdade. A documentação se contradiz sobre a revisão do app ser exigida para receber de qualquer pessoa; só um direct de uma conta comum responde.
-- **Pendente (depende do dono):** criar o app na Meta, gerar a chave e autorizar a publicação. Passo a passo em `docs/operacao/instagram-no-crm.md`.
+- **No ar na Imova desde 28/12/2026, 14h02, desligado** ("Pode subir para a main e publicar na Imova"): banco com 355 migrações, `ig-webhook`, `ig-enviar` e `ig-rotina` na versão 1, site `imova-hqkwrwfse` (volta `imova-l7po09xmn`), commit `01894d74`. As 105 funções do WhatsApp no banco ficaram idênticas às de antes, e as outras funções, na mesma versão. Sem conta ligada, a aba não aparece. O endereço do webhook já responde ao aperto de mão da Meta. A KOMUNE não foi publicada.
+- **Atenção para quem publicar o banco da Imova:** `20261224110000` e `20261224130000` (mercado, 24/12) estão no ar e fora da `main`, na branch local `laboratorio-2312`. Sem os dois arquivos na pasta, o `db push` recusa.
+- **Pendente (depende do dono):** criar o app na Meta e guardar as duas chaves no cofre. Passo a passo em `docs/operacao/instagram-no-crm.md`.
 
 ## A IA que atende mais autônoma, mais de gente e no ritmo de cada cliente (v21) — 28/12/2026 — só na Imova, ainda não publicada (RF-CON-09)
 

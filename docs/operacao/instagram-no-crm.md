@@ -36,14 +36,18 @@ pessoa. Depois disso, a tela explica e a resposta tem de ser pelo aplicativo.
    renova sozinho uma vez por semana.
 4. Copiar a **chave secreta do app do Instagram** (é a que fica na tela do produto Instagram).
 5. Em *Webhooks*: endereço `https://<projeto da Imova>.supabase.co/functions/v1/ig-webhook` e o token
-   de verificação que nós inventamos. Só funciona depois da Parte 3. Assinar `messages`; os outros
+   de verificação que nós inventamos. A Parte 3 já foi feita, então ele responde. Assinar `messages`; os outros
    campos o CRM assina sozinho na primeira conferência da conta.
 6. Preencher a URL da política de privacidade e pôr o app **Ao vivo**. Em desenvolvimento, a Meta não
    manda as mensagens de verdade.
 
-## Parte 3 — Publicar (Claude ou Matheus, só com o pedido do dono)
+## Parte 3 — Publicar
 
-Nesta ordem:
+**Feito em 28/12/2026**, menos as duas chaves que saem da Parte 2. Elas vão no cofre do banco
+(Supabase, projeto da Imova, *Vault*), com estes nomes: `meta_ig_app_secret` e
+`meta_ig_access_token`. Nunca por mensagem nem no código.
+
+O que a publicação tem, na ordem:
 
 1. **Banco:** a migração `20261228150000_o_direct_do_instagram.sql`. Nasce desligada: sem a chave no
    Vault, nada é chamado e a aba não aparece.
