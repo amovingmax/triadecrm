@@ -32,6 +32,7 @@ import {
   type SaidaDoAtendenteV13,
   type SaidaDoAtendenteV19,
   type SaidaDoAtendenteV20,
+  type SaidaDoAtendenteV21,
   type FotosQueAIaManda,
   MAX_BUSCAS_NO_MAPA,
   MAX_BUSCAS_PERTO,
@@ -52,6 +53,7 @@ import {
   atendenteImovaV18,
   atendenteImovaV19,
   atendenteImovaV20,
+  atendenteImovaV21,
   avaliacaoDoAtendimentoV2,
   casosDaBateria,
   conferirCasoDaBateria,
@@ -75,6 +77,8 @@ import {
   sistemaComBaseV18,
   sistemaComBaseV19,
   sistemaComBaseV20,
+  sistemaComBaseV21,
+  semAsCruzadas,
   MAX_VOLTAS_DO_ATENDENTE_V18,
 } from '@komune/prompts';
 
@@ -114,7 +118,7 @@ export interface OpcoesDaBateria {
    * (o que o cliente busca, a valorização e as vantagens de mercado), 10 (o
    * aviso de decisão), 9 (pedido de visita), 8 (foto), 7 (mapa) ou 6 (sem mapa).
    */
-  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20;
+  readonly versao: 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21;
   /** Quantas vezes cada caso roda (a IA não responde sempre igual). */
   readonly repeticoes: number;
   /** Teto da rodada inteira, em US$, conferido antes de cada caso. */
@@ -362,8 +366,11 @@ export async function rodarBateria(
     | SaidaDoAtendenteV13
     | SaidaDoAtendenteV19
     | SaidaDoAtendenteV20
+    | SaidaDoAtendenteV21
   > = comFotos
-    ? opcoes.versao >= 20
+    ? opcoes.versao >= 21
+      ? { ...atendenteImovaV21, modelo, sistema: sistemaComBaseV21(base, fotosLiberadas) }
+      : opcoes.versao >= 20
       ? { ...atendenteImovaV20, modelo, sistema: sistemaComBaseV20(base, fotosLiberadas) }
       : opcoes.versao >= 19
       ? { ...atendenteImovaV19, modelo, sistema: sistemaComBaseV19(base, fotosLiberadas) }
@@ -415,7 +422,7 @@ export async function rodarBateria(
           ? {
               ...prompt,
               sistema: comFotos
-                ? (opcoes.versao >= 20 ? sistemaComBaseV20 : opcoes.versao >= 19 ? sistemaComBaseV19 : opcoes.versao >= 18 ? sistemaComBaseV18 : opcoes.versao >= 17 ? sistemaComBaseV17 : opcoes.versao >= 16 ? sistemaComBaseV16 : opcoes.versao >= 15 ? sistemaComBaseV15 : opcoes.versao >= 14 ? sistemaComBaseV14 : sistemaComBaseV13)(base, fotosLiberadas, lerVantagensDoBanco(caso.vantagens), {
+                ? (opcoes.versao >= 21 ? sistemaComBaseV21 : opcoes.versao >= 20 ? sistemaComBaseV20 : opcoes.versao >= 19 ? sistemaComBaseV19 : opcoes.versao >= 18 ? sistemaComBaseV18 : opcoes.versao >= 17 ? sistemaComBaseV17 : opcoes.versao >= 16 ? sistemaComBaseV16 : opcoes.versao >= 15 ? sistemaComBaseV15 : opcoes.versao >= 14 ? sistemaComBaseV14 : sistemaComBaseV13)(base, fotosLiberadas, lerVantagensDoBanco(caso.vantagens), {
                     hoje: caso.agora.slice(0, 10),
                   })
                 : (opcoes.versao >= 12 ? sistemaComBaseV12 : sistemaComBaseV11)(
@@ -431,7 +438,7 @@ export async function rodarBateria(
       const doCasoComReleitura: typeof doCaso =
         releitura === null
           ? doCaso
-          : { ...doCaso, montarMensagem: (d) => `${doCaso.montarMensagem(d)}\n\n${releitura}` };
+          : { ...doCaso, montarMensagem: (d) => `${semAsCruzadas(doCaso.montarMensagem(d))}\n\n${releitura}` };
       const contato = { leadId: entrada.leadId, nome: caso.nome, empresa: null };
       let custo = 0;
       // O que a IA procurou no mapa nesta resposta (a própria ferramenta anota).

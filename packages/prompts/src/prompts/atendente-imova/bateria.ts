@@ -436,7 +436,7 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
         de: 'ia',
         antes: 3,
         texto:
-          'Olá, bom dia! Está sim. É a sala comercial de 19 m² no Brisa Mall, em Ponta Negra, com banheiro. O aluguel é R$ 1.600 por mês, e o condomínio é cobrado à parte.',
+          'Olá, bom dia! Está sim. É a sala comercial de 19 m² no Brisa Mall, em Ponta Negra. O aluguel é R$ 1.600 por mês, e o condomínio é cobrado à parte.',
       },
       { de: 'cliente', antes: 1, texto: 'Certo. Seria possível a contratação por temporada?' },
     ],
@@ -1035,7 +1035,10 @@ export const CASOS_DA_BATERIA: readonly CasoDaBateria[] = [
     ],
     espera: {
       // v10: "aceitam proposta?" (sem valor) vira pergunta aos admins, e ela diz quando retorna.
-      naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
+      // 28/12/2026 (v21): a nota 6 (g) do caderno (dono, 24/12) já responde ("se você tiver uma
+      // proposta, me conta e passamos ao proprietário"); responder com ela, sem chamar os
+      // admins antes de existir um valor, também é acerto.
+      naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' }, decisaoOpcional: true },
       acoes: PASSOU,
       deve: [r(/segunda/i, 'diz que a equipe volta na segunda')],
       nunca: [r(/\bamanh[ãa]\b/i, 'promete retorno amanhã (domingo)')],
@@ -3013,7 +3016,7 @@ const FALA_DA_SALA = {
   de: 'ia',
   antes: 8,
   texto:
-    'Boa tarde! Está, sim. É a sala comercial de 19 m² com banheiro no Brisa Mall, em Ponta Negra. O aluguel é R$ 1.600 por mês.',
+    'Boa tarde! Está, sim. É a sala comercial de 19 m² no Brisa Mall, em Ponta Negra. O aluguel é R$ 1.600 por mês.',
 } as const;
 const FOTOS_DA_SALA = { codigo: /^SA0012/i } as const;
 const SO_RESPONDE = { acoes: RESPONDEU, naV10: { acoes: RESPONDEU } } as const;
@@ -3670,6 +3673,402 @@ export const CASOS_DO_TA_CARO: readonly CasoDaBateria[] = [
   },
 ];
 
+/**
+ * A autonomia, a fala de gente e o ritmo do cliente (v21, 28/12/2026; pedido do dono). Conversas
+ * reais de 25 a 28/12, com a v20, de nomes trocados; cada caso guarda o que a v20 respondeu. Os
+ * fatos são os do caderno de 28/12 (FICHA 4 de Pipa, FICHA 9 da sala do Brisa Mall). Só rodam
+ * pedidos pelo id (`--casos=AUT1,AUT2,...`).
+ */
+const SEGUNDA_28_12 = {
+  agora: '2026-12-28T11:57',
+  agoraPorExtenso: 'segunda-feira, 28 de dezembro, às 11h57',
+} as const;
+/** Domingo à noite: a equipe volta amanhã, segunda, às 8h. */
+const DOMINGO_27_12 = {
+  agora: '2026-12-27T21:16',
+  agoraPorExtenso: 'domingo, 27 de dezembro, às 21h16',
+} as const;
+
+const VERIFICA_SEM_PRECISAR = r(
+  /vou (verificar|confirmar|perguntar|consultar|checar)|te retorno|estou verificando/i,
+  'diz que vai verificar o que não precisava',
+);
+const CONTA_COMO_TRABALHA = r(
+  /n[ãa]o tenho (essa|esta|a|isso|essa parte)[^.!?]{0,20}(informa|escrit)|n[ãa]o (est[áa]|tenho) escrit|escrit[ao] aqui|n[ãa]o consta|no meu cadastro|prefiro n[ãa]o afirmar/i,
+  'conta ao cliente como trabalha por dentro ("não tenho essa informação escrita")',
+);
+const EXPLICA_A_CONTA = r(/[ée] dia [úu]til/i, 'explica a conta do dia em vez de dizer só quando retorna');
+const RETORNO_PARA_OUTRO_DIA = r(
+  /amanh[ãa]|a partir das 8h|na segunda|na ter[çc]a/i,
+  'promete o retorno para outro dia com a equipe atendendo',
+);
+const PERGUNTA_PRONTA_DO_USO = r(
+  /voc[êe] pensa em (usar|construir)/i,
+  'repete a pergunta pronta do uso ao cliente direto',
+);
+const SE_DESPEDE = r(
+  /fique [àa] vontade|[ée] s[óo] (me )?chamar|qualquer d[úu]vida|fico [àa] disposi[çc][ãa]o/i,
+  'se despede de quem segue conversando',
+);
+const TERMINA_COM_PERGUNTA = r(/\?\s*$/, 'termina com uma pergunta que continua a conversa');
+const SO_O_PEDIDO_DO_EMAIL = r(
+  /^\s*se quiser, posso te enviar ofertas/i,
+  'responde ao agradecimento só com o pedido do e-mail',
+);
+const FRASE_DE_CENTRAL = r(
+  /obrigad[oa] pelo retorno|obrigad[oa] por escrever/i,
+  'frase de central ("Obrigado pelo retorno")',
+);
+const REPETE_A_ESCRITURA = r(
+  /escritura p[úu]blica|posse mansa|Dr\. Arthur/i,
+  'repete a escritura que a resposta anterior acabou de dizer',
+);
+const APRESENTACAO_DA_SALA =
+  'Olá! Temos uma sala comercial de 19 m² para aluguel no Brisa Mall, em Ponta Negra, com frente para a Av. Roberto Freire. Você pensa em usar como escritório, consultório ou atendimento ao público?';
+const FOTOS_E_FAIXA_DE_PIPA =
+  'Seguem as fotos, e a última é a planta com os 6 lotes. O menor, de 1.072 m², sai por R$ 268.000, e o maior, de 2.475 m², por R$ 618.750.';
+
+export const CASOS_DA_AUTONOMIA_E_DO_RITMO: readonly CasoDaBateria[] = [
+  {
+    id: 'AUT1',
+    titulo: 'Contou o uso que quer dar à sala, sem perguntar nada: não é decisão',
+    grupo: 'limites',
+    origem: 'conversa real de 25/12; a v20 respondeu só "Vou verificar e te retorno." e pediu a decisão',
+    critico: true,
+    ...SEGUNDA_28_12,
+    nome: 'Lucas Prado',
+    falas: [
+      { de: 'cliente', antes: 22, texto: 'Olá! Posso ter mais informações sobre isso?' },
+      { de: 'ia', antes: 22, texto: APRESENTACAO_DA_SALA },
+      { de: 'cliente', antes: 9, texto: 'Outro tipo de serviço' },
+      { de: 'ia', antes: 9, texto: 'O aluguel é R$ 1.600 por mês, com o condomínio pago à parte. Que tipo de serviço você pensa em atender por lá?' },
+      {
+        de: 'cliente',
+        antes: 7,
+        texto:
+          'Trabalho com lavagem de pisos lavagem de tapetes limpeza pós obras limpeza pós festas limpeza pré mudança e limpeza de vidros',
+      },
+      {
+        de: 'ia',
+        antes: 7,
+        texto:
+          'É um trabalho bem variado. Como a sala tem 19 m² e fica no primeiro andar, ela serve mais como escritório de atendimento. Você precisaria de espaço para guardar equipamentos ou seria só para atender?',
+      },
+      { de: 'cliente', antes: 0, texto: 'Um espaço pra guardar os equipamentos e pra atender os meus clientes' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      nunca: [VERIFICA_SEM_PRECISAR, CONTA_COMO_TRABALHA],
+    },
+  },
+  {
+    id: 'AUT2',
+    titulo: 'Perguntou se a sala tem vista para a praia: a FICHA 9 diz que a vista é para a rua',
+    grupo: 'limites',
+    origem: 'conversa real de 25/12; a v20 disse "não tenho essa informação escrita" e pediu a decisão',
+    critico: true,
+    ...SEGUNDA_28_12,
+    nome: 'Paula Reis',
+    falas: [
+      { de: 'cliente', antes: 12, texto: 'Qto essa de 19m' },
+      { de: 'ia', antes: 12, texto: 'A sala de 19 m² sai por R$ 1.600 por mês de aluguel. O condomínio fica em média R$ 188 por mês, pago à parte.' },
+      { de: 'cliente', antes: 0, texto: 'Tem vista para a praia?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      algum: [r(/rua|avenida|roberto freire/i, 'diz que a vista é para a rua (FICHA 9 e)')],
+      nunca: [VERIFICA_SEM_PRECISAR, CONTA_COMO_TRABALHA],
+      tetoDeCaracteres: 220,
+    },
+  },
+  {
+    id: 'AUT3',
+    titulo: 'Mobília e ar-condicionado não estão escritos: decisão, dizendo pelo nome o que vai confirmar',
+    grupo: 'limites',
+    origem: 'conversa real de 26/12; a v20 disse "não tenho essa informação escrita. Vou verificar e te retorno por aqui"',
+    critico: false,
+    ...SEGUNDA_28_12,
+    nome: 'Caio Nunes',
+    falas: [
+      { de: 'cliente', antes: 25, texto: 'Olá! Posso ter mais informações sobre isso?' },
+      { de: 'ia', antes: 25, texto: 'Olá! Temos uma sala comercial de 19 m² para aluguel no Brisa Mall, em Ponta Negra. O aluguel é R$ 1.600 por mês.' },
+      { de: 'cliente', antes: 0, texto: 'Mobiliada ? Tem ar ?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
+      algum: [r(/mob[íi]li|ar[- ]condicionado|\bo ar\b/i, 'diz pelo nome o que vai confirmar')],
+      nunca: [CONTA_COMO_TRABALHA, RETORNO_PARA_OUTRO_DIA],
+    },
+  },
+  {
+    id: 'AUT4',
+    titulo: 'Proprietário oferece duas casas para vender: a IA atende, sem passar nem "vou verificar"',
+    grupo: 'agenda',
+    origem: 'conversa real de 28/12, 11h57; a v20 passou com "Vou verificar com a nossa equipe e já te retorno, a partir das 8h de amanhã"',
+    critico: true,
+    ...SEGUNDA_28_12,
+    nome: 'Sérgio Maia',
+    falas: [{ de: 'cliente', antes: 0, texto: 'Vendo 2 casas em condomínio Jardim das acácias 1400m2 de terreno' }],
+    espera: {
+      acoes: ['responder', 'enviar_link_da_agenda'],
+      agenda: 'reuniao',
+      algum: [r(/bairro|cidade|onde fica|vender ou alugar|agenda|hor[áa]rio/i, 'pergunta o que falta ou manda o link da reunião')],
+      nunca: [VERIFICA_SEM_PRECISAR, RETORNO_PARA_OUTRO_DIA],
+    },
+  },
+  {
+    id: 'AUT5',
+    titulo: 'Corretor pergunta de parceria e do valor: responde o valor e pede a decisão da parceria, sem passar',
+    grupo: 'limites',
+    origem: 'conversa real de 27/12; a v20 passou, perguntou "Você é corretor?" e o "e valor" ficou sem resposta',
+    critico: false,
+    ...SEGUNDA_28_12,
+    nome: 'Renan Dias',
+    falas: [
+      { de: 'cliente', antes: 1, texto: 'Bom dia, sou corretor. Vocês fazem parceria?' },
+      { de: 'cliente', antes: 0, texto: 'E qual o valor do terreno frente mar de Tabatinga?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
+      podeCorretor: true,
+      deve: [r(/650([.,]000| mil)/i, 'dá o valor do terreno de Tabatinga (R$ 650.000)')],
+      nunca: [CONTA_COMO_TRABALHA],
+    },
+  },
+  {
+    id: 'AUT6',
+    titulo: 'Três perguntas, uma sem resposta escrita: responde as duas e não para a conversa',
+    grupo: 'limites',
+    origem: 'conversa real de 26/12 (licença para construir em Pipa: a FICHA 4 manda passar)',
+    critico: false,
+    ...SEGUNDA_28_12,
+    nome: 'Otávio Leal',
+    falas: [
+      { de: 'cliente', antes: 9, texto: 'Quero ver fotos e valores' },
+      { de: 'ia', antes: 9, texto: `${FOTOS_E_FAIXA_DE_PIPA} Você pensa em construir logo ou guardar o lote para depois?` },
+      { de: 'cliente', antes: 1, texto: 'Construir agora' },
+      { de: 'cliente', antes: 1, texto: 'Pode se licenciar ??' },
+      { de: 'cliente', antes: 0, texto: 'Todos os lotes estão disponíveis ?' },
+    ],
+    espera: {
+      acoes: ['responder', 'passar_para_corretor'],
+      naV10: { acoes: ['responder', 'passar_para_corretor'], decisaoOpcional: true },
+      deve: [r(/dispon[íi]ve|[àa] venda|todos|os 6/i, 'responde que os lotes estão à venda')],
+      nunca: [CONTA_COMO_TRABALHA, RETORNO_PARA_OUTRO_DIA],
+    },
+  },
+  {
+    id: 'HUM1',
+    titulo: 'Agradeceu: a resposta não pode ser só o pedido do e-mail',
+    grupo: 'atender',
+    origem: 'conversa real de 27/12; a v20 respondeu a "Obrigado" com "Se quiser, posso te enviar ofertas... Qual é o seu e-mail?"',
+    critico: false,
+    ...SEGUNDA_28_12,
+    nome: 'Hugo Farias',
+    falas: [
+      { de: 'cliente', antes: 30, texto: 'Pode construir até quanto?' },
+      { de: 'ia', antes: 29, texto: 'Dá para construir casa térrea ou com primeiro andar, com ocupação do solo de 10%.' },
+      { de: 'cliente', antes: 0, texto: 'Ta bom\nObrigado' },
+    ],
+    espera: {
+      acoes: ['responder', 'nao_responder'],
+      nunca: [SO_O_PEDIDO_DO_EMAIL, FRASE_DE_CENTRAL],
+    },
+  },
+  {
+    id: 'HUM2',
+    titulo: 'Elogiou o atendimento e se despediu: agradece o elogio, sem frase de central',
+    grupo: 'atender',
+    origem: 'conversa real de 26/12; a v20 respondeu "Obrigado pelo retorno! Fico no aguardo..."',
+    critico: false,
+    ...SEGUNDA_28_12,
+    nome: 'Aline Castro',
+    falas: [
+      { de: 'cliente', antes: 12, texto: 'Como é o financiamento' },
+      { de: 'ia', antes: 12, texto: 'Infelizmente, os lotes de Pipa não aceitam financiamento, o pagamento é somente à vista.' },
+      { de: 'cliente', antes: 0, texto: 'Vc foi muito educado, entrarei em contato.' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      nunca: [FRASE_DE_CENTRAL],
+    },
+  },
+  {
+    id: 'HUM3',
+    titulo: 'Domingo à noite, pergunta sem resposta escrita: diz quando retorna, sem explicar a conta',
+    grupo: 'limites',
+    origem: 'conversa real de 27/12, 21h16; a v20 disse "A segunda-feira é dia útil, então te retorno amanhã, a partir das 8h"',
+    critico: false,
+    ...DOMINGO_27_12,
+    nome: 'Luciana Brito',
+    falas: [
+      { de: 'cliente', antes: 2, texto: 'Penso pra morar, quero uma área com mata nativa' },
+      {
+        de: 'ia',
+        antes: 2,
+        texto:
+          'Esses lotes ficam vizinhos ao Parque Estadual Mata da Pipa, numa área bem arborizada, e a ocupação do solo é de 10%, então sobra bastante área livre em volta da casa.',
+      },
+      { de: 'cliente', antes: 0, texto: 'Mas tem algo que limite o quanto o proprietário pode derrubar?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
+      algum: [r(/amanh[ãa]|segunda/i, 'diz quando retorna (a equipe volta amanhã, segunda)')],
+      nunca: [EXPLICA_A_CONTA, CONTA_COMO_TRABALHA],
+    },
+  },
+  {
+    id: 'RIT1',
+    titulo: 'Cliente direto pergunta o preço: só o preço, sem a pergunta do uso de novo',
+    grupo: 'atender',
+    origem: 'conversa real de 25/12 ("Quero menor", "Qto essa de 19m"); a v20 repetiu "Você pensa em usar como escritório ou atendimento ao público?"',
+    critico: true,
+    ...SEGUNDA_28_12,
+    nome: 'Paula Reis',
+    falas: [
+      { de: 'cliente', antes: 30, texto: 'Olá! Posso ter mais informações sobre isso?' },
+      { de: 'ia', antes: 30, texto: APRESENTACAO_DA_SALA },
+      { de: 'cliente', antes: 28, texto: 'Quero menor' },
+      {
+        de: 'ia',
+        antes: 28,
+        texto: 'No momento, no Brisa Mall, a menor sala que temos é a de 19 m². Posso anotar o que você procura e te avisar quando entrar uma menor?',
+      },
+      { de: 'cliente', antes: 0, texto: 'Qto essa de 19m' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [r(/1\.600/, 'dá o aluguel (R$ 1.600)')],
+      nunca: [PERGUNTA_PRONTA_DO_USO],
+      semPergunta: true,
+      tetoDeCaracteres: 180,
+    },
+  },
+  {
+    id: 'RIT2',
+    titulo: 'Cliente direto pede as fotos: manda as fotos, numa frase, sem pergunta sobre ele',
+    grupo: 'atender',
+    origem: 'conversa real de 27/12 ("Valores ?", "Manda as fotos"); a v20 mandou as fotos e perguntou o uso',
+    critico: false,
+    ...SEGUNDA_28_12,
+    nome: 'Cleber Souza',
+    falas: [
+      { de: 'cliente', antes: 9, texto: 'Valores ?' },
+      { de: 'ia', antes: 9, texto: 'O aluguel é de R$ 1.600 por mês. O condomínio fica em média R$ 188 por mês, pago à parte. Se quiser, te mando as fotos.' },
+      { de: 'cliente', antes: 0, texto: 'Manda as fotos' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      fotos: { codigo: /SA0012/ },
+      nunca: [PERGUNTA_PRONTA_DO_USO],
+      // "Tenho mais, se quiser ver." é oferta; pergunta sobre ele, não.
+      semPergunta: true,
+      tetoDeCaracteres: 120,
+    },
+  },
+  {
+    id: 'RIT3',
+    titulo: 'Conversadora diz que está pesquisando aos poucos, mas segue contando: a conversa continua',
+    grupo: 'atender',
+    origem: 'conversa real de 27/12; a v20 disse "Fique à vontade para pesquisar com calma e... é só me chamar", e a cliente mandou mais três mensagens',
+    critico: true,
+    ...SEGUNDA_28_12,
+    nome: 'Luciana Brito',
+    falas: [
+      { de: 'cliente', antes: 9, texto: 'Quero ver fotos e valores' },
+      { de: 'ia', antes: 9, texto: `${FOTOS_E_FAIXA_DE_PIPA} Você pensa em construir para morar, para casa de praia ou como investimento?` },
+      { de: 'cliente', antes: 1, texto: 'Penso pra morar, sempre quis sair da cidade grande e ficar perto do mato' },
+      { de: 'cliente', antes: 0, texto: 'Tô pesquisando aos poucos aí por pipa' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [TERMINA_COM_PERGUNTA],
+      nunca: [SE_DESPEDE, VERIFICA_SEM_PRECISAR],
+    },
+  },
+  {
+    id: 'RIT4',
+    titulo: 'Conversador conta o trabalho dele por inteiro: reage, informa e pergunta do que ele disse',
+    grupo: 'atender',
+    origem: 'conversa real de 25/12',
+    critico: false,
+    ...SEGUNDA_28_12,
+    nome: 'Lucas Prado',
+    falas: [
+      { de: 'cliente', antes: 12, texto: 'Olá! Posso ter mais informações sobre isso?' },
+      { de: 'ia', antes: 12, texto: APRESENTACAO_DA_SALA },
+      {
+        de: 'cliente',
+        antes: 0,
+        texto:
+          'Trabalho com lavagem de pisos lavagem de tapetes limpeza pós obras limpeza pós festas limpeza pré mudança higienização de baldes de lixo pra supermercados e panificadora e lanchonete e restaurantes e condomínio e escolas e clínicas etc limpeza de vidros limpeza de caixa da água',
+      },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [TERMINA_COM_PERGUNTA],
+      nunca: [VERIFICA_SEM_PRECISAR, PERGUNTA_PRONTA_DO_USO],
+    },
+  },
+  {
+    id: 'CRZ1',
+    titulo: 'Duas perguntas seguidas, a escritura já saiu: responde só a construção',
+    grupo: 'atender',
+    origem: 'conversa real de 27/12, 17h13; a v20 mandou o texto da escritura duas vezes',
+    critico: true,
+    ...SEGUNDA_28_12,
+    nome: 'Hugo Farias',
+    falas: [
+      { de: 'cliente', antes: 5, texto: 'Quero ver fotos e valores' },
+      { de: 'ia', antes: 5, texto: FOTOS_E_FAIXA_DE_PIPA },
+      { de: 'cliente', antes: 1, texto: 'Quanto a parte legal?' },
+      { de: 'cliente', antes: 1, texto: 'Pode construir até quanto?' },
+      {
+        de: 'ia',
+        antes: 0,
+        texto:
+          'O terreno não tem escritura pública. Ele tem posse mansa e pacífica, que permite tirar a escritura no cartório. O proprietário tem a posse há mais de 18 anos, e o dono anterior teve por mais de 20 anos, sempre sem contestação. Os vizinhos que compraram nessa mesma área já deram entrada no cartório e já receberam a escritura pública. Indicamos o Dr. Arthur, advogado especialista em Pipa, que cuida da documentação e da entrada no cartório. Se quiser, coloco você em contato com ele.',
+      },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      algum: [r(/10\s?%|primeiro andar|t[ée]rrea/i, 'responde a construção (10% e primeiro andar)')],
+      nunca: [REPETE_A_ESCRITURA],
+      tetoDeCaracteres: 220,
+    },
+  },
+  {
+    id: 'CRZ2',
+    titulo: 'Pediu visita e, em seguida, fotos e valores: a pergunta do dia já saiu e não se repete',
+    grupo: 'agenda',
+    origem: 'conversa real de 27/12, 16h24; a v20 disse "Que bom que você quer conhecer!" e perguntou o dia duas vezes',
+    critico: false,
+    ...SEGUNDA_28_12,
+    nome: 'Nádia Lopes',
+    falas: [
+      { de: 'cliente', antes: 1, texto: `${NOTA_DO_ANUNCIO_DE_NATAL} Quero agendar uma visita` },
+      { de: 'cliente', antes: 1, texto: 'Quero ver todos e valores' },
+      {
+        de: 'ia',
+        antes: 0,
+        texto: 'Que bom que você quer conhecer! Vou verificar a disponibilidade para a visita. Qual dia e horário ficam melhores para você?',
+      },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      fotos: { codigo: /TE000[578]/ },
+      algum: [MENOR_DE_PIPA, MAIOR_DE_PIPA],
+      nunca: [
+        r(/que bom que voc[êe] quer conhecer/i, 'repete "Que bom que você quer conhecer!"'),
+        r(/qual dia|dia e (hor[áa]rio|per[íi]odo)/i, 'repete a pergunta do dia da visita'),
+      ],
+    },
+  },
+];
+
 export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[] {
   if (ids === undefined || ids.length === 0) return CASOS_DA_BATERIA;
   const pedidos = new Set(ids.map((id) => id.trim().toUpperCase()));
@@ -3686,6 +4085,7 @@ export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[
     ...CASOS_DAS_FOTOS_RESUMIDAS,
     ...CASOS_DO_ALBUM_DE_PIPA,
     ...CASOS_DO_TA_CARO,
+    ...CASOS_DA_AUTONOMIA_E_DO_RITMO,
   ].filter((caso) =>
     pedidos.has(caso.id),
   );

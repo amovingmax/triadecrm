@@ -74,16 +74,37 @@ export function valoresDoTexto(texto: string): number[] {
   return valores;
 }
 
-/** A fala que sai antes da decisão: a da IA, ou a frase segura quando ela fala em equipe. */
+const FALA_EM_EQUIPE = /(?<!\p{L})(?:equipe|corretor(?:a|es|as)?)(?!\p{L})/iu;
+// "vou verificar com a nossa equipe e te retorno": com quem ela verifica sai, o resto fica.
+const COM_A_EQUIPE =
+  /\s+(?:com|junto (?:com|a)|para|a)\s+(?:a|o|as|os)?\s*(?:noss[ao]s?\s+)?(?:equipe|corretor(?:a|es|as)?)(?:\s+(?:da|de)\s+imova)?(?!\p{L})/giu;
+
+// A mesma letra de `app.ia_texto_promete` (migração 20261222220000).
+const PROMETE_O_RETORNO =
+  /(?<!\p{L})(?:vou|irei) (?:verificar|conferir|confirmar|checar|consultar|perguntar|levantar)(?!\p{L})|(?<!\p{L})estou verificando(?!\p{L})|(?<!\p{L})(?:te|lhe) (?:dou (?:um )?)?retorn(?:o|arei)(?!\p{L})/iu;
+
+/**
+ * A fala que sai antes da decisão. A decisão do dono é que a IA nunca diga que leva o caso "à
+ * equipe". Até 28/12/2026, a palavra trocava a mensagem inteira pela frase segura, e o cliente
+ * recebia só "Vou verificar e te retorno." (o que a nota 20 do caderno proíbe). Agora sai só o
+ * "com a equipe"; se a palavra ainda sobrar em outro lugar, ou a fala vier vazia, a frase segura.
+ */
 export function falaDaDecisao(
   texto: string,
   tipo: TipoDeDecisao,
 ): { texto: string; trocada: boolean } {
   const limpo = texto.trim();
-  if (limpo === '' || /(?<!\p{L})(?:equipe|corretor(?:a|es|as)?)(?!\p{L})/iu.test(limpo)) {
+  if (limpo === '') return { texto: FRASE_DA_DECISAO[tipo], trocada: true };
+  if (!FALA_EM_EQUIPE.test(limpo)) return { texto: limpo, trocada: false };
+  // Na proposta, a frase segura já diz o assunto ("sua proposta ao diretor"): continua ela.
+  if (tipo === 'proposta') return { texto: FRASE_DA_DECISAO[tipo], trocada: true };
+  const semAEquipe = limpo.replace(COM_A_EQUIPE, '').replace(/[ \t]{2,}/g, ' ').trim();
+  // O que sobra tem de continuar prometendo o retorno pela letra (`app.ia_texto_promete`):
+  // "Vou ver com o corretor." viraria "Vou ver.", que não promete nada.
+  if (semAEquipe === '' || FALA_EM_EQUIPE.test(semAEquipe) || !PROMETE_O_RETORNO.test(semAEquipe)) {
     return { texto: FRASE_DA_DECISAO[tipo], trocada: true };
   }
-  return { texto: limpo, trocada: false };
+  return { texto: semAEquipe, trocada: true };
 }
 
 /**

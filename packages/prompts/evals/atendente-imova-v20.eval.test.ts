@@ -117,10 +117,10 @@ describe('a v20: a versão', () => {
     expect(atendenteImovaV20.modelo).toBe(atendenteImovaV19.modelo);
   });
 
-  it('é a vigente', () => {
+  it('foi a vigente até a v21 (28/12/2026)', () => {
     expect(atendenteImovaV20.versao).toBe(20);
-    expect(VIGENTES['atendente-imova']).toBe(20);
-    expect(promptVigente('atendente-imova')).toBe(atendenteImovaV20);
+    expect(VIGENTES['atendente-imova']).toBe(21);
+    expect(promptVigente('atendente-imova')).not.toBe(atendenteImovaV20);
   });
 });
 

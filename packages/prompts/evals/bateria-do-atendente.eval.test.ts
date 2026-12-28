@@ -811,7 +811,7 @@ describe('bateria do atendente: o "vou verificar" do que já está escrito (18/1
   });
 
   it('VV8: as fotos da sala vão, sem "vou verificar"', () => {
-    expect(conferir('VV8', 'Atende bem, com banheiro e acesso direto pela avenida. Seguem as fotos.', { fotos: 'SA0012_IMOVA' })).toEqual([]);
+    expect(conferir('VV8', 'Atende bem, com acesso direto pela avenida. Seguem as fotos.', { fotos: 'SA0012_IMOVA' })).toEqual([]);
     // O erro real de 16/12, 07h33.
     expect(conferir('VV8', 'Para escritório de advocacia ela atende bem. Sobre as fotos, vou verificar e já te retorno.')).toEqual(
       expect.arrayContaining(['não manda as fotos do imóvel', 'promete verificar o que já está escrito']),

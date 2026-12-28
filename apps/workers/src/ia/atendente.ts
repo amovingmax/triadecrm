@@ -41,7 +41,7 @@ import {
   type SaidaDoAtendenteV9,
   type SaidaDoAtendenteV10,
   type SaidaDoAtendenteV13,
-  type SaidaDoAtendenteV20,
+  type SaidaDoAtendenteV21,
   type FotosQueAIaManda,
   type TipoDaAgenda,
   CANAIS_DE_CHEGADA,
@@ -54,12 +54,13 @@ import {
   MAX_VOLTAS_DO_ATENDENTE_V18,
   atendenteImovaV6,
   atendenteImovaV12,
-  atendenteImovaV20,
+  atendenteImovaV21,
   lerFotosQueAIaManda,
   lerVantagensDoBanco,
   montarSistemaV12,
-  montarSistemaV20,
+  montarSistemaV21,
   reidratar,
+  semAsCruzadas,
   sistemaComBaseV6,
   vantagemDoMotivo,
 } from '@komune/prompts';
@@ -623,6 +624,9 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
   // Desde 21/12/2026, a v19: a v18 com as fotos resumidas (as 3 principais primeiro, as
   // outras se ele pedir) e o "tá caro" (reconhece e pergunta quanto ele pensa investir).
   // Desde 22/12/2026, a v20: a v19 com o álbum de Pipa inteiro de novo.
+  // Desde 28/12/2026, a v21: a v20 com mais autonomia (a conferência antes do "vou
+  // verificar"), a fala mais de gente e o ritmo do cliente, com as pistas do sistema no fim
+  // da mensagem (expediente, ritmo e mensagens cruzadas).
   const hoje = /^\d{4}-\d{2}-\d{2}/.test(entrada.agora) ? entrada.agora.slice(0, 10) : undefined;
   const fotosLiberadas = comMapa ? await fotosQueAIaManda(contexto) : null;
   type FontesDoSistema = { base: typeof base; vantagens: ReturnType<typeof lerVantagensDoBanco> };
@@ -632,7 +636,7 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       ? null
       : fotosLiberadas === null
         ? montarSistemaV12(fontes.base, fontes.vantagens, opcoesDoBloco)
-        : montarSistemaV20(fontes.base, fotosLiberadas, fontes.vantagens, opcoesDoBloco);
+        : montarSistemaV21(fontes.base, fotosLiberadas, fontes.vantagens, opcoesDoBloco);
     const prompt: PromptVersionado<
       EntradaDoAtendenteV6,
       | SaidaDoAtendenteV6
@@ -640,17 +644,21 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
       | SaidaDoAtendenteV9
       | SaidaDoAtendenteV10
       | SaidaDoAtendenteV13
-      | SaidaDoAtendenteV20
+      | SaidaDoAtendenteV21
     > = daV12 === null
       ? { ...atendenteImovaV6, modelo, sistema: sistemaComBaseV6(fontes.base) }
       : fotosLiberadas === null
         ? { ...atendenteImovaV12, modelo, sistema: daV12.sistema }
-        : { ...atendenteImovaV20, modelo, sistema: daV12.sistema };
+        : { ...atendenteImovaV21, modelo, sistema: daV12.sistema };
     // "Já coloquei no caderno" (08/12/2026): o mesmo prompt, com a releitura no fim da
-    // mensagem. As regras e o caderno são os de sempre.
+    // mensagem. As regras e o caderno são os de sempre. Na releitura a conversa também
+    // termina numa fala da IA (o "vou verificar"): a pista das mensagens cruzadas sai, e
+    // quem manda é o bloco da releitura.
     const montar = prompt.montarMensagem;
     const comReleitura: typeof prompt =
-      releitura === null ? prompt : { ...prompt, montarMensagem: (d) => `${montar(d)}\n\n${releitura}` };
+      releitura === null
+        ? prompt
+        : { ...prompt, montarMensagem: (d) => `${semAsCruzadas(montar(d))}\n\n${releitura}` };
     return { prompt: comReleitura, mercado: daV12 === null ? null : daV12.bloco };
   };
   // Antes de gastar, a mesma conferência da chamada (sem modelo): se ela ainda acusar algo

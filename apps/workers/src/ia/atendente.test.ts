@@ -1075,6 +1075,25 @@ describe('"Já coloquei no caderno" (08/12/2026)', () => {
     expect(m.pedidos[0]).toContain('[m3]');
   });
 
+  // v21 (28/12/2026): na releitura a conversa termina no "Vou verificar" da IA, igual às
+  // mensagens cruzadas. A pista das cruzadas não vai: quem manda é o bloco da releitura.
+  it('v21: a releitura leva as pistas do sistema, menos a das mensagens cruzadas', async () => {
+    const TEXTO = 'O condomínio desta sala fica em média R$ 188 por mês, pago à parte do aluguel.';
+    const m = comCaderno(
+      { ...saida(TEXTO), fotosDoImovel: null, fotosQuais: null },
+      { rpcs: { ia_atendente_fotos_que_manda: () => [{ codigo: 'SA0012_IMOVA', fotos_de: 'SA0012_IMOVA', quantas: 8 }] } },
+    );
+    const r = await atenderCliente(m.contexto, DO_CADERNO);
+    expect(r).toMatchObject({ feito: true, motivo: 'respondeu' });
+    expect(m.chamadas('ia_atendente_responder_do_caderno')[0]).toMatchObject({
+      p_prompt_version: 'atendente-imova@v21',
+    });
+    expect(m.pedidos[0]).toContain('RELEITURA DO CADERNO');
+    expect(m.pedidos[0]).toContain('PISTAS DO SISTEMA (contas do CRM');
+    expect(m.pedidos[0]).toContain('- ritmo do cliente:');
+    expect(m.pedidos[0]).not.toContain('- mensagens cruzadas: SIM.');
+  });
+
   it('o caderno não responde: o "vou verificar" não sai de novo, e o aviso volta com as sugestões', async () => {
     const m = comCaderno(saida('Vou verificar e te retorno.', { ...fotos, pergunta: PERGUNTA }));
     const r = await atenderCliente(m.contexto, DO_CADERNO);
@@ -1248,10 +1267,44 @@ describe('as fotos do imóvel (v13, 08/12/2026)', () => {
       '- TE0007 (3 fotos, vão todas de uma vez, não sobra nenhuma)\n- TE0008 (vão as fotos do TE0007, 3 fotos, vão todas de uma vez, não sobra nenhuma)',
     );
     const runs = m.banco.tabelas.ai_runs as Record<string, unknown>[];
-    expect(runs.map((x) => x.prompt_version)).toEqual(['atendente-imova@v20']);
+    expect(runs.map((x) => x.prompt_version)).toEqual(['atendente-imova@v21']);
     // Sem fotos pedidas, ninguém pergunta ao banco pelas fotos.
     expect(m.chamadas('ia_atendente_fotos_do_imovel')).toEqual([]);
     expect(m.chamadas('ia_atendente_mandar_fotos')).toEqual([]);
+  });
+
+  // v21 (28/12/2026): mais autonomia, a fala de gente e o ritmo do cliente.
+  it('v21: as regras levam os blocos novos e a mensagem, as pistas do sistema', async () => {
+    const montado = montar(saidaDoModelo(), undefined, {
+      rpcs: { ia_atendente_fotos_que_manda: () => LISTA },
+    });
+    const pedidos: { sistema: string; inteiro: string }[] = [];
+    const contexto: ContextoDaIa = {
+      ...montado.contexto,
+      mapa: { buscar: () => Promise.resolve({ lugares: [], doCache: false }) },
+      modelo: {
+        ...montado.contexto.modelo,
+        conversarComFerramentas: (pedido) => {
+          pedidos.push({ sistema: pedido.sistema, inteiro: JSON.stringify(pedido) });
+          return Promise.resolve({
+            tipo: 'final',
+            json: saidaComFotos(null),
+            uso,
+            modelo: 'claude-haiku-5-5',
+            paradaPor: 'end_turn',
+          });
+        },
+      },
+    };
+    const r = await atenderCliente(contexto, PAYLOAD);
+    expect(r).toMatchObject({ feito: true, motivo: 'responder' });
+    for (const bloco of ['RESOLVA VOCÊ MESMO (', 'COMO GENTE ESCREVE (', 'O RITMO DO CLIENTE (', 'AS MENSAGENS QUE SE CRUZARAM:']) {
+      expect(pedidos[0]?.sistema, bloco).toContain(bloco);
+    }
+    expect(pedidos[0]?.inteiro).toContain('PISTAS DO SISTEMA (contas do CRM');
+    expect(pedidos[0]?.inteiro).toContain('- ritmo do cliente:');
+    // A conversa de sempre termina no cliente: sem a pista das cruzadas.
+    expect(pedidos[0]?.inteiro).not.toContain('- mensagens cruzadas: SIM.');
   });
 
   it('a lista falhou por outro motivo: segue a v14 com a lista vazia (pedido de fotos vai para a equipe)', async () => {
@@ -1297,7 +1350,7 @@ describe('as fotos do imóvel (v13, 08/12/2026)', () => {
       p_em_resposta_a: ULTIMA,
       p_imovel_codigo: 'TE0008',
       p_caminhos: m.banco.uploads.map((u) => u.caminho),
-      p_prompt_version: 'atendente-imova@v20',
+      p_prompt_version: 'atendente-imova@v21',
     });
     expect(m.banco.apagados).toEqual([]);
   });

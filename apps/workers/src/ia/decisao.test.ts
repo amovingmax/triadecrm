@@ -56,6 +56,30 @@ describe('a fala antes da decisão', () => {
     );
     expect(falaDaDecisao('  ', 'pergunta').trocada).toBe(true);
   });
+
+  // 28/12/2026: em 25/12 a IA escreveu o assunto e "com a equipe", e o cliente recebeu só
+  // "Vou verificar e te retorno.". Agora sai só a menção, e o assunto fica.
+  it('"com a nossa equipe" no meio de uma fala que promete o retorno: sai só a menção', () => {
+    expect(
+      falaDaDecisao(
+        'Sobre guardar os equipamentos na sala, vou verificar com a nossa equipe e te retorno.',
+        'pergunta',
+      ),
+    ).toEqual({
+      texto: 'Sobre guardar os equipamentos na sala, vou verificar e te retorno.',
+      trocada: true,
+    });
+    expect(falaDaDecisao('Vou confirmar com o corretor e te retorno amanhã.', 'pergunta').texto).toBe(
+      'Vou confirmar e te retorno amanhã.',
+    );
+  });
+
+  it('se a palavra sobra em outro lugar, ou o resto não promete nada, a frase segura', () => {
+    expect(falaDaDecisao('A equipe decide isso. Vou verificar com a equipe.', 'pergunta').texto).toBe(
+      'Vou verificar e te retorno.',
+    );
+    expect(falaDaDecisao('Isso é com o corretor.', 'pergunta').texto).toBe('Vou verificar e te retorno.');
+  });
 });
 
 describe('a decisão conferida', () => {

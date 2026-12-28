@@ -254,11 +254,14 @@ describe('preços e conta por chamada', () => {
         // 12.267 desde a v19 (21/12/2026): as fotos resumidas, o "tá caro" e o campo
         // `fotosQuais` na saída (+807, em cache).
         // 12.381 desde a v20 (22/12/2026): o álbum de Pipa inteiro na lista das fotos.
-        tokensDeSistema: 12381,
-        tokensDaMensagem: 165,
+        // 14.394 desde a v21 (28/12/2026): os blocos da autonomia, da fala de gente, do ritmo
+        // do cliente e das mensagens cruzadas (+2.013, em cache); a mensagem ganha as pistas
+        // do sistema (+71).
+        tokensDeSistema: 14394,
+        tokensDaMensagem: 236,
         tokensDeSaida: 134,
-        semCache: 0.00132,
-        comCache: 0.00021,
+        semCache: 0.00153,
+        comCache: 0.00023,
       },
       {
         // De qual anúncio é a foto do cliente (09/11/2026, Imova). A conta mede só o

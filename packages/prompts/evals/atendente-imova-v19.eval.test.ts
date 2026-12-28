@@ -173,7 +173,7 @@ describe('a v19: a saída e os exemplos', () => {
   });
 
   it('foi a vigente até 22/12/2026; a v20 a seguiu', () => {
-    expect(VIGENTES['atendente-imova']).toBe(20);
+    expect(VIGENTES['atendente-imova']).toBe(21);
   });
 });
 
