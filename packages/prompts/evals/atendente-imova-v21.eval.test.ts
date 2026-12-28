@@ -319,6 +319,12 @@ describe('a v21: as regras', () => {
     }
   });
 
+  it('a nota 22 manda cumprimentar na primeira resposta do dia, também o cliente direto', () => {
+    expect(NOTA_22_DO_CADERNO).toContain('(f) O cumprimento (dono, 28/12): na primeira resposta do dia');
+    expect(NOTA_22_DO_CADERNO).toContain('não é deixar de cumprimentar');
+    expect(NOTA_22_DO_CADERNO).toContain('não cumprimente de novo');
+  });
+
   it('é a vigente', () => {
     expect(atendenteImovaV21.versao).toBe(21);
     expect(VIGENTES['atendente-imova']).toBe(21);
