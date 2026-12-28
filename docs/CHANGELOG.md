@@ -14024,7 +14024,7 @@ Pedido do dono em 28/12: mais autonomia ("evitar ficar toda hora enviando aviso 
 - **Voltar:** `fly deploy --app imova-worker-ai --image registry.fly.io/imova-worker-ai:resumo-57d6db40` e tirar a nota 95 do caderno (tela da IA que atende, ou `ia_caderno_tirar(95)`).
 - **Decisão humana:** ler as primeiras conversas com a v21 (como em 23 e 24/12), porque ela entrou sem a bateria paga; em janeiro, rodar a bateria inteira com os 15 casos novos. As 6 perguntas de clientes paradas no aviso de decisão (sala do Brisa Mall: guardar equipamentos, mobília e ar-condicionado, adesivo na fachada; Pipa: licença para construir e limite para tirar vegetação) só deixam de se repetir quando a resposta entrar na ficha. A sala SA0012 está "pausada" com anúncio da Meta rodando: a IA não pode dizer que está disponível.
 
-## O aviso de decisões diz quando a janela fechou, e a resposta espera o cliente — 28/12/2026 — só na Imova, não publicado (RF-CON-02, RF-CON-09)
+## O aviso de decisões diz quando a janela fechou, e a resposta espera o cliente — 28/12/2026 — no ar na Imova (RF-CON-02, RF-CON-09)
 
 Em 28/12, às 13h21, um admin respondeu no aviso a pergunta do adesivo na fachada (sala do Brisa Mall). A janela de 24 h do cliente tinha fechado às 10h30: a porteira recusou a mensagem (`sem_janela_e_sem_template`) e a tela disse "A IA vai responder o cliente". Pedido do dono no mesmo dia: "sim, pode corrigir o aviso de decisões da Imova". Branch `decisao-espera-o-cliente`.
 
@@ -14037,6 +14037,8 @@ Em 28/12, às 13h21, um admin respondeu no aviso a pergunta do adesivo na fachad
 - **Banco:** `20261228190000_a_resposta_espera_o_cliente.sql`, só da Imova (quatro colunas em `ia_decisoes`, um gatilho em `messages` e as funções da decisão). Na KOMUNE não cria nada. A mensagem passa pela mesma porteira, e não há modelo pago nem chamada de IA a mais. Os robôs (`worker-wa`, `worker-ai`) não mudam.
 - **Conferido:** pgTAP 296 novo, com 55 testes, e quatro travas desfeitas de propósito que ele acusa; bancos do zero das duas empresas (Imova 7.189 testes, KOMUNE 4.724); site 2.939 testes, robôs 1.091, prompts 789, schema 118; tipos e lint; e o caminho inteiro no Chrome, computador e celular, com clientes fictícios.
 - **Não provado:** nenhuma mensagem saiu para o WhatsApp de verdade; no teste ela para na fila.
-- **Limites:** se o cliente nunca escrever, a resposta não sai; o CRM não manda o "Boa tarde!" sozinho, porque é modelo pago. As respostas recusadas antes da correção (a de 28/12 e uma de 14/12) não são recuperadas: seguem à mão. A faixa não aparece na conversa de quem não tem ficha.
-- **Para publicar:** primeiro o banco, depois o site. O `db push` da Imova pede também os arquivos `20261224110000` e `20261224130000` da branch `laboratorio-2312`.
-- **Decisão humana:** o ok para publicar na Imova.
+- **Limites:** se o cliente nunca escrever, a resposta não sai; o CRM não manda o "Boa tarde!" sozinho, porque é modelo pago. As respostas recusadas antes da correção não são recuperadas. A do adesivo já foi dada: a pessoa respondeu ao “Boa tarde!” às 13h44 e a IA respondeu às 13h45. A faixa não aparece na conversa de quem não tem ficha.
+- **No ar na Imova desde 28/12/2026, 18h04** ("sim, pode publicar na Imova e levar para a main"): na `main` (`2062929c`, com o CI do GitHub todo verde); banco às 18h02, com 356 migrações; site `imova-eqot26f86` (volta `imova-hqkwrwfse`). Das 1.489 funções do banco, mudaram as 6 previstas e entraram 6 novas; as outras ficaram idênticas. Os robôs não foram publicados e seguem batendo. Nenhuma resposta real foi guardada ainda. A KOMUNE não foi publicada.
+- **Voltar:** o site, pela Vercel (`imova-hqkwrwfse`); o banco, pelo "COMO DESFAZER" no cabeçalho da migração, com as funções de antes em `~/triadecrm-backups/imova-antes-resposta-guardada-20261228`.
+- **Atenção para quem publicar o banco da Imova:** o `db push` ainda pede os arquivos `20261224110000` e `20261224130000` da branch `laboratorio-2312`.
+- **Recusada antes da correção:** a resposta das 17h51 sobre a vista para a praia (Multas Diniz) não saiu e não será recuperada; segue à mão quando a pessoa escrever.
