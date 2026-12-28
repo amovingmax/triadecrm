@@ -13,6 +13,11 @@
  *   Desde 08/12/2026, também "Já coloquei no caderno": o aviso fecha e a IA relê o caderno
  *   e responde; sem a resposta no caderno, o aviso volta (`public.ia_decisao_no_caderno`).
  *
+ * COM A JANELA DE 24 H FECHADA (28/12/2026) a Meta não aceita texto livre: a resposta fica
+ * GUARDADA e sai sozinha quando o cliente escrever. O cartão diz isso antes do clique, os
+ * botões viram "Guardar a resposta" e o aviso depois não diz que saiu. A que espera
+ * aparece na conversa (`resposta-guardada.tsx`).
+ *
  * O banco é quem decide quem vê e quem pode, e é quem escreve a mensagem
  * (`public.ia_decisao_decidir`, migração 20261125200000). Os textos daqui são a prévia:
  * escritos igual aos do banco (`app.ia_decisao_texto`).
@@ -61,6 +66,13 @@ export interface DecisaoDaIa {
   readonly voltouDoCaderno: boolean;
   /** E a IA já tinha respondido uma parte com o caderno. */
   readonly voltouComParte: boolean;
+  /**
+   * Até quando a resposta sai na hora (28/12/2026). `null` = o cliente nunca escreveu, e a
+   * janela não existe. `undefined` = o banco não disse: a tela não afirma nada.
+   */
+  readonly janelaAte: string | null | undefined;
+  /** O cliente recebeu a mensagem de que a proposta está com o proprietário. */
+  readonly clienteAvisado: boolean;
 }
 
 export const CHAVE_DAS_DECISOES = ['ia-decisoes'] as const;
@@ -124,6 +136,8 @@ export function lerDecisao(valor: unknown): DecisaoDaIa | null {
     lembrete: inteiro(v.lembrete) ?? 0,
     voltouDoCaderno: v.voltou_do_caderno === true,
     voltouComParte: v.voltou_do_caderno === true && v.voltou_com_parte === true,
+    janelaAte: 'janela_ate' in v ? texto(v.janela_ate) : undefined,
+    clienteAvisado: v.cliente_avisado !== false,
   };
 }
 
@@ -134,6 +148,53 @@ export async function lerDecisoesAbertas(): Promise<DecisaoDaIa[]> {
   return (Array.isArray(data) ? data : [])
     .map(lerDecisao)
     .filter((d): d is DecisaoDaIa => d !== null);
+}
+
+// ------------------------------------------------------------------ a janela de 24 h
+
+/** Por quantos dias a resposta guardada espera o cliente (o banco é quem conta). */
+export const DIAS_DA_GUARDADA = 7;
+
+const NATAL = 'America/Fortaleza';
+const DIA = new Intl.DateTimeFormat('en-CA', { timeZone: NATAL });
+const HORA = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: NATAL,
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const DIA_E_MES = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: NATAL,
+  day: '2-digit',
+  month: '2-digit',
+});
+
+/** "hoje às 21:17", "ontem às 12:26", "amanhã às 08:10", "em 26/12 às 12:48", no fuso de Natal. */
+export function diaEHora(iso: string, agora: number): string {
+  const quando = new Date(iso);
+  const dia = DIA.format(quando);
+  const hora = HORA.format(quando);
+  if (dia === DIA.format(agora)) return `hoje às ${hora}`;
+  if (dia === DIA.format(agora - 86_400_000)) return `ontem às ${hora}`;
+  if (dia === DIA.format(agora + 86_400_000)) return `amanhã às ${hora}`;
+  return `em ${DIA_E_MES.format(quando)} às ${hora}`;
+}
+
+export interface JanelaDaDecisao {
+  /** Fechada: a resposta fica guardada em vez de sair. */
+  readonly fechada: boolean;
+  /** O que o cartão diz da janela; null quando o banco não disse. */
+  readonly frase: string | null;
+}
+
+export function janelaDaDecisao(d: Pick<DecisaoDaIa, 'janelaAte'>, agora: number): JanelaDaDecisao {
+  if (d.janelaAte === undefined) return { fechada: false, frase: null };
+  if (d.janelaAte === null) {
+    return { fechada: true, frase: 'O cliente ainda não escreveu pelo WhatsApp.' };
+  }
+  const quando = diaEHora(d.janelaAte, agora);
+  return Date.parse(d.janelaAte) > agora
+    ? { fechada: false, frase: `Dá para responder até ${quando}.` }
+    : { fechada: true, frase: `A janela de 24 h fechou ${quando}.` };
 }
 
 // ------------------------------------------------------------------ os valores
@@ -225,6 +286,9 @@ export interface ResultadoDaDecisao {
   readonly como: string | null;
   /** "Escrever outra resposta": a IA escreve a mensagem em seguida. */
   readonly iaEscreve: boolean;
+  /** A janela fechou: a resposta espera o cliente escrever (28/12/2026). */
+  readonly guardada: boolean;
+  readonly janelaFechada: boolean;
   /** Quem decidiu antes (no `ja_decidido`). */
   readonly por: string | null;
 }
@@ -237,6 +301,8 @@ export function lerResultado(valor: unknown): ResultadoDaDecisao {
     mensagemSaiu: v.mensagem_saiu === true,
     como: texto(v.como),
     iaEscreve: v.ia_escreve === true,
+    guardada: v.guardada === true,
+    janelaFechada: v.janela_fechada === true,
     por: texto(v.por),
   };
 }
@@ -345,6 +411,12 @@ export function avisoDoCaderno(r: ResultadoDoCaderno, nome: string | null): Avis
         return { titulo: 'Este aviso não existe mais', descricao: null, tom: 'aviso' };
       case 'sem_permissao':
         return { titulo: 'Só admin responde a IA', descricao: null, tom: 'erro' };
+      case 'janela_fechada':
+        return {
+          titulo: 'A IA não consegue responder agora',
+          descricao: `A janela de 24 h fechou. Escreva a resposta no aviso: ela fica guardada e sai quando ${cliente} escrever.`,
+          tom: 'aviso',
+        };
       default:
         return { titulo: 'Não deu para fechar o aviso', descricao: 'Tente de novo.', tom: 'erro' };
     }
@@ -391,10 +463,14 @@ export interface Aviso {
 }
 
 const NAO_SAIU =
-  'A decisão ficou registrada, mas a mensagem não saiu (a janela de 24 h pode ter fechado). Fale com o cliente pela conversa.';
+  'A decisão ficou registrada, mas a mensagem não saiu. Fale com o cliente pela conversa.';
 
 /** O aviso depois da decisão, em palavras de quem usa. */
-export function avisoDoResultado(escolha: Escolha, r: ResultadoDaDecisao): Aviso {
+export function avisoDoResultado(
+  escolha: Escolha,
+  r: ResultadoDaDecisao,
+  nome: string | null = null,
+): Aviso {
   if (!r.ok) {
     switch (r.motivo) {
       case 'ja_decidido':
@@ -415,11 +491,26 @@ export function avisoDoResultado(escolha: Escolha, r: ResultadoDaDecisao): Aviso
         return { titulo: 'Não deu para responder', descricao: 'Tente de novo.', tom: 'erro' };
     }
   }
+  if (r.guardada) {
+    return {
+      titulo: 'Resposta guardada, ainda não enviada',
+      descricao: `A janela de 24 h fechou. Ela sai sozinha quando ${nome ?? 'o cliente'} escrever, em até ${DIAS_DA_GUARDADA} dias. Para puxar a conversa, mande o cumprimento.`,
+      tom: 'aviso',
+    };
+  }
   if (r.iaEscreve) {
     return {
       titulo: 'A IA vai responder o cliente',
       descricao: 'Ela escreve a sua resposta com o tom certo, sem acrescentar nada.',
       tom: 'sucesso',
+    };
+  }
+  if (escolha === 'consultar' && r.janelaFechada) {
+    return {
+      titulo: 'Consulta ao proprietário registrada',
+      descricao:
+        'O cliente não foi avisado, porque a janela de 24 h fechou. O aviso continua aberto até vocês responderem.',
+      tom: 'aviso',
     };
   }
   if (!r.mensagemSaiu) return { titulo: 'Decisão registrada', descricao: NAO_SAIU, tom: 'aviso' };
@@ -455,4 +546,21 @@ export function linhaDaDecisao(d: DecisaoDaIa): string {
   return d.tipo === 'proposta' && d.valorProposto !== null
     ? `${d.cliente} oferece ${reais(d.valorProposto)}${d.imovel === null ? '' : ` ${pelo(d.imovel)}`}`
     : `${d.cliente} perguntou: “${d.pergunta}”`;
+}
+
+/**
+ * A conversa do aviso, para a tela de Conversas abrir sem navegar (28/12/2026): com ela já
+ * aberta, trocar só o endereço não troca a conversa, e "Ver conversa" não fazia nada.
+ * Endereço que não é de conversa (o reserva `/conversas`) devolve `null`.
+ */
+export function alvoDoCaminho(
+  caminho: string,
+): { conversaId: string; organizacaoId: string | null } | null {
+  const [rota, busca = ''] = caminho.split('?');
+  if (rota !== '/conversas') return null;
+  const params = new URLSearchParams(busca);
+  const conversaId = params.get('conversa') ?? params.get('cliente');
+  return conversaId === null || conversaId === ''
+    ? null
+    : { conversaId, organizacaoId: params.get('org') };
 }

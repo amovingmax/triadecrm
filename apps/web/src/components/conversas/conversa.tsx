@@ -87,6 +87,7 @@ import {
 } from './montagem';
 import { BotaoDoLinkDaAgenda } from './enviar-link-da-agenda';
 import { CaixaDeResposta } from './responder';
+import { RespostaGuardada } from '@/components/decisoes/resposta-guardada';
 import { FaixaDaEspera } from './ja-resolvi';
 import { useRolagemNoFim } from './rolagem-no-fim';
 import {
@@ -858,6 +859,9 @@ export function Conversa({
               }
             />
           ) : null}
+          {/* A resposta decidida com a janela fechada (28/12/2026, só na Imova): sai
+              sozinha quando o cliente escrever. */}
+          {fio ? <RespostaGuardada conversaId={fio.id} nome={item.nome} /> : null}
           {/* Quem espera há mais de uma hora (22/12/2026, só na Imova): "Já resolvi"
               para quem falou com o cliente por fora do CRM. */}
           {fio && eu?.podeEscrever ? (

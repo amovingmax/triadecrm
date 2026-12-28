@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookCheck,
   ChevronDown,
+  Clock,
   EyeOff,
   Gavel,
   MapPin,
@@ -18,6 +19,7 @@ import { toast } from 'sonner';
 
 import { mostrarAviso } from '@/components/avisos/aviso-do-navegador';
 import { estaSilenciado, somEstaLigado } from '@/components/avisos/preferencias';
+import { useAvisos } from '@/components/avisos/provedor-avisos';
 import { outraAbaJaTocou, somDestravado, tocarSom } from '@/components/avisos/som';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,6 +37,7 @@ import {
   CHAVE_DAS_DECISOES,
   type DecisaoDaIa,
   type Escolha,
+  alvoDoCaminho,
   avisoDoCaderno,
   avisoDoIgnorar,
   avisoDoResultado,
@@ -44,6 +47,7 @@ import {
   diferencaDoAnunciado,
   ignorar,
   jaNoCaderno,
+  janelaDaDecisao,
   lerDecisoesAbertas,
   lerValorDigitado,
   linhaDaDecisao,
@@ -51,6 +55,7 @@ import {
   textoDaProposta,
   valorCurto,
 } from './decisoes-da-ia';
+import { CHAVE_DAS_GUARDADAS } from './resposta-guardada';
 
 /**
  * O aviso de decisão (25/11/2026), só na Imova e só para admin: o protótipo aprovado pelo
@@ -92,8 +97,11 @@ function gravarVistas(usuarioId: string, ids: readonly string[]): void {
   }
 }
 
-function mostrar(aviso: Aviso): void {
-  const opcoes = aviso.descricao === null ? {} : { description: aviso.descricao };
+function mostrar(aviso: Aviso, acao?: { label: string; onClick: () => void }): void {
+  const opcoes = {
+    ...(aviso.descricao === null ? {} : { description: aviso.descricao }),
+    ...(acao === undefined ? {} : { action: acao, duration: 12_000 }),
+  };
   if (aviso.tom === 'sucesso') toast.success(aviso.titulo, opcoes);
   else if (aviso.tom === 'aviso') toast.warning(aviso.titulo, opcoes);
   else toast.error(aviso.titulo, opcoes);
@@ -114,8 +122,25 @@ const horaDe = (iso: string): string =>
     timeZone: 'America/Fortaleza',
   });
 
-export function VigiaDeDecisoes({ usuarioId, ligado }: { usuarioId: string; ligado: boolean }) {
+/**
+ * Abre a conversa do aviso. Com a tela de Conversas já aberta, quem abre é ela (28/12/2026):
+ * mudar só o endereço não troca a conversa. Das outras telas, navega.
+ */
+function useAbrirConversa(): (caminho: string) => void {
   const roteador = useRouter();
+  const { abrirConversa } = useAvisos();
+  return useCallback(
+    (caminho: string) => {
+      const alvo = alvoDoCaminho(caminho);
+      if (alvo === null) roteador.push(caminho);
+      else abrirConversa(alvo);
+    },
+    [roteador, abrirConversa],
+  );
+}
+
+export function VigiaDeDecisoes({ usuarioId, ligado }: { usuarioId: string; ligado: boolean }) {
+  const abrirConversa = useAbrirConversa();
   const consultas = useQueryClient();
   const [recolhido, setRecolhido] = useState(false);
   const vistasNaMemoria = useRef<Set<string> | null>(null);
@@ -182,10 +207,10 @@ export function VigiaDeDecisoes({ usuarioId, ligado }: { usuarioId: string; liga
         alvos: [] as const,
         destino: primeira.caminho,
         silenciosa: !comSom || somResolvido,
-        aoClicar: () => roteador.push(primeira.caminho),
+        aoClicar: () => abrirConversa(primeira.caminho),
       });
     }
-  }, [ligado, usuarioId, decisoes.data, roteador]);
+  }, [ligado, usuarioId, decisoes.data, abrirConversa]);
 
   const atualizar = useCallback(() => {
     void consultas.invalidateQueries({ queryKey: CHAVE_DAS_DECISOES });
@@ -263,11 +288,20 @@ export function VigiaDeDecisoes({ usuarioId, ligado }: { usuarioId: string; liga
 }
 
 /** A mensagem que o cliente vai receber, como sai no WhatsApp (assinada "Imova", da IA). */
-function Previa({ texto, comLink = false }: { texto: string; comLink?: boolean }) {
+function Previa({
+  texto,
+  comLink = false,
+  guardar = false,
+}: {
+  texto: string;
+  comLink?: boolean;
+  /** A janela fechou: a mensagem só sai quando ele escrever (28/12/2026). */
+  guardar?: boolean;
+}) {
   return (
     <div className="rounded-xl rounded-tr-sm bg-primary/10 px-3 py-2">
       <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-        O cliente vai receber
+        {guardar ? 'O cliente vai receber quando escrever' : 'O cliente vai receber'}
       </p>
       <p className="mt-1 text-sm whitespace-pre-line">
         <span className="font-semibold text-primary">Imova:</span>
@@ -319,6 +353,12 @@ function CartaoDaDecisao({
   const [escrito, setEscrito] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const abrirConversa = useAbrirConversa();
+  const consultas = useQueryClient();
+  // Quem manda é o banco: se a janela fechar entre a leitura e o clique, ele guarda e a
+  // tela diz que guardou.
+  const janela = janelaDaDecisao(d, agora);
+  const rotuloDoEnvio = janela.fechada ? 'Guardar a resposta' : 'Enviar ao cliente';
 
   const abrir = (m: Modo | null) => {
     setErro(null);
@@ -330,8 +370,14 @@ function CartaoDaDecisao({
     setErro(null);
     try {
       const r = await decidir(d.id, escolha, extras);
-      const aviso = avisoDoResultado(escolha, r);
-      mostrar(aviso);
+      const aviso = avisoDoResultado(escolha, r, d.primeiroNome);
+      mostrar(
+        aviso,
+        r.guardada
+          ? { label: 'Abrir a conversa', onClick: () => abrirConversa(d.caminho) }
+          : undefined,
+      );
+      if (r.guardada) void consultas.invalidateQueries({ queryKey: CHAVE_DAS_GUARDADAS });
       if (r.ok || r.motivo === 'ja_decidido' || r.motivo === 'nao_existe') {
         setModo(null);
         aoMudar();
@@ -474,6 +520,26 @@ function CartaoDaDecisao({
         </p>
       )}
 
+      {janela.frase !== null &&
+        (janela.fechada ? (
+          <div className="rounded-xl bg-morno-fundo px-3 py-2 text-xs text-morno-texto">
+            <p className="flex items-center gap-1.5 font-semibold">
+              <Clock className="size-3.5 shrink-0" aria-hidden />
+              {janela.frase}
+            </p>
+            <p className="mt-0.5">
+              A resposta não sai agora: fica guardada e vai sozinha quando{' '}
+              {d.primeiroNome ?? 'o cliente'} escrever. Para puxar a conversa, abra em “Ver
+              conversa” e mande o cumprimento.
+            </p>
+          </div>
+        ) : (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Clock className="size-3.5 shrink-0" aria-hidden />
+            {janela.frase}
+          </p>
+        ))}
+
       {d.situacao === 'consultando' && (
         <p className="rounded-xl bg-morno-fundo px-3 py-2 text-xs text-morno-texto">
           <span className="font-semibold">
@@ -481,7 +547,8 @@ function CartaoDaDecisao({
             {d.consultandoEm === null ? '' : ` desde ${horaDe(d.consultandoEm)}`}
             {d.consultandoPor === null ? '' : ` (${d.consultandoPor})`}.
           </span>{' '}
-          O cliente já foi avisado. Quando ele responder, escolha abaixo.
+          {d.clienteAvisado ? 'O cliente já foi avisado.' : 'O cliente não foi avisado.'} Quando o
+          proprietário responder, escolha abaixo.
         </p>
       )}
 
@@ -534,11 +601,18 @@ function CartaoDaDecisao({
             size="sm"
             variant={d.sugestoes.length === 0 ? 'outline' : 'default'}
             className="w-full justify-start gap-2"
+            disabled={janela.fechada}
             onClick={() => abrir({ tipo: 'caderno' })}
           >
             <BookCheck className="size-4" aria-hidden />
             Já coloquei no caderno
           </Button>
+          {janela.fechada && (
+            <p className="text-[11px] text-muted-foreground">
+              “Já coloquei no caderno” volta quando o cliente escrever: a IA precisa da janela
+              aberta para responder.
+            </p>
+          )}
         </div>
       )}
 
@@ -567,14 +641,22 @@ function CartaoDaDecisao({
         modo.tipo !== 'caderno' && (
           <div className="space-y-3 rounded-xl bg-muted p-3">
             {modo.tipo === 'sugestao' ? (
-              <Previa texto={d.sugestoes[modo.indice]?.resposta ?? ''} />
-            ) : (
-              <Previa texto={textoDaProposta(modo.tipo, d)} comLink={modo.tipo === 'aceitar'} />
+              <Previa texto={d.sugestoes[modo.indice]?.resposta ?? ''} guardar={janela.fechada} />
+            ) : modo.tipo === 'consultar' && janela.fechada ? null : (
+              <Previa
+                texto={textoDaProposta(modo.tipo, d)}
+                comLink={modo.tipo === 'aceitar'}
+                guardar={janela.fechada}
+              />
             )}
             <p className="text-xs text-muted-foreground">
               {modo.tipo === 'consultar'
-                ? 'O aviso continua aberto até vocês voltarem com a resposta do proprietário.'
-                : 'A IA manda esta mensagem e continua atendendo o cliente.'}
+                ? janela.fechada
+                  ? 'O cliente não vai ser avisado, porque a janela de 24 h fechou. O aviso continua aberto até vocês voltarem com a resposta do proprietário.'
+                  : 'O aviso continua aberto até vocês voltarem com a resposta do proprietário.'
+                : janela.fechada
+                  ? 'Nada é enviado agora. A IA manda quando o cliente escrever e continua atendendo.'
+                  : 'A IA manda esta mensagem e continua atendendo o cliente.'}
             </p>
             {erro !== null && <Problema>{erro}</Problema>}
             <div className="flex flex-wrap gap-1.5">
@@ -588,7 +670,9 @@ function CartaoDaDecisao({
                     : responder(modo.tipo))
                 }
               >
-                Enviar ao cliente
+                {modo.tipo === 'consultar' && janela.fechada
+                  ? 'Registrar a consulta'
+                  : rotuloDoEnvio}
               </Button>
               {voltar}
             </div>
@@ -608,7 +692,7 @@ function CartaoDaDecisao({
             />
           </div>
           {contra !== null ? (
-            <Previa texto={textoDaProposta('contraproposta', d, contra)} />
+            <Previa texto={textoDaProposta('contraproposta', d, contra)} guardar={janela.fechada} />
           ) : (
             valorDigitado.trim() !== '' && <Problema>Digite só o valor, como 4.300.000.</Problema>
           )}
@@ -619,7 +703,7 @@ function CartaoDaDecisao({
               disabled={enviando || contra === null}
               onClick={() => void responder('contraproposta', { valor: contra })}
             >
-              Enviar ao cliente
+              {rotuloDoEnvio}
             </Button>
             {voltar}
           </div>
@@ -642,7 +726,8 @@ function CartaoDaDecisao({
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            Escreva do jeito que você falaria. A IA só ajusta o tom, sem acrescentar informação.
+            Escreva do jeito que você falaria. A IA só ajusta o tom, sem acrescentar informação
+            {janela.fechada ? ', e guarda para quando o cliente escrever.' : '.'}
           </p>
           {erro !== null && <Problema>{erro}</Problema>}
           <div className="flex flex-wrap gap-1.5">
@@ -651,7 +736,7 @@ function CartaoDaDecisao({
               disabled={enviando || escrito.trim() === ''}
               onClick={() => void responder('escrita', { texto: escrito })}
             >
-              Enviar ao cliente
+              {rotuloDoEnvio}
             </Button>
             {voltar}
           </div>
@@ -675,6 +760,12 @@ function CartaoDaDecisao({
           </button>
           <Link
             href={d.caminho}
+            onClick={(e) => {
+              // Abrir em outra aba (Cmd, Ctrl, Shift) segue do navegador.
+              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+              e.preventDefault();
+              abrirConversa(d.caminho);
+            }}
             className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
           >
             <MessageSquare className="size-3.5" aria-hidden />

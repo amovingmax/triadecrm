@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  alvoDoCaminho,
   avisoDoCaderno,
   avisoDoIgnorar,
   avisoDoResultado,
   chaveDoAviso,
   decisoesNaoVistas,
+  diaEHora,
   diferencaDoAnunciado,
+  janelaDaDecisao,
   lerDecisao,
   lerResultado,
   lerResultadoDoCaderno,
@@ -17,6 +20,7 @@ import {
   textoDaProposta,
   valorCurto,
 } from './decisoes-da-ia';
+import { lerGuardadas } from './resposta-guardada-leitura';
 
 /**
  * O AVISO DE DECISÃO (IMOVA, 25/11/2026), A PARTE DO SITE.
@@ -285,5 +289,134 @@ describe('"Ignorar" (21/12/2026)', () => {
       titulo: 'Não deu para ignorar o aviso',
       tom: 'erro',
     });
+  });
+});
+
+/**
+ * A JANELA DE 24 H (28/12/2026). O caso: a resposta foi escrita três horas depois de a janela
+ * fechar, a Meta recusou, e a tela disse "A IA vai responder o cliente".
+ */
+describe('com a janela de 24 h fechada', () => {
+  const agora = Date.parse('2026-12-28T13:33:00-03:00');
+  const janela = (ate: unknown) => {
+    const d = lerDecisao({ ...DO_BANCO, janela_ate: ate });
+    if (d === null) throw new Error('decisão do teste não leu');
+    return janelaDaDecisao(d, agora);
+  };
+
+  it('diz se dá para responder e até quando', () => {
+    expect(janela('2026-12-28T21:17:11-03:00')).toEqual({
+      fechada: false,
+      frase: 'Dá para responder até hoje às 21:17.',
+    });
+    expect(janela('2026-12-28T10:30:36-03:00')).toEqual({
+      fechada: true,
+      frase: 'A janela de 24 h fechou hoje às 10:30.',
+    });
+    expect(janela('2026-12-26T12:48:43-03:00').frase).toBe(
+      'A janela de 24 h fechou em 26/12 às 12:48.',
+    );
+    expect(janela(null).fechada).toBe(true);
+  });
+
+  it('sem a informação do banco, não afirma nada', () => {
+    const d = lerDecisao(DO_BANCO);
+    if (d === null) throw new Error('decisão do teste não leu');
+    expect(janelaDaDecisao(d, agora)).toEqual({ fechada: false, frase: null });
+  });
+
+  it('o dia é o de Natal, não o do computador', () => {
+    // 01:30 em UTC do dia 29 ainda é 22:30 do dia 28 em Natal.
+    expect(diaEHora('2026-12-29T01:30:00Z', agora)).toBe('hoje às 22:30');
+    expect(diaEHora('2026-12-29T11:10:00Z', agora)).toBe('amanhã às 08:10');
+    expect(diaEHora('2026-12-27T15:26:24Z', agora)).toBe('ontem às 12:26');
+  });
+
+  it('nunca diz que a resposta saiu', () => {
+    for (const escolha of [
+      'sugestao',
+      'escrita',
+      'aceitar',
+      'recusar',
+      'contraproposta',
+    ] as const) {
+      const aviso = avisoDoResultado(
+        escolha,
+        lerResultado({
+          ok: true,
+          guardada: true,
+          janela_fechada: true,
+          ia_escreve: escolha === 'escrita',
+          mensagem_saiu: false,
+        }),
+        'Cleyton',
+      );
+      expect(aviso).toMatchObject({
+        titulo: 'Resposta guardada, ainda não enviada',
+        tom: 'aviso',
+      });
+      expect(aviso.descricao).toContain('quando Cleyton escrever, em até 7 dias');
+    }
+  });
+
+  it('a consulta vale, mas o cliente não foi avisado', () => {
+    expect(
+      avisoDoResultado(
+        'consultar',
+        lerResultado({ ok: true, mensagem_saiu: false, janela_fechada: true }),
+      ),
+    ).toMatchObject({ titulo: 'Consulta ao proprietário registrada', tom: 'aviso' });
+    expect(lerDecisao({ ...DO_BANCO, cliente_avisado: false })?.clienteAvisado).toBe(false);
+    expect(lerDecisao(DO_BANCO)?.clienteAvisado).toBe(true);
+  });
+
+  it('o caderno recusa e diz o que fazer', () => {
+    expect(
+      avisoDoCaderno(lerResultadoDoCaderno({ ok: false, motivo: 'janela_fechada' }), 'Cleyton'),
+    ).toMatchObject({ titulo: 'A IA não consegue responder agora', tom: 'aviso' });
+  });
+
+  it('a faixa da conversa lê as guardadas e pula a incompleta', () => {
+    const linha = {
+      id: 'g1',
+      texto: 'Não é permitido adesivo.',
+      por: 'Janio Ramalho',
+      guardada_em: '2026-12-28T16:21:43Z',
+      vale_ate: '2027-01-04T16:21:43Z',
+      pode_cancelar: true,
+    };
+    expect(lerGuardadas([linha, { id: 'g2' }, null])).toEqual([
+      {
+        id: 'g1',
+        texto: 'Não é permitido adesivo.',
+        por: 'Janio Ramalho',
+        guardadaEm: '2026-12-28T16:21:43Z',
+        valeAte: '2027-01-04T16:21:43Z',
+        podeCancelar: true,
+      },
+    ]);
+    expect(lerGuardadas(null)).toEqual([]);
+  });
+});
+
+describe('"Ver conversa" com a tela de Conversas já aberta (28/12/2026)', () => {
+  it('lê do endereço a ficha e o número', () => {
+    expect(alvoDoCaminho('/conversas?org=o1&conversa=c1')).toEqual({
+      conversaId: 'c1',
+      organizacaoId: 'o1',
+    });
+  });
+
+  it('quem não tem ficha abre pela conversa', () => {
+    expect(alvoDoCaminho('/conversas?cliente=c1')).toEqual({
+      conversaId: 'c1',
+      organizacaoId: null,
+    });
+  });
+
+  it('sem conversa no endereço, a tela só navega', () => {
+    expect(alvoDoCaminho('/conversas')).toBeNull();
+    expect(alvoDoCaminho('/conversas?org=o1')).toBeNull();
+    expect(alvoDoCaminho('/funis?conversa=c1')).toBeNull();
   });
 });
