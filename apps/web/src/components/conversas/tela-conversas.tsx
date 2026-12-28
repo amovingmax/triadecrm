@@ -23,6 +23,12 @@ import { Chip } from '@/components/ui/chip';
 import { FaixaDeslizante } from '@/components/ui/faixa-deslizante';
 import { useAcoesDosAvisos, useAvisos } from '@/components/avisos/provedor-avisos';
 import { TelaGrupos } from '@/components/grupos/tela-grupos';
+import {
+  DIRECT_NA_EMPRESA,
+  useEcoDoDirect,
+  useEsperamNoDirect,
+} from '@/components/instagram/dados';
+import { TelaInstagram } from '@/components/instagram/tela-instagram';
 import { LotesNasConversas } from '@/components/lotes-de-clientes/nas-conversas';
 import type { Separacao } from '@/components/lotes-de-clientes/separar';
 import { juntarAsPerdidas } from '@/components/ligacao-whatsapp/logica';
@@ -161,6 +167,7 @@ function abaQueExiste(aba: AbaDaEsquerda): AbaDaEsquerda {
   if (PERFIS && aba === 'fora') return 'conversas';
   if (LOTES && aba === 'grupos') return 'lotes';
   if (!LOTES && aba === 'lotes') return 'conversas';
+  if (!DIRECT_NA_EMPRESA && aba === 'instagram') return 'conversas';
   return aba;
 }
 
@@ -187,6 +194,7 @@ export function TelaConversas({
   conversaDaFichaInicial = null,
   abaInicial,
   escopoInicial,
+  directInicial = null,
 }: {
   catalogos: CatalogosConversas;
   filtrosIniciais: FiltrosConversas;
@@ -204,6 +212,8 @@ export function TelaConversas({
   conversaDaFichaInicial?: string | null;
   /** Veio de `?aba=`: `consultoria`, `fora` ou `automaticas` abrem direto nela. */
   abaInicial: AbaDaEsquerda;
+  /** Veio de `?aba=instagram&direct=<id>`, o caminho do aviso: abre esta conversa do direct. */
+  directInicial?: string | null;
 }) {
   const ehCelular = useEhCelular();
   const [filtros, setFiltros] = useState<FiltrosConversas>(filtrosIniciais);
@@ -238,6 +248,13 @@ export function TelaConversas({
   const [buscaClientes, setBuscaClientes] = useState('');
   const [clientesConcluidos, setClientesConcluidos] = useState(false);
   const { respostasNovas, respostasDosClientes, fichasDasRespostas } = useAvisos();
+  /**
+   * O direct do Instagram (28/12/2026, Imova): a pílula só existe com a conta ligada
+   * ao CRM, e o número dela é quantas pessoas esperam resposta.
+   */
+  const [directId, setDirectId] = useState<string | null>(directInicial);
+  useEcoDoDirect(DIRECT_NA_EMPRESA);
+  const esperamNoDirect = useEsperamNoDirect();
   /** A busca, o tipo e a gaveta das concluídas da caixa Parceiros (Imova). */
   const [recorteParceiros, setRecorteParceiros] = useState<RecorteDosParceiros>(RECORTE_INICIAL);
 
@@ -443,8 +460,8 @@ export function TelaConversas({
   );
 
   // Com um cliente aberto, nenhuma conversa de parceiro está aberta.
-  // Na aba Grupos nenhuma conversa está aberta: o aviso de resposta tem de chegar.
-  const abertaId = foraAberta || aba === 'grupos' ? null : escolhidoId;
+  // Nas abas Grupos e Instagram nenhuma conversa está aberta: o aviso de resposta tem de chegar.
+  const abertaId = foraAberta || aba === 'grupos' || aba === 'instagram' ? null : escolhidoId;
 
   // A conversa aberta é procurada em TODOS, não no recorte: mudar o filtro não pode
   // fechar na cara da pessoa a conversa que ela está lendo.
@@ -669,6 +686,7 @@ export function TelaConversas({
         aoTrocar={setAba}
         consultoria={PERFIS ? null : consultoria.length}
         foraDaBase={PERFIS || CAIXAS ? null : foraDaBase.length + clientesFichados.length}
+        instagram={esperamNoDirect}
         escopo={
           aba === 'conversas' && !consulta.isPending
             ? { itens: porEscopo, ativo: filtros.escopo, aoTrocar: (escopo) => mudar({ escopo }) }
@@ -720,7 +738,10 @@ export function TelaConversas({
             é a condição que muda. O feed é por mensagem e não por parceiro — uma
             lista de parceiros ao lado dele não responderia pergunta nenhuma, e
             roubaria 20rem do texto que saiu. */}
-        {telaCheia || aba === 'automaticas' || aba === 'grupos' ? null : aba === 'lotes' ? (
+        {telaCheia ||
+        aba === 'automaticas' ||
+        aba === 'grupos' ||
+        aba === 'instagram' ? null : aba === 'lotes' ? (
           <LotesNasConversas
             cabecalho={chips}
             loteId={loteAberto}
@@ -1002,6 +1023,13 @@ export function TelaConversas({
         {/* A aba Grupos põe as duas colunas dela nesta mesma grade (27/10/2026). */}
         {aba === 'grupos' ? (
           <TelaGrupos pessoas={catalogos.pessoas} cabecalho={chips} />
+        ) : aba === 'instagram' ? (
+          <TelaInstagram
+            pessoas={catalogos.pessoas}
+            cabecalho={chips}
+            escolhidaId={directId}
+            aoEscolher={setDirectId}
+          />
         ) : aba === 'automaticas' ? (
           <section
             aria-label="O que o CRM mandou sozinho"
@@ -1179,6 +1207,7 @@ function FaixaDoTopo({
   aoTrocar,
   consultoria,
   foraDaBase,
+  instagram,
   escopo,
 }: {
   aba: AbaDaEsquerda;
@@ -1190,11 +1219,14 @@ function FaixaDoTopo({
   consultoria: number | null;
   /** Conversas de números que não são ficha. `null` = a ficha não existe (as caixas). */
   foraDaBase: number | null;
+  /** Quem espera resposta no direct. `null` = o Instagram não está ligado ao CRM. */
+  instagram: number | null;
   /** Só na aba Conversas, e só depois de a lista carregar. */
   escopo: EscopoNaFaixa | null;
 }) {
   const todas: readonly { id: AbaDaEsquerda; rotulo: string; contagem?: number }[] = [
     { id: 'conversas', rotulo: 'Conversas' },
+    { id: 'instagram', rotulo: 'Instagram', contagem: instagram ?? undefined },
     // Pós-venda (06/10/2026): quem fechou com a gente sai da lista de
     // Conversas e vem para cá.
     { id: 'consultoria', rotulo: 'Consultoria', contagem: consultoria ?? undefined },
@@ -1214,6 +1246,8 @@ function FaixaDoTopo({
   const itens = todas.filter(
     (i) =>
       !(i.id === 'fora' && foraDaBase === null) &&
+      // Um link antigo com a aba, sem a conta ligada, ainda mostra onde a pessoa está.
+      !(i.id === 'instagram' && instagram === null && aba !== 'instagram') &&
       !(i.id === 'consultoria' && consultoria === null),
   );
   return (

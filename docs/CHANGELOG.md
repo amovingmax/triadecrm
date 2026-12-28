@@ -13986,3 +13986,17 @@ Pedido do usuário: "assim que abrirmos o link devemos ir para a conversa dele e
 - **No ar na Imova desde 24/12/2026, 11h47** ("Pode publicar na Imova"): banco com 352 migrações. A primeira publicação do site (`imova-1noudox06`) saiu um minuto depois da do link da conversa e a tirou do ar; às 11h55 a `main` com as duas foi publicada (site `imova-l7po09xmn`, volta `imova-ldf52akjh`). As contas na produção deram as mesmas do teste. A KOMUNE não foi publicada (lá a migração não cria nada e a rota dá 404).
 - **Pendente:** a lista da conta inteira da Meta espera a chave de leitura (`ads_read`): sem ela, a tela mostra os anúncios que o CRM já conhece e diz isso. Essa leitura só foi testada com resposta simulada.
 - **Decisão humana:** criar a chave de leitura na Meta e guardar no Vault (`meta_anuncios_token`), com a conta em `app_settings['meta.anuncios']`.
+
+## O direct do Instagram no CRM, de 28/12/2026 (RF-CON-05) — só na Imova, pronto e NÃO publicado
+
+Pedido do usuário: "Quero receber as mensagens do direct direto no crm também".
+
+- **A aba Instagram em Conversas:** quem escreve no direct aparece na lista, com foto, vídeo, áudio, resposta a story e reação; a mensagem nova chega sozinha na tela e avisa no celular. A equipe responde em texto, dentro das 24 horas que o Instagram dá, e o CRM guarda quem respondeu. O que for respondido pelo aplicativo também aparece.
+- **Separado do WhatsApp de propósito:** tabelas `ig_*`, funções `ig-webhook`, `ig-enviar` e `ig-rotina`, e um app próprio na Meta. Nada do caminho do WhatsApp foi alterado.
+- **Travas:** quem pede para parar não recebe mais nada até escrever de novo e alguém liberar; CPF não sai; sem confirmação da Meta, o CRM não manda de novo sozinho.
+- **Banco:** `20261228150000_o_direct_do_instagram.sql`, só da Imova. Nasce desligado: sem a chave no Vault nada é chamado e a aba não aparece. Na KOMUNE não cria nada.
+- **Fora desta versão:** a IA não lê nem responde o direct; não manda foto; não cria ficha nem entra nos relatórios; o número do menu Conversas não soma o direct, só a pílula da aba; as conversas antigas não vêm.
+- **Defeitos achados nos testes e corrigidos:** apagar mensagem com duas fotos falhava; a busca de foto gastava as cinco tentativas em segundos quando chegavam várias mensagens (agora espera 2, 8, 18 e 32 minutos).
+- **Conferido:** bancos do zero das duas empresas (KOMUNE 4.724 testes, Imova 7.134, com o pgTAP 295 novo de 61); 12 testes do receptor; Vitest, tipos e lint do repositório; e o caminho inteiro no Chrome, computador e celular, com uma Meta de mentira.
+- **Não provado:** nada falou com a Meta de verdade. A documentação se contradiz sobre a revisão do app ser exigida para receber de qualquer pessoa; só um direct de uma conta comum responde.
+- **Pendente (depende do dono):** criar o app na Meta, gerar a chave e autorizar a publicação. Passo a passo em `docs/operacao/instagram-no-crm.md`.

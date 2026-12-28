@@ -354,12 +354,14 @@ export const ROTULO_JANELA: Record<JanelaSemContato, string> = {
  * de Conversas e mora aqui (`ItemConversa.fechou`).
  */
 export type AbaDaEsquerda =
-  'conversas' | 'consultoria' | 'fora' | 'automaticas' | 'grupos' | 'lotes';
+  'conversas' | 'consultoria' | 'fora' | 'automaticas' | 'grupos' | 'lotes' | 'instagram';
 
 /**
  * `grupos` entrou em 27/10/2026: a aba dos grupos de WhatsApp (`components/grupos`).
  * `lotes` entrou em 03/12/2026, no lugar de `grupos` onde `lotesDeClientes` está
  * ligado (Imova): os lotes de clientes (`components/lotes-de-clientes/nas-conversas`).
+ * `instagram` entrou em 28/12/2026, onde `directDoInstagram` está ligado (Imova): o
+ * direct da empresa (`components/instagram`).
  */
 const ABAS: readonly AbaDaEsquerda[] = [
   'conversas',
@@ -368,6 +370,7 @@ const ABAS: readonly AbaDaEsquerda[] = [
   'automaticas',
   'grupos',
   'lotes',
+  'instagram',
 ];
 
 export function ehAbaDaEsquerda(v: string): v is AbaDaEsquerda {

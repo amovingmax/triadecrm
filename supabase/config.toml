@@ -543,3 +543,15 @@ verify_jwt = false
 # da API, atendida por `public.api_atender`. Mesmo motivo da `api` para `false`.
 [functions.mcp]
 verify_jwt = false
+
+# O direct do Instagram (28/12/2026), só no projeto da Imova. `ig-webhook` é chamada
+# pela Meta, sem JWT: quem confere é a assinatura. `ig-enviar` confere a sessão no banco.
+# `ig-rotina` é cutucada pelo banco e decide pelo que está pendente, não pelo pedido.
+[functions.ig-webhook]
+verify_jwt = false
+
+[functions.ig-enviar]
+verify_jwt = false
+
+[functions.ig-rotina]
+verify_jwt = false

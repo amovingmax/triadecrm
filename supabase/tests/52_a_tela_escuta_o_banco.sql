@@ -41,10 +41,10 @@ select ok(exists (
 
 -- A lista inteira, pelo nome: quem publicar mais uma passa por aqui. Entraram os grupos
 -- (27/10/2026), a ligação pelo WhatsApp (30/10/2026) e, só na Imova, o diário dos agentes
--- (30/11/2026) e o que o Diretor passou (03/12/2026).
+-- (30/11/2026), o que o Diretor passou (03/12/2026) e o direct do Instagram (28/12/2026).
 select is((select string_agg(tablename::text, ', ' order by tablename::text) from pg_publication_tables
             where pubname = 'supabase_realtime' and schemaname = 'public'
-              and tablename not in ('agentes_diario', 'diretor_passagens')),
+              and tablename not in ('agentes_diario', 'diretor_passagens', 'ig_conversas', 'ig_mensagens')),
   'conversations, ficha_da_conversa, message_drafts, messages, wa_chamadas, wa_grupo_mensagens, wa_grupos, wa_permissoes_de_ligar',
   'e são SÓ essas: activities, deals e organizations mudam por ação de quem está na tela');
 select is((select count(*)::int from pg_publication_tables

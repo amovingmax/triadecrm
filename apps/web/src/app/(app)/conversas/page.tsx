@@ -72,6 +72,7 @@ export default async function Pagina({
           clienteInicial={clienteId}
           conversaDaFichaInicial={conversaDaFichaId}
           abaInicial={aba}
+          directInicial={typeof params.direct === 'string' ? params.direct : null}
         />
       </ProvedorDoPerfil>
     </ProvedorDoTextoDigitado>

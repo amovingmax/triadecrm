@@ -211,8 +211,11 @@ export function ErroDaTela({
  */
 export function TelaDeEntrada({
   texto = 'Escolha uma conversa na lista ao lado.',
+  rodape = `Conversas do WhatsApp oficial da ${EMPRESA.nomeDoNumero}`,
 }: {
   texto?: string;
+  /** A aba Instagram troca: ali não é o WhatsApp (28/12/2026). */
+  rodape?: string;
 }) {
   return (
     <div className="flex h-full min-h-64 flex-col items-center bg-wpp-painel2 px-6 text-center">
@@ -222,7 +225,7 @@ export function TelaDeEntrada({
       </div>
       <p className="flex items-center gap-1.5 pb-7 text-xs text-wpp-suave">
         <Lock className="size-3.5 shrink-0" aria-hidden="true" />
-        Conversas do WhatsApp oficial da {EMPRESA.nomeDoNumero}
+        {rodape}
       </p>
     </div>
   );
