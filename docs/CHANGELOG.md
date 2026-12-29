@@ -14097,8 +14097,9 @@ O dono leu os textos dos dois modelos de visita antes de irem à Meta e pediu: "
 - **Correção de custo:** desde 01/10/2026 a resposta dentro das 24 horas é cobrada depois de 1.000 por mês por número, e o modelo de utilidade é cobrado mesmo com a janela aberta. Continua grátis, por até 7 dias, quem chegou por anúncio da Meta. A utilidade custa US$ 0,0068 no Brasil ([página de preços da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)). Em dezembro, até o dia 29, a Imova enviou 1.034 mensagens comuns.
 - **Conferido:** bancos do zero das duas empresas (Imova 7.325 testes, KOMUNE 4.724) e o CI do GitHub todo verde.
 - **No ar na Imova desde 29/12/2026, 14h33:** na `main` (`84ba540a`); banco com 364 migrações, e a função publicada é igual à da cópia testada. A KOMUNE não foi publicada.
-- **Na Meta:** `imv_vis_lembrete_v1` e `imv_vis_comofoi_v1` enviados às 14h53 e **aprovados** até as 15h23 do mesmo dia. Falta conferir a categoria no Gerenciador. Os interruptores dos dois continuam desligados: aprovado não quer dizer ligado.
-- **Decisão humana:** conferir a categoria de cada um e decidir se liga.
+- **Na Meta:** `imv_vis_lembrete_v1` e `imv_vis_comofoi_v1` enviados às 14h53 e **aprovados** até as 15h23 do mesmo dia, os dois como **UTILITY** (lido na Meta às 16h37).
+- **"Como foi a visita?" LIGADO** em 29/12/2026, a pedido do dono. Ao ligar, nenhuma visita estava na vez de receber a pergunta.
+- **O lembrete da véspera segue desligado:** ao conferir a primeira visita que o receberia (05/01, 15h30), o local saía com o código do imóvel, "(imóvel TE0007)". O conserto está na entrada "O lembrete da visita não leva o código do imóvel".
 
 ## Pagamento, soma de lotes e o fim da promessa vazia; e o "Ignorar" com dois caminhos — 29/12/2026 (RF-CON-09, RF-CON-05)
 
@@ -14162,3 +14163,12 @@ Pedido do dono, sobre uma resposta das 16h16 ("Pelo que está escrito, o aluguel
 - **Bateria:** casos FON1 a FON5, pelo id. A bateria paga não rodou (decisão de 22/12: crédito de API só para o atendimento até 31/12).
 - **Ensaio gratuito** (agentes daqui, não o modelo de produção): 11 de 13 com a nota, 10 de 13 sem. FON1 a FON4 passam as quatro com a nota; as duas falhas (AUT4 e SOM1) são iguais com e sem ela. Refeito com a água e a internet da sala no caderno: 5 de 5 (FON1 a FON5). Mostra que nada quebrou, não prova o ganho.
 - **No ar na Imova desde 29/12/2026** ("Pode gravar e pode enviar"): nota 26 às 16h27 pela porta da tela (id 101, nenhuma outra mexida); na `main` (`f8099e16`, CI verde); `imova-worker-ai` v48 às 16h31, imagem `fonte-f8099e16`, de cópia limpa da `main`. Volta: `fly deploy --app imova-worker-ai --config infra/nuvem/fly.imova-worker-ai.toml --image registry.fly.io/imova-worker-ai:v21-c902fc16` e apagar a nota 101. Sem migração; site, WhatsApp e KOMUNE não mudaram. Falta ler as primeiras conversas reais.
+
+## O lembrete da visita não leva o código do imóvel — 29/12/2026 — pronto, ainda não publicado (RF-CON-02)
+
+Achado antes de ligar o lembrete da véspera: o CRM grava o local da visita como "Rua X, Pipa (imóvel TE0007)", que é o que a equipe precisa ver, e o lembrete copiava isso inteiro para o cliente. A regra do dono (17/12) é que nada que chega ao cliente leva o código. Nenhum lembrete saiu assim: ele nunca foi ligado.
+
+- **O que muda:** o `{{local}}` do lembrete sai sem o código, entre parênteses ou solto. Se o local era só o código, vale "a combinar com a equipe". A Agenda e a ficha continuam mostrando o código para a equipe.
+- **Banco:** `20261229233000_o_lembrete_nao_leva_o_codigo.sql`, só da Imova. O site, os robôs e o modelo aprovado pela Meta não mudam.
+- **Conferido:** bancos do zero das duas empresas (Imova 7.378 testes, KOMUNE 4.724), com 13 casos novos de endereço no pgTAP 156.
+- **Decisão humana:** publicar no banco da Imova e ligar o lembrete. Para o cliente de 05/01 receber, até segunda, 04/01, às 10h.

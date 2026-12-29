@@ -43,7 +43,7 @@
 -- Roda em transação e desfaz tudo.
 -- =====================================================================
 begin;
-select plan(116);
+select plan(129);
 
 insert into public.allowed_users (email, role, note) values
   ('a156.g@teste.local', 'gestor', 'pgTAP lembrete de visita'),
@@ -408,6 +408,31 @@ select is((select count(*) from public.message_templates
 select is((select body from public.message_templates where template_code = 'IMV-VIS-REMARCAR'),
   'Sem problema! A equipe da Imova vai falar com você por aqui para combinar outro horário.',
   'a resposta ao "Preciso remarcar" fala da equipe');
+
+-- O código do imóvel nunca chega ao cliente (migração 20261229233000).
+create function pg_temp.local_de(p text) returns text language sql as
+  $$ select app.lembrete_parametros(null, 'Ana', now(), p) ->> 'local' $$;
+select is(pg_temp.local_de('R. do Cordeiro, Pipa, Tibau do Sul (imóvel TE0007)'),
+  'R. do Cordeiro, Pipa, Tibau do Sul', 'o código entre parênteses sai');
+select is(pg_temp.local_de('Rua X, 10, Ponta Negra (imóvel AP0012_IMOVA)'), 'Rua X, 10, Ponta Negra',
+  'o código com o sufixo da Imova também');
+select is(pg_temp.local_de('Imóvel IM0003, Rua X, 10'), 'Rua X, 10', 'o código solto no começo sai');
+select is(pg_temp.local_de('Rua X, 10 · código SA0012'), 'Rua X, 10', 'e no fim');
+select is(pg_temp.local_de('Rua X, TE0007, Pipa'), 'Rua X, Pipa', 'e no meio, sem vírgula dobrada');
+select is(pg_temp.local_de('TE0007'), 'a combinar com a equipe', 'só o código: a combinar com a equipe');
+select is(pg_temp.local_de('(imóvel TE0007)'), 'a combinar com a equipe', 'só o código entre parênteses: idem');
+select is(pg_temp.local_de(null), 'a combinar com a equipe', 'sem local: idem');
+select is(pg_temp.local_de('BR101, km 5 - RN063 (perto do posto)'), 'BR101, km 5 - RN063 (perto do posto)',
+  'estrada e parênteses sem código ficam como estão');
+select is(pg_temp.local_de('Rua das Algas, 120 · Ponta Negra'), 'Rua das Algas, 120 · Ponta Negra',
+  'endereço sem código não muda');
+select is(pg_temp.local_de('Av. Eng. Roberto Freire, 1000 - Capim Macio, Natal'),
+  'Av. Eng. Roberto Freire, 1000 - Capim Macio, Natal', 'nem o que tem ponto e traço');
+select ok(not has_function_privilege('authenticated', 'app.sem_codigo_do_imovel(text)', 'execute'),
+  'a função é só do banco');
+select is((select count(*) from public.messages m join public.message_templates t on t.id = m.template_id
+            where t.template_code = 'IMV-VIS-LEMBRETE' and m.body ~ '[A-Z]{2}[0-9]{4}'), 0::bigint,
+  'nenhum lembrete na fila leva código de imóvel');
 select ok((pg_temp.msg_do_lembrete('a')).body like 'Olá, Maria! Lembrete da sua visita com a Imova: sexta-feira, 05/03, às 14h.%',
   'o corpo é o modelo preenchido');
 select is((pg_temp.msg_do_lembrete('b')).template_params ->> 'local', 'Rua das Algas, 120 · Ponta Negra',
