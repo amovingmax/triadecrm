@@ -14205,6 +14205,8 @@ Pedido do dono: "Dentro da aba de agenda deve ser possível a pessoa integrar co
 - **Conferido:** no Chrome, com um Google de mentira e o módulo do robô, do conectar ao desconectar, no computador e no celular; mudança de hora, cancelamento, e-mail recusado, Google fora do ar e agenda apagada; pgTAP 305 (74 provas) e as suítes da Imova e da KOMUNE em bancos limpos; testes, tipos, lint e build.
 - **Não testado:** com uma conta Google de verdade e no app do iPhone.
 
-**Situação em 29/12:** no ar na Imova, sem efeito para ninguém, a primeira migração (`20261230100000`) e as funções `google-agenda` e `google-agenda-rotina`, que saem na publicação da forma nova.
+**No ar na Imova desde 29/12/2026, 17h50**, com o ok do dono: a segunda migração, o robô `imova-worker-wa` v7 (o código de 13/11 mais este módulo; ficou 5 segundos parado) e o site `imova-3a7l30fmq`. As funções `google-agenda` e `google-agenda-rotina`, da primeira forma, foram apagadas. A KOMUNE não foi tocada.
 
-**Pendente:** publicar, com o ok do dono: a segunda migração, o robô e o site, nessa ordem ([google-agenda-pessoal.md](operacao/google-agenda-pessoal.md)).
+**Volta:** site `imova-ftycpygo0`; robô v6, imagem `deployment-01M7AZPZKS5H9ES3EPADSK9TH0`.
+
+**Pendente:** o teste com uma conta Google de verdade, antes de avisar a equipe ([google-agenda-pessoal.md](operacao/google-agenda-pessoal.md)).
