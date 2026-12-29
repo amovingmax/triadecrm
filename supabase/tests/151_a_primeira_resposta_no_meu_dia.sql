@@ -204,9 +204,9 @@ create temp table t151_base as
 -- 1. A régua e o expediente
 -- ---------------------------------------------------------------------
 select is(app.primeira_resposta_config(),
-  '{"alvo_min": 15, "gestao_min": 60, "repetir_min": 240, "repetir_max": 2,
+  '{"alvo_min": 15, "gestao_min": 60, "passagem_min": 30, "repetir_min": 240, "repetir_max": 2,
     "retorno_min": 240, "expediente_inicio": "08:00", "expediente_fim": "18:00"}'::jsonb,
-  'a régua: 15 min de alvo, a gestão aos 60 e de novo a cada 4 h (duas vezes), o retorno prometido em 4 h, expediente das 8h às 18h');
+  'a régua: 15 min de alvo, a gestão aos 60 e de novo a cada 4 h (duas vezes), o retorno prometido em 4 h, a passagem cobrada em 30 min, expediente das 8h às 18h');
 
 -- Semana de 04/08/2025 (segunda) a 11/08/2025; quinta, 07/08, vira feriado aqui.
 insert into public.holidays (date, name, scope) values ('2025-08-07', 'Feriado do pgTAP 151', 'municipal');

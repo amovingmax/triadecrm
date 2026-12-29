@@ -217,6 +217,8 @@ update public.visita_pedidos set criado_em = greatest(now() - interval '110 minu
  where id = pg_temp.t(90);
 select app.avisos_push_varrer_visitas() into temp v1;
 select is(pg_temp.lembretes(), 0, 'pedido de hoje, com a janela longe de fechar: sem lembrete');
+-- A cobrança dos 30 minutos (29/12/2026) saiu há duas horas.
+update app.push_fila set criado_em = now() - interval '2 hours' where chave like 'visita_cobranca:%';
 update public.conversations set window_expires_at = now() + interval '2 hours' where id = pg_temp.c(1);
 update public.visita_pedidos set criado_em = now() - interval '110 minutes' where id = pg_temp.t(90);
 select app.avisos_push_varrer_visitas() into temp v2;

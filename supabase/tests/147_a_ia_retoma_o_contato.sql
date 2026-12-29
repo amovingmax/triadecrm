@@ -69,6 +69,11 @@ returns jsonb language sql stable set search_path = '' as $$
               else jsonb_build_object('aberta', true, 'motivo', null, 'abre_em', null,
                                       'fecha_em', p_at + interval '4 hours') end
 $$;
+-- 29/12/2026: o texto do dia 1 tem horário próprio (segunda a sábado, 8h às 20h).
+create or replace function app.hora_de_falar(p_em timestamptz default now())
+returns boolean language sql stable set search_path = '' as $$
+  select coalesce(current_setting('t147.janela', true), '') <> 'fechada'
+$$;
 
 create function pg_temp.entrar(p_uid uuid, p_papel text) returns void language plpgsql as $$
 begin

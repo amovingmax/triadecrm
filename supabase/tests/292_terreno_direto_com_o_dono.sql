@@ -25,6 +25,10 @@ end $$;
 
 select plan(34);
 
+-- 29/12/2026: a lista fica guardada sem avisar (`oportunidades.aviso`). Aqui se prova o
+-- aviso ligado; o desligado está no 303.
+update public.app_settings set value = '{"ligado": true}' where key = 'oportunidades.aviso';
+
 insert into public.allowed_users (email, role, note) values
   ('a292@teste.local', 'admin', 'pgTAP 292'),
   ('e292@teste.local', 'embaixador', 'pgTAP 292');

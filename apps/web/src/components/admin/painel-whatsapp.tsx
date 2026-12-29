@@ -17,6 +17,7 @@ import { ErroDoArquivo, subirFotoDoPerfil } from '@/components/grupos/midia';
 import { situacaoDasAcoes, temPedidoNaFila } from '@/components/grupos/regras';
 
 import { Interruptor } from './painel-atendimento';
+import { PainelComoFoiDaVisita } from './painel-como-foi-da-visita';
 import { PainelLembreteDeVisita } from './painel-lembrete-de-visita';
 import {
   CHAVE_DO_WHATSAPP,
@@ -135,6 +136,12 @@ export function PainelWhatsapp({ papel }: { papel: AppRole }) {
         <section className="flex flex-col gap-3 border-t border-hairline pt-4">
           <h2 className="font-heading text-base font-medium">Lembrete da visita</h2>
           <PainelLembreteDeVisita podeEditar={podeEditar} />
+        </section>
+      ) : null}
+      {EMPRESA.modulos.lembreteDeVisita ? (
+        <section className="flex flex-col gap-3 border-t border-hairline pt-4">
+          <h2 className="font-heading text-base font-medium">Como foi a visita?</h2>
+          <PainelComoFoiDaVisita podeEditar={podeEditar} />
         </section>
       ) : null}
 

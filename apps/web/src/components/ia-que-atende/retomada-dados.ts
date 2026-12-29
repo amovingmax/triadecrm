@@ -61,6 +61,7 @@ const ROTULOS_DOS_MOTIVOS: Readonly<Record<string, string>> = {
   a_equipe_falou_por_ultimo: 'alguém da equipe falou com o cliente por último',
   visita_marcada: 'visita marcada',
   esperando_decisao: 'o cliente espera uma decisão dos admins',
+  esperando_a_equipe: 'o cliente espera a resposta da equipe',
   esperando_visita: 'o cliente espera a resposta do pedido de visita',
   deixou_de_ser_quente: 'esfriou no Funil antes de a mensagem sair',
   sem_leitura_da_ia: 'a IA não leu a conversa antes do modelo',

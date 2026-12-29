@@ -156,7 +156,8 @@ function FormularioDaRetomada({
           Quando a Imova falou por último e o cliente não respondeu, a IA retoma o contato nos dias
           escolhidos, sem pressão. No dia 1 ela escreve um texto curto, ainda dentro das 24 h do
           WhatsApp (entre {config.textoDeHoras} e {config.textoAteHoras} h depois da última mensagem
-          do cliente). Depois disso o WhatsApp só aceita modelo aprovado pela Meta.
+          do cliente). Se essa hora cai no domingo, em feriado ou de noite, o texto sai antes, no
+          último horário permitido. Depois disso o WhatsApp só aceita modelo aprovado pela Meta.
         </p>
         {config.quenteDeHoras !== null ? (
           <p className="text-sm text-muted-foreground">
@@ -166,12 +167,13 @@ function FormularioDaRetomada({
           </p>
         ) : null}
         <p className="text-xs text-muted-foreground">
-          Só onde a IA atende, só no horário de envio do CRM, nunca em domingo ou feriado, e com
-          pelo menos {config.intervaloMinHoras} h entre uma retomada e outra. Para quando o cliente
-          responde, pede para sair, a equipe assume ou conclui a conversa, o negócio fecha, ou há
-          visita marcada ou pedido de visita sem resposta. Nenhum modelo sai sem a IA ter lido a
-          conversa antes: se o texto do dia 1 não saiu, ela lê antes do primeiro modelo, e se o
-          cliente encerrou o assunto, nada sai. Só conta o silêncio que começou depois de ligar.
+          Só onde a IA atende. O texto sai de segunda a sábado, das 8h às 20h; o modelo, no horário
+          de envio do CRM. Nada sai em domingo ou feriado, e há pelo menos{' '}
+          {config.intervaloMinHoras} h entre uma retomada e outra. Para quando o cliente responde,
+          pede para sair, a equipe assume ou conclui a conversa, o negócio fecha, ou há visita
+          marcada ou pedido de visita sem resposta. Nenhum modelo sai sem a IA ter lido a conversa
+          antes: se o texto do dia 1 não saiu, ela lê antes do primeiro modelo, e se o cliente
+          encerrou o assunto, nada sai. Só conta o silêncio que começou depois de ligar.
         </p>
       </div>
 

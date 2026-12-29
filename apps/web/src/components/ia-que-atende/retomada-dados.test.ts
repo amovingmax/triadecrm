@@ -38,6 +38,7 @@ describe('a retomada na tela (Imova, 11/11/2026)', () => {
     expect(rotuloDoMotivo('esperando_visita')).toBe(
       'o cliente espera a resposta do pedido de visita',
     );
+    expect(rotuloDoMotivo('esperando_a_equipe')).toBe('o cliente espera a resposta da equipe');
     expect(rotuloDoMotivo('deixou_de_ser_quente')).toBe(
       'esfriou no Funil antes de a mensagem sair',
     );

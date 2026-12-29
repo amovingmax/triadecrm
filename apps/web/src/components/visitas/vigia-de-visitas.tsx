@@ -27,12 +27,14 @@ import {
   CHAVE_DOS_AGUARDANDO,
   CHAVE_DOS_PEDIDOS_DE_VISITA,
   type Decisao,
+  type HorarioSugerido,
   MOTIVOS_DE_NAO,
   PERIODOS,
   type PedidoAguardando,
   type PedidoDeVisita,
   confirmacaoDaProposta,
   decidirPedidoDeVisita,
+  diaCurto,
   horaSugerida,
   horaTexto,
   horariosDoPeriodo,
@@ -40,8 +42,10 @@ import {
   lerPedidosAguardando,
   lerPedidosDeVisita,
   linhaDoPedido,
+  naOrdemDeResponder,
   oQueSai,
   pedidosNaoVistos,
+  porQueOutroHorario,
   problemaDoQuando,
   quandoEmFortaleza,
   quandoPedido,
@@ -241,7 +245,7 @@ export function VigiaDeVisitas({
           <div className="max-h-[min(70dvh,42rem)] space-y-2 overflow-y-auto px-3 pb-3">
             {lista.length > 0 && (
               <ul className="space-y-2">
-                {lista.map((p) => (
+                {naOrdemDeResponder(lista, new Date(agora)).map((p) => (
                   <CartaoDoPedido
                     key={p.id}
                     pedido={p}
@@ -365,6 +369,125 @@ function Problema({ children }: { children: React.ReactNode }) {
 
 type Modo = 'aceitar' | 'agendar' | 'nao';
 
+/**
+ * Os horários livres da Agenda de quem está vendo, com a mensagem pronta (29/12/2026).
+ *
+ * Decisão do dono: todo pedido de visita vira pendência com horário sugerido, e aprovar é um
+ * toque; a IA não marca sozinha. O primeiro horário vem escolhido, a mensagem que o cliente
+ * vai receber aparece inteira, e o botão manda exatamente ela. Dentro do que o cliente pediu,
+ * confirma; fora, propõe e espera a resposta dele.
+ */
+function SugestaoDeHorario({
+  pedido: p,
+  escolhido: s,
+  assinatura,
+  agora,
+  janelaFechada,
+  enviando,
+  erro,
+  aoEscolher,
+  aoDecidir,
+  aoAbrir,
+}: {
+  pedido: PedidoDeVisita;
+  escolhido: HorarioSugerido;
+  assinatura: string;
+  agora: Date;
+  janelaFechada: boolean;
+  enviando: boolean;
+  erro: string | null;
+  aoEscolher: (s: HorarioSugerido) => void;
+  aoDecidir: (decisao: Decisao) => void;
+  aoAbrir: (m: Modo) => void;
+}) {
+  const saida = oQueSai(p, s.dia, s.hora);
+  const porque = porQueOutroHorario(p, agora);
+  const rotulo =
+    p.sugestoes.length === 1 ? 'Horário livre na sua Agenda' : 'Horários livres na sua Agenda';
+  const outros = (
+    <div className="grid grid-cols-2 gap-1.5">
+      <Button size="sm" variant="outline" disabled={enviando} onClick={() => aoAbrir('agendar')}>
+        Outro horário
+      </Button>
+      <Button size="sm" variant="destructive" disabled={enviando} onClick={() => aoAbrir('nao')}>
+        Não é possível
+      </Button>
+    </div>
+  );
+
+  // Fora das 24 h a proposta não chega: o caminho é o modelo, com os horários à mão.
+  if (janelaFechada && saida.decisao === 'outro_dia') {
+    return (
+      <div className="space-y-2.5">
+        <div className="space-y-1">
+          <p className="text-xs font-medium">{rotulo}</p>
+          <p className="text-sm">
+            {p.sugestoes.map((x) => `${diaCurto(x.dia)}, ${horaTexto(x.hora)}`).join(' · ')}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {porque !== null && `${porque} `}Quando ele responder ao modelo, proponha por aqui.
+          </p>
+        </div>
+        <Button asChild className="toque w-full max-md:h-11">
+          <Link href={p.caminho}>Mandar um modelo pela conversa</Link>
+        </Button>
+        {outros}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2.5">
+      <div className="space-y-1.5">
+        <p className="text-xs font-medium">{rotulo}</p>
+        {porque !== null && <p className="text-xs text-muted-foreground">{porque}</p>}
+        <div role="group" aria-label={rotulo} className="flex flex-wrap gap-1.5">
+          {p.sugestoes.map((x) => {
+            const ativo = x.dia === s.dia && x.hora === s.hora;
+            return (
+              <Button
+                key={`${x.dia} ${x.hora}`}
+                type="button"
+                size="sm"
+                variant={ativo ? 'default' : 'outline'}
+                aria-pressed={ativo}
+                className="toque max-md:h-10 max-md:px-3.5"
+                disabled={enviando}
+                onClick={() => aoEscolher(x)}
+              >
+                {diaCurto(x.dia)} · {horaTexto(x.hora)}
+              </Button>
+            );
+          })}
+        </div>
+        {s.junto && (
+          <p className="text-xs text-muted-foreground">
+            Já há visita a este imóvel nesse dia: dá para fazer uma viagem só.
+          </p>
+        )}
+      </div>
+      <Previa assinatura={assinatura} texto={saida.texto} naoChega={janelaFechada} />
+      <p className="text-xs text-muted-foreground">
+        {janelaFechada
+          ? 'A visita entra na Agenda, mas esta mensagem não chega: avise o cliente com um modelo, pela conversa.'
+          : saida.decisao === 'aprovada'
+            ? 'É o que o cliente pediu: a visita entra na Agenda como confirmada.'
+            : 'O horário fica reservado na Agenda até o cliente responder.'}
+      </p>
+      {erro !== null && <Problema>{erro}</Problema>}
+      <Button
+        className="toque w-full max-md:h-11"
+        disabled={enviando}
+        onClick={() => aoDecidir(saida.decisao)}
+      >
+        {saida.decisao === 'aprovada' ? 'Confirmar' : 'Propor'} {diaCurto(s.dia)}, às{' '}
+        {horaTexto(s.hora)}
+      </Button>
+      {outros}
+    </div>
+  );
+}
+
 function CartaoDoPedido({
   pedido: p,
   agora,
@@ -377,6 +500,7 @@ function CartaoDoPedido({
   aoMudar: () => void;
 }) {
   const [modo, setModo] = useState<Modo | null>(null);
+  const [escolhido, setEscolhido] = useState<string | null>(null);
   const [horaAceitar, setHoraAceitar] = useState(() => horaSugerida(p));
   const [agendar, setAgendar] = useState(() => sugestaoParaAgendar(p, new Date()));
   const [motivo, setMotivo] = useState<string>(MOTIVOS_DE_NAO[0]);
@@ -408,6 +532,11 @@ function CartaoDoPedido({
   const saida = oQueSai(p, agendar.dia, agendar.hora);
   const janela = janelaDoPedido(p, instante);
   const propostaNaoChega = saida.decisao === 'outro_dia' && janela?.fechada === true;
+
+  // O horário livre que o banco sugere (29/12/2026): o primeiro já vem escolhido, e um toque
+  // confirma ou propõe. Se alguém ocupar o escolhido, volta para o primeiro da lista nova.
+  const sugerido =
+    p.sugestoes.find((s) => `${s.dia} ${s.hora}` === escolhido) ?? p.sugestoes[0] ?? null;
 
   const abrir = (m: Modo | null) => {
     setErro(null);
@@ -503,7 +632,22 @@ function CartaoDoPedido({
         </p>
       )}
 
-      {modo === null && (
+      {modo === null && sugerido !== null && (
+        <SugestaoDeHorario
+          pedido={p}
+          escolhido={sugerido}
+          assinatura={assinatura}
+          agora={instante}
+          janelaFechada={janela?.fechada === true}
+          enviando={enviando}
+          erro={erro}
+          aoEscolher={(s) => setEscolhido(`${s.dia} ${s.hora}`)}
+          aoDecidir={(decisao) => void decidir(decisao, sugerido.dia, sugerido.hora)}
+          aoAbrir={abrir}
+        />
+      )}
+
+      {modo === null && sugerido === null && (
         <div className="grid grid-cols-3 gap-1.5">
           <Button size="sm" onClick={() => abrir('aceitar')}>
             Aceitar

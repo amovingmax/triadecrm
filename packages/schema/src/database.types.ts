@@ -11710,6 +11710,103 @@ export type Database = {
           },
         ]
       }
+      visita_perguntas: {
+        Row: {
+          atualizado_em: string
+          com_modelo: boolean
+          conversation_id: string | null
+          criado_em: string
+          enviada_em: string | null
+          marcada_para: string
+          message_id: string | null
+          motivo: string | null
+          organization_id: string | null
+          respondida_em: string | null
+          resposta: string | null
+          resposta_message_id: string | null
+          situacao: string
+          task_id: string
+          template_id: number | null
+        }
+        Insert: {
+          atualizado_em?: string
+          com_modelo?: boolean
+          conversation_id?: string | null
+          criado_em?: string
+          enviada_em?: string | null
+          marcada_para: string
+          message_id?: string | null
+          motivo?: string | null
+          organization_id?: string | null
+          respondida_em?: string | null
+          resposta?: string | null
+          resposta_message_id?: string | null
+          situacao: string
+          task_id: string
+          template_id?: number | null
+        }
+        Update: {
+          atualizado_em?: string
+          com_modelo?: boolean
+          conversation_id?: string | null
+          criado_em?: string
+          enviada_em?: string | null
+          marcada_para?: string
+          message_id?: string | null
+          motivo?: string | null
+          organization_id?: string | null
+          respondida_em?: string | null
+          resposta?: string | null
+          resposta_message_id?: string | null
+          situacao?: string
+          task_id?: string
+          template_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visita_perguntas_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_perguntas_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: true
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_perguntas_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_perguntas_resposta_message_id_fkey"
+            columns: ["resposta_message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_perguntas_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: true
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visita_perguntas_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "message_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       voice_call_events: {
         Row: {
           call_id: string
@@ -14670,6 +14767,9 @@ export type Database = {
         Args: { p_message_id: string; p_quando?: string; p_titulo?: string }
         Returns: Json
       }
+      visita_como_foi_ligar: { Args: { p_ligado: boolean }; Returns: Json }
+      visita_como_foi_modelo_para_a_meta: { Args: never; Returns: Json }
+      visita_como_foi_painel: { Args: never; Returns: Json }
       visita_definir_imovel: {
         Args: { p_anuncio_id?: string; p_endereco?: string; p_task_id: string }
         Returns: Json

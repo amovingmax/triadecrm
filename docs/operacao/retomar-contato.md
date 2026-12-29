@@ -20,6 +20,12 @@ a migração não cria nada.
   barra o texto que fugir disso, e a etapa fica pulada com o motivo.
 - **Não retoma** quando não sabe de qual imóvel falavam, quando o imóvel saiu do ar, ou quando a
   conversa parou numa pergunta do cliente (é da equipe responder).
+- **De segunda a sábado, das 8h às 20h, para quente, morno e frio** (29/12, migração
+  `20261229180000`): só o texto grátis do dia 1. Se as 20 h caem em domingo, feriado ou de noite,
+  ele sai antes, no último horário permitido, com pelo menos 4 h da resposta da IA. O horário mora
+  em `conversa.horario`; os modelos seguem no horário de envio do CRM.
+- **Quem espera a equipe não é retomado** (29/12): conversa que a IA passou e ninguém respondeu
+  fica de fora (`esperando_a_equipe`), porque a IA agora segue atendendo depois de passar.
 - **Cliente quente no Funil: 4 h** (30/11): o mesmo tipo de mensagem, mais cedo, com o texto
   `retomar-conversa@v3`. A regra está em "A antecipada, do cliente quente", abaixo.
 
@@ -74,7 +80,7 @@ do modelo" no placar).
 - a IA decidiu não retomar;
 - acabaram as etapas.
 
-**Só sai** no horário de envio do CRM (o mesmo de todo envio automático, RF-CON-11), nunca em
+**O modelo só sai** no horário de envio do CRM (o mesmo de todo envio automático, RF-CON-11), nunca em
 domingo ou feriado, e com pelo menos 48 h desde a última retomada enviada
 (`intervalo_min_horas`, de 24 a 240). Etapa que não cabe no horário antes de vencer é pulada, e o motivo fica
 registrado. **Só onde a IA atende:** no modo treino, só a conversa do treino e as de teste.

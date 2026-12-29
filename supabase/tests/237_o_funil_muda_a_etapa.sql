@@ -5,7 +5,8 @@
 --   1. só a rotina muda sozinha, e só a equipe desfaz;
 --   2. visita na agenda, visita feita e proposta mudam a etapa, com "Mudado pelo
 --      Funil" no histórico e o próximo passo da etapa nova, sem mensagem nem aviso;
---   3. o que o Funil só leu na conversa, Perdido e Nutrição continuam sugestão;
+--   3. o que o Funil só leu na conversa e Perdido continuam sugestão (Nutrição muda
+--      sozinha desde 29/12/2026, migração 20261229190000);
 --   4. o "Agora não" e a pessoa que mexeu depois do fato vencem;
 --   5. a sugestão que já estava aberta é a que muda; se a mudança falha, ela fica
 --      aberta para a equipe;
@@ -154,7 +155,8 @@ select is(has_function_privilege('authenticated', 'public.funil_mudanca_desfazer
 select is((select string_agg(m, ' ' order by m) from unnest(array['visita_na_agenda', 'visita_feita', 'fez_proposta',
              'visita_combinada', 'visita_contada', 'proposta_na_conversa', 'sem_interesse', 'fechou_com_outro',
              'parou_de_escrever']) m where app.funil_muda_sozinho(m)),
-          'fez_proposta visita_feita visita_na_agenda', 'só os três fatos do CRM mudam sozinhos');
+          'fez_proposta parou_de_escrever visita_feita visita_na_agenda',
+          'só os três fatos do CRM e, desde 29/12, quem parou de escrever');
 
 -- ---------------------------------------------------------------------
 -- 2. Antes de ligar: uma sugestão aberta e um "Agora não"
@@ -208,15 +210,15 @@ select is(app.funil_sugerir_etapas(), 9, 'uma linha nova para cada fato novo (a 
 set local client_min_messages = notice;
 
 select is((select string_agg(n || ' ' || pg_temp.etapa(n), ', ' order by n) from generate_series(1, 12) n),
-          '1 demonstracao_marcada, 2 demonstracao_realizada, 3 parceria_aceita, 4 respondeu, 5 respondeu, 6 respondeu, '
+          '1 demonstracao_marcada, 2 demonstracao_realizada, 3 parceria_aceita, 4 respondeu, 5 respondeu, 6 nutricao, '
           || '7 respondeu, 8 respondeu, 9 respondeu, 10 demonstracao_marcada, 11 respondeu, 12 respondeu',
-          'mudam só a visita na agenda, a visita feita e a proposta');
+          'mudam só a visita na agenda, a visita feita, a proposta e, desde 29/12, quem parou de escrever');
 select is(pg_temp.g(1) || ' | ' || pg_temp.g(2) || ' | ' || pg_temp.g(3),
           'demonstracao_marcada mudada | demonstracao_realizada mudada | parceria_aceita mudada',
           'a linha de cada uma fica "mudada"');
 select is(pg_temp.g(4) || ' | ' || pg_temp.g(5) || ' | ' || pg_temp.g(6) || ' | ' || pg_temp.g(7) || ' | ' || pg_temp.g(8),
-          'demonstracao_marcada aberta | perdido aberta | nutricao aberta | parceria_aceita aberta | demonstracao_realizada aberta',
-          'o que só foi lido na conversa, Perdido e Nutrição continuam sugestão');
+          'demonstracao_marcada aberta | perdido aberta | nutricao mudada | parceria_aceita aberta | demonstracao_realizada aberta',
+          'o que só foi lido na conversa e Perdido continuam sugestão');
 select is(pg_temp.g(9), 'demonstracao_marcada recusada', 'o "Agora não" vence: a etapa fica');
 select is(pg_temp.g(11), 'nada', 'uma pessoa mexeu depois do fato: o Funil não insiste');
 select is(pg_temp.g(10) || ' ' || (pg_temp.linha(10, 'mudada') = (select id from t_aberta)),
@@ -367,7 +369,7 @@ select is((select app.funil_etapa_aplicar(pg_temp.linha(4, 'aberta'), null) ->> 
           'ligado, o que só foi lido na conversa continua com a equipe');
 select is((select count(*)::int from pg_trigger t join pg_proc p on p.oid = t.tgfoid where p.proname like 'funil\_%'), 0,
           'nenhum gatilho do Funil em tabela nenhuma');
-select is(pg_temp.etapa(5) || ' ' || pg_temp.etapa(6), 'respondeu respondeu', 'Perdido e Nutrição nunca mudam sozinhos');
+select is(pg_temp.etapa(5) || ' ' || pg_temp.etapa(6), 'respondeu nutricao', 'Perdido nunca muda sozinho; Nutrição, desde 29/12, sim');
 
 select * from finish();
 rollback;

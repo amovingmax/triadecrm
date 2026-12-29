@@ -4,6 +4,7 @@ import {
   type PedidoDeVisita,
   confirmacaoDaProposta,
   dentroDoPedido,
+  diaCurto,
   diaEmFortaleza,
   diaUtilSeguinte,
   horaSugerida,
@@ -13,8 +14,10 @@ import {
   lerPedido,
   lerResultado,
   linhaDoPedido,
+  naOrdemDeResponder,
   oQueSai,
   pedidosNaoVistos,
+  porQueOutroHorario,
   problemaDoQuando,
   quandoEmFortaleza,
   quandoPedido,
@@ -73,6 +76,7 @@ describe('o pedido como o banco devolve', () => {
       comoDisse: 'quinta de manhã',
       criadoEm: '2026-11-24T13:15:00Z',
       janelaAte: null,
+      sugestoes: [],
     });
   });
 
@@ -200,6 +204,71 @@ describe('a mensagem que o cliente vai receber (igual à do banco)', () => {
       decisao: 'outro_dia',
       texto: 'Nesse dia não vamos conseguir. Pode ser sexta-feira, 27/11, às 11h?',
     });
+  });
+});
+
+describe('o horário sugerido, para decidir num toque (29/12/2026)', () => {
+  const SUGESTOES = [
+    { dia: '2026-11-26', hora: '10:00', inicio: 'x', texto: 'x', junto: true },
+    { dia: '2026-11-26', hora: '15:00' },
+    { dia: 'lixo', hora: '15:00' },
+  ];
+
+  it('lê os horários do banco e descarta o que não serve', () => {
+    expect(lerPedido({ ...DO_BANCO, sugestoes: SUGESTOES })?.sugestoes).toEqual([
+      { dia: '2026-11-26', hora: '10:00', junto: true },
+      { dia: '2026-11-26', hora: '15:00', junto: false },
+    ]);
+    expect(diaCurto('2026-11-26')).toBe('qui, 26/11');
+  });
+
+  it('diz por que não é o que o cliente pediu, só quando nenhum horário é', () => {
+    const livre = (dia: string, hora: string) => [{ dia, hora, junto: false }];
+    expect(
+      porQueOutroHorario(pedido({ sugestoes: livre('2026-11-26', '10:00') }), QUARTA),
+    ).toBeNull();
+    expect(porQueOutroHorario(pedido({ sugestoes: livre('2026-11-27', '10:00') }), QUARTA)).toMatch(
+      /não está livre/,
+    );
+    expect(
+      porQueOutroHorario(
+        pedido({ data: '2026-11-28', sugestoes: livre('2026-11-30', '10:00') }),
+        QUARTA,
+      ),
+    ).toMatch(/fim de semana/);
+    expect(
+      porQueOutroHorario(
+        pedido({ data: '2026-11-24', sugestoes: livre('2026-11-26', '10:00') }),
+        QUARTA,
+      ),
+    ).toMatch(/já passou/);
+    expect(
+      porQueOutroHorario(pedido({ data: null, sugestoes: livre('2026-11-26', '10:00') }), QUARTA),
+    ).toBeNull();
+    expect(porQueOutroHorario(pedido(), QUARTA)).toBeNull();
+  });
+
+  it('quem ainda dá para responder vem primeiro; a janela fechada, no fim', () => {
+    const ordem = naOrdemDeResponder(
+      [
+        pedido({ id: 'fechada', janelaAte: '2026-11-25T10:00:00Z' }),
+        pedido({ id: 'sem-hora' }),
+        pedido({ id: 'folga', janelaAte: '2026-11-26T12:00:00Z' }),
+        pedido({ id: 'fecha-logo', janelaAte: '2026-11-25T15:00:00Z' }),
+      ],
+      QUARTA,
+    );
+    expect(ordem.map((p) => p.id)).toEqual(['fecha-logo', 'folga', 'sem-hora', 'fechada']);
+  });
+
+  it('avisa quando a visita antiga do mesmo imóvel saiu da Agenda', () => {
+    const r = lerResultado({ ok: true, mensagem_saiu: true, na_agenda: true, tirou_anteriores: 1 });
+    expect(textoDaDecisao('aprovada', r).descricao).toBe(
+      'O cliente recebeu a confirmação e a visita está na Agenda. A visita antiga deste cliente a este imóvel saiu da Agenda.',
+    );
+    expect(textoDaDecisao('outro_dia', { ...r, tirouAnteriores: 2 }).descricao).toMatch(
+      /As 2 visitas antigas/,
+    );
   });
 });
 

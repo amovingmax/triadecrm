@@ -14042,3 +14042,23 @@ Em 28/12, às 13h21, um admin respondeu no aviso a pergunta do adesivo na fachad
 - **Voltar:** o site, pela Vercel (`imova-hqkwrwfse`); o banco, pelo "COMO DESFAZER" no cabeçalho da migração, com as funções de antes em `~/triadecrm-backups/imova-antes-resposta-guardada-20261228`.
 - **Atenção para quem publicar o banco da Imova:** o `db push` ainda pede os arquivos `20261224110000` e `20261224130000` da branch `laboratorio-2312`.
 - **Recusada antes da correção:** a resposta das 17h51 sobre a vista para a praia (Multas Diniz) não saiu e não será recuperada; segue à mão quando a pessoa escrever.
+
+## A Imova trabalha mais sozinha, 1ª etapa — 29/12/2026 — só no computador, não publicada (RF-CON-02, RF-CON-05, RF-CON-09, RF-FUN-04)
+
+Pedido do dono em 29/12: um CRM "mais auto-suficiente e mais autônomo" e uma IA que converta lead em venda. Primeiro veio a varredura do sistema em produção (só leitura), depois a entrevista em 6 rodadas, e dela saiu um plano em três etapas. Esta é a primeira: parar de perder cliente, sem gastar crédito de IA e sem mudar o texto da IA. Branch local `imova-trabalha-sozinha`.
+
+- **O que a varredura mostrou (dezembro):** 27 conversas passadas da IA para a equipe, 8 sem resposta humana; 6 pedidos de visita desde 15/11, 2 na Agenda; das 2 visitas marcadas, nenhuma com resultado; 18 retomadas do dia 1 perdidas por horário.
+- **A dúvida passada para a equipe** toca no celular dos admins na hora, os dois ao mesmo tempo, e cobra uma vez depois de 30 minutos de expediente. A IA segue respondendo o resto (antes, calava). Continua calada em dois casos: o cliente pediu uma pessoa, ou o orçamento de IA acabou. A faixa da conversa diz "A IA segue respondendo o resto".
+- **Todo pedido de visita vira pendência**, inclusive o "podemos marcar?" sem dia. O cartão traz até 3 horários livres da Agenda, a mensagem pronta e um botão que confirma ou propõe. A IA não marca sozinha. Sem decisão em 30 minutos de expediente, cobra. Quem ainda está nas 24 horas vem primeiro; com a janela fechada, o botão leva à conversa, para mandar modelo. Remarcar tira da Agenda a visita antiga ao mesmo imóvel.
+- **"Como foi a visita?" ao cliente**, 2 horas depois, com os botões Gostei, Não gostei e Não pude ir. O toque grava o resultado e o próximo passo, e avisa os admins. Nasce DESLIGADO, em Ajustes → WhatsApp, ao lado do lembrete da véspera. Dentro das 24 horas é grátis; fora, é modelo pago.
+- **A retomada grátis** sai de segunda a sábado, das 8h às 20h, também para os frios. Quando a hora cai em domingo, feriado ou de noite, sai antes, no último horário permitido.
+- **O Funil** leva quem parou de escrever para Nutrição, com o motivo e o "Desfazer"; quem escreve de novo volta para Respondeu. Perdido e Negócio fechado continuam com a equipe.
+- **Robô parado** há 5 minutos (60 no do mercado) avisa os admins no celular, de novo a cada hora, e quando volta.
+- **A lista de terrenos baratos** saiu do "Para decidir" e do celular; continua na aba dela. Religar: `oportunidades.aviso` = `{"ligado": true}`.
+- **Banco:** 7 migrações, de `20261229150000` a `20261229210000`, só da Imova; na KOMUNE não fazem nada. Os robôs (`worker-wa`, `worker-ai`) não mudam. O modo de desfazer está no cabeçalho de cada uma.
+- **Conferido:** bancos do zero das duas empresas (Imova 7.322 testes, com os pgTAP 297 a 303 novos; KOMUNE 4.724, sem mudança nenhuma nas funções, tabelas e ajustes dela); site 2.948 testes, robôs 1.091; tipos e lint; e no Chrome, computador e celular, com clientes fictícios: confirmar e propor visita pelo cartão, a faixa da passagem, o "Para decidir" e a chave nova em Ajustes. Doze testes antigos mudaram porque a regra que eles fixavam mudou por decisão do dono.
+- **Não provado:** nada saiu pelo WhatsApp de verdade (no teste a mensagem para na fila), e nenhum aviso tocou num celular de verdade.
+- **O que acontece ao publicar:** na primeira rodada, cerca de 23 clientes parados vão para Nutrição, e dois pedidos de visita antigos (Multas Diniz e Nalva) viram pendência com aviso; a janela dos dois está fechada, e eles precisam de modelo.
+- **Decisão humana:** publicar na Imova e levar à main; aprovar os textos do lembrete da véspera e do "Como foi?" antes de mandá-los à Meta e ligar.
+- **Próximas etapas:** a 2ª mexe na IA que atende e espera janeiro, quando a bateria paga puder rodar; a 3ª traz o agente de Visitas, o Oportunidades por pedido de cliente (só para a equipe) e o valor e a comissão no negócio fechado.
+- **Atenção para quem publicar o banco da Imova:** o `db push` ainda pede os arquivos `20261224110000` e `20261224130000` da branch `laboratorio-2312`.

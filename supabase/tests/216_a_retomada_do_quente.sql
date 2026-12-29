@@ -157,13 +157,13 @@ select pg_temp.caso(10, '2026-12-01 15:30-03', 'quente', '2026-11-28 10:00-03'),
        pg_temp.caso(14, '2026-12-05 11:00-03', 'quente', '2026-11-28 10:00-03'),
        pg_temp.caso(15, '2026-12-06 10:00-03', 'quente', '2026-11-28 10:00-03'),
        pg_temp.caso(16, '2026-12-01 10:00-03', 'quente', '2026-12-01 13:00-03');
-select is(pg_temp.p(10, '2026-12-01 16:00-03'), 'aguardando 02/12 08:00 antecipada',
-          'às 15h30: as 4 h passam das 19h, então sai na quarta às 8h (e não às 11h31)');
+select is(pg_temp.p(10, '2026-12-01 16:00-03'), 'aguardando 01/12 19:31 antecipada',
+          'às 15h30: sai às 19h31 do mesmo dia (o texto vai até as 20h desde 29/12)');
 select is(pg_temp.p(11, '2026-12-01 22:00-03'), 'aguardando 02/12 08:00 antecipada', 'à noite: na abertura seguinte');
 select is(pg_temp.p(12, '2026-12-01 08:00-03'), 'aguardando 01/12 11:31 antecipada',
           'cedo, quando a das 20 h não cabe no horário: agora cabe');
 select is(pg_temp.p(13, '2026-12-04 10:00-03'), 'aguardando 04/12 13:01 antecipada', 'sexta de manhã: no mesmo dia');
-select is(pg_temp.p(14, '2026-12-05 11:30-03'), 'acabou', 'sábado às 11h: não cabe em horário nenhum, como hoje');
+select is(pg_temp.p(14, '2026-12-05 11:30-03'), 'aguardando 05/12 15:01 antecipada', 'sábado às 11h: no próprio sábado (desde 29/12)');
 select is(pg_temp.p(15, '2026-12-06 11:00-03'), 'aguardando 07/12 08:00',
           'domingo: as duas sairiam segunda às 8h, então vale a de todos');
 select is(pg_temp.p(16, '2026-12-01 14:30-03'), 'aguardando 01/12 17:00 antecipada',

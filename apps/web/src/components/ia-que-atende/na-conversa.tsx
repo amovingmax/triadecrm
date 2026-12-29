@@ -60,7 +60,7 @@ function mensagemDoErro(e: unknown): string {
   return 'O servidor não respondeu. Tente de novo.';
 }
 
-function useEstadoDaIa(fioId: string) {
+export function useEstadoDaIa(fioId: string) {
   return useQuery({
     queryKey: chaveDoEstado(fioId),
     queryFn: () => carregarEstado(fioId),

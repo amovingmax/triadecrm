@@ -50,6 +50,18 @@ export interface PedidoDeVisita {
   readonly criadoEm: string;
   /** Até quando a janela de 24 h está aberta (desde 22/12/2026), ou null se não se sabe. */
   readonly janelaAte: string | null;
+  /** Até 3 horários livres na agenda de quem está vendo (29/12/2026), o melhor primeiro. */
+  readonly sugestoes: readonly HorarioSugerido[];
+}
+
+/** Um horário livre que o banco sugere para a visita. */
+export interface HorarioSugerido {
+  /** AAAA-MM-DD. */
+  readonly dia: string;
+  /** HH:MM. */
+  readonly hora: string;
+  /** Já há visita a este imóvel nesse dia: uma viagem só. */
+  readonly junto: boolean;
 }
 
 export const CHAVE_DOS_PEDIDOS_DE_VISITA = ['visita-pedidos'] as const;
@@ -115,6 +127,33 @@ export function janelaDoPedido(
   };
 }
 
+function lerSugestoes(valor: unknown): HorarioSugerido[] {
+  return (Array.isArray(valor) ? valor : []).flatMap((bruta) => {
+    const s = (bruta ?? {}) as Record<string, unknown>;
+    const dia = texto(s.dia);
+    const hora = texto(s.hora);
+    return dia !== null && DIA_ISO.test(dia) && hora !== null && HORA_HHMM.test(hora)
+      ? [{ dia, hora, junto: s.junto === true }]
+      : [];
+  });
+}
+
+/**
+ * Quem ainda dá para responder vem primeiro (a janela que fecha antes, na frente); quem já
+ * passou das 24 h fica no fim, porque depende de modelo. Dentro de cada grupo, a ordem do banco.
+ */
+export function naOrdemDeResponder(
+  lista: readonly PedidoDeVisita[],
+  agora: Date,
+): PedidoDeVisita[] {
+  const peso = (p: PedidoDeVisita): number => {
+    const ate = p.janelaAte === null ? Number.NaN : new Date(p.janelaAte).getTime();
+    if (Number.isNaN(ate)) return Number.MAX_SAFE_INTEGER - 1;
+    return ate > agora.getTime() ? ate : Number.MAX_SAFE_INTEGER;
+  };
+  return [...lista].sort((a, b) => peso(a) - peso(b));
+}
+
 /** Um pedido como o banco devolve; null quando falta o que o cartão precisa. */
 export function lerPedido(valor: unknown): PedidoDeVisita | null {
   if (valor === null || typeof valor !== 'object') return null;
@@ -143,6 +182,7 @@ export function lerPedido(valor: unknown): PedidoDeVisita | null {
     comoDisse: texto(v.como_disse),
     criadoEm,
     janelaAte: texto(v.janela_ate),
+    sugestoes: lerSugestoes(v.sugestoes),
   };
 }
 
@@ -166,6 +206,12 @@ export function linhaDoPedido(p: PedidoDeVisita): string {
 export function diaExtenso(dia: string): string {
   const d = new Date(`${dia}T12:00:00Z`);
   return `${DIAS[d.getUTCDay()] ?? ''}, ${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+}
+
+/** "qui, 26/11", para caber no botão. */
+export function diaCurto(dia: string): string {
+  const d = new Date(`${dia}T12:00:00Z`);
+  return `${(DIAS[d.getUTCDay()] ?? '').slice(0, 3)}, ${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 }
 
 /** "10h", "10h30". */
@@ -299,6 +345,18 @@ export function oQueSai(
     : { decisao: 'outro_dia', texto: textoDaProposta(p, dia, hora) };
 }
 
+/**
+ * Por que os horários sugeridos não são o que o cliente pediu, ou null quando o primeiro é
+ * (ou quando ele não disse o dia).
+ */
+export function porQueOutroHorario(p: PedidoDeVisita, agora: Date): string | null {
+  if (p.data === null || p.sugestoes.length === 0) return null;
+  if (p.sugestoes.some((s) => dentroDoPedido(p, s.dia, s.hora))) return null;
+  if (p.data < diaEmFortaleza(agora)) return 'O dia que o cliente pediu já passou.';
+  if (fimDeSemana(p.data)) return 'O cliente pediu fim de semana, e a Agenda só aceita dia útil.';
+  return 'O que o cliente pediu não está livre na sua Agenda.';
+}
+
 // ------------------------------------------------------------------ a decisão
 
 export interface ResultadoDaDecisao {
@@ -312,6 +370,8 @@ export interface ResultadoDaDecisao {
   readonly agendaMotivo: string | null;
   /** O que já ocupa o horário. */
   readonly conflitos: readonly string[];
+  /** Quantas visitas antigas deste cliente ao mesmo imóvel saíram da Agenda (29/12/2026). */
+  readonly tirouAnteriores: number;
 }
 
 export function lerResultado(valor: unknown): ResultadoDaDecisao {
@@ -328,6 +388,7 @@ export function lerResultado(valor: unknown): ResultadoDaDecisao {
     conflitos: conflitos
       .map((c) => texto((c as Record<string, unknown> | null)?.titulo))
       .filter((t): t is string => t !== null),
+    tirouAnteriores: typeof v.tirou_anteriores === 'number' ? v.tirou_anteriores : 0,
   };
 }
 
@@ -414,8 +475,18 @@ function porQueAAgendaRecusou(r: ResultadoDaDecisao): Aviso {
 const SEM_MENSAGEM =
   'A mensagem não saiu (a janela de 24 h pode ter fechado): fale com o cliente pela conversa.';
 
-/** O que o aviso diz depois da decisão. */
+/** O que o aviso diz depois da decisão, com a visita antiga que saiu da Agenda, se saiu. */
 export function textoDaDecisao(decisao: Decisao, r: ResultadoDaDecisao): Aviso {
+  const aviso = oQueAconteceu(decisao, r);
+  if (!r.ok || r.tirouAnteriores === 0) return aviso;
+  const antigas =
+    r.tirouAnteriores === 1
+      ? 'A visita antiga deste cliente a este imóvel saiu da Agenda.'
+      : `As ${r.tirouAnteriores} visitas antigas deste cliente a este imóvel saíram da Agenda.`;
+  return { ...aviso, descricao: [aviso.descricao, antigas].filter(Boolean).join(' ') };
+}
+
+function oQueAconteceu(decisao: Decisao, r: ResultadoDaDecisao): Aviso {
   if (!r.ok) {
     if (r.motivo === 'ja_decidido') {
       return {

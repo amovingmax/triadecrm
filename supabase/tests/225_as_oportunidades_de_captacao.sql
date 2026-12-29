@@ -30,6 +30,10 @@ end $$;
 
 select plan(76);
 
+-- 29/12/2026: a lista fica guardada sem avisar (`oportunidades.aviso`). Aqui se prova o
+-- aviso ligado; o desligado está no 303.
+update public.app_settings set value = '{"ligado": true}' where key = 'oportunidades.aviso';
+
 insert into public.allowed_users (email, role, note) values
   ('a225@teste.local', 'admin', 'pgTAP 225'),
   ('g225@teste.local', 'gestor', 'pgTAP 225'),
@@ -293,7 +297,7 @@ select is((select count(*) from public.mercado_oportunidades o
 select is((select nome from app.avisos_catalogo() where tipo = 'oportunidade'), 'Oportunidade de captação',
           'o tipo novo, que cada um pode desligar');
 -- 16 desde 09/12/2026: a "Vantagem para aprovar" (20261209100000).
-select is((select count(*)::int from app.avisos_catalogo()), 19, 'e os outros da Imova continuam lá (19 com o Instagram, 28/12)');
+select is((select count(*)::int from app.avisos_catalogo()), 22, 'e os outros da Imova continuam lá (22 com o aviso ligado, 29/12)');
 select is((select agente || '/' || tarefa from app.diario_tarefa('avaliar_oportunidade')), 'oportunidades/avaliar_oportunidade',
           'no diário, a tarefa é do agente Oportunidades');
 select ok(not has_function_privilege('authenticated', 'public.oportunidade_entrada(uuid)', 'execute')

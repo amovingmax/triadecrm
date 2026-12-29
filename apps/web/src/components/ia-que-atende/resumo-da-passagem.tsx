@@ -10,7 +10,7 @@ import { useFio } from '@/components/conversas/contexto-do-fio';
 import { ChipTemperatura } from '@/components/temperatura';
 
 import { CHAVE_DA_IA } from './dados';
-import { IA_QUE_ATENDE } from './na-conversa';
+import { IA_QUE_ATENDE, useEstadoDaIa } from './na-conversa';
 import {
   ancoraDaPassagem,
   camposDoResumo,
@@ -37,7 +37,7 @@ import {
  *     saiu, embaixo da última mensagem até a passagem): o resumo inteiro, para sempre,
  *     como registro do que o corretor recebeu;
  *   * NO TOPO, em destaque, enquanto ninguém da equipe respondeu depois da passagem (e a
- *     IA continua parada ali): a linha do que ele quer, a temperatura e o próximo passo,
+ *     conversa segue com a equipe): a linha do que ele quer, a temperatura e o próximo passo,
  *     com o resto a um toque.
  *
  * UM PRÓXIMO PASSO SÓ (08/12/2026, passo 4 das funções dos agentes): com ficha, o próximo
@@ -225,6 +225,7 @@ export function FaixaDoResumoDaPassagem({
   const [aberta, setAberta] = useState(false);
   const idDoResumo = useId();
   const clientes = useQueryClient();
+  const { data: ia } = useEstadoDaIa(fioId);
 
   // Mensagem nova da IA na conversa aberta (o "já vou te passar"): lê as passagens de
   // novo na hora, sem esperar a janela voltar ao foco nem a próxima volta do relógio.
@@ -286,6 +287,8 @@ export function FaixaDoResumoDaPassagem({
               A IA passou este cliente{para} às {hora(passagem.criadaEm)}.
             </span>{' '}
             Ninguém da equipe respondeu ainda.
+            {/* 29/12/2026: ela não cala mais ao passar; a dúvida é da equipe, o resto é dela. */}
+            {ia?.atende === true ? ' A IA segue respondendo o resto.' : null}
           </p>
           {r ? (
             <>
