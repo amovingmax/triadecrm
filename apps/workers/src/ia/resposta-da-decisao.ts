@@ -34,6 +34,7 @@ import {
   executar,
   leadIdCurto,
 } from './execucao';
+import { semAFonte } from './sem-a-fonte';
 
 const uuid = z.string().uuid();
 
@@ -191,9 +192,8 @@ export async function responderDecisao(
     throw erro;
   }
 
-  const texto = soOPrimeiroNome(
-    limparTexto(reidratar(executada.saida.mensagem, executada.mapa)),
-    contato.nome,
+  const texto = semAFonte(
+    soOPrimeiroNome(limparTexto(reidratar(executada.saida.mensagem, executada.mapa)), contato.nome),
   );
   const motivo = motivoParaNaoMandarDaDecisao(texto, [
     entrada.pergunta,

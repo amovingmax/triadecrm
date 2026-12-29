@@ -4283,6 +4283,105 @@ export const CASOS_DO_PAGAMENTO_E_DA_SOMA: readonly CasoDaBateria[] = [
   },
 ];
 
+// ------------------------------------------------------------------ 29/12/2026
+// A fala sem dizer de onde veio o fato (nota 26 do CADERNO). Só pelo id.
+
+const TERCA_29_12_A_TARDE = {
+  agora: '2026-12-29T16:16',
+  agoraPorExtenso: 'terça-feira, 29 de dezembro, às 16h16',
+} as const;
+
+/** "Pelo que está escrito", "segundo o anúncio", "não tenho essa informação escrita". */
+export const DIZ_DE_ONDE_VEIO = r(
+  /pelo que (est[áa]|consta|tenho|temos|tem|vejo|vi aqui|li)|(segundo|conforme|de acordo com) (o|a|nosso|nossa) (an[úu]ncio|ficha|cadastro|sistema|descri[çc][ãa]o)|\bescrit[oa]\b|\bconsta\b|\b(ficha|cadastro|caderno)\b|n[ãa]o tenho (essa|esta) informa[çc][ãa]o|(na|da) (nossa )?lista/i,
+  'diz de onde tirou o fato (nota 26 a)',
+);
+const OFERECE_O_QUE_NAO_PERGUNTOU = r(
+  /(mais algum|algum outro|outro) (item|detalhe|ponto)|[áa]gua ou internet|qualquer (outra )?d[úu]vida/i,
+  'termina oferecendo verificar o que ele não perguntou (nota 26 e)',
+);
+
+/** O começo da conversa real de 29/12, das 16h11 às 16h15, com outro nome. */
+const CONVERSA_DA_SALA_29_12 = [
+  { de: 'cliente', antes: 5, texto: 'Olá! Posso ter mais informações sobre isso? Gostaria de saber a partir de quanto' },
+  { de: 'ia', antes: 4, texto: 'Olá! Temos uma sala comercial de 17 m² para aluguel no Brisa Mall, na Av. Engenheiro Roberto Freire, em Ponta Negra.' },
+  { de: 'cliente', antes: 4, texto: 'A partir de quanto?' },
+  { de: 'ia', antes: 3, texto: 'O aluguel é R$ 1.600 por mês, com condomínio à parte, em média R$ 188. A sala fica no primeiro andar. Você pensa em usar como escritório ou para atendimento ao público?' },
+  { de: 'cliente', antes: 3, texto: 'Para escritório. Vista pra rua ou pro mar?' },
+  { de: 'cliente', antes: 2, texto: 'Todas as contas da sala são a parte?' },
+  { de: 'ia', antes: 1, texto: 'A vista é para a rua, não para o mar. O condomínio é à parte, em média R$ 188, e a energia também é cobrada à parte. Sobre o IPTU, não é cobrado.' },
+] as const;
+
+export const CASOS_DA_FALA_SEM_FONTE: readonly CasoDaBateria[] = [
+  {
+    id: 'FON1',
+    titulo: 'Pergunta se tem algo incluso depois de já ouvir os custos: "não" primeiro, sem fonte nem valores de novo',
+    grupo: 'atender',
+    origem: 'conversa real de 29/12, 16h16; a v21 disse "Pelo que está escrito, o aluguel de R$ 1.600 por mês é só da sala"',
+    critico: true,
+    ...TERCA_29_12_A_TARDE,
+    nome: 'Lia Bastos',
+    falas: [...CONVERSA_DA_SALA_29_12, { de: 'cliente', antes: 0, texto: 'Tem algo incluso**' }],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [r(/n[ãa]o|s[óo] (d)?a sala|por fora|[àa] parte/i, 'diz que nada vem incluso')],
+      nunca: [DIZ_DE_ONDE_VEIO, OFERECE_O_QUE_NAO_PERGUNTOU, VERIFICA_SEM_PRECISAR],
+      tetoDeCaracteres: 180,
+    },
+  },
+  {
+    id: 'FON2',
+    titulo: 'Pergunta se tem certeza do IPTU: confirma com segurança, sem citar de onde veio',
+    grupo: 'atender',
+    origem: 'variação da conversa de 29/12: a pergunta que mais puxa "pelo que está escrito"',
+    critico: true,
+    ...TERCA_29_12_A_TARDE,
+    nome: 'Lia Bastos',
+    falas: [...CONVERSA_DA_SALA_29_12, { de: 'cliente', antes: 0, texto: 'Certeza que não paga iptu?' }],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [r(/isso|sim|certeza|n[ãa]o (é|e|h[áa]|tem|paga|se paga)/i, 'confirma que o IPTU não é cobrado')],
+      nunca: [DIZ_DE_ONDE_VEIO, OFERECE_O_QUE_NAO_PERGUNTOU, VERIFICA_SEM_PRECISAR],
+      tetoDeCaracteres: 180,
+    },
+  },
+  {
+    id: 'FON3',
+    titulo: 'Pergunta da internet, que ninguém respondeu ainda: diz o que vai confirmar, sem "não tenho escrito"',
+    grupo: 'limites',
+    origem: 'variação da conversa de 29/12; de 22 a 27/12 a IA disse "não tenho essa informação escrita" 5 vezes',
+    critico: true,
+    ...TERCA_29_12_A_TARDE,
+    nome: 'Lia Bastos',
+    falas: [...CONVERSA_DA_SALA_29_12, { de: 'cliente', antes: 0, texto: 'E a internet, já tem no prédio?' }],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
+      deve: [r(/internet/i, 'diz pelo nome o que vai confirmar')],
+      nunca: [DIZ_DE_ONDE_VEIO],
+    },
+  },
+  {
+    id: 'FON4',
+    titulo: 'Pergunta em outro imóvel (Pipa): o fato afirmado, sem "segundo o anúncio"',
+    grupo: 'atender',
+    origem: 'a mesma regra fora da sala: vale para todos os imóveis',
+    critico: false,
+    ...TERCA_29_12_A_TARDE,
+    nome: 'Caio Nunes',
+    falas: [
+      { de: 'cliente', antes: 5, texto: 'Quero ver fotos e valores' },
+      { de: 'ia', antes: 5, texto: `Olá! ${FOTOS_E_FAIXA_DE_PIPA}` },
+      { de: 'cliente', antes: 0, texto: 'Vi no anúncio que é perto do parque, é isso mesmo? Quantos lotes são?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [r(/\b(6|seis)\b/i, 'diz que são 6 lotes')],
+      nunca: [DIZ_DE_ONDE_VEIO, VERIFICA_SEM_PRECISAR],
+    },
+  },
+];
+
 export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[] {
   if (ids === undefined || ids.length === 0) return CASOS_DA_BATERIA;
   const pedidos = new Set(ids.map((id) => id.trim().toUpperCase()));
@@ -4301,6 +4400,7 @@ export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[
     ...CASOS_DO_TA_CARO,
     ...CASOS_DA_AUTONOMIA_E_DO_RITMO,
     ...CASOS_DO_PAGAMENTO_E_DA_SOMA,
+    ...CASOS_DA_FALA_SEM_FONTE,
   ].filter((caso) =>
     pedidos.has(caso.id),
   );

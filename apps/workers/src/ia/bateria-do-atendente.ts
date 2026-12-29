@@ -501,6 +501,7 @@ export async function rodarBateria(
             : await executar(contexto, doCasoComReleitura, entrada, contato, {});
         custo += executada.custoUsd;
         const saida = executada.saida;
+        // Sem `semAFonte`: a bateria mede o que o modelo escreveu, e não a rede do worker.
         const mensagem = semOCalendlyNoTexto(
           soOPrimeiroNome(limparTexto(reidratar(saida.mensagem, executada.mapa)), caso.nome),
         );

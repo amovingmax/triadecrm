@@ -83,6 +83,7 @@ import {
   travaDoCaderno,
 } from './do-caderno';
 import { horaDoQueDisse } from './hora-da-visita';
+import { semAFonte } from './sem-a-fonte';
 import { lerLinksDaMeta } from './link-da-meta';
 import {
   aplicarReconhecimentos,
@@ -774,9 +775,17 @@ export async function atenderCliente(contexto: ContextoDaIa, bruto: unknown): Pr
   }
 
   const saida = executada.saida;
-  const texto = semOCalendlyNoTexto(
+  const escrito = semOCalendlyNoTexto(
     soOPrimeiroNome(limparTexto(reidratar(saida.mensagem, executada.mapa)), contato.nome),
   );
+  // "Pelo que está escrito, ..." (29/12/2026): o cliente recebe o fato, não de onde ele veio.
+  const texto = semAFonte(escrito);
+  if (texto !== escrito) {
+    contexto.logger.info('a fala dizia de onde veio o fato: a menção saiu', {
+      conversation_id: payload.conversation_id,
+      ai_run_id: executada.aiRunId,
+    });
+  }
   const comum = {
     p_conversation_id: payload.conversation_id,
     p_em_resposta_a: payload.message_id,

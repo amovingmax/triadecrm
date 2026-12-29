@@ -52,6 +52,7 @@ import {
   executar,
   leadIdCurto,
 } from './execucao';
+import { semAFonte } from './sem-a-fonte';
 
 const uuid = z.string().uuid();
 
@@ -445,7 +446,9 @@ export async function retomarConversa(
     );
   }
 
-  const texto = soOPrimeiroNome(limparTexto(reidratar(lida.saida.mensagem, lida.mapa)), lida.nome);
+  const texto = semAFonte(
+    soOPrimeiroNome(limparTexto(reidratar(lida.saida.mensagem, lida.mapa)), lida.nome),
+  );
   const conferir = e.antecipada === true ? motivoParaNaoMandarV3 : motivoParaNaoMandarV2;
   const proibido = conferir(texto, contextoDosNumeros(e));
   if (proibido !== null) {
