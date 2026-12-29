@@ -42,6 +42,8 @@
 import { createSign } from 'node:crypto';
 
 const ESCOPO = 'https://www.googleapis.com/auth/calendar.events';
+/** O da agenda de cada pessoa (`google-pessoal.ts`): criar e compartilhar pedem mais que eventos. */
+export const ESCOPO_DE_AGENDAS = 'https://www.googleapis.com/auth/calendar';
 const TOKEN_URI_PADRAO = 'https://oauth2.googleapis.com/token';
 const API_PADRAO = 'https://www.googleapis.com/calendar/v3';
 
@@ -87,6 +89,7 @@ export function jwtDaContaDeServico(
   credencial: CredencialDoGoogle,
   agoraSegundos: number,
   sub?: string,
+  escopo: string = ESCOPO,
 ): string {
   const cabecalho = base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
   const emNomeDe = sub?.trim();
@@ -94,7 +97,7 @@ export function jwtDaContaDeServico(
     JSON.stringify({
       iss: credencial.client_email,
       ...(emNomeDe ? { sub: emNomeDe } : {}),
-      scope: ESCOPO,
+      scope: escopo,
       aud: credencial.token_uri ?? TOKEN_URI_PADRAO,
       iat: agoraSegundos,
       exp: agoraSegundos + 3600,
@@ -150,6 +153,8 @@ export class ClienteDoGoogleAgenda {
       credencial: CredencialDoGoogle;
       /** O usuário do Workspace em nome de quem o token sai (plano B). */
       sub?: string;
+      /** Vazio = só eventos. */
+      escopo?: string;
       buscar?: typeof fetch;
       /** Segundos desde 1970. Substituível nos testes. */
       agora?: () => number;
@@ -173,7 +178,12 @@ export class ClienteDoGoogleAgenda {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-        assertion: jwtDaContaDeServico(this.opcoes.credencial, this.agora(), this.opcoes.sub),
+        assertion: jwtDaContaDeServico(
+          this.opcoes.credencial,
+          this.agora(),
+          this.opcoes.sub,
+          this.opcoes.escopo,
+        ),
       }).toString(),
     });
     const corpo = (await resposta.json().catch(() => ({}))) as {
@@ -192,11 +202,12 @@ export class ClienteDoGoogleAgenda {
     return this.tokenAtual;
   }
 
-  private async chamar(
+  /** Um pedido à API. `dados` é o corpo da resposta que deu certo; `erro`, o motivo da recusa. */
+  async chamar(
     metodo: string,
     caminho: string,
     corpo?: Record<string, unknown>,
-  ): Promise<{ status: number; erro: string }> {
+  ): Promise<{ status: number; erro: string; dados: Record<string, unknown> }> {
     const resposta = await this.buscar(`${this.opcoes.api ?? API_PADRAO}${caminho}`, {
       method: metodo,
       headers: {
@@ -209,14 +220,10 @@ export class ClienteDoGoogleAgenda {
       // Token recusado: o próximo pedido busca outro.
       this.tokenAtual = null;
     }
-    let erro = '';
-    if (!resposta.ok) {
-      const json = (await resposta.json().catch(() => ({}))) as { error?: { message?: string } };
-      erro = json.error?.message ?? resposta.statusText ?? '';
-    } else {
-      await resposta.body?.cancel().catch(() => undefined);
-    }
-    return { status: resposta.status, erro };
+    const json = (await resposta.json().catch(() => ({}))) as Record<string, unknown>;
+    if (resposta.ok) return { status: resposta.status, erro: '', dados: json };
+    const erro = (json.error as { message?: string } | undefined)?.message;
+    return { status: resposta.status, erro: erro ?? resposta.statusText ?? '', dados: {} };
   }
 
   private caminhoDosEventos(calendario: string): string {
@@ -249,7 +256,8 @@ export class ClienteDoGoogleAgenda {
     return this.gravarCorpo(calendario, eventoId, corpoDoFeriado(dia, ate), 'PUT');
   }
 
-  private async gravarCorpo(
+  /** Grava um evento de id conhecido; o que já existe é atualizado no lugar. */
+  async gravarCorpo(
     calendario: string,
     eventoId: string,
     corpo: Record<string, unknown>,

@@ -291,8 +291,8 @@ export interface Empresa {
      */
     agendaDiaEmFoco: boolean;
     /**
-     * O Google Agenda de cada pessoa (30/12/2026): nos ajustes da Agenda, ela liga a conta
-     * Google pessoal e as visitas e reuniões da empresa aparecem lá, numa agenda separada.
+     * O Google Agenda de cada pessoa (30/12/2026): nos ajustes da Agenda, ela diz o
+     * e-mail do Google e o robô da empresa compartilha com ela uma agenda com as visitas e reuniões.
      * É cópia de ida: o CRM não lê nada do Google (ADR-15). Só da Imova: o banco também
      * trava (as funções `google_agenda_*` só existem lá).
      */

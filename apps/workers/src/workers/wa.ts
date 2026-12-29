@@ -48,6 +48,7 @@
  */
 import { avisarDoAcumulo } from '../whatsapp/aviso-por-email';
 import { recuperarMidias } from '../whatsapp/midias-atrasadas';
+import { criarGooglePessoal } from '../agenda/google-pessoal';
 import { criarSincronizacaoDaAgenda } from '../agenda/sincronizar';
 import { avisarDasReunioes } from '../whatsapp/reuniao-avisos';
 import { ClienteDaGraph, VERSAO_PADRAO } from '../whatsapp/graph';
@@ -262,6 +263,13 @@ export async function runWa(ctx: WorkerContext<'wa'>): Promise<number> {
     });
   }
 
+  // O Google Agenda de cada pessoa da equipe (só na Imova), com a mesma conta de serviço.
+  const googlePessoal = criarGooglePessoal({
+    cliente,
+    logger,
+    credencialGoogle: env.GOOGLE_AGENDA_CREDENCIAL,
+  });
+
   const pulso = criarPulso({ cliente, logger, worker: 'wa' });
   await pulso.bater('ok', null, {
     modo: umaVez ? 'uma-vez' : 'contínuo',
@@ -343,6 +351,11 @@ export async function runWa(ctx: WorkerContext<'wa'>): Promise<number> {
         proximaAgenda = Date.now() + INTERVALO_DA_AGENDA_MS;
         await agenda.rodar();
       }
+
+      // 1g · O Google Agenda de cada pessoa, em segundo plano: o WhatsApp não espera
+      //      por ele. No `--uma-vez`, uma passada só.
+      if (umaVez) await googlePessoal.rodar();
+      else googlePessoal.talvezRodar();
 
       // 2 · O que a tela aprovou e ainda não estava na fila.
       const pendentes = await enfileirarPendentes(cliente, 50);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Plus, Settings2 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -21,7 +21,6 @@ import {
 import { DIAS_DE_VISITA_NA_EMPRESA } from '@/components/visitas/dias-de-visita';
 
 import { useEspelhoComProblema } from '../cartao-do-espelho';
-import { useGoogleAgendaComProblema } from '../cartao-google-agenda';
 import type { ContextoDaAgenda } from '../dados';
 import {
   diasDaSemana,
@@ -67,10 +66,8 @@ export interface ComumDoFoco {
   aoMarcar: (() => void) | null;
   aoPedirDesfecho: (pedido: PedidoDeDesfecho) => void;
   aoMudar: () => void;
-  /** O que mora atrás da engrenagem: Google, espelho, Calendly e o que ainda não está ligado. */
+  /** O que mora atrás da engrenagem: espelho, Calendly e o que ainda não está ligado. */
   ajustes: ReactNode;
-  ajustando: boolean;
-  aoAjustar: (aberto: boolean) => void;
 }
 
 /**
@@ -123,9 +120,8 @@ export function Moldura({
   children: ReactNode;
 }) {
   const { contexto, dia, hoje, pessoa } = comum;
+  const [ajustando, setAjustando] = useState(false);
   const espelhoComProblema = useEspelhoComProblema(comum.comEspelho);
-  const googleComProblema = useGoogleAgendaComProblema();
-  const pedeAtencao = espelhoComProblema || googleComProblema;
   const refDoPainel = usePainelNoCelular(cobrindo, aoVoltar);
   const ir = aoIr ?? comum.aoIrParaDia;
 
@@ -179,12 +175,14 @@ export function Moldura({
                 <div className="flex shrink-0 gap-2 lg:order-last">
                   <BotaoEscuro
                     rotulo={
-                      pedeAtencao ? 'Ajustes da agenda: precisa de atenção' : 'Ajustes da agenda'
+                      espelhoComProblema
+                        ? 'Ajustes da agenda: precisa de atenção'
+                        : 'Ajustes da agenda'
                     }
-                    aoClicar={() => comum.aoAjustar(true)}
+                    aoClicar={() => setAjustando(true)}
                   >
                     <Settings2 className="size-5" aria-hidden="true" />
-                    {pedeAtencao ? (
+                    {espelhoComProblema ? (
                       <span className="absolute top-2 right-2 size-2 rounded-full bg-[#f38121]" />
                     ) : null}
                   </BotaoEscuro>
@@ -291,7 +289,7 @@ export function Moldura({
         </div>
       )}
 
-      <Sheet open={comum.ajustando} onOpenChange={comum.aoAjustar}>
+      <Sheet open={ajustando} onOpenChange={setAjustando}>
         <SheetContent className="overflow-y-auto sm:max-w-lg">
           <SheetHeader>
             <SheetTitle>Ajustes da agenda</SheetTitle>

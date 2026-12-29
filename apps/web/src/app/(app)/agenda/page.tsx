@@ -4,7 +4,6 @@ import { requireRole } from '@/lib/auth/session';
 import { PAPEIS_DO_CRM, podeMarcarCompromisso, veAgendaDaEquipe } from '@/lib/navegacao';
 import { carregarContextoDaAgenda } from '@/components/agenda/dados';
 import { ESPELHO_NA_EMPRESA } from '@/components/agenda/espelho-no-google';
-import { GOOGLE_NA_EMPRESA, lerResultado } from '@/components/agenda/google-agenda';
 import { TelaAgenda } from '@/components/agenda/tela-agenda';
 import { hojeEmNatal, type Dia, type Visao } from '@/components/agenda/tipos';
 import { DIAS_DE_VISITA_NA_EMPRESA } from '@/components/visitas/dias-de-visita';
@@ -59,7 +58,6 @@ export default async function Pagina({
       // Só o admin: é ele quem roda a conferência e liga o espelho. O banco
       // deixa o gestor ler também (`agenda_espelho_estado`).
       mostrarEspelho={ESPELHO_NA_EMPRESA && sessao.papel === 'admin'}
-      voltaDoGoogle={GOOGLE_NA_EMPRESA ? lerResultado(params.google) : null}
     />
   );
 }

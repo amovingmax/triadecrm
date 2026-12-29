@@ -37,10 +37,8 @@ import { TelaDiaEmFoco, type ChegadaNoDia } from './foco/tela-dia-em-foco';
 import { TelaRotaEmFoco } from './foco/tela-rota-em-foco';
 import { TelaSemanaEmFoco } from './foco/tela-semana-em-foco';
 import { CartaoDoEspelhoNoGoogle } from './cartao-do-espelho';
-import { CartaoGoogleAgenda } from './cartao-google-agenda';
 import { FolhaDesfecho } from './folha-desfecho';
 import { BotaoNovoCompromisso, FolhaNovoCompromisso } from './folha-novo-compromisso';
-import { FRASES_DA_VOLTA, type ResultadoDoGoogle } from './google-agenda';
 import { LinkDoCalendly } from './link-do-calendly';
 import { ListaDoDia } from './lista-dia';
 import { QuemAtendeOCalendly } from './quem-atende-o-calendly';
@@ -100,7 +98,6 @@ export function TelaAgenda({
   visaoInicial,
   diaDeVisitaInicial = null,
   mostrarEspelho = false,
-  voltaDoGoogle = null,
 }: {
   usuarioId: string;
   /** Assina a confirmação do pedido de visita, em "Precisam de você" (Dia em foco). */
@@ -129,8 +126,6 @@ export function TelaAgenda({
    * que a equipe marca aqui está sumindo do Calendly.
    */
   mostrarEspelho?: boolean;
-  /** Como terminou a ligação com o Google Agenda, na volta de lá (`?google=`; só na Imova). */
-  voltaDoGoogle?: ResultadoDoGoogle | null;
 }) {
   const [dia, setDia] = useState<Dia>(diaInicial);
   const [visao, setVisao] = useState<Visao>(visaoInicial);
@@ -154,14 +149,6 @@ export function TelaAgenda({
     compromisso: Compromisso;
     desfecho: DesfechoCatalogo;
   } | null>(null);
-
-  // A volta do Google abre os ajustes, onde a pessoa estava, com o que aconteceu.
-  const [ajustando, setAjustando] = useState(voltaDoGoogle !== null);
-  useEffect(() => {
-    if (!voltaDoGoogle) return;
-    const avisar = voltaDoGoogle === 'ligada' ? toast.success : toast.error;
-    avisar(FRASES_DA_VOLTA[voltaDoGoogle], { id: 'google-agenda' });
-  }, [voltaDoGoogle]);
 
   const clienteDeConsultas = useQueryClient();
   const inicio = inicioDaSemana(dia);
@@ -382,11 +369,8 @@ export function TelaAgenda({
       aoMarcar: podeMarcarAqui ? () => setMarcando(true) : null,
       aoPedirDesfecho: setPedido,
       aoMudar: recarregar,
-      ajustando,
-      aoAjustar: setAjustando,
       ajustes: (
         <>
-          <CartaoGoogleAgenda />
           {mostrarEspelho ? <CartaoDoEspelhoNoGoogle /> : null}
           {ehAdmin && EMPRESA.modulos.calendly ? <QuemAtendeOCalendly /> : null}
           {ehAdmin && EMPRESA.modulos.agendaComImovel ? <LinkDoCalendly /> : null}

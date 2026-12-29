@@ -1,17 +1,16 @@
 -- =====================================================================
--- pgTAP — O Google Agenda de cada um (migração 20261230100000, Imova)
+-- pgTAP — O Google Agenda de cada um (migrações 20261230100000 e 20261230110000, Imova)
 --
 -- Prova:
---   1. quem liga: admin, gestor e SDR ativos; leitura e quem saiu, não;
+--   1. quem liga: admin, gestor e SDR ativos; leitura, não; e-mail torto é recusado;
 --   2. o que vai: visita com e sem hora, reunião com hora; a reunião "a marcar", a tarefa
 --      comum, a cancelada, a ficha excluída e a fechada antes da hora ficam de fora;
 --   3. o texto: cliente, imóvel, quem atende e o link; nunca telefone nem e-mail;
 --   4. toda a equipe ou só as minhas;
---   5. o que falta gravar e o que sobrou para apagar; mudou a hora, grava de novo;
+--   5. o trabalho do robô: criar, copiar, apagar; mudou a hora, grava de novo;
 --   6. a falha espera e não segura as outras; a resposta de outra agenda não vale;
---   7. ligar de novo, desligar e apagar o perfil: a chave sai do Vault;
---   8. quem saiu da equipe: os eventos saem do Google antes de a chave ser esquecida;
---   9. a rotina só chama quando há o que fazer; privilégios.
+--   7. trocar de e-mail, desligar, sair da equipe ou apagar o perfil: a agenda antiga sai do Google;
+--   8. privilégios.
 --
 -- Só na Imova. Roda em transação e desfaz tudo.
 -- =====================================================================
@@ -85,7 +84,13 @@ create function pg_temp.copiar(p_quem uuid, p_calendario text) returns void lang
            array(select (e ->> 'item_id')::uuid from jsonb_array_elements(l -> 'apagar') e))
     from (select app.google_agenda_lista(p_quem, 200) as l) x $$;
 
+delete from app.google_agendas;
+delete from app.google_agendas_a_apagar;
 update public.app_settings set value = value || '{"crm_url": "https://crm.invalid"}' where key = 'google.agenda';
+-- O trabalho que o robô receberia agora ('criar', 'copiar' ou 'apagar').
+create function pg_temp.trabalho(p_qual text) returns jsonb language sql as $$
+  select public.google_agenda_pendencias(200) -> p_qual $$;
+
 insert into public.organizations (id, name, phone_e164, source_id, owner_id)
 select pg_temp.org(x.n), x.nome, '+558499993050' || x.n,
        (select id from public.sources where slug = 'captura_campo'), pg_temp.ari()
@@ -113,28 +118,32 @@ update public.organizations set deleted_at = now() where id = pg_temp.org(2);
 -- =====================================================================
 -- 1. Quem liga
 -- =====================================================================
+select is(pg_temp.estado(pg_temp.sol(), 'sdr'), '{"ligada": false, "sugestao": "s305@teste.local"}'::jsonb,
+  'antes de ligar, a tela sugere o e-mail do login');
 select pg_temp.entrar(pg_temp.sol(), 'sdr');
-select is(public.google_agenda_pedir(), pg_temp.sol(), 'o SDR pode ligar a conta dele');
-select is(public.google_agenda_estado(), '{"ligada": false}'::jsonb, 'antes de ligar, a tela sabe que não há nada');
 select throws_ok($$select public.google_agenda_alcance('meus')$$, 'P0002', null, 'sem ligar, não há o que escolher');
+select throws_ok($$select public.google_agenda_ligar('sol@pessoal')$$, '22023', null, 'e-mail incompleto é recusado');
+select throws_ok($$select public.google_agenda_ligar('a@b.com, c@d.com')$$, '22023', null, 'dois e-mails também');
+select throws_ok($$select public.google_agenda_ligar(null)$$, '22023', null, 'e vazio também');
 select pg_temp.entrar(pg_temp.lu(), 'leitura');
-select throws_ok($$select public.google_agenda_pedir()$$, '42501', null, 'o papel leitura não liga');
+select throws_ok($$select public.google_agenda_ligar('lu@pessoal.com')$$, '42501', null, 'o papel leitura não liga');
 select throws_ok($$select public.google_agenda_estado()$$, '42501', null, 'nem consulta');
+select pg_temp.entrar(pg_temp.ari(), 'admin');
+select lives_ok($$select public.google_agenda_ligar(' Ari@Pessoal.com ')$$, 'o admin liga com o e-mail pessoal');
 select pg_temp.sair();
-select throws_ok(format($$select public.google_agenda_guardar(%L, 'chave', 'lu@pessoal.invalid', 'cal-lu')$$, pg_temp.lu()),
-  '42501', null, 'e a função na nuvem também não consegue guardar por essa pessoa');
-select throws_ok(format($$select public.google_agenda_guardar(%L, '  ', 'ari@pessoal.invalid', 'cal-ari')$$, pg_temp.ari()),
-  '22023', null, 'sem a chave de longa duração não liga');
-
-select public.google_agenda_guardar(pg_temp.ari(), 'chave-do-ari', 'Ari@Pessoal.invalid ', 'cal-ari');
-select is((select count(*)::int from vault.decrypted_secrets
-            where name = 'google_agenda:' || pg_temp.ari() and decrypted_secret = 'chave-do-ari'),
-  1, 'a chave foi para o Vault');
-select ok(not (select to_jsonb(l)::text like '%chave-do-ari%' from app.google_agendas l where pessoa_id = pg_temp.ari()),
-  'e não aparece na tabela');
-select is(pg_temp.estado(pg_temp.ari(), 'admin') ->> 'email', 'ari@pessoal.invalid', 'a tela mostra a conta ligada');
-select ok(pg_temp.estado(pg_temp.ari(), 'admin')::text not like '%chave%', 'e nunca a chave');
-select is(pg_temp.estado(pg_temp.sol(), 'sdr'), '{"ligada": false}'::jsonb, 'cada pessoa vê só a própria ligação');
+select is(pg_temp.estado(pg_temp.ari(), 'admin') ->> 'email', 'ari@pessoal.com', 'a tela mostra o e-mail, arrumado');
+select is(pg_temp.estado(pg_temp.ari(), 'admin') ->> 'calendario', null, 'e que o robô ainda não criou a agenda');
+select is(pg_temp.estado(pg_temp.sol(), 'sdr') ->> 'ligada', 'false', 'cada pessoa vê só o próprio');
+select is(pg_temp.trabalho('criar'), jsonb_build_array(jsonb_build_object('pessoa', pg_temp.ari(), 'email', 'ari@pessoal.com')),
+  'o robô recebe a agenda a criar');
+select is(pg_temp.trabalho('copiar'), '[]'::jsonb, 'e nada a copiar antes disso');
+select public.google_agenda_resultado(pg_temp.ari(), null, p_erro => 'Google 400: Invalid scope value.');
+select is(pg_temp.trabalho('criar'), '[]'::jsonb, 'o Google recusou: a criação espera a vez');
+update app.google_agendas set depois_de = null, ligada_em = now() - interval '6 minutes';
+select is(pg_temp.estado(pg_temp.ari(), 'admin') ->> 'com_erro', 'true', 'cinco minutos sem agenda: a tela conta');
+select ok(public.google_agenda_criada(pg_temp.ari(), 'ari@pessoal.com', 'cal-ari'), 'o robô criou a agenda');
+select results_eq($$select e ->> 'calendario', e ->> 'com_erro' from pg_temp.estado(pg_temp.ari(), 'admin') e$$,
+  $$values ('cal-ari', 'false')$$, 'e a tela ganha o link, sem erro');
 
 -- =====================================================================
 -- 2. O que vai, e o que não vai
@@ -183,12 +192,12 @@ update app.google_agendas set alcance = 'todos' where pessoa_id = pg_temp.ari();
 -- =====================================================================
 select is(pg_temp.lista(pg_temp.ari(), 'gravar'), '0,1,2', 'nada copiado: tudo por gravar');
 select is(pg_temp.lista(pg_temp.ari(), 'apagar'), '', 'e nada por apagar');
-select ok((select p -> 'chave' = '"chave-do-ari"' and p ->> 'calendario' = 'cal-ari'
-             from jsonb_array_elements(public.google_agenda_pendencias(pg_temp.ari())) p),
-  'a função na nuvem recebe a chave e a agenda junto com a lista');
+select ok((select p ->> 'calendario' = 'cal-ari' and jsonb_array_length(p -> 'gravar') >= 3
+             from jsonb_array_elements(pg_temp.trabalho('copiar')) p where p ->> 'pessoa' = pg_temp.ari()::text),
+  'o robô recebe a agenda junto com a lista');
 select pg_temp.copiar(pg_temp.ari(), 'cal-ari');
 select is(pg_temp.lista(pg_temp.ari(), 'gravar'), '', 'copiou: nada por gravar');
-select is(public.google_agenda_pendencias(pg_temp.ari()), '[]'::jsonb, 'e a pessoa sai da lista de trabalho');
+select is(pg_temp.trabalho('copiar'), '[]'::jsonb, 'e a pessoa sai da lista de trabalho');
 select ok((pg_temp.estado(pg_temp.ari(), 'admin') ->> 'copiados')::int >= 3, 'a tela conta o que está lá');
 
 update public.tasks set due_at = pg_temp.em(2, 11) where id = pg_temp.tar(0);
@@ -229,63 +238,62 @@ select is(pg_temp.lista(pg_temp.ari(), 'gravar'), '0,1', 'passada a espera, tent
 select pg_temp.copiar(pg_temp.ari(), 'outra-agenda');
 select is(pg_temp.lista(pg_temp.ari(), 'gravar'), '0,1', 'resposta de outra agenda é ignorada');
 select public.google_agenda_resultado(pg_temp.ari(), 'cal-ari', '[]', '{}', '[]', 'Google fora do ar');
-select ok((select depois_de > now() and tentativas = 1 and parada is null from app.google_agendas where pessoa_id = pg_temp.ari()),
+select ok((select depois_de > now() and tentativas = 1 and calendario_id = 'cal-ari' from app.google_agendas where pessoa_id = pg_temp.ari()),
   'Google fora do ar: a pessoa espera e a ligação continua');
-select is(public.google_agenda_pendencias(pg_temp.ari()), '[]'::jsonb, 'e não entra na próxima passada');
-select public.google_agenda_resultado(pg_temp.ari(), 'cal-ari', '[]', '{}', '[]', null, 'acesso_revogado');
-select is(pg_temp.estado(pg_temp.ari(), 'admin') ->> 'parada', 'acesso_revogado', 'tirou o acesso no Google: a tela pede para ligar de novo');
-select is(public.google_agenda_pendencias(pg_temp.ari()), '[]'::jsonb, 'e o CRM para de tentar');
+select is(pg_temp.trabalho('copiar'), '[]'::jsonb, 'e não entra na próxima passada');
+select public.google_agenda_resultado(pg_temp.ari(), 'cal-ari', p_erro => 'Google 404: Not Found', p_sumiu => true);
+update app.google_agendas set depois_de = null;
+select is(jsonb_array_length(pg_temp.trabalho('criar')), 1, 'a agenda sumiu do Google: o robô cria outra');
+select public.google_agenda_criada(pg_temp.ari(), 'ari@pessoal.com', 'cal-ari-2');
+select is(pg_temp.lista(pg_temp.ari(), 'gravar'), '0,1,2', 'e tudo vai de novo');
 
 -- =====================================================================
--- 7. Ligar de novo, desligar e apagar o perfil
+-- 7. Trocar, desligar e sair: a agenda antiga sai do Google
 -- =====================================================================
-select public.google_agenda_guardar(pg_temp.ari(), 'chave-nova', 'ari@pessoal.invalid', 'cal-ari');
-select is((select count(*)::int from vault.secrets where name = 'google_agenda:' || pg_temp.ari()), 1,
-  'ligar de novo troca a chave, sem deixar a antiga');
-select is(pg_temp.estado(pg_temp.ari(), 'admin') ->> 'parada', null, 'e volta a copiar');
-select ok(exists (select 1 from app.google_agenda_itens where pessoa_id = pg_temp.ari()), 'na mesma agenda, o que já estava lá é lembrado');
-select public.google_agenda_guardar(pg_temp.ari(), 'chave-3', 'ari2@pessoal.invalid', 'cal-ari-2');
-select ok(not exists (select 1 from app.google_agenda_itens where pessoa_id = pg_temp.ari()), 'numa agenda nova, tudo vai de novo');
+select pg_temp.entrar(pg_temp.ari(), 'admin');
+select public.google_agenda_ligar('ari@pessoal.com');
+select pg_temp.sair();
+select is(pg_temp.estado(pg_temp.ari(), 'admin') ->> 'calendario', 'cal-ari-2', 'pedir de novo com o mesmo e-mail não muda nada');
+select is(pg_temp.trabalho('apagar'), '[]'::jsonb, 'nem manda apagar nada');
+select pg_temp.entrar(pg_temp.ari(), 'admin');
+select public.google_agenda_ligar('ari.novo@pessoal.com');
+select pg_temp.sair();
+select is(pg_temp.trabalho('apagar'), '["cal-ari-2"]'::jsonb, 'outro e-mail: a agenda do antigo sai do Google');
+select is(public.google_agenda_criada(pg_temp.ari(), 'ari@pessoal.com', 'cal-atrasada'), false,
+  'a agenda que o robô estava criando para o e-mail antigo não é aceita');
+select is(pg_temp.trabalho('apagar'), '["cal-ari-2", "cal-atrasada"]'::jsonb, 'e também sai');
+select public.google_agenda_apagada('cal-atrasada');
+select public.google_agenda_apagada('cal-ari-2', 'Google 503: fora');
+select is(pg_temp.trabalho('apagar'), '[]'::jsonb, 'apagada sai da fila; a que falhou espera');
+select is((select tentativas from app.google_agendas_a_apagar where calendario_id = 'cal-ari-2'), 1, 'sem ser esquecida');
+delete from app.google_agendas_a_apagar;
 
-select public.google_agenda_esquecer(pg_temp.ari());
-select is((select count(*)::int from vault.secrets where name = 'google_agenda:' || pg_temp.ari()), 0, 'desligou: a chave saiu do Vault');
-select is(pg_temp.estado(pg_temp.ari(), 'admin'), '{"ligada": false}'::jsonb, 'e a tela volta ao começo');
-select is((select string_agg(distinct action, ',' order by action) from public.audit_log
-            where table_name = 'google_agendas' and row_id = pg_temp.ari()::text), 'DELETE,INSERT,UPDATE',
-  'ligar, escolher e desligar ficam na auditoria');
-select ok(not exists (select 1 from public.audit_log where table_name = 'google_agendas' and new_data::text like '%chave%'),
-  'sem a chave');
+select public.google_agenda_criada(pg_temp.ari(), 'ari.novo@pessoal.com', 'cal-ari-3');
+select pg_temp.entrar(pg_temp.ari(), 'admin');
+select public.google_agenda_desligar();
+select public.google_agenda_desligar();
+select pg_temp.sair();
+select is(pg_temp.trabalho('apagar'), '["cal-ari-3"]'::jsonb, 'desligou: a agenda sai do Google');
+select is(pg_temp.estado(pg_temp.ari(), 'admin') ->> 'ligada', 'false', 'e a tela volta ao começo');
+select is((select string_agg(action, ',' order by action) from public.audit_log
+            where table_name = 'google_agendas' and row_id = pg_temp.ari()::text), 'DELETE,INSERT,INSERT,UPDATE',
+  'ligar, trocar, escolher e desligar ficam na auditoria, uma vez cada');
+delete from app.google_agendas_a_apagar;
 
--- =====================================================================
--- 8. Quem saiu da equipe
--- =====================================================================
-select public.google_agenda_guardar(pg_temp.sol(), 'chave-da-sol', 'sol@pessoal.invalid', 'cal-sol');
-select pg_temp.copiar(pg_temp.sol(), 'cal-sol');
+select pg_temp.entrar(pg_temp.sol(), 'sdr');
+select public.google_agenda_ligar('sol@pessoal.com');
+select pg_temp.sair();
+select public.google_agenda_criada(pg_temp.sol(), 'sol@pessoal.com', 'cal-sol');
 update public.profiles set is_active = false where id = pg_temp.sol();
 select is(pg_temp.numeros(pg_temp.sol()), '', 'saiu da equipe: nada mais deve estar no Google dela');
-select is(pg_temp.lista(pg_temp.sol(), 'apagar'), '0,1,2', 'e o que estava lá entra na lista para apagar');
-select app.google_agenda_rotina();
-select ok(exists (select 1 from app.google_agendas where pessoa_id = pg_temp.sol()), 'enquanto falta apagar, a chave fica');
-select pg_temp.copiar(pg_temp.sol(), 'cal-sol');
-select app.google_agenda_rotina();
-select ok(not exists (select 1 from app.google_agendas where pessoa_id = pg_temp.sol())
-          and not exists (select 1 from vault.secrets where name = 'google_agenda:' || pg_temp.sol()),
-  'apagou tudo: a ligação e a chave são esquecidas');
+select is(pg_temp.trabalho('apagar'), '["cal-sol"]'::jsonb, 'e a agenda inteira sai');
+select ok(not exists (select 1 from app.google_agendas where pessoa_id = pg_temp.sol()), 'junto com a ligação');
 
 -- =====================================================================
--- 9. A rotina e os privilégios
+-- 8. Privilégios
 -- =====================================================================
-delete from app.google_agendas;
-select is(app.google_agenda_rotina(), '{"chamou": false}'::jsonb, 'ninguém ligou: a rotina não chama ninguém');
-select public.google_agenda_guardar(pg_temp.ari(), 'chave-4', 'ari@pessoal.invalid', 'cal-ari');
-update public.app_settings set value = value || '{"funcao_url": "http://funcoes.invalid/functions/v1"}' where key = 'google.agenda';
-select is(app.google_agenda_rotina(), '{"chamou": true}'::jsonb, 'há o que gravar: chama a função na nuvem');
-update public.app_settings set value = value || '{"funcao_url": null}' where key = 'google.agenda';
-select is(app.google_agenda_rotina() ->> 'motivo', 'sem_url', 'sem o endereço, não chama e diz por quê');
-select pg_temp.copiar(pg_temp.ari(), 'cal-ari');
-select is(app.google_agenda_rotina(), '{"chamou": false}'::jsonb, 'tudo copiado: não chama');
-select is((select count(*)::int from cron.job where jobname = 'google_agenda_rotina' and schedule = '* * * * *'), 1,
-  'a rotina roda a cada minuto');
+select is((select count(*)::int from cron.job where jobname = 'google_agenda_rotina'), 0, 'quem trabalha é o robô: não há rotina no banco');
+select hasnt_column('app', 'google_agendas', 'segredo_id', 'e nenhuma chave de pessoa é guardada');
 
 select is((select coalesce(string_agg(p.proname, ',' order by p.proname), '')
              from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -295,7 +303,7 @@ select is((select string_agg(p.proname, ',' order by p.proname)
              from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname in ('app', 'public') and p.proname like 'google_agenda%'
               and has_function_privilege('authenticated', p.oid, 'execute')),
-  'google_agenda_alcance,google_agenda_estado,google_agenda_pedir', 'a tela só alcança as três portas da própria pessoa');
+  'google_agenda_alcance,google_agenda_desligar,google_agenda_estado,google_agenda_ligar', 'a tela só alcança as quatro portas da própria pessoa');
 select pg_temp.entrar(pg_temp.ari(), 'admin');
 select throws_ok('select * from app.google_agendas', '42501', null, 'nem admin lê a tabela das ligações');
 select throws_ok('select * from app.google_agenda_itens', '42501', null, 'nem a do que foi copiado');
