@@ -14149,4 +14149,4 @@ O dono recusou a primeira leva de protótipos ("quero que fique menos poluído, 
   - **Dias de visita:** os horários no petróleo, as fotos dos imóveis e "Quem chamar" ao lado. Quem já pediu visita ganhou o botão "Responder", que leva ao pedido (só admin).
 - **KOMUNE:** Semana e Rota continuam nas telas de antes (`visao-semana.tsx`, `tela-rota.tsx`).
 - **Não testado:** no app do iPhone e com dados reais.
-- **Publicação:** autorizada pelo dono em 29/12/2026 ("Pode publicar e subir para main"). Só o site da Imova; sem migração e sem mexer nos robôs.
+- **No ar na Imova desde 29/12/2026, 15h26** ("Pode publicar e subir para main"): na `main` (`1f79d40d`), site `imova-103zad69z`, volta `imova-97anvl6xl`. Só o site; sem migração e sem mexer nos robôs. A KOMUNE não foi publicada.
