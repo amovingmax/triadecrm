@@ -1,20 +1,13 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  CalendarCheck,
-  CalendarDays,
-  ChevronDown,
-  Clock,
-  MapPin,
-  MessageSquare,
-} from 'lucide-react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { CalendarCheck, CalendarDays, Clock, MapPin, MessageSquare } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { mostrarAviso } from '@/components/avisos/aviso-do-navegador';
+import { AvisoNoTopo } from '@/components/avisos/aviso-no-topo';
+import { LinkDaConversa, useAbrirConversa } from '@/components/avisos/link-da-conversa';
 import { estaSilenciado, somEstaLigado } from '@/components/avisos/preferencias';
 import { outraAbaJaTocou, somDestravado, tocarSom } from '@/components/avisos/som';
 import { Button } from '@/components/ui/button';
@@ -76,8 +69,9 @@ import {
  * O que faz, em qualquer tela do CRM:
  * - a cada 30 segundos, e ao voltar para a aba, lê os pedidos abertos e as propostas
  *   que esperam o cliente;
- * - enquanto houver um ou outro, o aviso fica no canto de baixo (dá para recolher; um
- *   pedido novo abre de novo);
+ * - enquanto houver um ou outro, o botão "Visitas" fica na barra de cima, com o número, e
+ *   abre os cartões com um toque. Até 29/12/2026 era um cartão solto no canto de baixo, que
+ *   se abria sozinho e cobria a caixa de resposta (`avisos/aviso-no-topo.tsx`);
  * - pedido novo: o toque (o mesmo do aviso de mensagem, que sai no menu da conta) e, com
  *   o CRM fora de vista, a notificação do sistema. A primeira leitura num navegador não
  *   toca pelo que já estava lá: o aviso já mostra.
@@ -134,9 +128,9 @@ export function VigiaDeVisitas({
   usuarioNome: string;
   ligado: boolean;
 }) {
-  const roteador = useRouter();
+  const abrirConversa = useAbrirConversa();
   const consultas = useQueryClient();
-  const [recolhido, setRecolhido] = useState(false);
+  const [novo, setNovo] = useState(false);
   const vistosNaMemoria = useRef<Set<string> | null>(null);
 
   const pedidos = useQuery({
@@ -174,7 +168,7 @@ export function VigiaDeVisitas({
     vistosNaMemoria.current = new Set(todos);
     gravarVistos(usuarioId, todos);
     if (novos.length === 0) return;
-    setRecolhido(false);
+    setNovo(true);
     if (estaSilenciado(usuarioId)) return;
 
     const marca = `visita:${novos.map((p) => p.id).join(',')}`;
@@ -195,10 +189,10 @@ export function VigiaDeVisitas({
         alvos: [] as const,
         destino: primeiro.caminho,
         silenciosa: !comSom || somResolvido,
-        aoClicar: () => roteador.push(primeiro.caminho),
+        aoClicar: () => abrirConversa(primeiro.caminho),
       });
     }
-  }, [ligado, usuarioId, pedidos.data, roteador]);
+  }, [ligado, usuarioId, pedidos.data, abrirConversa]);
 
   const atualizar = useCallback(() => {
     void consultas.invalidateQueries({ queryKey: CHAVE_DOS_PEDIDOS_DE_VISITA });
@@ -220,65 +214,45 @@ export function VigiaDeVisitas({
   const assinatura = primeiroNome(usuarioNome);
 
   return (
-    <aside
-      aria-label="Pedidos de visita"
-      // O lugar (o canto de baixo) é da pilha dos cartões em `app-shell.tsx` (25/11/2026),
-      // para o aviso de decisão não cobrir este.
-      // Na Agenda em "Dia em foco" os mesmos pedidos estão em "Precisam de você": o cartão
-      // some para não cobrir a ficha (29/12/2026). O toque e a notificação continuam.
-      className="pointer-events-auto [body:has([data-visitas-na-tela])_&]:hidden"
+    <AvisoNoTopo
+      icone={CalendarCheck}
+      rotulo="Visitas"
+      titulo={titulo}
+      quantos={lista.length === 0 ? esperando.length : lista.length}
+      novo={novo}
+      calmo={lista.length === 0}
+      aoAbrir={() => setNovo(false)}
+      // Na Agenda em "Dia em foco" os mesmos pedidos estão em "Precisam de você": o botão
+      // some para não dizer a mesma coisa duas vezes (29/12/2026). O toque e a notificação
+      // continuam.
+      className="[body:has([data-visitas-na-tela])_&]:hidden"
     >
-      <div className="rounded-2xl border bg-card shadow-lg">
-        <button
-          type="button"
-          onClick={() => setRecolhido((r) => !r)}
-          className="flex w-full items-center gap-2 px-4 py-3 text-left"
-          aria-expanded={!recolhido}
-        >
-          <CalendarCheck className="size-4 text-primary" aria-hidden />
-          <span className="flex-1 text-sm font-semibold">{titulo}</span>
-          <span className="text-xs text-muted-foreground">{recolhido ? 'Abrir' : 'Recolher'}</span>
-          <ChevronDown
-            className={`size-4 text-muted-foreground transition-transform ${recolhido ? '' : 'rotate-180'}`}
-            aria-hidden
-          />
-        </button>
-        {!recolhido && (
-          <div className="max-h-[min(70dvh,42rem)] space-y-2 overflow-y-auto px-3 pb-3">
-            {lista.length > 0 && (
-              <ul className="space-y-2">
-                {naOrdemDeResponder(lista, new Date(agora)).map((p) => (
-                  <CartaoDoPedido
-                    key={p.id}
-                    pedido={p}
-                    agora={agora}
-                    assinatura={assinatura}
-                    aoMudar={atualizar}
-                  />
-                ))}
-              </ul>
-            )}
-            {esperando.length > 0 && (
-              <section aria-label="Esperando o cliente" className="space-y-2">
-                <h3 className="px-1 pt-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  Esperando o cliente responder
-                </h3>
-                <ul className="space-y-2">
-                  {esperando.map((a) => (
-                    <CartaoAguardando
-                      key={a.id}
-                      pedido={a}
-                      assinatura={assinatura}
-                      aoMudar={atualizar}
-                    />
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
-        )}
-      </div>
-    </aside>
+      {lista.length > 0 && (
+        <ul className="space-y-2">
+          {naOrdemDeResponder(lista, new Date(agora)).map((p) => (
+            <CartaoDoPedido
+              key={p.id}
+              pedido={p}
+              agora={agora}
+              assinatura={assinatura}
+              aoMudar={atualizar}
+            />
+          ))}
+        </ul>
+      )}
+      {esperando.length > 0 && (
+        <section aria-label="Esperando o cliente" className="space-y-2">
+          <h3 className="px-1 pt-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+            Esperando o cliente responder
+          </h3>
+          <ul className="space-y-2">
+            {esperando.map((a) => (
+              <CartaoAguardando key={a.id} pedido={a} assinatura={assinatura} aoMudar={atualizar} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </AvisoNoTopo>
   );
 }
 
@@ -431,7 +405,7 @@ function SugestaoDeHorario({
           </p>
         </div>
         <Button asChild className="toque w-full max-md:h-11">
-          <Link href={p.caminho}>Mandar um modelo pela conversa</Link>
+          <LinkDaConversa caminho={p.caminho}>Mandar um modelo pela conversa</LinkDaConversa>
         </Button>
         {outros}
       </div>
@@ -838,13 +812,13 @@ export function CartaoDoPedido({
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-2 text-xs text-muted-foreground">
         <span>Todos os admins foram avisados. Vale a primeira decisão.</span>
-        <Link
-          href={p.caminho}
+        <LinkDaConversa
+          caminho={p.caminho}
           className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
         >
           <MessageSquare className="size-3.5" aria-hidden />
           Ver conversa
-        </Link>
+        </LinkDaConversa>
       </div>
     </li>
   );
@@ -948,13 +922,13 @@ export function CartaoAguardando({
             </Button>
           </>
         )}
-        <Link
-          href={a.caminho}
+        <LinkDaConversa
+          caminho={a.caminho}
           className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
         >
           <MessageSquare className="size-3.5" aria-hidden />
           Ver conversa
-        </Link>
+        </LinkDaConversa>
       </div>
     </li>
   );

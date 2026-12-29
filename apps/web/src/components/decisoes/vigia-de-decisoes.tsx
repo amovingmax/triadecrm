@@ -3,7 +3,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookCheck,
-  ChevronDown,
   Clock,
   EyeOff,
   Gavel,
@@ -12,14 +11,13 @@ import {
   Quote,
   RotateCcw,
 } from 'lucide-react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { mostrarAviso } from '@/components/avisos/aviso-do-navegador';
+import { AvisoNoTopo } from '@/components/avisos/aviso-no-topo';
+import { LinkDaConversa, useAbrirConversa } from '@/components/avisos/link-da-conversa';
 import { estaSilenciado, somEstaLigado } from '@/components/avisos/preferencias';
-import { useAvisos } from '@/components/avisos/provedor-avisos';
 import { outraAbaJaTocou, somDestravado, tocarSom } from '@/components/avisos/som';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,7 +35,6 @@ import {
   CHAVE_DAS_DECISOES,
   type DecisaoDaIa,
   type Escolha,
-  alvoDoCaminho,
   avisoDoCaderno,
   avisoDoEncerrar,
   avisoDoIgnorar,
@@ -65,10 +62,12 @@ import { CHAVE_DAS_GUARDADAS } from './resposta-guardada';
  * dono ("Gostei do jeito que ficou"), dentro do CRM.
  *
  * Em qualquer tela, a cada 30 segundos (e ao voltar para a aba), lê as decisões que a IA
- * pediu. Enquanto houver uma, o cartão fica no canto de baixo, acima do aviso de visita (dá
- * para recolher; uma decisão nova, ou um lembrete da que ninguém respondeu, abre de novo).
- * Decisão nova ou lembrete: o toque e, com o CRM fora de vista, a notificação do sistema. Cada botão abre, dentro do cartão, a mensagem exata que
- * o cliente vai receber, e só sai com a confirmação.
+ * pediu. Enquanto houver uma, o botão "Decisões" fica na barra de cima, com o número, e abre
+ * os cartões com um toque. Até 29/12/2026 era um cartão solto no canto de baixo, que se abria
+ * sozinho e cobria a caixa de resposta (`avisos/aviso-no-topo.tsx`). Decisão nova, ou lembrete
+ * da que ninguém respondeu: o número pulsa, o toque e, com o CRM fora de vista, a notificação
+ * do sistema. Cada botão do cartão abre a mensagem exata que o cliente vai receber, e só sai
+ * com a confirmação.
  */
 
 const RITMO_MS = 30_000;
@@ -125,27 +124,10 @@ const horaDe = (iso: string): string =>
     timeZone: 'America/Fortaleza',
   });
 
-/**
- * Abre a conversa do aviso. Com a tela de Conversas já aberta, quem abre é ela (28/12/2026):
- * mudar só o endereço não troca a conversa. Das outras telas, navega.
- */
-function useAbrirConversa(): (caminho: string) => void {
-  const roteador = useRouter();
-  const { abrirConversa } = useAvisos();
-  return useCallback(
-    (caminho: string) => {
-      const alvo = alvoDoCaminho(caminho);
-      if (alvo === null) roteador.push(caminho);
-      else abrirConversa(alvo);
-    },
-    [roteador, abrirConversa],
-  );
-}
-
 export function VigiaDeDecisoes({ usuarioId, ligado }: { usuarioId: string; ligado: boolean }) {
   const abrirConversa = useAbrirConversa();
   const consultas = useQueryClient();
-  const [recolhido, setRecolhido] = useState(false);
+  const [novo, setNovo] = useState(false);
   const vistasNaMemoria = useRef<Set<string> | null>(null);
   // A IA aprende com as respostas (27/11/2026): o cartão "Guardar para os próximos
   // clientes?" aparece aqui para quem respondeu; o X só esconde aqui.
@@ -171,7 +153,7 @@ export function VigiaDeDecisoes({ usuarioId, ligado }: { usuarioId: string; liga
   const lista = ligado ? (decisoes.data ?? []) : [];
 
   // O toque e a notificação do sistema, para a decisão que esta pessoa ainda não viu e, desde
-  // 30/11/2026, para cada lembrete da que ninguém respondeu (o cartão recolhido abre de novo).
+  // 30/11/2026, para cada lembrete da que ninguém respondeu (o número volta a pulsar).
   useEffect(() => {
     if (!ligado || decisoes.data === undefined) return;
     const vistas = lerVistas(usuarioId) ?? vistasNaMemoria.current;
@@ -187,7 +169,7 @@ export function VigiaDeDecisoes({ usuarioId, ligado }: { usuarioId: string; liga
     vistasNaMemoria.current = new Set(todas);
     gravarVistas(usuarioId, todas);
     if (novas.length === 0) return;
-    setRecolhido(false);
+    setNovo(true);
     if (estaSilenciado(usuarioId)) return;
 
     const marca = `decisao:${novas.map(chaveDoAviso).join(',')}`;
@@ -222,7 +204,6 @@ export function VigiaDeDecisoes({ usuarioId, ligado }: { usuarioId: string; liga
     void consultas.invalidateQueries({ queryKey: CHAVE_DAS_NOTAS_SUGERIDAS });
   }, [consultas]);
   const respondeuPergunta = useCallback(() => {
-    setRecolhido(false);
     setEsperandoNotaAte(Date.now() + ESPERA_DA_NOTA_MS);
     void consultas.invalidateQueries({ queryKey: CHAVE_DAS_NOTAS_SUGERIDAS });
   }, [consultas]);
@@ -247,46 +228,38 @@ export function VigiaDeDecisoes({ usuarioId, ligado }: { usuarioId: string; liga
         : `${lista.length} decisões para a IA`;
 
   return (
-    <aside aria-label="Decisões para a IA" className="pointer-events-auto">
-      <div className="rounded-2xl border bg-card shadow-lg">
-        <button
-          type="button"
-          onClick={() => setRecolhido((r) => !r)}
-          className="flex w-full items-center gap-2 px-4 py-3 text-left"
-          aria-expanded={!recolhido}
-        >
-          <Gavel className="size-4 text-primary" aria-hidden />
-          <span className="flex-1 text-sm font-semibold">{titulo}</span>
-          <span className="text-xs text-muted-foreground">{recolhido ? 'Abrir' : 'Recolher'}</span>
-          <ChevronDown
-            className={`size-4 text-muted-foreground transition-transform ${recolhido ? '' : 'rotate-180'}`}
-            aria-hidden
+    <AvisoNoTopo
+      icone={Gavel}
+      rotulo={lista.length === 0 ? 'Guardar' : 'Decisões'}
+      titulo={titulo}
+      quantos={lista.length + noCanto.length}
+      novo={novo}
+      // Quem respondeu a última pergunta recebe a nota sugerida com o painel já aberto: a
+      // lista esvazia por alguns segundos e o botão nasce de novo.
+      jaAberto={notas.dataUpdatedAt < esperandoNotaAte}
+      aoAbrir={() => setNovo(false)}
+    >
+      <ul className="space-y-2">
+        {lista.map((d) => (
+          <CartaoDaDecisao
+            key={d.id}
+            decisao={d}
+            agora={agora}
+            aoMudar={atualizar}
+            aoResponderPergunta={respondeuPergunta}
           />
-        </button>
-        {!recolhido && (
-          <ul className="max-h-[min(60dvh,38rem)] space-y-2 overflow-y-auto px-3 pb-3">
-            {lista.map((d) => (
-              <CartaoDaDecisao
-                key={d.id}
-                decisao={d}
-                agora={agora}
-                aoMudar={atualizar}
-                aoResponderPergunta={respondeuPergunta}
-              />
-            ))}
-            {noCanto.map((n) => (
-              <CartaoDaNota
-                key={n.id}
-                nota={n}
-                noCanto
-                aoMudar={atualizarNotas}
-                aoFechar={() => setEscondidas((atual) => new Set([...atual, n.id]))}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
-    </aside>
+        ))}
+        {noCanto.map((n) => (
+          <CartaoDaNota
+            key={n.id}
+            nota={n}
+            noCanto
+            aoMudar={atualizarNotas}
+            aoFechar={() => setEscondidas((atual) => new Set([...atual, n.id]))}
+          />
+        ))}
+      </ul>
+    </AvisoNoTopo>
   );
 }
 
@@ -849,19 +822,13 @@ function CartaoDaDecisao({
             <EyeOff className="size-3.5" aria-hidden />
             Ignorar
           </button>
-          <Link
-            href={d.caminho}
-            onClick={(e) => {
-              // Abrir em outra aba (Cmd, Ctrl, Shift) segue do navegador.
-              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-              e.preventDefault();
-              abrirConversa(d.caminho);
-            }}
+          <LinkDaConversa
+            caminho={d.caminho}
             className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
           >
             <MessageSquare className="size-3.5" aria-hidden />
             Ver conversa
-          </Link>
+          </LinkDaConversa>
         </span>
       </div>
     </li>

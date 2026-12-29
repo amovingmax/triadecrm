@@ -14174,3 +14174,17 @@ Achado antes de ligar o lembrete da véspera: o CRM grava o local da visita como
 - **No ar na Imova desde 29/12/2026, 16h42** ("Pode."): na `main` (`d77c29c2`, com o CI do GitHub todo verde); banco com 366 migrações. O lembrete da véspera foi LIGADO logo depois. A primeira rodada (16h45) correu sem falha e sem mandar nada, porque não havia visita para o dia seguinte. A KOMUNE não foi publicada.
 - **Não provado:** nenhum lembrete saiu ainda para um cliente de verdade. O primeiro está previsto para segunda, 04/01, a partir das 10h, da visita de 05/01 às 15h30.
 - **Voltar:** desligar em Ajustes → WhatsApp → Lembrete da visita.
+
+## Os avisos do canto de baixo foram para a barra de cima, só na Imova — 29/12/2026 (RF-CON-05)
+
+Pedido do dono, com o print de uma conversa em que o cartão "2 pedidos de visita" cobria a caixa de resposta e o botão de enviar: "Quero que ele seja reposicionado para outro canto".
+
+- **Onde ficam agora:** "Decisões" e "Visitas" são dois botões com número na barra de cima, ao lado da conta, em todas as telas (`components/avisos/aviso-no-topo.tsx`). Só existem enquanto há o que decidir. No celular é só o ícone com o número.
+- **Não abrem mais sozinhos:** antes o cartão nascia aberto e um pedido novo o abria de novo. Agora o número pulsa até a pessoa abrir; o som, a notificação do sistema e o aviso no celular não mudaram.
+- **Fecham** no X, no Esc e ao clicar fora, e o que estava escrito continua lá quando abrem de novo. Os cartões por dentro são os mesmos.
+- **"Ver conversa" do pedido de visita e da nota:** com a tela de Conversas aberta, a conversa não trocava. Passou a usar o caminho do aviso de decisão (`avisos/link-da-conversa.tsx`).
+- **Celular:** com a conversa aberta em tela cheia, os botões ficam atrás dela e voltam ao sair. Com os dois avisos juntos, a troca de tema cede o lugar na barra (continua na busca).
+- **Agenda em "Dia em foco":** o botão Visitas some, porque os pedidos estão na tela, como já era com o cartão.
+- **KOMUNE:** não tem esses avisos; nada muda. Sem migração e sem mexer nos robôs.
+- **Conferido:** no Chrome com dados inventados (1406, 1024, 390 e 360 px, claro e escuro, admin e SDR). Falta ver com dados reais.
+- **Não publicado.**

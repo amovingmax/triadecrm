@@ -1,12 +1,12 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { BookOpen, Check, MessageSquare, Quote, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
+import { LinkDaConversa } from '@/components/avisos/link-da-conversa';
 import { Button } from '@/components/ui/button';
 
 import {
@@ -279,13 +279,13 @@ export function CartaoDaNota({
         >
           Agora não
         </Button>
-        <Link
-          href={nota.caminho}
+        <LinkDaConversa
+          caminho={nota.caminho}
           className="ml-auto inline-flex min-h-11 items-center gap-1 text-xs font-medium text-primary hover:underline md:min-h-9"
         >
           <MessageSquare className="size-3.5" aria-hidden />
           Ver conversa
-        </Link>
+        </LinkDaConversa>
       </div>
     </li>
   );
