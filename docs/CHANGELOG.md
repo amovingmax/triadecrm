@@ -14095,3 +14095,7 @@ O dono leu os textos dos dois modelos de visita antes de irem à Meta e pediu: "
 - **Banco:** `20261229220000_na_visita_quem_fala_e_a_equipe.sql`, só da Imova. O site e os robôs não mudam.
 - **Categoria:** os dois vão como utilidade, mas quem decide é a Meta. Desde 09/04/2025, o modelo pedido como utilidade que ela julga marketing é aprovado direto como marketing. O CRM não guarda a categoria que a Meta devolve: antes de ligar, conferir no Gerenciador do WhatsApp.
 - **Correção de custo:** desde 01/10/2026 a resposta dentro das 24 horas é cobrada depois de 1.000 por mês por número, e o modelo de utilidade é cobrado mesmo com a janela aberta. Continua grátis, por até 7 dias, quem chegou por anúncio da Meta. A utilidade custa US$ 0,0068 no Brasil ([página de preços da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)). Em dezembro, até o dia 29, a Imova enviou 1.034 mensagens comuns.
+- **Conferido:** bancos do zero das duas empresas (Imova 7.325 testes, KOMUNE 4.724) e o CI do GitHub todo verde.
+- **No ar na Imova desde 29/12/2026, 14h33:** na `main` (`84ba540a`); banco com 364 migrações, e a função publicada é igual à da cópia testada. A KOMUNE não foi publicada.
+- **Na Meta:** `imv_vis_lembrete_v1` e `imv_vis_comofoi_v1` enviados às 14h53, em análise. Os interruptores dos dois continuam desligados: aprovado não quer dizer ligado.
+- **Decisão humana:** depois da aprovação, conferir a categoria de cada um e decidir se liga.
