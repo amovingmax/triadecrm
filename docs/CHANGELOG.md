@@ -14067,7 +14067,7 @@ Pedido do dono em 29/12: um CRM "mais auto-suficiente e mais autônomo" e uma IA
 - **Próximas etapas:** a 2ª mexe na IA que atende e espera janeiro, quando a bateria paga puder rodar; a 3ª traz o agente de Visitas, o Oportunidades por pedido de cliente (só para a equipe) e o valor e a comissão no negócio fechado.
 - **Atenção para quem publicar o banco da Imova:** o `db push` ainda pede os arquivos `20261224110000` e `20261224130000` da branch `laboratorio-2312`.
 
-## A situação da conversa numa linha e a ficha em abas, só na Imova — 29/12/2026 — na `main`, ainda não publicado (RF-CON-05)
+## A situação da conversa numa linha e a ficha em abas — 29/12/2026 — no ar na Imova (RF-CON-05)
 
 Pedido do usuário: a tela de Conversas estava "extremamente poluída, principalmente quando há avisos da IA", e ele quer continuar sabendo de tudo. Escolheu a linha no topo entre três protótipos. Depois do teste, pediu a ficha (o que abre em "2 avisos") "mais bem organizada", e entre outros três escolheu a de abas.
 
@@ -14082,7 +14082,9 @@ Pedido do usuário: a tela de Conversas estava "extremamente poluída, principal
 - Módulo por empresa `situacaoNumaLinha`: ligado na Imova, desligado na KOMUNE, que continua com a tela de antes. Só a tela mudou: nenhuma migração, e o envio e a entrada do WhatsApp não foram tocados.
 - **Medido** com os mesmos dados, em 1406 × 820: a área das mensagens foi de 251 para 554 px na conversa mais cheia de avisos, e de 357 para 554 px com a passagem da IA. A ficha caiu de 928 × 554 px para 464 × 278 px na mesma conversa.
 - **Conferido**: site 2.966 testes, pacote compartilhado 118, tipos, lint e formatação; e no Chrome, com nove conversas inventadas num banco à parte, no computador (gestor e SDR), no celular (SDR) e no escuro.
-- **Pendente**: publicar o site da Imova (só o site). **Decisão humana**: no topo continua a temperatura do funil, e a aba Cliente diz a que a IA leu quando é outra.
+- **No ar na Imova desde 29/12/2026, 14h36** ("Sim, pode publicar o site da Imova"): na `main` (`d6079948`), site `imova-ggjaxz6jp`, publicado da `84ba540a`, com o CI do GitHub todo verde. Só o site: o banco e os robôs não foram tocados, e a KOMUNE não foi publicada. **Voltar**: pela Vercel, `imova-2j35xczcg`.
+- **Não provado**: a tela com uma conversa de verdade; o teste foi com conversas inventadas.
+- **Decisão humana**: no topo continua a temperatura do funil, e a aba Cliente diz a que a IA leu quando é outra.
 
 ## Nas mensagens de visita, quem fala é a equipe — 29/12/2026 (RF-CON-02)
 
