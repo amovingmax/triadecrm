@@ -14050,7 +14050,7 @@ Pedido do dono em 29/12: um CRM "mais auto-suficiente e mais autônomo" e uma IA
 - **O que a varredura mostrou (dezembro):** 27 conversas passadas da IA para a equipe, 8 sem resposta humana; 6 pedidos de visita desde 15/11, 2 na Agenda; das 2 visitas marcadas, nenhuma com resultado; 18 retomadas do dia 1 perdidas por horário.
 - **A dúvida passada para a equipe** toca no celular dos admins na hora, os dois ao mesmo tempo, e cobra uma vez depois de 30 minutos de expediente. A IA segue respondendo o resto (antes, calava). Continua calada em dois casos: o cliente pediu uma pessoa, ou o orçamento de IA acabou. A faixa da conversa diz "A IA segue respondendo o resto".
 - **Todo pedido de visita vira pendência**, inclusive o "podemos marcar?" sem dia. O cartão traz até 3 horários livres da Agenda, a mensagem pronta e um botão que confirma ou propõe. A IA não marca sozinha. Sem decisão em 30 minutos de expediente, cobra. Quem ainda está nas 24 horas vem primeiro; com a janela fechada, o botão leva à conversa, para mandar modelo. Remarcar tira da Agenda a visita antiga ao mesmo imóvel.
-- **"Como foi a visita?" ao cliente**, 2 horas depois, com os botões Gostei, Não gostei e Não pude ir. O toque grava o resultado e o próximo passo, e avisa os admins. Nasce DESLIGADO, em Ajustes → WhatsApp, ao lado do lembrete da véspera. Dentro das 24 horas é grátis; fora, é modelo pago.
+- **"Como foi a visita?" ao cliente**, 2 horas depois, com os botões Gostei, Não gostei e Não pude ir. O toque grava o resultado e o próximo passo, e avisa os admins. Nasce DESLIGADO, em Ajustes → WhatsApp, ao lado do lembrete da véspera. Dentro das 24 horas é mensagem comum; fora, é modelo pago (a cobrança da Meta está em "Nas mensagens de visita, quem fala é a equipe").
 - **A retomada grátis** sai de segunda a sábado, das 8h às 20h, também para os frios. Quando a hora cai em domingo, feriado ou de noite, sai antes, no último horário permitido.
 - **O Funil** leva quem parou de escrever para Nutrição, com o motivo e o "Desfazer"; quem escreve de novo volta para Respondeu. Perdido e Negócio fechado continuam com a equipe.
 - **Robô parado** há 5 minutos (60 no do mercado) avisa os admins no celular, de novo a cada hora, e quando volta.
@@ -14083,3 +14083,13 @@ Pedido do usuário: a tela de Conversas estava "extremamente poluída, principal
 - **Medido** com os mesmos dados, em 1406 × 820: a área das mensagens foi de 251 para 554 px na conversa mais cheia de avisos, e de 357 para 554 px com a passagem da IA. A ficha caiu de 928 × 554 px para 464 × 278 px na mesma conversa.
 - **Conferido**: site 2.966 testes, pacote compartilhado 118, tipos, lint e formatação; e no Chrome, com nove conversas inventadas num banco à parte, no computador (gestor e SDR), no celular (SDR) e no escuro.
 - **Pendente**: publicar o site da Imova (só o site). **Decisão humana**: no topo continua a temperatura do funil, e a aba Cliente diz a que a IA leu quando é outra.
+
+## Nas mensagens de visita, quem fala é a equipe — 29/12/2026 (RF-CON-02)
+
+O dono leu os textos dos dois modelos de visita antes de irem à Meta e pediu: "Sim, pode trocar e mandar os dois para a Meta".
+
+- **"Corretor" virou "equipe"** nos dois lugares que ainda diziam: a resposta ao "Preciso remarcar" ("Sem problema! A equipe da Imova vai falar com você por aqui para combinar outro horário.") e o local do lembrete quando a visita não tem endereço ("a combinar com a equipe").
+- **A lista de variáveis do "Como foi a visita?"** estava vazia no banco, embora o texto use o nome e o dia. Só a tela e a API leem essa lista; foi preenchida.
+- **Banco:** `20261229220000_na_visita_quem_fala_e_a_equipe.sql`, só da Imova. O site e os robôs não mudam.
+- **Categoria:** os dois vão como utilidade, mas quem decide é a Meta. Desde 09/04/2025, o modelo pedido como utilidade que ela julga marketing é aprovado direto como marketing. O CRM não guarda a categoria que a Meta devolve: antes de ligar, conferir no Gerenciador do WhatsApp.
+- **Correção de custo:** desde 01/10/2026 a resposta dentro das 24 horas é cobrada depois de 1.000 por mês por número, e o modelo de utilidade é cobrado mesmo com a janela aberta. Continua grátis, por até 7 dias, quem chegou por anúncio da Meta. A utilidade custa US$ 0,0068 no Brasil ([página de preços da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)). Em dezembro, até o dia 29, a Imova enviou 1.034 mensagens comuns.

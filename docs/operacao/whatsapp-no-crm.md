@@ -363,7 +363,7 @@ a sincronização acha o modelo pelo nome e grava a aprovação.
 
 **A IA que atende** não responde ao toque como se fosse pergunta: o toque fica
 registrado como silêncio dela e sai uma resposta curta da casa ("Visita confirmada!
-Obrigado, e até lá." ou "Sem problema! Um corretor da Imova vai falar com você por
+Obrigado, e até lá." ou "Sem problema! A equipe da Imova vai falar com você por
 aqui para combinar outro horário."). No "Preciso remarcar" a IA para na conversa, para
 o corretor remarcar; a equipe religa pela conversa.
 

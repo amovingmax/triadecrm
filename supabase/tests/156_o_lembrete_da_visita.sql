@@ -43,7 +43,7 @@
 -- Roda em transação e desfaz tudo.
 -- =====================================================================
 begin;
-select plan(114);
+select plan(116);
 
 insert into public.allowed_users (email, role, note) values
   ('a156.g@teste.local', 'gestor', 'pgTAP lembrete de visita'),
@@ -400,8 +400,14 @@ select is((pg_temp.msg_do_lembrete('a')).author_kind, 'bot_fixed', 'como robô, 
 select ok((pg_temp.msg_do_lembrete('a')).sent_by is null, 'sem quem enviou');
 select is((pg_temp.msg_do_lembrete('a')).status, 'queued'::app.msg_status, 'na fila do worker');
 select is((pg_temp.msg_do_lembrete('a')).template_params,
-  '{"nome": "Maria", "dia": "sexta-feira, 05/03", "hora": "14h", "local": "a combinar com o corretor"}'::jsonb,
+  '{"nome": "Maria", "dia": "sexta-feira, 05/03", "hora": "14h", "local": "a combinar com a equipe"}'::jsonb,
   'as variáveis: primeiro nome, dia com a data, hora e o lugar a combinar (ficha sem endereço)');
+select is((select count(*) from public.message_templates
+            where template_code like 'IMV-VIS-%' and body ilike '%corretor%'), 0::bigint,
+  'nenhuma mensagem de visita diz "corretor": quem fala é a equipe (29/12/2026)');
+select is((select body from public.message_templates where template_code = 'IMV-VIS-REMARCAR'),
+  'Sem problema! A equipe da Imova vai falar com você por aqui para combinar outro horário.',
+  'a resposta ao "Preciso remarcar" fala da equipe');
 select ok((pg_temp.msg_do_lembrete('a')).body like 'Olá, Maria! Lembrete da sua visita com a Imova: sexta-feira, 05/03, às 14h.%',
   'o corpo é o modelo preenchido');
 select is((pg_temp.msg_do_lembrete('b')).template_params ->> 'local', 'Rua das Algas, 120 · Ponta Negra',

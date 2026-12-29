@@ -22,7 +22,7 @@ begin
   end if;
 end $$;
 
-select plan(32);
+select plan(33);
 
 insert into public.allowed_users (email, role, note) values
   ('a299@teste.local', 'admin', 'pgTAP 299'), ('b299@teste.local', 'admin', 'pgTAP 299'),
@@ -87,6 +87,8 @@ returns jsonb language sql stable set search_path = '' as $$
 -- ---------- 1. desligado, e a hora de falar ----------
 select is((app.visita_como_foi_config() ->> 'ligado')::boolean, false, 'nasce desligado');
 select is((select is_active from public.message_templates where template_code = 'IMV-VIS-COMOFOI'), false, 'e o modelo não vai à Meta sozinho');
+select is((select variables from public.message_templates where template_code = 'IMV-VIS-COMOFOI'), '["dia", "nome"]'::jsonb,
+  'e a lista de variáveis é a que o corpo usa');
 select is(app.visita_como_foi_rodar() ->> 'motivo', 'desligado', 'desligado, a rodada não faz nada');
 delete from public.holidays where date between '2027-03-01' and '2027-03-20';
 insert into public.holidays (date, name) values ('2027-03-04', 'pgTAP 299');
