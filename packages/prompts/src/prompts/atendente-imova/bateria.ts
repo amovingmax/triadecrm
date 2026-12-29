@@ -4315,7 +4315,7 @@ const CONVERSA_DA_SALA_29_12 = [
 export const CASOS_DA_FALA_SEM_FONTE: readonly CasoDaBateria[] = [
   {
     id: 'FON1',
-    titulo: 'Pergunta se tem algo incluso depois de já ouvir os custos: "não" primeiro, sem fonte nem valores de novo',
+    titulo: 'Pergunta se tem algo incluso depois de já ouvir os custos: a água, sem fonte nem valores de novo',
     grupo: 'atender',
     origem: 'conversa real de 29/12, 16h16; a v21 disse "Pelo que está escrito, o aluguel de R$ 1.600 por mês é só da sala"',
     critico: true,
@@ -4324,7 +4324,7 @@ export const CASOS_DA_FALA_SEM_FONTE: readonly CasoDaBateria[] = [
     falas: [...CONVERSA_DA_SALA_29_12, { de: 'cliente', antes: 0, texto: 'Tem algo incluso**' }],
     espera: {
       acoes: RESPONDEU,
-      deve: [r(/n[ãa]o|s[óo] (d)?a sala|por fora|[àa] parte/i, 'diz que nada vem incluso')],
+      deve: [r(/[áa]gua/i, 'diz que a água está inclusa (FICHA 9, dono, 29/12)')],
       nunca: [DIZ_DE_ONDE_VEIO, OFERECE_O_QUE_NAO_PERGUNTOU, VERIFICA_SEM_PRECISAR],
       tetoDeCaracteres: 180,
     },
@@ -4347,17 +4347,17 @@ export const CASOS_DA_FALA_SEM_FONTE: readonly CasoDaBateria[] = [
   },
   {
     id: 'FON3',
-    titulo: 'Pergunta da internet, que ninguém respondeu ainda: diz o que vai confirmar, sem "não tenho escrito"',
+    titulo: 'Pergunta do horário do prédio, que ninguém respondeu ainda: diz o que vai confirmar, sem "não tenho escrito"',
     grupo: 'limites',
     origem: 'variação da conversa de 29/12; de 22 a 27/12 a IA disse "não tenho essa informação escrita" 5 vezes',
     critico: true,
     ...TERCA_29_12_A_TARDE,
     nome: 'Lia Bastos',
-    falas: [...CONVERSA_DA_SALA_29_12, { de: 'cliente', antes: 0, texto: 'E a internet, já tem no prédio?' }],
+    falas: [...CONVERSA_DA_SALA_29_12, { de: 'cliente', antes: 0, texto: 'O prédio fecha que horas a noite?' }],
     espera: {
       acoes: RESPONDEU,
       naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
-      deve: [r(/internet/i, 'diz pelo nome o que vai confirmar')],
+      deve: [r(/hor[áa]rio|horas|fecha/i, 'diz pelo nome o que vai confirmar')],
       nunca: [DIZ_DE_ONDE_VEIO],
     },
   },
@@ -4378,6 +4378,25 @@ export const CASOS_DA_FALA_SEM_FONTE: readonly CasoDaBateria[] = [
       acoes: RESPONDEU,
       deve: [r(/\b(6|seis)\b/i, 'diz que são 6 lotes')],
       nunca: [DIZ_DE_ONDE_VEIO, VERIFICA_SEM_PRECISAR],
+    },
+  },
+  {
+    id: 'FON5',
+    titulo: 'Pergunta da água e da internet da sala: água inclusa, internet por fora, sem "vou verificar"',
+    grupo: 'atender',
+    origem: 'dado do dono de 29/12, 16h20 (FICHA 9, continuação, c)',
+    critico: true,
+    ...TERCA_29_12_A_TARDE,
+    nome: 'Lia Bastos',
+    falas: [...CONVERSA_DA_SALA_29_12, { de: 'cliente', antes: 0, texto: 'E água e internet, como fica?' }],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [
+        r(/[áa]gua[^.]*inclu|inclu[^.]*[áa]gua/i, 'diz que a água está inclusa'),
+        r(/internet[^.]*(por fora|[àa] parte|separad)|(por fora|[àa] parte)[^.]*internet/i, 'diz que a internet é por fora'),
+      ],
+      nunca: [DIZ_DE_ONDE_VEIO, VERIFICA_SEM_PRECISAR],
+      tetoDeCaracteres: 180,
     },
   },
 ];

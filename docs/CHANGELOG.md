@@ -14156,8 +14156,9 @@ O dono recusou a primeira leva de protótipos ("quero que fique menos poluído, 
 Pedido do dono, sobre uma resposta das 16h16 ("Pelo que está escrito, o aluguel de R$ 1.600 por mês é só da sala"): soa a IA.
 
 - **Causa:** as regras chamam o que a IA sabe de "fato escrito". A v21 e a nota 22 (e) proibiam a negativa ("não tenho isso escrito"), e a afirmativa passou pela brecha. Em dezembro, 6 das 843 mensagens da IA citavam a fonte de um jeito que a trava nova pega.
-- **Nota 26 do caderno** (`NOTA_26_DO_CADERNO`): afirmar o fato direto; "tem algo incluso?" começa pelo sim ou não; a pergunta repetida se responde em uma frase, sem os valores já ditos; na dúvida, só o nome do que vai confirmar; não oferecer verificar o que ele não perguntou.
+- **Nota 26 do caderno** (`NOTA_26_DO_CADERNO`): afirmar o fato direto; "tem algo incluso?" começa pela resposta; a pergunta repetida se responde em uma frase, sem os valores já ditos; na dúvida, só o nome do que vai confirmar; não oferecer verificar o que ele não perguntou.
 - **Trava no robô** (`apps/workers/src/ia/sem-a-fonte.ts`): se a menção escapar, sai da frase antes de a mensagem ir para a fila. Vale na resposta, na decisão respondida pelo admin e na retomada. O fato, os números e a promessa de retorno não mudam. Conferida nas 843 mensagens de dezembro: mexe nas 6, e só nelas.
-- **Bateria:** casos FON1 a FON4, pelo id. A bateria paga não rodou (decisão de 22/12: crédito de API só para o atendimento até 31/12).
+- **Água e internet das salas do Brisa Mall** (dado do dono, 29/12): água inclusa, internet por fora. No ar na nota 98 (FICHA 9, continuação, c) desde 16h24; antes e depois em `~/Documents/imova-caderno-ia-2026-12-29-agua-e-internet`.
+- **Bateria:** casos FON1 a FON5, pelo id. A bateria paga não rodou (decisão de 22/12: crédito de API só para o atendimento até 31/12).
 - **Ensaio gratuito** (agentes daqui, não o modelo de produção): 11 de 13 com a nota, 10 de 13 sem. FON1 a FON4 passam as quatro com a nota; as duas falhas (AUT4 e SOM1) são iguais com e sem ela. Mostra que nada quebrou, não prova o ganho.
 - **Pendente:** gravar a nota e publicar o robô (`imova-worker-ai`), com o ok do dono. Sem migração; site, WhatsApp e KOMUNE não mudam.
