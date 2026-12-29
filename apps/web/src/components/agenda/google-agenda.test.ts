@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  FRASES_DA_VOLTA,
+  emAndamento,
   fraseDoGoogle,
   lerEstadoDoGoogle,
-  lerResultado,
+  linkParaAdicionar,
   precisaDeAtencao,
   type EstadoDoGoogle,
 } from './google-agenda';
@@ -14,7 +14,7 @@ const ligada = (campos: object = {}) =>
     ligada: true,
     email: 'ana@gmail.com',
     alcance: 'todos',
-    parada: null,
+    calendario: 'cal-1',
     com_erro: false,
     copiados: 3,
     pendentes: 0,
@@ -22,9 +22,12 @@ const ligada = (campos: object = {}) =>
   }) as Extract<EstadoDoGoogle, { ligada: true }>;
 
 describe('o Google Agenda da própria pessoa', () => {
-  it('sem ligação, ou com resposta estranha, é "não conectado"', () => {
-    expect(lerEstadoDoGoogle({ ligada: false })).toEqual({ ligada: false });
-    expect(lerEstadoDoGoogle(null)).toEqual({ ligada: false });
+  it('sem ligação, sugere o e-mail do login; resposta estranha é "não conectado"', () => {
+    expect(lerEstadoDoGoogle({ ligada: false, sugestao: 'ana@gmail.com' })).toEqual({
+      ligada: false,
+      sugestao: 'ana@gmail.com',
+    });
+    expect(lerEstadoDoGoogle(null)).toEqual({ ligada: false, sugestao: '' });
     expect(precisaDeAtencao(null)).toBe(false);
   });
 
@@ -33,23 +36,23 @@ describe('o Google Agenda da própria pessoa', () => {
     expect(fraseDoGoogle(ligada({ copiados: 1 }))).toContain('1 compromisso daqui');
     expect(fraseDoGoogle(ligada({ copiados: 0 }))).toContain('Nada marcado');
     expect(fraseDoGoogle(ligada({ pendentes: 2 }))).toContain('Copiando');
+    expect(fraseDoGoogle(ligada({ calendario: null, pendentes: 2 }))).toContain('Criando');
     expect(fraseDoGoogle(ligada({ pendentes: 2, com_erro: true }))).toContain('recusando');
-    expect(fraseDoGoogle(ligada({ com_erro: true, parada: 'acesso_revogado' }))).toContain(
-      'ana@gmail.com',
-    );
-    expect(fraseDoGoogle(ligada({ parada: 'agenda_apagada' }))).toContain('Conecte de novo');
+    expect(fraseDoGoogle(ligada({ calendario: null, com_erro: true }))).toContain('Confira');
   });
 
-  it('marca o botão de ajustes só quando a cópia parou ou está sendo recusada', () => {
+  it('continua perguntando enquanto o robô trabalha, e só marca o botão quando há recusa', () => {
+    expect(emAndamento(ligada({ calendario: null }))).toBe(true);
+    expect(emAndamento(ligada({ pendentes: 5 }))).toBe(true);
+    expect(emAndamento(ligada())).toBe(false);
     expect(precisaDeAtencao(ligada({ pendentes: 5 }))).toBe(false);
     expect(precisaDeAtencao(ligada({ com_erro: true }))).toBe(true);
-    expect(precisaDeAtencao(ligada({ parada: 'agenda_apagada' }))).toBe(true);
   });
 
-  it('a volta do Google só aceita os resultados conhecidos', () => {
-    expect(lerResultado('ligada')).toBe('ligada');
-    expect(lerResultado('<script>')).toBeNull();
-    expect(lerResultado(['ligada'])).toBeNull();
-    expect(Object.keys(FRASES_DA_VOLTA)).toHaveLength(5);
+  it('o link leva a agenda certa, na conta certa', () => {
+    const u = new URL(linkParaAdicionar('abc123@group.calendar.google.com', 'ana+x@gmail.com'));
+    expect(u.origin).toBe('https://calendar.google.com');
+    expect(atob(u.searchParams.get('cid')!)).toBe('abc123@group.calendar.google.com');
+    expect(u.searchParams.get('authuser')).toBe('ana+x@gmail.com');
   });
 });

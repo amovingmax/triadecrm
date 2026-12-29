@@ -37,6 +37,7 @@ import { TelaDiaEmFoco, type ChegadaNoDia } from './foco/tela-dia-em-foco';
 import { TelaRotaEmFoco } from './foco/tela-rota-em-foco';
 import { TelaSemanaEmFoco } from './foco/tela-semana-em-foco';
 import { CartaoDoEspelhoNoGoogle } from './cartao-do-espelho';
+import { CartaoGoogleAgenda } from './cartao-google-agenda';
 import { FolhaDesfecho } from './folha-desfecho';
 import { BotaoNovoCompromisso, FolhaNovoCompromisso } from './folha-novo-compromisso';
 import { LinkDoCalendly } from './link-do-calendly';
@@ -371,6 +372,7 @@ export function TelaAgenda({
       aoMudar: recarregar,
       ajustes: (
         <>
+          <CartaoGoogleAgenda />
           {mostrarEspelho ? <CartaoDoEspelhoNoGoogle /> : null}
           {ehAdmin && EMPRESA.modulos.calendly ? <QuemAtendeOCalendly /> : null}
           {ehAdmin && EMPRESA.modulos.agendaComImovel ? <LinkDoCalendly /> : null}

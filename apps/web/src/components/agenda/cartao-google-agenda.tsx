@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { CalendarPlus, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { DialogoExcluir } from '@/components/exclusao/dialogo-excluir';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -19,9 +20,11 @@ import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 
 import {
+  emAndamento,
   fraseDoGoogle,
   GOOGLE_NA_EMPRESA,
   lerEstadoDoGoogle,
+  linkParaAdicionar,
   precisaDeAtencao,
   type Alcance,
   type EstadoDoGoogle,
@@ -45,88 +48,62 @@ function useGoogleAgenda() {
     queryFn: buscarEstado,
     enabled: GOOGLE_NA_EMPRESA,
     staleTime: 30_000,
-    // No app do iPhone o Google abre no Safari: ao voltar, o cartão se atualiza sozinho.
-    refetchOnWindowFocus: 'always',
-    refetchInterval: ({ state: { data } }) =>
-      data?.ligada && !data.parada && data.pendentes > 0 ? 5_000 : false,
+    refetchInterval: ({ state: { data } }) => (emAndamento(data) ? 5_000 : false),
     retry: 1,
   });
 }
 
-/** A cópia parou ou o Google está recusando: a Agenda marca o botão de ajustes. */
+/** O Google está recusando a cópia: a Agenda marca o botão de ajustes. */
 export function useGoogleAgendaComProblema(): boolean {
   return precisaDeAtencao(useGoogleAgenda().data);
 }
 
-/** Fala com a Edge Function; o erro vira a frase que ela mandou. */
-async function pedir<T>(acao: 'ligar' | 'desligar'): Promise<T> {
-  const { data, error } = await createClient().functions.invoke('google-agenda', {
-    method: 'POST',
-    body: { acao },
-  });
-  if (!error) return data as T;
-  const resposta = (error as { context?: unknown }).context;
-  const corpo =
-    resposta instanceof Response
-      ? ((await resposta.json().catch(() => ({}))) as { mensagem?: string })
-      : {};
-  throw new Error(corpo.mensagem ?? 'Sem conexão. Confira a internet e tente de novo.');
+async function chamar(funcao: string, args?: Record<string, unknown>): Promise<void> {
+  const { error } = await createClient().rpc(funcao as never, args as never);
+  if (!error) return;
+  // 22023 e 42501 já vêm escritos para a pessoa.
+  throw new Error(
+    ['22023', '42501'].includes(error.code)
+      ? error.message
+      : 'Não deu para mudar agora. Tente de novo.',
+  );
 }
 
 /**
- * "Seu Google Agenda" (30/12/2026, só na Imova): a pessoa liga a conta Google pessoal e as
- * visitas e reuniões aparecem lá. Cada um vê e mexe só na própria ligação.
+ * "Seu Google Agenda" (30/12/2026, só na Imova): a pessoa diz o e-mail e as visitas e reuniões
+ * aparecem no Google dela. Cada um vê e mexe só no próprio.
  */
 export function CartaoGoogleAgenda() {
   const cliente = useQueryClient();
   const consulta = useGoogleAgenda();
+  const [email, setEmail] = useState<string | null>(null);
   const [desligando, setDesligando] = useState(false);
   const agenda = EMPRESA.nomeNoAviso;
 
+  const reler = () => cliente.invalidateQueries({ queryKey: CHAVE });
   const aoFalhar = (e: Error) => void toast.error(e.message);
   const ligar = useMutation({
-    mutationFn: () => pedir<{ url: string }>('ligar'),
-    onSuccess: ({ url }) => window.location.assign(url),
+    mutationFn: (p_email: string) => chamar('google_agenda_ligar', { p_email }),
+    onSuccess: reler,
     onError: aoFalhar,
   });
   const desligar = useMutation({
-    mutationFn: () => pedir<{ apagou: boolean }>('desligar'),
-    onSuccess: ({ apagou }) => {
+    mutationFn: () => chamar('google_agenda_desligar'),
+    onSuccess: async () => {
+      await reler();
       setDesligando(false);
-      cliente.setQueryData(CHAVE, { ligada: false });
-      toast.success(
-        apagou
-          ? 'Google Agenda desconectado.'
-          : `Desconectado. A agenda ${agenda} ficou no seu Google: apague por lá.`,
-      );
+      toast.success(`Desconectado. A agenda ${agenda} sai do seu Google em até um minuto.`);
     },
     onError: aoFalhar,
   });
   const trocarAlcance = useMutation({
-    mutationFn: async (alcance: Alcance) => {
-      const { error } = await createClient().rpc(
-        'google_agenda_alcance' as never,
-        { p_alcance: alcance } as never,
-      );
-      if (error) throw new Error('Não deu para mudar agora. Tente de novo.');
-    },
-    onSuccess: () => cliente.invalidateQueries({ queryKey: CHAVE }),
+    mutationFn: (p_alcance: Alcance) => chamar('google_agenda_alcance', { p_alcance }),
+    onSuccess: reler,
     onError: aoFalhar,
   });
 
   const estado = consulta.data;
   if (!GOOGLE_NA_EMPRESA || (!estado && !consulta.isError)) return null;
-
-  const botaoDeLigar = (rotulo: string) => (
-    <Button
-      className="h-11 md:h-9"
-      onClick={() => ligar.mutate()}
-      disabled={ligar.isPending || desligar.isPending}
-    >
-      {ligar.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
-      {rotulo}
-    </Button>
-  );
 
   return (
     <section
@@ -153,54 +130,90 @@ export function CartaoGoogleAgenda() {
           </>
         ) : (
           <p className="leading-relaxed text-muted-foreground">
-            As visitas e reuniões da {agenda} aparecem na sua conta pessoal, numa agenda separada. O
-            CRM não vê os seus outros compromissos.
+            As visitas e reuniões da {agenda} aparecem no seu Google, numa agenda separada. O CRM
+            não vê os seus outros compromissos.
           </p>
         )}
       </div>
 
-      {estado?.ligada && !estado.parada ? (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="google-alcance" className="font-medium">
-            O que copiar
+      {estado && !estado.ligada ? (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            ligar.mutate(email ?? estado.sugestao);
+          }}
+        >
+          <label htmlFor="google-email" className="font-medium">
+            Seu e-mail do Google
           </label>
-          <Select
-            value={trocarAlcance.isPending ? trocarAlcance.variables : estado.alcance}
-            onValueChange={(v) => trocarAlcance.mutate(v as Alcance)}
-            disabled={trocarAlcance.isPending}
-          >
-            <SelectTrigger id="google-alcance" className="h-11 w-full md:h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todos">Visitas e reuniões de toda a equipe</SelectItem>
-              <SelectItem value="meus">Só as minhas</SelectItem>
-            </SelectContent>
-          </Select>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            O que você mudar no Google não muda no CRM.
+          <Input
+            id="google-email"
+            type="email"
+            required
+            autoComplete="email"
+            className="h-11 md:h-9"
+            value={email ?? estado.sugestao}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-describedby="google-email-ajuda"
+          />
+          <p id="google-email-ajuda" className="text-xs leading-relaxed text-muted-foreground">
+            Confira antes: quem tem este e-mail vê o nome dos clientes e o endereço dos imóveis.
           </p>
-        </div>
+          <Button type="submit" className="h-11 self-start md:h-9" disabled={ligar.isPending}>
+            {ligar.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            Conectar Google Agenda
+          </Button>
+        </form>
       ) : null}
 
-      {estado ? (
-        <div className="flex flex-wrap gap-2">
-          {estado.ligada
-            ? estado.parada
-              ? botaoDeLigar('Conectar de novo')
-              : null
-            : botaoDeLigar('Conectar Google Agenda')}
-          {estado.ligada ? (
-            <Button
-              variant="outline"
-              className="h-11 md:h-9"
-              onClick={() => setDesligando(true)}
-              disabled={ligar.isPending || desligar.isPending}
-            >
-              Desconectar
+      {estado?.ligada && estado.calendario ? (
+        <>
+          <div className="flex flex-col gap-2">
+            <Button asChild className="h-11 self-start md:h-9">
+              <a
+                href={linkParaAdicionar(estado.calendario, estado.email)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <CalendarPlus aria-hidden="true" />
+                Adicionar ao meu Google
+              </a>
             </Button>
-          ) : null}
-        </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Só na primeira vez: abra e confirme. O Google também manda este link por e-mail.
+            </p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="google-alcance" className="font-medium">
+              O que copiar
+            </label>
+            <Select
+              value={trocarAlcance.isPending ? trocarAlcance.variables : estado.alcance}
+              onValueChange={(v) => trocarAlcance.mutate(v as Alcance)}
+              disabled={trocarAlcance.isPending}
+            >
+              <SelectTrigger id="google-alcance" className="h-11 w-full md:h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Visitas e reuniões de toda a equipe</SelectItem>
+                <SelectItem value="meus">Só as minhas</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </>
+      ) : null}
+
+      {estado?.ligada ? (
+        <Button
+          variant="outline"
+          className="h-11 self-start md:h-9"
+          onClick={() => setDesligando(true)}
+          disabled={desligar.isPending}
+        >
+          Desconectar
+        </Button>
       ) : null}
 
       <DialogoExcluir

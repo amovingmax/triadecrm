@@ -39,7 +39,7 @@ export default function Privacidade() {
     {
       nome: 'Google',
       para: EMPRESA.modulos.googleAgendaPessoal
-        ? 'login da equipe no sistema e, para quem da equipe liga a própria conta, a cópia das visitas e reuniões no Google Agenda (nome do cliente, data e endereço do imóvel, sem telefone nem e-mail)'
+        ? 'login da equipe no sistema e, para quem da equipe pede, a cópia das visitas e reuniões no Google Agenda (nome do cliente, data e endereço do imóvel, sem telefone nem e-mail)'
         : 'login da equipe no sistema',
     },
     ...(EMPRESA.modulos.ia
