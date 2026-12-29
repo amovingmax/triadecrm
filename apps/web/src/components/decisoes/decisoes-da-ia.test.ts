@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alvoDoCaminho,
   avisoDoCaderno,
+  avisoDoEncerrar,
   avisoDoIgnorar,
   avisoDoResultado,
   chaveDoAviso,
@@ -13,6 +14,7 @@ import {
   lerDecisao,
   lerResultado,
   lerResultadoDoCaderno,
+  lerResultadoDoEncerrar,
   lerResultadoDoIgnorar,
   lerValorDigitado,
   linhaDaDecisao,
@@ -260,10 +262,10 @@ describe('"Já coloquei no caderno" (08/12/2026)', () => {
   });
 });
 
-describe('"Ignorar" (21/12/2026)', () => {
-  it('ignorou: o admin sabe que nada foi ao cliente', () => {
+describe('"Já respondi", o "Ignorar" de 21/12/2026', () => {
+  it('fechou: o admin sabe que nada foi ao cliente', () => {
     expect(avisoDoIgnorar(lerResultadoDoIgnorar({ ok: true }))).toEqual({
-      titulo: 'Aviso ignorado',
+      titulo: 'Aviso fechado',
       descricao: 'Nada foi mandado ao cliente.',
       tom: 'sucesso',
     });
@@ -286,9 +288,51 @@ describe('"Ignorar" (21/12/2026)', () => {
       'erro',
     );
     expect(avisoDoIgnorar(lerResultadoDoIgnorar(null))).toMatchObject({
-      titulo: 'Não deu para ignorar o aviso',
+      titulo: 'Não deu para fechar o aviso',
       tom: 'erro',
     });
+  });
+});
+
+describe('"A IA encerra" (29/12/2026)', () => {
+  const aviso = (valor: unknown, nome: string | null = 'Paula') =>
+    avisoDoEncerrar(lerResultadoDoEncerrar(valor), nome);
+
+  it('a mensagem saiu: diz quem avisou o cliente e quem segue', () => {
+    expect(aviso({ ok: true, mensagem_saiu: true, como: 'ia' })).toEqual({
+      titulo: 'A IA avisou Paula',
+      descricao: 'Ela segue atendendo a conversa.',
+      tom: 'sucesso',
+    });
+    expect(aviso({ ok: true, mensagem_saiu: true, como: 'admin' }, null)).toMatchObject({
+      titulo: 'Mensagem enviada',
+      descricao: 'Ela saiu no seu nome, porque a IA está parada nesta conversa.',
+    });
+  });
+
+  it('a equipe já tinha respondido: fecha sem mandar nada', () => {
+    expect(aviso({ ok: true, mensagem_saiu: false, motivo: 'time_ja_respondeu' })).toEqual({
+      titulo: 'Aviso fechado',
+      descricao: 'A equipe já tinha respondido Paula, então nada foi mandado.',
+      tom: 'sucesso',
+    });
+  });
+
+  it('não saiu: nunca diz que o cliente foi avisado', () => {
+    for (const motivo of ['janela_fechada', 'nao_saiu']) {
+      const a = aviso({ ok: false, motivo });
+      expect(a.tom).not.toBe('sucesso');
+      expect(a.descricao).toContain('continua aqui');
+    }
+  });
+
+  it('outro admin chegou antes, ou o banco não respondeu', () => {
+    expect(aviso({ ok: false, motivo: 'ja_decidido', por: 'Janio Ramalho' })).toEqual({
+      titulo: 'Outro admin já respondeu',
+      descricao: 'Quem respondeu: Janio Ramalho.',
+      tom: 'aviso',
+    });
+    expect(aviso(null).tom).toBe('erro');
   });
 });
 

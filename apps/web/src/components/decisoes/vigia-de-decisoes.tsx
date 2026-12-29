@@ -39,18 +39,21 @@ import {
   type Escolha,
   alvoDoCaminho,
   avisoDoCaderno,
+  avisoDoEncerrar,
   avisoDoIgnorar,
   avisoDoResultado,
   chaveDoAviso,
   decidir,
   decisoesNaoVistas,
   diferencaDoAnunciado,
+  encerrar,
   ignorar,
   jaNoCaderno,
   janelaDaDecisao,
   lerDecisoesAbertas,
   lerValorDigitado,
   linhaDaDecisao,
+  previaDeEncerrar,
   reais,
   textoDaProposta,
   valorCurto,
@@ -334,7 +337,8 @@ type Modo =
   | { tipo: 'consultar' }
   | { tipo: 'sugestao'; indice: number }
   | { tipo: 'escrita' }
-  | { tipo: 'caderno' };
+  | { tipo: 'caderno' }
+  | { tipo: 'ignorar' };
 
 function CartaoDaDecisao({
   decisao: d,
@@ -413,7 +417,8 @@ function CartaoDaDecisao({
     }
   };
 
-  // "Ignorar" (21/12/2026): o aviso some para todos; nada vai ao cliente e a IA fica como estava.
+  // "Já respondi" (o "Ignorar" de 21/12/2026): o aviso some para todos; nada vai ao cliente e a
+  // IA fica como estava.
   const ignorarAviso = async () => {
     setEnviando(true);
     setErro(null);
@@ -426,7 +431,37 @@ function CartaoDaDecisao({
         aoMudar();
       } else setErro(aviso.descricao ?? aviso.titulo);
     } catch (e) {
-      toast.error('Não deu para ignorar o aviso', {
+      toast.error('Não deu para fechar o aviso', {
+        description: e instanceof Error ? e.message : 'Tente de novo.',
+      });
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  // "A IA encerra" (29/12/2026): uma frase gentil ao cliente, e a IA segue a conversa. O texto
+  // vem do banco, igual ao que sai; sem ele na tela, o botão não manda.
+  const podeEncerrar = d.tipo === 'pergunta';
+  const previa = useQuery({
+    queryKey: ['previa-de-encerrar', d.id],
+    queryFn: () => previaDeEncerrar(d.id),
+    enabled: modo?.tipo === 'ignorar' && podeEncerrar && !janela.fechada,
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const encerrarPergunta = async () => {
+    setEnviando(true);
+    setErro(null);
+    try {
+      const r = await encerrar(d.id);
+      const aviso = avisoDoEncerrar(r, d.primeiroNome);
+      mostrar(aviso);
+      if (r.ok || r.motivo === 'ja_decidido' || r.motivo === 'nao_existe') {
+        setModo(null);
+        aoMudar();
+      } else setErro(aviso.descricao ?? aviso.titulo);
+    } catch (e) {
+      toast.error('Não deu para encerrar a pergunta', {
         description: e instanceof Error ? e.message : 'Tente de novo.',
       });
     } finally {
@@ -635,10 +670,65 @@ function CartaoDaDecisao({
         </div>
       )}
 
+      {modo?.tipo === 'ignorar' && (
+        <div className="space-y-3 rounded-xl bg-muted p-3">
+          {podeEncerrar && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">Ninguém respondeu ainda?</p>
+              {janela.fechada ? (
+                <p className="text-xs text-muted-foreground">
+                  “A IA encerra” volta quando {d.primeiroNome ?? 'o cliente'} escrever: a janela de
+                  24 h fechou, e só um modelo pago sairia agora.
+                </p>
+              ) : previa.data ? (
+                <Previa texto={previa.data} />
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {previa.isError || previa.isSuccess
+                    ? 'Não deu para carregar a mensagem. Feche e abra de novo.'
+                    : 'Carregando a mensagem…'}
+                </p>
+              )}
+              <Button
+                size="sm"
+                className="w-full"
+                disabled={enviando || janela.fechada || !previa.data}
+                onClick={() => void encerrarPergunta()}
+              >
+                A IA encerra
+              </Button>
+              {!janela.fechada && (
+                <p className="text-xs text-muted-foreground">
+                  A IA manda esta mensagem e segue a conversa.
+                </p>
+              )}
+            </div>
+          )}
+          <div className={podeEncerrar ? 'space-y-2 border-t pt-3' : 'space-y-2'}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full"
+              disabled={enviando}
+              onClick={() => void ignorarAviso()}
+            >
+              Já respondi
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              O aviso some para todos. Nada é mandado ao cliente.
+              {!podeEncerrar && ' Para dizer não à proposta, volte e use “Recusar”.'}
+            </p>
+          </div>
+          {erro !== null && <Problema>{erro}</Problema>}
+          {voltar}
+        </div>
+      )}
+
       {modo !== null &&
         modo.tipo !== 'contraproposta' &&
         modo.tipo !== 'escrita' &&
-        modo.tipo !== 'caderno' && (
+        modo.tipo !== 'caderno' &&
+        modo.tipo !== 'ignorar' && (
           <div className="space-y-3 rounded-xl bg-muted p-3">
             {modo.tipo === 'sugestao' ? (
               <Previa texto={d.sugestoes[modo.indice]?.resposta ?? ''} guardar={janela.fechada} />
@@ -751,8 +841,9 @@ function CartaoDaDecisao({
           <button
             type="button"
             disabled={enviando}
-            onClick={() => void ignorarAviso()}
-            title="O aviso some para todos. Nada é mandado ao cliente."
+            aria-expanded={modo?.tipo === 'ignorar'}
+            onClick={() => abrir(modo?.tipo === 'ignorar' ? null : { tipo: 'ignorar' })}
+            title="Fechar o aviso: já respondi, ou a IA encerra a pergunta."
             className="inline-flex items-center gap-1 font-medium hover:text-foreground hover:underline disabled:opacity-50"
           >
             <EyeOff className="size-3.5" aria-hidden />

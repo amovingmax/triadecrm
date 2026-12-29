@@ -14099,3 +14099,32 @@ O dono leu os textos dos dois modelos de visita antes de irem à Meta e pediu: "
 - **No ar na Imova desde 29/12/2026, 14h33:** na `main` (`84ba540a`); banco com 364 migrações, e a função publicada é igual à da cópia testada. A KOMUNE não foi publicada.
 - **Na Meta:** `imv_vis_lembrete_v1` e `imv_vis_comofoi_v1` enviados às 14h53, em análise. Os interruptores dos dois continuam desligados: aprovado não quer dizer ligado.
 - **Decisão humana:** depois da aprovação, conferir a categoria de cada um e decidir se liga.
+
+## Pagamento, soma de lotes e o fim da promessa vazia; e o "Ignorar" com dois caminhos — 29/12/2026 (RF-CON-09, RF-CON-05)
+
+Pedido do dono: varrer as conversas da IA que atende e achar o que melhorar. Lidas 62 conversas (1.108 mensagens, desde 14/12) e decidido com ele ponto por ponto.
+
+**No ar na Imova desde 29/12/2026, 14h53, só no caderno** (nenhum código publicado, nenhuma mensagem mandada por causa disso):
+
+- **Nota 25 (id 100, `NOTA_25_DO_CADERNO` em `v21.ts`):**
+  - pagamento em Pipa é só à vista, sem negociar; quem quer parcelar ouve a oferta de ser avisado quando entrar um que aceite;
+  - quem quer dois ou mais lotes ouve a soma na hora (os 6: R$ 2.321.500), sem promessa de desconto, e a equipe recebe o aviso para dizer se há uma condição;
+  - quem só aceitou ser avisado não ouve mais "te retorno amanhã": não há o que retornar até o imóvel entrar.
+- **FICHA 4 (id 54):** "Não some lotes nem dê preço de pacote; quis mais de um, passe" virou "Quis mais de um: some, como na nota 25 (c)".
+- **FICHA 9, continuação (id 98):** não há sala de esquina no Brisa Mall.
+- **Ensaio sem gastar a API**, com o caderno real e agentes no lugar do modelo: nos 9 casos novos, 3 certos com o caderno de antes e 9 com o novo. Nos 18 antigos, 12 certos; as 6 falhas não vêm desta mudança (`D02` já falhava em 28/12; `AUT4` e `HUM3` cumprem as notas 24 e 99, que a régua ainda não conhece; `TC1`, `TC2` e `TC4` são da régua anterior a 24/12). O ensaio mostra que nada quebrou; não prova o ganho com cliente de verdade.
+
+**Pronto e não publicado: o "Ignorar" com dois caminhos.** De 6 avisos ignorados, 3 deixaram o cliente esperando um retorno que não veio.
+
+- **"Já respondi"** é o Ignorar de antes: o aviso some para todos e nada vai ao cliente.
+- **"A IA encerra"** manda uma frase gentil ("Clara, sobre o desconto: não consegui confirmar isso para você...") e a IA segue a conversa. O texto exato aparece antes do toque.
+- **Travas:** só com a janela de 24 h aberta, nunca modelo; se a equipe já escreveu ao cliente, só fecha o aviso; se a mensagem não sai, o aviso continua aberto; proposta de valor segue com o "Recusar".
+- **Custo:** não chama a IA. É uma mensagem comum, como as outras respostas do aviso (a Meta cobra as que passam de 1.000 no mês).
+- **Banco:** `20261229230000_a_ia_encerra_a_pergunta.sql`, só da Imova. Publicar o banco antes do site: sem ele, o "A IA encerra" fica desligado na tela.
+- **Conferido:** pgTAP 304 (40 provas) e a suíte da Imova inteira num banco local; testes, tipos e lint do site e dos prompts; e no Chrome, com conversas inventadas, no computador e no celular.
+
+**Pendente:**
+
+- Publicar o "Ignorar" novo, quando o dono mandar.
+- Janeiro: acertar a régua (`AUT4`, `HUM3`, `TC1`, `TC2`, `TC4`) e rodar a bateria paga com os casos novos (`PAG`, `SOM`, `AVI`, `ESQ`).
+- **Decisão humana, deixada em aberto pelo dono:** a regra do corretor parceiro (divisão da comissão e o que perguntar). A IA segue como estava.

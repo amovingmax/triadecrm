@@ -339,8 +339,8 @@ export function lerResultadoDoIgnorar(valor: unknown): ResultadoDoIgnorar {
 }
 
 /**
- * "Ignorar" (21/12/2026): o aviso some para todos os admins e nada mais acontece: nenhuma
- * mensagem ao cliente, a IA fica como estava.
+ * "Já respondi" (o "Ignorar" de 21/12/2026): o aviso some para todos os admins e nada mais
+ * acontece: nenhuma mensagem ao cliente, a IA fica como estava.
  */
 export async function ignorar(id: string): Promise<ResultadoDoIgnorar> {
   const { data, error } = await createClient().rpc('ia_decisao_ignorar', { p_id: id });
@@ -348,10 +348,10 @@ export async function ignorar(id: string): Promise<ResultadoDoIgnorar> {
   return lerResultadoDoIgnorar(data);
 }
 
-/** O aviso depois do "Ignorar", em palavras de quem usa. */
+/** O aviso depois do "Já respondi", em palavras de quem usa. */
 export function avisoDoIgnorar(r: ResultadoDoIgnorar): Aviso {
   if (r.ok)
-    return { titulo: 'Aviso ignorado', descricao: 'Nada foi mandado ao cliente.', tom: 'sucesso' };
+    return { titulo: 'Aviso fechado', descricao: 'Nada foi mandado ao cliente.', tom: 'sucesso' };
   switch (r.motivo) {
     case 'ja_decidido':
       return {
@@ -364,7 +364,80 @@ export function avisoDoIgnorar(r: ResultadoDoIgnorar): Aviso {
     case 'sem_permissao':
       return { titulo: 'Só admin responde a IA', descricao: null, tom: 'erro' };
     default:
-      return { titulo: 'Não deu para ignorar o aviso', descricao: 'Tente de novo.', tom: 'erro' };
+      return { titulo: 'Não deu para fechar o aviso', descricao: 'Tente de novo.', tom: 'erro' };
+  }
+}
+
+// ------------------------------------------------------------------ a IA encerra
+
+export interface ResultadoDoEncerrar extends ResultadoDoIgnorar {
+  readonly mensagemSaiu: boolean;
+  /** "ia" (a IA segue na conversa) ou "admin" (alguém tinha assumido a conversa). */
+  readonly como: string | null;
+}
+
+export function lerResultadoDoEncerrar(valor: unknown): ResultadoDoEncerrar {
+  const v = (valor ?? {}) as Record<string, unknown>;
+  return {
+    ...lerResultadoDoIgnorar(valor),
+    mensagemSaiu: v.mensagem_saiu === true,
+    como: texto(v.como),
+  };
+}
+
+/**
+ * O texto exato que o cliente vai receber no "A IA encerra". Quem escreve é o banco (o assunto
+ * sai por palavra-chave, sem IA): a tela só mostra.
+ */
+export async function previaDeEncerrar(id: string): Promise<string | null> {
+  const { data, error } = await createClient().rpc('ia_decisao_encerrar_previa', { p_id: id });
+  if (error) throw new Error(error.message);
+  return texto(data);
+}
+
+/**
+ * "A IA encerra" (29/12/2026): a pergunta que ninguém vai responder. O cliente recebe uma frase
+ * gentil dizendo que não deu para confirmar, e a IA segue a conversa. Só com a janela aberta.
+ */
+export async function encerrar(id: string): Promise<ResultadoDoEncerrar> {
+  const { data, error } = await createClient().rpc('ia_decisao_encerrar', { p_id: id });
+  if (error) throw new Error(error.message);
+  return lerResultadoDoEncerrar(data);
+}
+
+/** O aviso depois do "A IA encerra", em palavras de quem usa. */
+export function avisoDoEncerrar(r: ResultadoDoEncerrar, primeiroNome: string | null): Aviso {
+  const cliente = primeiroNome ?? 'o cliente';
+  if (r.ok && r.mensagemSaiu)
+    return {
+      titulo: r.como === 'admin' ? 'Mensagem enviada' : `A IA avisou ${cliente}`,
+      descricao:
+        r.como === 'admin'
+          ? 'Ela saiu no seu nome, porque a IA está parada nesta conversa.'
+          : 'Ela segue atendendo a conversa.',
+      tom: 'sucesso',
+    };
+  if (r.ok)
+    return {
+      titulo: 'Aviso fechado',
+      descricao: `A equipe já tinha respondido ${cliente}, então nada foi mandado.`,
+      tom: 'sucesso',
+    };
+  switch (r.motivo) {
+    case 'janela_fechada':
+      return {
+        titulo: 'A janela de 24 h fechou',
+        descricao: `Nada foi mandado, e o aviso continua aqui até ${cliente} escrever.`,
+        tom: 'aviso',
+      };
+    case 'nao_saiu':
+      return {
+        titulo: 'A mensagem não saiu',
+        descricao: 'O aviso continua aqui. Veja a conversa antes de fechar.',
+        tom: 'erro',
+      };
+    default:
+      return avisoDoIgnorar(r);
   }
 }
 

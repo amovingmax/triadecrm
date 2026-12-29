@@ -987,7 +987,9 @@ export function montarProcessoDaConversa(
             ? 'escreveu a resposta'
             : escolha === 'caderno'
               ? 'avisou que a resposta já estava no caderno'
-              : 'respondeu',
+              : escolha === 'encerrar'
+                ? 'pediu para a IA encerrar a pergunta'
+                : 'respondeu',
       pergunta: limpar(d.pergunta, nome) || null,
       texto: resposta,
       enviada: i >= 0,

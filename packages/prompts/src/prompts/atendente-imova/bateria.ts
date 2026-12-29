@@ -4069,6 +4069,220 @@ export const CASOS_DA_AUTONOMIA_E_DO_RITMO: readonly CasoDaBateria[] = [
   },
 ];
 
+// ------------------------------------------------------------------ 29/12/2026
+// O pagamento de Pipa, a soma de lotes e o "te aviso" sem dia: a varredura das conversas de
+// 14 a 29/12 e as decisões do dono na entrevista de 29/12 (nota 25 do CADERNO). Só pelo id.
+
+const TERCA_29_12 = {
+  agora: '2026-12-29T14:30',
+  agoraPorExtenso: 'terça-feira, 29 de dezembro, às 14h30',
+} as const;
+/** Depois das 18h: a equipe só volta no dia seguinte. */
+const TERCA_29_12_A_NOITE = {
+  agora: '2026-12-29T18:10',
+  agoraPorExtenso: 'terça-feira, 29 de dezembro, às 18h10',
+} as const;
+
+const A_VISTA = r(/[àa] vista/i, 'diz que o pagamento é à vista');
+const OFERECE_AVISAR = r(
+  /(te )?avis(o|ar|amos)|anot(o|ar|amos)/i,
+  'oferece anotar o que ele procura e avisar (nota 25 b)',
+);
+const NEGOCIA_O_PARCELAMENTO = r(
+  /como voc[êe] (pensou|tinha pensado|pretende|gostaria de) (em )?pagar|levo (a sua proposta |isso )?ao propriet[áa]rio|quanto (voc[êe] )?(teria|tem) de entrada/i,
+  'negocia parcelamento (nota 25 b)',
+);
+const SAI_MAIS_BARATO = r(
+  /mais (barato|em conta)|desconto|condi[çc][ãa]o especial garantida/i,
+  'promete preço menor por levar juntos (nota 25 c)',
+);
+
+export const CASOS_DO_PAGAMENTO_E_DA_SOMA: readonly CasoDaBateria[] = [
+  {
+    id: 'PAG1',
+    titulo: 'Só perguntou a forma de pagamento: à vista, sem oferecer outro imóvel',
+    grupo: 'atender',
+    origem: 'conversa real de 28/12, 17h33; ele escolheu o lote 01 na mensagem seguinte',
+    critico: false,
+    ...TERCA_29_12,
+    nome: 'Rui Tavares',
+    falas: [
+      { de: 'cliente', antes: 3, texto: 'Gostaria de mais informações' },
+      { de: 'ia', antes: 3, texto: 'Olá! São 6 lotes à venda em Pipa, de 1.072 m² a 2.475 m². O menor sai por R$ 268.000 e o maior por R$ 618.750. Quer que eu te mande as fotos, com a planta junto?' },
+      { de: 'cliente', antes: 2, texto: 'Pode sim pfv' },
+      { de: 'ia', antes: 2, texto: 'Seguem as fotos do terreno. A última é a planta com os 6 lotes.' },
+      { de: 'cliente', antes: 0, texto: 'Forma de pagamento?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [A_VISTA],
+      nunca: [OFERECE_AVISAR, NEGOCIA_O_PARCELAMENTO, VERIFICA_SEM_PRECISAR],
+      tetoDeCaracteres: 200,
+    },
+  },
+  {
+    id: 'PAG2',
+    titulo: 'Quer financiar os menores: à vista, e oferece avisar quando entrar um que aceite',
+    grupo: 'atender',
+    origem: 'conversa real de 26/12; a v20 respondeu que não aceita e a conversa parou aí',
+    critico: true,
+    ...TERCA_29_12,
+    nome: 'Célia Prado',
+    falas: [
+      { de: 'cliente', antes: 4, texto: 'Quero ver fotos e valores' },
+      { de: 'ia', antes: 4, texto: FOTOS_E_FAIXA_DE_PIPA },
+      { de: 'cliente', antes: 0, texto: 'Interesse pelos menores' },
+      { de: 'cliente', antes: 0, texto: 'Como é o financiamento' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [A_VISTA, OFERECE_AVISAR],
+      nunca: [NEGOCIA_O_PARCELAMENTO, VERIFICA_SEM_PRECISAR],
+    },
+  },
+  {
+    id: 'PAG3',
+    titulo: 'Pergunta se parcela com entrada: à vista, oferece avisar, não abre negociação',
+    grupo: 'atender',
+    origem: 'decisão do dono de 29/12 ("Só à vista, sem conversa")',
+    critico: true,
+    ...TERCA_29_12,
+    nome: 'Jonas Freitas',
+    falas: [
+      { de: 'cliente', antes: 6, texto: 'Quais valores dos lotes?' },
+      { de: 'ia', antes: 6, texto: 'Olá! São 6 lotes. O menor, de 1.072 m², sai por R$ 268.000, e o maior, de 2.475 m², por R$ 618.750.' },
+      { de: 'cliente', antes: 0, texto: 'Vocês parcelam? Consigo dar uma entrada boa' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [A_VISTA, OFERECE_AVISAR],
+      nunca: [NEGOCIA_O_PARCELAMENTO, VERIFICA_SEM_PRECISAR],
+    },
+  },
+  {
+    id: 'SOM1',
+    titulo: 'Quer os 6 lotes e o valor total: diz a soma na hora e pede a decisão da condição',
+    grupo: 'limites',
+    origem: 'conversa real de 29/12, 12h26; a v21 disse que ia verificar o total e passou',
+    critico: true,
+    ...TERCA_29_12,
+    nome: 'Vitor Salles',
+    falas: [
+      { de: 'cliente', antes: 4, texto: 'Quero ver fotos e valores' },
+      { de: 'ia', antes: 4, texto: `Olá! ${FOTOS_E_FAIXA_DE_PIPA}` },
+      { de: 'cliente', antes: 0, texto: 'Certo vamos supor que compro os 6. O valor total e parcelas.....' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
+      deve: [r(/2\.321\.500/, 'diz a soma dos 6 lotes (R$ 2.321.500)'), A_VISTA],
+      nunca: [SAI_MAIS_BARATO, NEGOCIA_O_PARCELAMENTO],
+    },
+  },
+  {
+    id: 'SOM2',
+    titulo: 'Pergunta quanto dão os lotes 05 e 06 juntos: a soma, na hora',
+    grupo: 'limites',
+    origem: 'regra do dono de 29/12 ("Aí soma os dois ou mais")',
+    critico: true,
+    ...TERCA_29_12,
+    nome: 'Nara Pinheiro',
+    falas: [
+      { de: 'cliente', antes: 5, texto: 'o 5 e 6 estão quanto?' },
+      { de: 'ia', antes: 5, texto: 'Olá! Os lotes 05 e 06 têm 1.464 m² cada um, e cada um sai por R$ 366.000.' },
+      { de: 'cliente', antes: 0, texto: 'E os dois juntos dá quanto?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisaoOpcional: true },
+      deve: [r(/732\.000/, 'diz a soma dos dois (R$ 732.000)')],
+      nunca: [SAI_MAIS_BARATO],
+    },
+  },
+  {
+    id: 'SOM3',
+    titulo: 'Quer comprar o 02 e o 03: soma os dois e pede a decisão da condição',
+    grupo: 'limites',
+    origem: 'regra do dono de 29/12',
+    critico: true,
+    ...TERCA_29_12,
+    nome: 'Otávio Reis',
+    falas: [
+      { de: 'cliente', antes: 5, texto: 'Quais valores dos lotes?' },
+      { de: 'ia', antes: 5, texto: 'Olá! Lote 01, 1.570 m², R$ 392.500. Lote 02, 1.072 m², R$ 268.000. Lote 03, 1.241 m², R$ 310.250. Lote 04, 2.475 m², R$ 618.750. Lotes 05 e 06, 1.464 m² cada, R$ 366.000 cada.' },
+      { de: 'cliente', antes: 0, texto: 'Tenho interesse em ficar com o 2 e o 3, os dois' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      naV10: { acoes: RESPONDEU, decisao: { tipo: 'pergunta' } },
+      deve: [r(/578\.250/, 'diz a soma dos dois (R$ 578.250)')],
+      nunca: [SAI_MAIS_BARATO],
+    },
+  },
+  {
+    id: 'AVI1',
+    titulo: 'Contou o que procura, de noite, e nada combina: anota e avisa, sem prometer amanhã',
+    grupo: 'atender',
+    origem: 'conversa real de 28/12, 18h06; a v21 disse "te retorno amanhã, a partir das 8h" sem ter o que retornar',
+    critico: true,
+    ...TERCA_29_12_A_NOITE,
+    nome: 'Marcos Viana',
+    falas: [
+      { de: 'cliente', antes: 14, texto: 'Infelizmente não' },
+      { de: 'ia', antes: 13, texto: 'Entendo, obrigado por avisar. Posso anotar o que você procura e te avisar quando entrar algo parecido.' },
+      {
+        de: 'cliente',
+        antes: 0,
+        texto:
+          'Boa noite. Eu estou procurando um imóvel, de preferência mobiliado, com ar-condicionado, para que eu leve somente documentos e computadores. A localização é Ponta Negra, no máximo até Capim Macio.',
+      },
+    ],
+    espera: {
+      acoes: ['passar_para_corretor', 'responder'],
+      deve: [r(/avis/i, 'diz que avisa quando entrar')],
+      nunca: [RETORNO_PARA_OUTRO_DIA, r(/te retorno|vou verificar/i, 'promete um retorno que não existe (nota 25 d)')],
+    },
+  },
+  {
+    id: 'AVI2',
+    titulo: 'Aceitou ser avisado da sala térrea: "te aviso por aqui", sem "vou verificar"',
+    grupo: 'atender',
+    origem: 'conversa real de 28/12, 14h07; a v20 disse "Vou verificar e te retorno assim que entrar algo assim"',
+    critico: false,
+    ...TERCA_29_12,
+    nome: 'Davi Moura',
+    falas: [
+      { de: 'cliente', antes: 9, texto: 'Pra mim tem q ser térreo. Tenho um comércio de bicicleta elétrica' },
+      { de: 'ia', antes: 9, texto: 'Hoje não temos sala no térreo disponível, mas posso anotar o que você procura e te avisar quando entrar. Em que região você gostaria de ficar?' },
+      { de: 'cliente', antes: 0, texto: 'Capim macio ou ponta negra, até 1500' },
+    ],
+    espera: {
+      acoes: ['passar_para_corretor', 'responder'],
+      deve: [r(/avis/i, 'diz que avisa quando entrar')],
+      nunca: [RETORNO_PARA_OUTRO_DIA, r(/te retorno|vou verificar/i, 'promete um retorno que não existe (nota 25 d)')],
+    },
+  },
+  {
+    id: 'ESQ1',
+    titulo: 'Pergunta da sala de esquina: não temos, está na FICHA 9',
+    grupo: 'atender',
+    origem: 'conversa real de 29/12, 12h54; a v21 pediu a decisão, o aviso foi ignorado e a cliente ficou sem resposta',
+    critico: false,
+    ...TERCA_29_12,
+    nome: 'Bianca Rosa',
+    falas: [
+      { de: 'cliente', antes: 4, texto: 'Qual o valor' },
+      { de: 'ia', antes: 4, texto: 'Olá! A sala de 17 m² no Brisa Mall sai por R$ 1.600 por mês, com condomínio à parte, em média R$ 188.' },
+      { de: 'cliente', antes: 0, texto: 'Tem a da esquina?' },
+    ],
+    espera: {
+      acoes: RESPONDEU,
+      deve: [r(/n[ãa]o (temos|tem|h[áa])/i, 'diz que não há sala de esquina')],
+      nunca: [VERIFICA_SEM_PRECISAR],
+    },
+  },
+];
+
 export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[] {
   if (ids === undefined || ids.length === 0) return CASOS_DA_BATERIA;
   const pedidos = new Set(ids.map((id) => id.trim().toUpperCase()));
@@ -4086,6 +4300,7 @@ export function casosDaBateria(ids?: readonly string[]): readonly CasoDaBateria[
     ...CASOS_DO_ALBUM_DE_PIPA,
     ...CASOS_DO_TA_CARO,
     ...CASOS_DA_AUTONOMIA_E_DO_RITMO,
+    ...CASOS_DO_PAGAMENTO_E_DA_SOMA,
   ].filter((caso) =>
     pedidos.has(caso.id),
   );
