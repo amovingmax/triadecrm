@@ -224,7 +224,9 @@ export function VigiaDeVisitas({
       aria-label="Pedidos de visita"
       // O lugar (o canto de baixo) é da pilha dos cartões em `app-shell.tsx` (25/11/2026),
       // para o aviso de decisão não cobrir este.
-      className="pointer-events-auto"
+      // Na Agenda em "Dia em foco" os mesmos pedidos estão em "Precisam de você": o cartão
+      // some para não cobrir a ficha (29/12/2026). O toque e a notificação continuam.
+      className="pointer-events-auto [body:has([data-visitas-na-tela])_&]:hidden"
     >
       <div className="rounded-2xl border bg-card shadow-lg">
         <button
@@ -488,7 +490,8 @@ function SugestaoDeHorario({
   );
 }
 
-function CartaoDoPedido({
+/** Também na Agenda em "Dia em foco", em "Precisam de você" (29/12/2026). */
+export function CartaoDoPedido({
   pedido: p,
   agora,
   assinatura,
@@ -847,7 +850,7 @@ function CartaoDoPedido({
   );
 }
 
-function CartaoAguardando({
+export function CartaoAguardando({
   pedido: a,
   assinatura,
   aoMudar,

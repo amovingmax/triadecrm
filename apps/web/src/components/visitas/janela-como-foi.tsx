@@ -24,6 +24,43 @@ const ICONE: Record<ResultadoDaVisita, typeof ThumbsUp> = {
 };
 
 /**
+ * Grava a resposta e avisa quem respondeu. Fora da janela porque a Agenda em "Dia em foco"
+ * (29/12/2026) pergunta na própria ficha, com os mesmos quatro botões.
+ */
+export function useResponderComoFoi(taskId: string, aoGravar?: () => void) {
+  const consultas = useQueryClient();
+  const [gravando, setGravando] = useState<ResultadoDaVisita | null>(null);
+
+  /** `true` quando ficou guardado. */
+  const responder = async (resultado: ResultadoDaVisita, observacao = ''): Promise<boolean> => {
+    setGravando(resultado);
+    try {
+      const r = await dizerComoFoi(taskId, resultado, observacao);
+      if (!r.ok) {
+        toast.error('Não deu para guardar', { description: porQueNaoGravou(r.motivo) });
+        return false;
+      }
+      toast.success(
+        'Resultado da visita guardado',
+        r.proximoPasso === null ? {} : { description: `Na sua lista: ${r.proximoPasso}.` },
+      );
+      void consultas.invalidateQueries({ queryKey: ['meu-dia'] });
+      aoGravar?.();
+      return true;
+    } catch (e) {
+      toast.error('Não deu para guardar', {
+        description: e instanceof Error ? e.message : 'Tente de novo.',
+      });
+      return false;
+    } finally {
+      setGravando(null);
+    }
+  };
+
+  return { gravando, responder };
+}
+
+/**
  * "Como foi a visita?": um toque grava. A observação é opcional e vem antes dos botões
  * para poder ir junto. Aberta do Meu dia ("Para decidir") e da Agenda.
  */
@@ -41,32 +78,11 @@ export function JanelaComoFoi({
   aoFechar: () => void;
   aoGravar?: () => void;
 }) {
-  const consultas = useQueryClient();
   const [observacao, setObservacao] = useState('');
-  const [gravando, setGravando] = useState<ResultadoDaVisita | null>(null);
+  const { gravando, responder: guardar } = useResponderComoFoi(taskId, aoGravar);
 
   const responder = async (resultado: ResultadoDaVisita) => {
-    setGravando(resultado);
-    try {
-      const r = await dizerComoFoi(taskId, resultado, observacao);
-      if (!r.ok) {
-        toast.error('Não deu para guardar', { description: porQueNaoGravou(r.motivo) });
-        return;
-      }
-      toast.success(
-        'Resultado da visita guardado',
-        r.proximoPasso === null ? {} : { description: `Na sua lista: ${r.proximoPasso}.` },
-      );
-      void consultas.invalidateQueries({ queryKey: ['meu-dia'] });
-      aoGravar?.();
-      aoFechar();
-    } catch (e) {
-      toast.error('Não deu para guardar', {
-        description: e instanceof Error ? e.message : 'Tente de novo.',
-      });
-    } finally {
-      setGravando(null);
-    }
+    if (await guardar(resultado, observacao)) aoFechar();
   };
 
   return (

@@ -66,11 +66,11 @@ async function carregarPassagens(fioId: string): Promise<PassagensDaConversa | n
   return lerPassagens(data);
 }
 
-export function usePassagens(fioId: string) {
+export function usePassagens(fioId: string, ligada = true) {
   return useQuery({
     queryKey: chaveDasPassagens(fioId),
     queryFn: () => carregarPassagens(fioId),
-    enabled: IA_QUE_ATENDE,
+    enabled: IA_QUE_ATENDE && ligada,
     staleTime: 15_000,
     // Enquanto o resumo está sendo escrito (segundos depois da passagem), olha de novo
     // a cada 10 s; com uma passagem em destaque, a cada 30 s.

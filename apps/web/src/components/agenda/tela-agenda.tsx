@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye } from 'lucide-react';
 import { toast } from 'sonner';
@@ -17,7 +17,6 @@ import {
 
 import { cn } from '@/lib/utils';
 import { EMPRESA } from '@/lib/empresa';
-import { DIAS_DE_VISITA_NA_EMPRESA } from '@/components/visitas/dias-de-visita';
 import { TelaDiasDeVisita } from '@/components/visitas/tela-dias-de-visita';
 import {
   EXTRAS_VAZIOS,
@@ -32,6 +31,11 @@ import { type ContextoDaAgenda } from './dados';
 import { ErroDaAgendaNaTela, EsqueletoAgenda } from './estados';
 import { AvisosRecebidos } from './avisos-recebidos';
 import { FalhasDoCalendly } from './falhas-do-calendly';
+import { DIA_EM_FOCO } from './foco/regra';
+import type { ComumDoFoco } from './foco/moldura';
+import { TelaDiaEmFoco, type ChegadaNoDia } from './foco/tela-dia-em-foco';
+import { TelaRotaEmFoco } from './foco/tela-rota-em-foco';
+import { TelaSemanaEmFoco } from './foco/tela-semana-em-foco';
 import { CartaoDoEspelhoNoGoogle } from './cartao-do-espelho';
 import { FolhaDesfecho } from './folha-desfecho';
 import { BotaoNovoCompromisso, FolhaNovoCompromisso } from './folha-novo-compromisso';
@@ -78,9 +82,11 @@ import { VisaoDaSemana } from './visao-semana';
  * compromissos de toda a equipe e mexe em qualquer um (09/12/2026).
  */
 const SEM_ITENS: Compromisso[] = [];
+const SEM_CHEGADA: ChegadaNoDia = { alvo: null, fila: false, origem: null };
 
 export function TelaAgenda({
   usuarioId,
+  usuarioNome,
   podeMarcar,
   comEquipe,
   ehAdmin = false,
@@ -94,6 +100,8 @@ export function TelaAgenda({
   mostrarEspelho = false,
 }: {
   usuarioId: string;
+  /** Assina a confirmação do pedido de visita, em "Precisam de você" (Dia em foco). */
+  usuarioNome: string;
   /** O papel escreve (`app.can_write()`): pode marcar na própria agenda. */
   podeMarcar: boolean;
   /** Admin ou gestor: escolhe de quem é a agenda aberta. */
@@ -259,175 +267,35 @@ export function TelaAgenda({
   }, []);
 
   const erro = consulta.error;
+  const podeMarcarAqui = podeMarcar && (daPropriaPessoa || comEquipe);
+  const recarregar = () => void clienteDeConsultas.invalidateQueries({ queryKey: ['agenda'] });
 
-  return (
-    <div className="flex w-full flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
-            Agenda
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {consulta.isPending ? (
-              'Carregando a semana...'
-            ) : (
-              <>
-                <span className="numerico">{abertos}</span>
-                {abertos === 1 ? ' compromisso aberto' : ' compromissos abertos'} nesta semana
-                {comAEquipe ? ', seus e da equipe' : ''}
-              </>
-            )}
-          </p>
-        </div>
+  // Só na Imova (29/12/2026): como a aba Dia abre quando outra aba manda para ela.
+  const [chegada, setChegada] = useState<ChegadaNoDia>(SEM_CHEGADA);
+  const alturaDaOrigem = useRef(0);
+  const trocarVisao = useCallback(
+    (nova: Visao) => {
+      // O voltar da ficha cai no mesmo ponto da aba de onde a pessoa veio.
+      const altura = chegada.origem === nova ? alturaDaOrigem.current : 0;
+      setChegada(SEM_CHEGADA);
+      setVisao(nova);
+      window.requestAnimationFrame(() => window.scrollTo(0, altura));
+    },
+    [chegada.origem],
+  );
+  const abrirNoDia = useCallback<ComumDoFoco['aoAbrirNoDia']>(
+    (novo, { alvo = null, fila = false }) => {
+      setChegada({ alvo, fila, origem: alvo !== null || fila ? visao : null });
+      alturaDaOrigem.current = window.scrollY;
+      setDia(novo);
+      setVisao('dia');
+      window.scrollTo(0, 0);
+    },
+    [visao],
+  );
 
-        <div className="flex flex-wrap items-center gap-2">
-          {comEquipe && contexto.pessoas.length > 1 && !nosDiasDeVisita ? (
-            <Select value={pessoa} onValueChange={setPessoa}>
-              <SelectTrigger className="h-11 min-w-44 md:h-9" aria-label="De quem é a agenda">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {contexto.pessoas.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.id === usuarioId ? `${p.nome} (você)` : p.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
-          {/* Na própria agenda, ou na de quem se acompanha: aí a folha já abre com
-              "Para quem" nessa pessoa. Os cartões dela continuam só leitura
-              para o gestor; o admin mexe neles. */}
-          {podeMarcar && (daPropriaPessoa || comEquipe) ? (
-            <BotaoNovoCompromisso aoClicar={() => setMarcando(true)} />
-          ) : null}
-
-          {/* Era um segmentado com contorno e a opção ativa em `acao-gradiente` — o
-              mesmo tratamento do botão de AÇÃO PRINCIPAL do produto, gasto aqui
-              para dizer qual das três visões está aberta. Escolher visão não é a
-              ação principal de tela nenhuma. */}
-          <SeletorDeAba
-            rotulo="Como ver a agenda"
-            ativo={visao}
-            aoTrocar={setVisao}
-            itens={[
-              { id: 'dia', rotulo: 'Dia' },
-              { id: 'semana', rotulo: 'Semana' },
-              { id: 'rota', rotulo: 'Rota' },
-              ...(DIAS_DE_VISITA_NA_EMPRESA
-                ? [{ id: 'visitas' as const, rotulo: 'Dias de visita', rotuloCurto: 'Visitas' }]
-                : []),
-            ]}
-          />
-        </div>
-      </header>
-
-      {daPropriaPessoa ? <AvisosRecebidos usuarioId={usuarioId} aoIrParaDia={irParaDia} /> : null}
-
-      {/* O cancelamento que o CRM não conseguiu fazer no Calendly (só Imova): é
-          sobre quem está olhando (o dono ou o admin), não sobre a agenda aberta. */}
-      {EMPRESA.modulos.calendly ? <FalhasDoCalendly usuarioId={usuarioId} /> : null}
-      {mostrarEspelho && !nosDiasDeVisita ? <CartaoDoEspelhoNoGoogle /> : null}
-
-      {daPropriaPessoa || nosDiasDeVisita ? null : (
-        <p className="sombra-base flex items-center gap-2 rounded-xl bg-card px-4 py-3 text-sm">
-          <Eye className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span>
-            Agenda de <span className="font-medium">{nomeDaPessoa ?? 'outra pessoa'}</span>
-            {soLeitura ? ' · só leitura' : ''}
-          </span>
-        </p>
-      )}
-
-      {nosDiasDeVisita ? (
-        <TelaDiasDeVisita
-          usuarioId={usuarioId}
-          hoje={hoje}
-          feriados={contexto.feriados}
-          diaInicialId={diaDeVisita}
-          aoTrocar={setDiaDeVisita}
-        />
-      ) : (
-        <>
-          <TiraDaSemana
-            inicio={inicio}
-            diaAtivo={dia}
-            hoje={hoje}
-            contagem={contagem}
-            aoEscolherDia={(novo) => setDia(novo)}
-            aoTrocarSemana={(passo) => setDia(somarDias(dia, passo * 7))}
-            aoVoltarParaHoje={() => setDia(hoje)}
-          />
-
-          <section
-            aria-label={
-              visao === 'semana'
-                ? 'Semana inteira'
-                : visao === 'rota'
-                  ? `Rota da tarde de ${rotuloDiaPorExtenso(dia)}`
-                  : rotuloDiaPorExtenso(dia)
-            }
-            className={cn(consulta.isPlaceholderData && 'pointer-events-none opacity-60')}
-          >
-            {visao === 'dia' ? (
-              <h2 className="pb-3 text-[15px] font-semibold tracking-[-0.01em] first-letter:uppercase">
-                {rotuloDiaPorExtenso(dia)}
-                {dia === hoje ? <span className="text-muted-foreground"> · hoje</span> : null}
-              </h2>
-            ) : null}
-
-            {consulta.isPending ? (
-              <EsqueletoAgenda />
-            ) : erro ? (
-              <ErroDaAgendaNaTela
-                causa={erro instanceof ErroDaAgenda ? erro.message : 'A busca falhou.'}
-                podeTentar={!(erro instanceof ErroDaAgenda) || erro.podeTentarDeNovo}
-                aoTentar={() => void consulta.refetch()}
-              />
-            ) : visao === 'semana' ? (
-              <VisaoDaSemana inicio={inicio} itens={itens} hoje={hoje} aoIrParaDia={irParaDia} />
-            ) : visao === 'rota' ? (
-              <TelaRota usuarioId={usuarioId} pessoaId={pessoa} dia={dia} hoje={hoje} />
-            ) : (
-              <ListaDoDia
-                dia={dia}
-                itens={doDia}
-                catalogo={contexto.catalogo}
-                aoPedirDesfecho={setPedido}
-                aoMudarReuniao={() =>
-                  void clienteDeConsultas.invalidateQueries({ queryKey: ['agenda'] })
-                }
-                proximo={proximoCompromisso(itens, referenciaDoProximo)}
-                semanaVazia={abertos === 0}
-                aoIrParaDia={irParaDia}
-                destaque={destaque}
-                pessoaId={pessoa}
-                somenteLeitura={soLeitura}
-                podeMexerNaReuniao={podeMarcar && (daPropriaPessoa || comEquipe)}
-              />
-            )}
-          </section>
-        </>
-      )}
-
-      {/* A faixa de conexão com o Google saiu com o calendário (ADR-15): não há
-          mais nada para configurar aqui — a sala de cada pessoa mora na folha de
-          Novo compromisso (`sala.ts`), e o livre/ocupado é calculado pelo CRM. Na
-          aba Rota a nota não aparece: ela fala da lista do dia. */}
-      {/* Ao lado, o "Link do Calendly" (Imova, 11/11/2026): o link que o botão de
-          Conversas e a IA mandam ao cliente, e a ordem das perguntas do evento. */}
-      {ehAdmin &&
-      visao !== 'rota' &&
-      !nosDiasDeVisita &&
-      (EMPRESA.modulos.calendly || EMPRESA.modulos.agendaComImovel) ? (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-          {EMPRESA.modulos.calendly ? <QuemAtendeOCalendly /> : null}
-          {EMPRESA.modulos.agendaComImovel ? <LinkDoCalendly /> : null}
-        </div>
-      ) : null}
-
-      {visao === 'rota' || nosDiasDeVisita ? null : <AindaNaoLigado />}
-
+  const folhas = (
+    <>
       <FolhaNovoCompromisso
         aberta={marcando}
         usuarioId={usuarioId}
@@ -465,6 +333,216 @@ export function TelaAgenda({
         }}
         aoCancelar={() => setPendente(null)}
       />
+    </>
+  );
+
+  if (DIA_EM_FOCO) {
+    const comum: ComumDoFoco = {
+      usuarioId,
+      usuarioNome,
+      ehAdmin,
+      comEquipe,
+      pessoa,
+      aoTrocarPessoa: setPessoa,
+      soLeitura,
+      podeMexer: podeMarcarAqui,
+      contexto,
+      comAEquipe,
+      hoje,
+      agoraIso,
+      dia,
+      aoIrParaDia: setDia,
+      visao,
+      aoTrocarVisao: trocarVisao,
+      aoAbrirNoDia: abrirNoDia,
+      itens,
+      carregando: consulta.isPending,
+      desatualizado: consulta.isPlaceholderData,
+      erro: erro
+        ? {
+            causa: erro instanceof ErroDaAgenda ? erro.message : 'A busca falhou.',
+            podeTentar: !(erro instanceof ErroDaAgenda) || erro.podeTentarDeNovo,
+            aoTentar: () => void consulta.refetch(),
+          }
+        : null,
+      comEspelho: mostrarEspelho,
+      aoMarcar: podeMarcarAqui ? () => setMarcando(true) : null,
+      aoPedirDesfecho: setPedido,
+      aoMudar: recarregar,
+      ajustes: (
+        <>
+          {mostrarEspelho ? <CartaoDoEspelhoNoGoogle /> : null}
+          {ehAdmin && EMPRESA.modulos.calendly ? <QuemAtendeOCalendly /> : null}
+          {ehAdmin && EMPRESA.modulos.agendaComImovel ? <LinkDoCalendly /> : null}
+          <AindaNaoLigado />
+        </>
+      ),
+    };
+    return (
+      <>
+        {visao === 'semana' ? (
+          <TelaSemanaEmFoco comum={comum} />
+        ) : visao === 'rota' ? (
+          <TelaRotaEmFoco comum={comum} />
+        ) : visao === 'visitas' ? (
+          <TelaDiasDeVisita comum={comum} diaInicialId={diaDeVisita} aoTrocar={setDiaDeVisita} />
+        ) : (
+          <TelaDiaEmFoco comum={comum} chegada={chegada} />
+        )}
+        {folhas}
+      </>
+    );
+  }
+
+  return (
+    <div className="flex w-full flex-col gap-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
+            Agenda
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {consulta.isPending ? (
+              'Carregando a semana...'
+            ) : (
+              <>
+                <span className="numerico">{abertos}</span>
+                {abertos === 1 ? ' compromisso aberto' : ' compromissos abertos'} nesta semana
+                {comAEquipe ? ', seus e da equipe' : ''}
+              </>
+            )}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {comEquipe && contexto.pessoas.length > 1 ? (
+            <Select value={pessoa} onValueChange={setPessoa}>
+              <SelectTrigger className="h-11 min-w-44 md:h-9" aria-label="De quem é a agenda">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {contexto.pessoas.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.id === usuarioId ? `${p.nome} (você)` : p.nome}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+          {/* Na própria agenda, ou na de quem se acompanha: aí a folha já abre com
+              "Para quem" nessa pessoa. Os cartões dela continuam só leitura
+              para o gestor; o admin mexe neles. */}
+          {podeMarcarAqui ? <BotaoNovoCompromisso aoClicar={() => setMarcando(true)} /> : null}
+
+          {/* Era um segmentado com contorno e a opção ativa em `acao-gradiente` — o
+              mesmo tratamento do botão de AÇÃO PRINCIPAL do produto, gasto aqui
+              para dizer qual das três visões está aberta. Escolher visão não é a
+              ação principal de tela nenhuma. */}
+          <SeletorDeAba
+            rotulo="Como ver a agenda"
+            ativo={visao}
+            aoTrocar={setVisao}
+            itens={[
+              { id: 'dia', rotulo: 'Dia' },
+              { id: 'semana', rotulo: 'Semana' },
+              { id: 'rota', rotulo: 'Rota' },
+            ]}
+          />
+        </div>
+      </header>
+
+      {daPropriaPessoa ? <AvisosRecebidos usuarioId={usuarioId} aoIrParaDia={irParaDia} /> : null}
+
+      {/* O cancelamento que o CRM não conseguiu fazer no Calendly (só Imova): é
+          sobre quem está olhando (o dono ou o admin), não sobre a agenda aberta. */}
+      {EMPRESA.modulos.calendly ? <FalhasDoCalendly usuarioId={usuarioId} /> : null}
+      {mostrarEspelho ? <CartaoDoEspelhoNoGoogle /> : null}
+
+      {daPropriaPessoa ? null : (
+        <p className="sombra-base flex items-center gap-2 rounded-xl bg-card px-4 py-3 text-sm">
+          <Eye className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span>
+            Agenda de <span className="font-medium">{nomeDaPessoa ?? 'outra pessoa'}</span>
+            {soLeitura ? ' · só leitura' : ''}
+          </span>
+        </p>
+      )}
+
+      <TiraDaSemana
+        inicio={inicio}
+        diaAtivo={dia}
+        hoje={hoje}
+        contagem={contagem}
+        aoEscolherDia={(novo) => setDia(novo)}
+        aoTrocarSemana={(passo) => setDia(somarDias(dia, passo * 7))}
+        aoVoltarParaHoje={() => setDia(hoje)}
+      />
+
+      <section
+        aria-label={
+          visao === 'semana'
+            ? 'Semana inteira'
+            : visao === 'rota'
+              ? `Rota da tarde de ${rotuloDiaPorExtenso(dia)}`
+              : rotuloDiaPorExtenso(dia)
+        }
+        className={cn(consulta.isPlaceholderData && 'pointer-events-none opacity-60')}
+      >
+        {visao === 'dia' ? (
+          <h2 className="pb-3 text-[15px] font-semibold tracking-[-0.01em] first-letter:uppercase">
+            {rotuloDiaPorExtenso(dia)}
+            {dia === hoje ? <span className="text-muted-foreground"> · hoje</span> : null}
+          </h2>
+        ) : null}
+
+        {consulta.isPending ? (
+          <EsqueletoAgenda />
+        ) : erro ? (
+          <ErroDaAgendaNaTela
+            causa={erro instanceof ErroDaAgenda ? erro.message : 'A busca falhou.'}
+            podeTentar={!(erro instanceof ErroDaAgenda) || erro.podeTentarDeNovo}
+            aoTentar={() => void consulta.refetch()}
+          />
+        ) : visao === 'semana' ? (
+          <VisaoDaSemana inicio={inicio} itens={itens} hoje={hoje} aoIrParaDia={irParaDia} />
+        ) : visao === 'rota' ? (
+          <TelaRota usuarioId={usuarioId} pessoaId={pessoa} dia={dia} hoje={hoje} />
+        ) : (
+          <ListaDoDia
+            dia={dia}
+            itens={doDia}
+            catalogo={contexto.catalogo}
+            aoPedirDesfecho={setPedido}
+            aoMudarReuniao={recarregar}
+            proximo={proximoCompromisso(itens, referenciaDoProximo)}
+            semanaVazia={abertos === 0}
+            aoIrParaDia={irParaDia}
+            destaque={destaque}
+            pessoaId={pessoa}
+            somenteLeitura={soLeitura}
+            podeMexerNaReuniao={podeMarcarAqui}
+          />
+        )}
+      </section>
+
+      {/* A faixa de conexão com o Google saiu com o calendário (ADR-15): não há
+          mais nada para configurar aqui — a sala de cada pessoa mora na folha de
+          Novo compromisso (`sala.ts`), e o livre/ocupado é calculado pelo CRM. Na
+          aba Rota a nota não aparece: ela fala da lista do dia. */}
+      {/* Ao lado, o "Link do Calendly" (Imova, 11/11/2026): o link que o botão de
+          Conversas e a IA mandam ao cliente, e a ordem das perguntas do evento. */}
+      {ehAdmin &&
+      visao !== 'rota' &&
+      (EMPRESA.modulos.calendly || EMPRESA.modulos.agendaComImovel) ? (
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+          {EMPRESA.modulos.calendly ? <QuemAtendeOCalendly /> : null}
+          {EMPRESA.modulos.agendaComImovel ? <LinkDoCalendly /> : null}
+        </div>
+      ) : null}
+
+      {visao === 'rota' ? null : <AindaNaoLigado />}
+
+      {folhas}
     </div>
   );
 }
@@ -497,12 +575,19 @@ function AindaNaoLigado() {
             por conta própria.
           </li>
         )}
-        <li>
-          <span className="text-foreground">Rota otimizada</span> por tempo de deslocamento já
-          existe: está na aba <span className="text-foreground">Rota</span>. Aqui, na lista do dia,
-          a ordem continua sendo a do relógio e o agrupamento é por bairro — são perguntas
-          diferentes.
-        </li>
+        {DIA_EM_FOCO ? (
+          <li>
+            <span className="text-foreground">Ordem por tempo de carro</span>: a aba Rota segue os
+            horários marcados, e o Google Maps mostra o caminho e o tempo.
+          </li>
+        ) : (
+          <li>
+            <span className="text-foreground">Rota otimizada</span> por tempo de deslocamento já
+            existe: está na aba <span className="text-foreground">Rota</span>. Aqui, na lista do
+            dia, a ordem continua sendo a do relógio e o agrupamento é por bairro — são perguntas
+            diferentes.
+          </li>
+        )}
         {/* Na Imova a página pública existe: é o link do Calendly (10/11/2026). */}
         {EMPRESA.modulos.calendly ? null : (
           <li>

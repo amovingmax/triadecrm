@@ -281,6 +281,15 @@ export interface Empresa {
      * aviso continua na sua faixa. Só da Imova: a KOMUNE não foi pedida.
      */
     situacaoNumaLinha: boolean;
+    /**
+     * A Agenda em "Dia em foco" (29/12/2026, protótipo 2 escolhido pelo usuário: "menos
+     * poluído, algo mais profissional e sofisticado"), nas quatro abas. A lista fica à
+     * esquerda, em petróleo, e o que está aberto à direita, com a foto do imóvel e todos os
+     * dados; a Semana usa a tela toda; no celular, um abre depois do outro. A Rota segue o
+     * relógio e o endereço do imóvel. `diasDeVisita` só tem tela com este ligado. Só da
+     * Imova: a KOMUNE fica com a Agenda de antes.
+     */
+    agendaDiaEmFoco: boolean;
   };
   /**
    * As palavras de tela que mudam com o ramo (11/11/2026: Agenda, Meu dia e Metas).
@@ -438,6 +447,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       inteligenciaMercado: false,
       lotesDeClientes: false,
       situacaoNumaLinha: false,
+      agendaDiaEmFoco: false,
     },
     vocabulario: {
       parceiro: 'parceiro',
@@ -514,6 +524,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       inteligenciaMercado: true,
       lotesDeClientes: true,
       situacaoNumaLinha: true,
+      agendaDiaEmFoco: true,
     },
     // Quem está do outro lado é o cliente (ou o proprietário), e quem marca sozinho é
     // a IA que atende. As métricas trocam o jargão da captação ("porta batida",

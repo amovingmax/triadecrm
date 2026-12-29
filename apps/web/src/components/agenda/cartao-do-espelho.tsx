@@ -44,15 +44,30 @@ const APARENCIA: Record<Tom, { caixa: string; Icone: typeof CalendarCheck2 }> = 
   erro: { caixa: 'bg-destructive/10 text-destructive-texto', Icone: TriangleAlert },
 };
 
-export function CartaoDoEspelhoNoGoogle({ className }: { className?: string }) {
-  const consulta = useQuery({
+export function useEspelhoNoGoogle(ligado = true) {
+  return useQuery({
     queryKey: CHAVE_DO_ESPELHO,
     queryFn: buscarEstado,
     // O worker passa a cada 15 s; o cartão não precisa ser mais rápido que um minuto.
     staleTime: 60_000,
     refetchInterval: 60_000,
     retry: 1,
+    enabled: ligado,
   });
+}
+
+/** O espelho parou, deu erro ou não deu para ler: o "Dia em foco" marca o botão de ajustes. */
+export function useEspelhoComProblema(ligado: boolean): boolean {
+  const consulta = useEspelhoNoGoogle(ligado);
+  if (!ligado) return false;
+  if (consulta.isError) return true;
+  if (!consulta.data) return false;
+  const { tom } = fraseDoEspelho(consulta.data, new Date(consulta.dataUpdatedAt));
+  return tom === 'erro' || tom === 'parado';
+}
+
+export function CartaoDoEspelhoNoGoogle({ className }: { className?: string }) {
+  const consulta = useEspelhoNoGoogle();
 
   if (consulta.isPending) return null;
   if (consulta.isError) {

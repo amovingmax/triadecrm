@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarPlus, Loader2, MessageSquare } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { ROTULO_DA_TEMPERATURA } from '@/components/conversas/funil-regra';
@@ -46,14 +46,16 @@ import { useTextoNaConversa } from './texto-na-conversa';
  * motivo de cada um, em ordem. "Chamar" escreve o convite na caixa da conversa; "Marcar"
  * põe o cliente num horário livre, na agenda de quem atende.
  */
-const COR: Record<PessoaParaChamar['temperatura'], string> = {
-  quente: 'bg-quente-fundo text-quente-texto',
-  morno: 'bg-morno-fundo text-morno-texto',
-  frio: 'bg-frio-fundo text-frio-texto',
-  fora: 'bg-muted text-muted-foreground',
-};
-
-export function QuemChamar({ dia, usuarioId }: { dia: DiaDeVisita; usuarioId: string }) {
+export function QuemChamar({
+  dia,
+  usuarioId,
+  aoResponderPedido,
+}: {
+  dia: DiaDeVisita;
+  usuarioId: string;
+  /** Leva aos pedidos de visita; nulo para quem não decide. */
+  aoResponderPedido: (() => void) | null;
+}) {
   const consultas = useQueryClient();
   const [marcando, setMarcando] = useState<PessoaParaChamar | null>(null);
   const [ocupada, setOcupada] = useState<string | null>(null);
@@ -107,22 +109,28 @@ export function QuemChamar({ dia, usuarioId }: { dia: DiaDeVisita; usuarioId: st
 
   const pessoas = consulta.data ?? [];
   const faltam = porChamar(pessoas);
+  const comPedido = pessoas.filter((p) => p.pedidoPendente).length;
 
   return (
     <section
       aria-labelledby="titulo-quem-chamar"
-      className="sombra-base min-w-0 rounded-xl bg-card p-4 md:p-5"
+      className="min-w-0 px-5 pt-6 pb-8 max-lg:mt-2 max-lg:border-t lg:px-10 lg:pt-8 lg:pb-10"
     >
-      <h2 id="titulo-quem-chamar" className="text-[15px] font-semibold tracking-[-0.01em]">
+      <h2
+        id="titulo-quem-chamar"
+        className="font-heading text-[30px] leading-[1.15] font-semibold tracking-[-0.015em] lg:text-[38px]"
+      >
         Quem chamar
       </h2>
-      <p className="text-sm text-muted-foreground">
+      <p className="pt-1.5 text-base leading-normal text-muted-foreground">
         {consulta.isPending
           ? 'Procurando quem já olhou estes imóveis…'
           : pessoas.length === 0
             ? 'Ninguém para chamar agora.'
             : faltam === 0
-              ? 'Os interessados já foram chamados.'
+              ? comPedido > 0
+                ? 'Falta só responder a quem pediu visita.'
+                : 'Os interessados já foram chamados.'
               : `${faltam} ${faltam === 1 ? 'interessado' : 'interessados'} por chamar. Você lê e envia cada convite.`}
       </p>
 
@@ -158,6 +166,7 @@ export function QuemChamar({ dia, usuarioId }: { dia: DiaDeVisita; usuarioId: st
                   ocupada={ocupada === p.conversaId}
                   aoChamar={() => void convidar(p)}
                   aoMarcar={() => setMarcando(p)}
+                  aoResponderPedido={aoResponderPedido}
                   aoNaoPoder={(desfazer) => void naoPode(p, desfazer)}
                 />
               )}
@@ -198,10 +207,10 @@ function GrupoDePessoas({
 }) {
   const [aberto, setAberto] = useState(!recolhido);
   return (
-    <div className="pt-5">
+    <div className="pt-8">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-semibold">
-          {titulo} <span className="numerico text-muted-foreground">{pessoas.length}</span>
+        <h3 className="font-heading text-[22px] leading-tight font-semibold tracking-[-0.01em]">
+          {titulo}
         </h3>
         {recolhido ? (
           <Button
@@ -211,12 +220,12 @@ function GrupoDePessoas({
             aria-expanded={aberto}
             onClick={() => setAberto((v) => !v)}
           >
-            {aberto ? 'Esconder' : 'Mostrar'}
+            {aberto ? 'Esconder' : `Mostrar ${pessoas.length}`}
           </Button>
         ) : null}
       </div>
-      <p className="text-xs text-muted-foreground">{explica}</p>
-      {aberto ? <ul className="divide-y divide-hairline">{pessoas.map(desenhar)}</ul> : null}
+      <p className="pt-0.5 pb-3 text-[15px] text-muted-foreground">{explica}</p>
+      {aberto ? <ul>{pessoas.map(desenhar)}</ul> : null}
     </div>
   );
 }
@@ -227,6 +236,7 @@ function LinhaDaPessoa({
   ocupada,
   aoChamar,
   aoMarcar,
+  aoResponderPedido,
   aoNaoPoder,
 }: {
   pessoa: PessoaParaChamar;
@@ -234,85 +244,89 @@ function LinhaDaPessoa({
   ocupada: boolean;
   aoChamar: () => void;
   aoMarcar: () => void;
+  aoResponderPedido: (() => void) | null;
   aoNaoPoder: (desfazer: boolean) => void;
 }) {
   const janela = janelaDaPessoa(p.janelaAte, new Date());
   const situacao = situacaoDoConvite(p);
   const fora = p.situacao === 'nao_pode';
+  const botao = 'toque h-11 px-4 text-[15px] lg:h-10';
   return (
-    <li className={cn('flex flex-col gap-2.5 py-3.5', fora && 'opacity-70')}>
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Link
-            href={p.caminho}
-            className="truncate text-sm font-semibold underline-offset-4 hover:underline"
-          >
-            {p.cliente}
-          </Link>
+    <li
+      className={cn(
+        'flex flex-col gap-3 border-t py-4 xl:flex-row xl:items-center xl:justify-between xl:gap-8',
+        fora && 'text-muted-foreground',
+      )}
+    >
+      <div className="min-w-0 text-[15px] leading-normal">
+        <Link
+          href={p.caminho}
+          className="rounded-sm text-base font-semibold break-words underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {p.cliente}
+        </Link>
+        {p.pedidoPendente || situacao !== null ? (
           <span
-            className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', COR[p.temperatura])}
+            className={cn(
+              'block',
+              // O laranja só no que espera a equipe: quem respondeu e quem pediu visita.
+              p.pedidoPendente || (p.respondeu && !fora)
+                ? 'font-semibold text-menta-texto'
+                : 'text-muted-foreground',
+            )}
           >
-            {ROTULO_DA_TEMPERATURA[p.temperatura]}
+            {p.pedidoPendente
+              ? `Pediu visita e espera ${aoResponderPedido ? 'a sua resposta' : 'a resposta de um admin'}`
+              : situacao}
           </span>
-          {situacao !== null ? (
-            <span
-              className={cn(
-                'text-xs',
-                p.respondeu ? 'font-medium text-foreground' : 'text-muted-foreground',
-              )}
-            >
-              {situacao}
-            </span>
-          ) : null}
-        </div>
-        <p className="line-clamp-2 pt-0.5 text-[13px]">{motivoDeChamar(p)}</p>
-        <p className="text-xs text-muted-foreground">{janela.texto}</p>
+        ) : null}
+        <p className="line-clamp-2">{motivoDeChamar(p)}</p>
+        <p className="text-sm text-muted-foreground">
+          {ROTULO_DA_TEMPERATURA[p.temperatura]} · {janela.texto}
+        </p>
       </div>
 
       {p.pedidoPendente ? (
-        <p className="rounded-lg bg-morno-fundo px-3 py-2 text-xs text-morno-texto">
-          {fraseDaRecusa('tem_pedido')}
-        </p>
+        aoResponderPedido ? (
+          <Button
+            variant="outline"
+            className={cn(botao, 'self-start font-semibold xl:self-center')}
+            onClick={aoResponderPedido}
+          >
+            Responder
+          </Button>
+        ) : null
       ) : fora ? (
         <Button
-          size="sm"
           variant="ghost"
-          className="toque self-start max-md:h-11"
+          className={cn(botao, 'self-start max-xl:-ml-4')}
           disabled={ocupada}
           onClick={() => aoNaoPoder(true)}
         >
           Voltar para a lista
         </Button>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <Button
-            size="sm"
-            variant={p.situacao === null ? 'default' : 'outline'}
-            className="toque max-md:h-11 max-md:px-4"
+            variant="outline"
+            className={cn(botao, 'font-semibold')}
             disabled={ocupada || !temVaga}
             onClick={aoChamar}
           >
-            {ocupada ? (
-              <Loader2 className="animate-spin" aria-hidden="true" />
-            ) : (
-              <MessageSquare aria-hidden="true" />
-            )}
+            {ocupada ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
             {p.situacao === null ? 'Chamar' : 'Chamar de novo'}
           </Button>
           <Button
-            size="sm"
             variant="outline"
-            className="toque max-md:h-11 max-md:px-4"
+            className={botao}
             disabled={ocupada || !temVaga}
             onClick={aoMarcar}
           >
-            <CalendarPlus aria-hidden="true" />
             Marcar
           </Button>
           <Button
-            size="sm"
             variant="ghost"
-            className="toque max-md:h-11"
+            className={cn(botao, 'px-3 text-muted-foreground')}
             disabled={ocupada}
             onClick={() => aoNaoPoder(false)}
           >

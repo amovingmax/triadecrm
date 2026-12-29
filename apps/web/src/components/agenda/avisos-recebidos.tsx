@@ -153,6 +153,16 @@ function quandoCurto(iso: string): string {
   return `${rotuloSemanaCurto(dia)}, ${rotuloDiaCurto(dia)} às ${horaEmNatal(iso)}`;
 }
 
+/** Os avisos ainda não vistos. O "Dia em foco" conta por aqui, sem uma segunda leitura. */
+export function useAvisosRecebidos(usuarioId: string, ligado = true) {
+  return useQuery({
+    queryKey: chaveDosAvisos(usuarioId),
+    queryFn: () => buscarAvisos(usuarioId),
+    staleTime: 30_000,
+    enabled: ligado,
+  });
+}
+
 export function AvisosRecebidos({
   usuarioId,
   aoIrParaDia,
@@ -165,11 +175,7 @@ export function AvisosRecebidos({
   aoIrParaDia?: (dia: Dia, alvo?: string | null) => void;
 }) {
   const cliente = useQueryClient();
-  const consulta = useQuery({
-    queryKey: chaveDosAvisos(usuarioId),
-    queryFn: () => buscarAvisos(usuarioId),
-    staleTime: 30_000,
-  });
+  const consulta = useAvisosRecebidos(usuarioId);
   const visto = useMutation({
     mutationFn: async (ids: string[]) => {
       const supabase = createClient();

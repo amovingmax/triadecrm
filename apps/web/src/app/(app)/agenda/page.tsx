@@ -44,6 +44,7 @@ export default async function Pagina({
   return (
     <TelaAgenda
       usuarioId={sessao.id}
+      usuarioNome={sessao.nome}
       podeMarcar={podeMarcarCompromisso(sessao.papel)}
       comEquipe={comEquipe}
       ehAdmin={sessao.papel === 'admin'}

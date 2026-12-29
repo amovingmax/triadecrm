@@ -190,10 +190,12 @@ export const CLASSE_DO_MENU =
 export function BotaoDeLigar({
   acoes,
   compacto,
+  className,
 }: {
   acoes: readonly AcaoDaConversa[];
   /** O cabeçalho do celular: só o ícone. */
   compacto: boolean;
+  className?: string;
 }) {
   const unica = acoes.length === 1 ? acoes[0] : undefined;
   if (acoes.length === 0) return null;
@@ -210,6 +212,7 @@ export function BotaoDeLigar({
         compacto
           ? 'size-11'
           : 'mx-0.5 h-10 rounded-full border-wpp-linha-forte bg-transparent px-3.5 text-[13.5px] font-medium',
+        className,
       )}
       onClick={direto ? unica.acionar : undefined}
       aria-label={compacto ? rotulo : undefined}

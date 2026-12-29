@@ -192,16 +192,21 @@ export const TETO_DE_WAYPOINTS = 3;
 export function linkDoTrajeto(
   paradas: readonly Parameters<typeof buscaDaParada>[0][],
 ): { url: string; incluidas: number } | null {
-  if (paradas.length === 0) return null;
+  return linkDoTrajetoPorBusca(paradas.map(buscaDaParada));
+}
 
-  const usadas = paradas.slice(0, TETO_DE_WAYPOINTS + 1);
+/** O mesmo link, com o texto de busca de cada parada já pronto. */
+export function linkDoTrajetoPorBusca(
+  buscas: readonly string[],
+): { url: string; incluidas: number } | null {
+  const usadas = buscas.slice(0, TETO_DE_WAYPOINTS + 1);
   const destino = usadas[usadas.length - 1];
-  if (!destino) return null;
+  if (destino === undefined) return null;
 
-  const meio = usadas.slice(0, -1).map((p) => buscaDaParada(p));
+  const meio = usadas.slice(0, -1);
   const partes = [
     'https://www.google.com/maps/dir/?api=1',
-    `destination=${encodeURIComponent(buscaDaParada(destino))}`,
+    `destination=${encodeURIComponent(destino)}`,
     'travelmode=driving',
   ];
   if (meio.length > 0) {
@@ -212,7 +217,11 @@ export function linkDoTrajeto(
 
 /** Waze abre uma parada só, e por busca — mesma razão do link do Maps. */
 export function linkDoWaze(p: Parameters<typeof buscaDaParada>[0]): string {
-  return `https://waze.com/ul?q=${encodeURIComponent(buscaDaParada(p))}&navigate=yes`;
+  return linkDoWazePorBusca(buscaDaParada(p));
+}
+
+export function linkDoWazePorBusca(busca: string): string {
+  return `https://waze.com/ul?q=${encodeURIComponent(busca)}&navigate=yes`;
 }
 
 // ---------------------------------------------------------------------------

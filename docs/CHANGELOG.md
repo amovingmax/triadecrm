@@ -14130,3 +14130,23 @@ Pedido do dono: varrer as conversas da IA que atende e achar o que melhorar. Lid
 
 - Janeiro: acertar a régua (`AUT4`, `HUM3`, `TC1`, `TC2`, `TC4`) e rodar a bateria paga com os casos novos (`PAG`, `SOM`, `AVI`, `ESQ`).
 - **Decisão humana, deixada em aberto pelo dono:** a regra do corretor parceiro (divisão da comissão e o que perguntar). A IA segue como estava.
+
+## A Agenda em "Dia em foco", só na Imova — 29/12/2026 (RF-AGE-01)
+
+O dono recusou a primeira leva de protótipos ("quero que fique menos poluído, algo mais profissional e sofisticado"), escolheu o 2 e, depois de ver as telas do celular, pediu: "Pode montar o Dia em foco no localhost".
+
+- **Computador:** o dia à esquerda, em petróleo, e o compromisso à direita, com a foto do imóvel, as ações e todos os dados em linhas simples. Abre no próximo compromisso.
+- **Celular:** a lista, com o próximo em destaque, e a ficha por cima da tela, com Abrir conversa, Ligar e Mapa fixos embaixo.
+- **Uma frase por compromisso** (`foco/regra.ts`), no lugar dos selos. O laranja aparece só no que espera alguém.
+- **"Precisam de você"** junta o que empilhava no topo: visita sem resultado (procura 45 dias para trás), imóvel que falta, quem pediu para remarcar, pedidos de visita, compromissos recém-chegados e falhas do Calendly. Nesta tela o cartão de pedidos do canto some, porque os mesmos pedidos estão ali; o toque e a notificação continuam.
+- **"Como foi a visita?"** na própria ficha, com um toque.
+- **Remarcar visita (novo):** a visita só tinha Excluir. Usa as funções de sempre: marca a nova com `visita_marcar_com_imovel` e depois tira a antiga com `tarefa_excluir`. Não vale para a visita do Calendly nem avisa o cliente.
+- **Espelho no Google, link do Calendly e "o que ainda não está ligado"** foram para o botão de ajustes.
+- **Módulo `agendaDiaEmFoco`:** ligado na Imova, desligado na KOMUNE. Sem migração e sem mudança nos robôs.
+- **As outras três abas** entraram no mesmo desenho no mesmo dia ("Passe as outras três abas para o mesmo visual"), sobre uma moldura só (`foco/moldura.tsx`):
+  - **Semana:** sete colunas na tela toda; no celular, os dias um embaixo do outro, e a faixa do topo pula para o dia. Tocar num compromisso abre a ficha na aba Dia, e o voltar cai no mesmo ponto da semana.
+  - **Rota, refeita na Imova** (`foco/rota.ts`): a antiga nunca funcionou lá. Ela pede a ordem a um programa que a Imova não tem (nenhum `rotas` em `worker_heartbeats`, `route_plans` vazia em 29/12) e usa o bairro da ficha, que é do cliente. Agora traz as visitas e reuniões com lugar daquele dia, na ordem do relógio, com o endereço do imóvel, Google Maps e Waze por parada e um link com o trajeto inteiro (até quatro paradas). Sem endereço fica fora do trajeto e diz isso. Na agenda do admin entram só as dele; a rota de cada um da equipe abre por um link.
+  - **Dias de visita:** os horários no petróleo, as fotos dos imóveis e "Quem chamar" ao lado. Quem já pediu visita ganhou o botão "Responder", que leva ao pedido (só admin).
+- **KOMUNE:** Semana e Rota continuam nas telas de antes (`visao-semana.tsx`, `tela-rota.tsx`).
+- **Não testado:** no app do iPhone e com dados reais.
+- **Publicação:** autorizada pelo dono em 29/12/2026 ("Pode publicar e subir para main"). Só o site da Imova; sem migração e sem mexer nos robôs.

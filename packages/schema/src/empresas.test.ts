@@ -53,6 +53,7 @@ describe('empresas', () => {
       inteligenciaMercado: false,
       lotesDeClientes: false,
       situacaoNumaLinha: false,
+      agendaDiaEmFoco: false,
     });
     // As palavras que a Agenda, o Meu dia e as Metas já escreviam (11/11/2026).
     expect(k.vocabulario).toEqual({
@@ -141,8 +142,15 @@ describe('empresas', () => {
       inteligenciaMercado: true,
       lotesDeClientes: true,
       situacaoNumaLinha: true,
+      agendaDiaEmFoco: true,
     });
     expect(i.tipos.cerimonialista).toBeNull();
+  });
+
+  it('os dias de visita só existem na Agenda nova', () => {
+    for (const e of Object.values(EMPRESAS)) {
+      if (e.modulos.diasDeVisita) expect(e.modulos.agendaDiaEmFoco).toBe(true);
+    }
   });
 
   it('a Imova fala a língua da imobiliária: sem parceiro, fornecedor, robô, porta nem alvo', () => {

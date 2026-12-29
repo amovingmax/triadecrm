@@ -43,13 +43,18 @@ async function buscarFalhas(): Promise<FalhaNoCalendly[]> {
   return lerFalhas(data);
 }
 
-export function FalhasDoCalendly({ usuarioId }: { usuarioId: string }) {
-  const cliente = useQueryClient();
-  const consulta = useQuery({
+export function useFalhasDoCalendly(usuarioId: string, ligado = true) {
+  return useQuery({
     queryKey: chaveDasFalhas(usuarioId),
     queryFn: buscarFalhas,
     staleTime: 60_000,
+    enabled: ligado,
   });
+}
+
+export function FalhasDoCalendly({ usuarioId }: { usuarioId: string }) {
+  const cliente = useQueryClient();
+  const consulta = useFalhasDoCalendly(usuarioId);
   const resolvido = useMutation({
     mutationFn: async (id: string) => {
       const supabase = createClient();
