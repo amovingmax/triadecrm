@@ -14187,4 +14187,4 @@ Pedido do dono, com o print de uma conversa em que o cartão "2 pedidos de visit
 - **Agenda em "Dia em foco":** o botão Visitas some, porque os pedidos estão na tela, como já era com o cartão.
 - **KOMUNE:** não tem esses avisos; nada muda. Sem migração e sem mexer nos robôs.
 - **Conferido:** no Chrome com dados inventados (1406, 1024, 390 e 360 px, claro e escuro, admin e SDR). Falta ver com dados reais.
-- **Não publicado.**
+- **No ar na Imova desde 29/12/2026, 17h02** ("Pode publicar e subir na main"): na `main` (`0edf2fde`), site `imova-ftycpygo0`, volta `imova-103zad69z`. Só o site. A KOMUNE não foi publicada.
