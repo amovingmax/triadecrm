@@ -54,6 +54,7 @@ describe('empresas', () => {
       lotesDeClientes: false,
       situacaoNumaLinha: false,
       agendaDiaEmFoco: false,
+      googleAgendaPessoal: false,
     });
     // As palavras que a Agenda, o Meu dia e as Metas já escreviam (11/11/2026).
     expect(k.vocabulario).toEqual({
@@ -143,13 +144,15 @@ describe('empresas', () => {
       lotesDeClientes: true,
       situacaoNumaLinha: true,
       agendaDiaEmFoco: true,
+      googleAgendaPessoal: true,
     });
     expect(i.tipos.cerimonialista).toBeNull();
   });
 
-  it('os dias de visita só existem na Agenda nova', () => {
+  it('os dias de visita e o Google de cada pessoa só existem na Agenda nova', () => {
     for (const e of Object.values(EMPRESAS)) {
       if (e.modulos.diasDeVisita) expect(e.modulos.agendaDiaEmFoco).toBe(true);
+      if (e.modulos.googleAgendaPessoal) expect(e.modulos.agendaDiaEmFoco).toBe(true);
     }
   });
 

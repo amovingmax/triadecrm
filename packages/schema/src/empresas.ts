@@ -290,6 +290,13 @@ export interface Empresa {
      * Imova: a KOMUNE fica com a Agenda de antes.
      */
     agendaDiaEmFoco: boolean;
+    /**
+     * O Google Agenda de cada pessoa (30/12/2026): nos ajustes da Agenda, ela liga a conta
+     * Google pessoal e as visitas e reuniões da empresa aparecem lá, numa agenda separada.
+     * É cópia de ida: o CRM não lê nada do Google (ADR-15). Só da Imova: o banco também
+     * trava (as funções `google_agenda_*` só existem lá).
+     */
+    googleAgendaPessoal: boolean;
   };
   /**
    * As palavras de tela que mudam com o ramo (11/11/2026: Agenda, Meu dia e Metas).
@@ -448,6 +455,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       lotesDeClientes: false,
       situacaoNumaLinha: false,
       agendaDiaEmFoco: false,
+      googleAgendaPessoal: false,
     },
     vocabulario: {
       parceiro: 'parceiro',
@@ -525,6 +533,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       lotesDeClientes: true,
       situacaoNumaLinha: true,
       agendaDiaEmFoco: true,
+      googleAgendaPessoal: true,
     },
     // Quem está do outro lado é o cliente (ou o proprietário), e quem marca sozinho é
     // a IA que atende. As métricas trocam o jargão da captação ("porta batida",
@@ -583,7 +592,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       email: 'contato@imovaimobiliaria.com.br',
       whatsapp: '(84) 99405-8888',
       guarda: '2 anos',
-      versao: '27 de outubro de 2026',
+      versao: '30 de dezembro de 2026',
     },
     // A Imova abre no claro (10/11/2026): o time dela atende de dia e sai para avaliar
     // imóvel e fotografar placa, e o claro é o tema que se lê no sol. As cores são as

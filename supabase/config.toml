@@ -555,3 +555,13 @@ verify_jwt = false
 
 [functions.ig-rotina]
 verify_jwt = false
+
+# O Google Agenda de cada pessoa (30/12/2026), só no projeto da Imova. `google-agenda`
+# confere a sessão no banco para ligar e desligar, e na volta do Google (que chega sem
+# sessão) confere o bilhete assinado. `google-agenda-rotina` é cutucada pelo banco e decide
+# pelo que está pendente, não pelo pedido.
+[functions.google-agenda]
+verify_jwt = false
+
+[functions.google-agenda-rotina]
+verify_jwt = false
