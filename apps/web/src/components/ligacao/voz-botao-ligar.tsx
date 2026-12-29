@@ -33,19 +33,44 @@ export function BotaoLigar({
   temTelefone: boolean;
   className?: string;
 }) {
+  const acao = useLigarPeloNavegador(organizationId, temTelefone);
+  if (!acao) return null;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className={cn('toque h-11 flex-1 px-4 sm:flex-none md:h-10', className)}
+      disabled={acao.desligado}
+      onClick={acao.ligar}
+    >
+      <PhoneCall aria-hidden="true" />
+      {acao.abrindo ? 'Abrindo...' : 'Ligar'}
+    </Button>
+  );
+}
+
+/**
+ * A ação do botão, sem o botão: o menu "Ligar" da conversa junta esta ligação e a do
+ * WhatsApp (29/12/2026). `null` com a telefonia desligada ou sem telefone na ficha.
+ */
+export function useLigarPeloNavegador(
+  organizationId: string | null,
+  temTelefone: boolean,
+): { abrindo: boolean; desligado: boolean; ligar: () => void } | null {
   const router = useRouter();
   const softphone = useSoftphone();
   const [abrindo, setAbrindo] = useState(false);
   // O estado só vale no desenho seguinte; dois cliques no mesmo instante passam por
   // ele. Quem segura o segundo é o `ref`.
   const trava = useRef(false);
-  if (!softphone.disponivel || !temTelefone) return null;
+  if (!softphone.disponivel || !temTelefone || organizationId === null) return null;
+  const ficha = organizationId;
 
   async function ligar() {
     if (trava.current) return;
     trava.current = true;
     setAbrindo(true);
-    const lote = await montarLoteAvulso(organizationId);
+    const lote = await montarLoteAvulso(ficha);
     if (!lote.ok) {
       trava.current = false;
       setAbrindo(false);
@@ -72,19 +97,8 @@ export function BotaoLigar({
       toast.info(saiu.titulo, { description: saiu.frase, duration: 8_000 });
     }
     // Sem `setAbrindo(false)`: o botão fica travado até a tela de ligar assumir.
-    router.push(`/ligar/${lote.lote_id}?org=${organizationId}&discar=1`);
+    router.push(`/ligar/${lote.lote_id}?org=${ficha}&discar=1`);
   }
 
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      className={cn('toque h-11 flex-1 px-4 sm:flex-none md:h-10', className)}
-      disabled={softphone.ocupado || abrindo}
-      onClick={() => void ligar()}
-    >
-      <PhoneCall aria-hidden="true" />
-      {abrindo ? 'Abrindo...' : 'Ligar'}
-    </Button>
-  );
+  return { abrindo, desligado: softphone.ocupado || abrindo, ligar: () => void ligar() };
 }

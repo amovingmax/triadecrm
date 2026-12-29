@@ -22,12 +22,12 @@ import { botaoDaConversa, fraseDoMotivo, textoDaFaixa, textoPadraoDoPedido } fro
 import { chaveDaLigacaoNaConversa, useLigacaoWhatsapp } from './provedor';
 import { ErroDaLigacao, lerEstadoNaConversa, pedirPermissao } from './rpc';
 
-function useEstadoNaConversa(conversaId: string) {
+function useEstadoNaConversa(conversaId: string | null) {
   const { disponivel } = useLigacaoWhatsapp();
   return useQuery({
-    queryKey: chaveDaLigacaoNaConversa(conversaId),
-    queryFn: () => lerEstadoNaConversa(conversaId),
-    enabled: disponivel,
+    queryKey: chaveDaLigacaoNaConversa(conversaId ?? ''),
+    queryFn: () => lerEstadoNaConversa(conversaId ?? ''),
+    enabled: disponivel && conversaId !== null,
     // A permissão muda pelo Realtime; a janela e o horário mudam com o relógio.
     staleTime: 30_000,
     refetchInterval: 60_000,
@@ -55,41 +55,9 @@ export function BotaoDeLigarNaConversa({
    */
   rotuloPelaLargura?: boolean;
 }) {
-  const { disponivel, ocupado, ligar } = useLigacaoWhatsapp();
-  const clientes = useQueryClient();
-  const { data: estado } = useEstadoNaConversa(conversaId);
-  const [pedindo, setPedindo] = useState(false);
-  const [texto, setTexto] = useState('');
-  const [enviando, setEnviando] = useState(false);
-
-  if (!disponivel || !estado) return null;
-  const botao = botaoDaConversa(estado, ocupado);
-  if (botao.tipo === 'nenhum') return null;
-
-  const rotulo = botao.tipo === 'ligar' ? 'Ligar' : 'Pedir para ligar';
-  const Icone = botao.tipo === 'ligar' ? Phone : PhoneCall;
-  const aoClicar = () => {
-    if (botao.tipo === 'ligar') {
-      void ligar(conversaId, nome);
-      return;
-    }
-    setTexto(textoPadraoDoPedido(EMPRESA.nome));
-    setPedindo(true);
-  };
-
-  async function enviar() {
-    setEnviando(true);
-    try {
-      await pedirPermissao(conversaId, texto);
-      toast.success('Pedido enviado. O botão de ligar aparece quando o cliente permitir.');
-      setPedindo(false);
-    } catch (e) {
-      toast.error(fraseDoMotivo(e instanceof ErroDaLigacao ? e.motivo : undefined));
-    } finally {
-      setEnviando(false);
-      void clientes.invalidateQueries({ queryKey: chaveDaLigacaoNaConversa(conversaId) });
-    }
-  }
+  const acao = useLigarPeloWhatsapp(conversaId, nome);
+  if (!acao) return null;
+  const { rotulo, Icone, botao, aoClicar, dialogo } = acao;
 
   return (
     <>
@@ -127,49 +95,109 @@ export function BotaoDeLigarNaConversa({
           )}
         </Button>
       )}
-
-      <Dialog open={pedindo} onOpenChange={setPedindo}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Pedir para ligar pelo WhatsApp</DialogTitle>
-            <DialogDescription>
-              A Meta só deixa a empresa ligar depois que o cliente permite. Esta mensagem vai com o
-              botão para ele responder. A Meta deixa pedir uma vez por dia e duas por semana.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="texto-do-pedido">Mensagem</Label>
-            <textarea
-              id="texto-do-pedido"
-              rows={4}
-              maxLength={1024}
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              className="w-full resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              className="toque"
-              onClick={() => setPedindo(false)}
-            >
-              Agora não
-            </Button>
-            <Button
-              type="button"
-              className="toque"
-              onClick={() => void enviar()}
-              disabled={enviando || texto.trim().length === 0}
-            >
-              {enviando ? 'Enviando...' : 'Enviar pedido'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {dialogo}
     </>
   );
+}
+
+/**
+ * A ação do botão, sem o botão (29/12/2026): o menu "Ligar" da conversa junta esta e a
+ * ligação pelo navegador. Quem usa desenha o `dialogo` fora do menu, que some ao fechar.
+ * `null` com a ligação pelo WhatsApp desligada, ou quando não há o que oferecer.
+ */
+export function useLigarPeloWhatsapp(conversaId: string | null, nome: string) {
+  const { disponivel, ocupado, ligar } = useLigacaoWhatsapp();
+  const clientes = useQueryClient();
+  const { data: estado } = useEstadoNaConversa(conversaId);
+  const [pedindo, setPedindo] = useState(false);
+  const [texto, setTexto] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  if (!disponivel || !estado || conversaId === null) return null;
+  const conversa = conversaId;
+  const botao = botaoDaConversa(estado, ocupado);
+  if (botao.tipo === 'nenhum') return null;
+
+  const rotulo = botao.tipo === 'ligar' ? 'Ligar' : 'Pedir para ligar';
+  const Icone = botao.tipo === 'ligar' ? Phone : PhoneCall;
+  const aoClicar = () => {
+    if (botao.tipo === 'ligar') {
+      void ligar(conversa, nome);
+      return;
+    }
+    setTexto(textoPadraoDoPedido(EMPRESA.nome));
+    setPedindo(true);
+  };
+
+  async function enviar() {
+    setEnviando(true);
+    try {
+      await pedirPermissao(conversa, texto);
+      toast.success('Pedido enviado. O botão de ligar aparece quando o cliente permitir.');
+      setPedindo(false);
+    } catch (e) {
+      toast.error(fraseDoMotivo(e instanceof ErroDaLigacao ? e.motivo : undefined));
+    } finally {
+      setEnviando(false);
+      void clientes.invalidateQueries({ queryKey: chaveDaLigacaoNaConversa(conversa) });
+    }
+  }
+
+  const dialogo = (
+    <Dialog open={pedindo} onOpenChange={setPedindo}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Pedir para ligar pelo WhatsApp</DialogTitle>
+          <DialogDescription>
+            A Meta só deixa a empresa ligar depois que o cliente permite. Esta mensagem vai com o
+            botão para ele responder. A Meta deixa pedir uma vez por dia e duas por semana.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="texto-do-pedido">Mensagem</Label>
+          <textarea
+            id="texto-do-pedido"
+            rows={4}
+            maxLength={1024}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            className="w-full resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
+        </div>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            className="toque"
+            onClick={() => setPedindo(false)}
+          >
+            Agora não
+          </Button>
+          <Button
+            type="button"
+            className="toque"
+            onClick={() => void enviar()}
+            disabled={enviando || texto.trim().length === 0}
+          >
+            {enviando ? 'Enviando...' : 'Enviar pedido'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+  return { rotulo, Icone, botao, aoClicar, dialogo };
+}
+
+/** O que a faixa diz, sem a faixa: a linha da situação separa a perdida (aviso) do resto (fato). */
+export function useSituacaoDaLigacao(
+  conversaId: string,
+): { texto: string; perdida: boolean; falhou: boolean } | null {
+  const { disponivel, ocupado } = useLigacaoWhatsapp();
+  const { data: estado, isError } = useEstadoNaConversa(conversaId);
+  if (!disponivel) return null;
+  if (!estado) return isError ? { texto: '', perdida: false, falhou: true } : null;
+  const faixa = textoDaFaixa(estado, ocupado);
+  return faixa ? { ...faixa, falhou: false } : null;
 }
 
 /** A linha que conta o que está acontecendo: a permissão, o limite ou a ligação perdida. */

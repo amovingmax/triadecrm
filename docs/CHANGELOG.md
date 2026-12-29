@@ -14066,3 +14066,20 @@ Pedido do dono em 29/12: um CRM "mais auto-suficiente e mais autônomo" e uma IA
 - **Decisão humana:** aprovar os textos do lembrete da véspera e do "Como foi?" antes de mandá-los à Meta e ligar.
 - **Próximas etapas:** a 2ª mexe na IA que atende e espera janeiro, quando a bateria paga puder rodar; a 3ª traz o agente de Visitas, o Oportunidades por pedido de cliente (só para a equipe) e o valor e a comissão no negócio fechado.
 - **Atenção para quem publicar o banco da Imova:** o `db push` ainda pede os arquivos `20261224110000` e `20261224130000` da branch `laboratorio-2312`.
+
+## A situação da conversa numa linha e a ficha em abas, só na Imova — 29/12/2026 — na `main`, ainda não publicado (RF-CON-05)
+
+Pedido do usuário: a tela de Conversas estava "extremamente poluída, principalmente quando há avisos da IA", e ele quer continuar sabendo de tudo. Escolheu a linha no topo entre três protótipos. Depois do teste, pediu a ficha (o que abre em "2 avisos") "mais bem organizada", e entre outros três escolheu a de abas.
+
+- **A linha** (`components/conversas/linha-da-situacao.tsx`): embaixo do cabeçalho, uma linha diz o que fazer agora (o próximo passo do negócio; sem ele, o do resumo da IA; sem os dois, o primeiro aviso, "IA atendendo" ou "Em dia"), quanto falta da janela de 24 h, quem atende e quantos avisos há.
+- **A ficha em abas** (`ficha-da-conversa.tsx`): o número de avisos, o relógio ou o "Ver o resumo" abrem um painel estreito à direita, por cima das mensagens. **Agora** traz o que pede alguém, cada aviso com a sua ação; **Cliente**, o que a IA entendeu dele; **Atendimento**, quem atende, a IA, a janela, como chegou e o perfil. Sem aviso, abre em Cliente ou, sem resumo, em Atendimento.
+- **Um aviso só para a mesma história:** a espera, a passagem da IA e a janela para fechar eram três avisos com a hora repetida. Agora é um: há quanto tempo espera, por quê, e até quando dá para responder de graça. Ele também diz "A IA segue respondendo o resto" quando ela continua depois de passar.
+- **"Já resolvi" tira o aviso inteiro.** A passagem da IA só saía do destaque quando a equipe escrevia; quem resolveu por fora continuava vendo "ninguém respondeu". A tela agora lê também `esperas_resolvidas`.
+- **Saíram da tela, sem sair do CRM**: as faixas da conversa concluída, da ligação perdida, da janela, da passagem da IA e do perfil; os cartões da janela apertada, de quem atende, da resposta guardada e da espera, em cima da caixa; e o cartão "Resumo para o corretor" no meio da conversa, que virou a linha "A IA passou para Fulano às 12:27. Ver o resumo".
+- **Cabeçalho**: lupa, um botão "Ligar" (os dois jeitos de ligar) e o "⋯", que ganhou assumir, transferir, parar ou ligar a IA, mudar para Parceiro e dados do contato. No celular, a folha do "⋯" é a mesma.
+- **"Boa / Corrigir"** da resposta da IA aparece ao lado do balão com o mouse em cima; no celular, segurando a mensagem.
+- **O que é aviso** está em `situacao-regra.ts` (com testes). Se alguma leitura falha, a linha diz que não deu para ler, e nunca "Em dia".
+- Módulo por empresa `situacaoNumaLinha`: ligado na Imova, desligado na KOMUNE, que continua com a tela de antes. Só a tela mudou: nenhuma migração, e o envio e a entrada do WhatsApp não foram tocados.
+- **Medido** com os mesmos dados, em 1406 × 820: a área das mensagens foi de 251 para 554 px na conversa mais cheia de avisos, e de 357 para 554 px com a passagem da IA. A ficha caiu de 928 × 554 px para 464 × 278 px na mesma conversa.
+- **Conferido**: site 2.966 testes, pacote compartilhado 118, tipos, lint e formatação; e no Chrome, com nove conversas inventadas num banco à parte, no computador (gestor e SDR), no celular (SDR) e no escuro.
+- **Pendente**: publicar o site da Imova (só o site). **Decisão humana**: no topo continua a temperatura do funil, e a aba Cliente diz a que a IA leu quando é outra.

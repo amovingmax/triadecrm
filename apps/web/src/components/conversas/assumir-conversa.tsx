@@ -51,25 +51,10 @@ const resultadoSchema = z.object({
   anterior: z.string().nullable(),
 });
 
-export function AssumirConversa({
-  fioId,
-  organizacaoId,
-  className,
-  rotuloPelaLargura = false,
-}: {
-  fioId: string;
-  organizacaoId: string;
-  className?: string;
-  /**
-   * No cabeçalho do computador: abaixo de 48rem de painel fica só a mão, com o nome
-   * para o leitor de tela e no `title` (17/11/2026). Com a coluna dos dados do
-   * contato aberta, em 1280, o nome do contato sumia atrás dos botões. Pede um
-   * `@container` em volta.
-   */
-  rotuloPelaLargura?: boolean;
-}) {
+/** Assumir: a mesma ação no botão, na linha da situação e no "⋯" (29/12/2026). */
+export function useAssumirConversa(fioId: string, organizacaoId: string) {
   const clientes = useQueryClient();
-  const assumir = useMutation({
+  return useMutation({
     mutationFn: async () => {
       const { data, error } = await createClient().rpc('assumir_conversa', {
         p_conversation_id: fioId,
@@ -90,7 +75,26 @@ export function AssumirConversa({
       });
     },
   });
+}
 
+export function AssumirConversa({
+  fioId,
+  organizacaoId,
+  className,
+  rotuloPelaLargura = false,
+}: {
+  fioId: string;
+  organizacaoId: string;
+  className?: string;
+  /**
+   * No cabeçalho do computador: abaixo de 48rem de painel fica só a mão, com o nome
+   * para o leitor de tela e no `title` (17/11/2026). Com a coluna dos dados do
+   * contato aberta, em 1280, o nome do contato sumia atrás dos botões. Pede um
+   * `@container` em volta.
+   */
+  rotuloPelaLargura?: boolean;
+}) {
+  const assumir = useAssumirConversa(fioId, organizacaoId);
   const rotulo = assumir.isPending ? 'Assumindo...' : 'Assumir conversa';
   return (
     <Button

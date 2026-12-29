@@ -80,6 +80,24 @@ export type Fio = {
 
 const Contexto = createContext<Fio | null>(null);
 
+/**
+ * A gaveta da situação (29/12/2026): os avisos, o resumo da IA e o resto, por cima da
+ * conversa. Quem abre é a linha do topo ou o "Ver o resumo" no meio da conversa, que diz
+ * de qual passagem é o resumo (`null` = a mais recente).
+ *
+ * Num contexto à parte: dentro do `Fio`, abrir a gaveta redesenhava todos os balões
+ * (medido: 200 ms numa conversa de 400 mensagens, no modo de desenvolvimento).
+ */
+export type Gaveta = {
+  gaveta: { readonly aberta: boolean; readonly resumoDe: string | null };
+  abrirGaveta: (resumoDe?: string | null) => void;
+  fecharGaveta: () => void;
+};
+const ContextoDaGaveta = createContext<Gaveta | null>(null);
+export function useGaveta(): Gaveta | null {
+  return useContext(ContextoDaGaveta);
+}
+
 export function useFio(): Fio | null {
   return useContext(Contexto);
 }
@@ -141,6 +159,17 @@ export function ProvedorDoFio({
     termo: '',
     indice: null,
   });
+
+  const [gaveta, setGaveta] = useState<Gaveta['gaveta']>(GAVETA_FECHADA);
+  const abrirGaveta = useCallback(
+    (resumoDe: string | null = null) => setGaveta({ aberta: true, resumoDe }),
+    [],
+  );
+  const fecharGaveta = useCallback(() => setGaveta(GAVETA_FECHADA), []);
+  const daGaveta = useMemo<Gaveta>(
+    () => ({ gaveta, abrirGaveta, fecharGaveta }),
+    [gaveta, abrirGaveta, fecharGaveta],
+  );
 
   const porId = useMemo(() => new Map(mensagens.map((m) => [m.id, m])), [mensagens]);
   const negocio = useMemo<NegocioDoFio | null>(
@@ -252,7 +281,12 @@ export function ProvedorDoFio({
     ],
   );
 
-  return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
+  return (
+    <Contexto.Provider value={valor}>
+      <ContextoDaGaveta.Provider value={daGaveta}>{children}</ContextoDaGaveta.Provider>
+    </Contexto.Provider>
+  );
 }
 
 const SEM_FAVORITAS: ReadonlySet<string> = new Set();
+const GAVETA_FECHADA: Gaveta['gaveta'] = { aberta: false, resumoDe: null };

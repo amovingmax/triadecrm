@@ -233,6 +233,11 @@ function quandoConcluiu(iso: string): string {
   return dia.numero ? `em ${dia.numero}` : dia.palavra;
 }
 
+/** "Concluída hoje por Rafael. Ela volta para a lista quando…": a faixa e a linha dizem igual. */
+export function fraseDeConcluida(em: string, por: string | null, semPessoa: boolean): string {
+  return `Concluída ${quandoConcluiu(em)}${quemConcluiu(por, semPessoa)}. ${COMO_VOLTA}`;
+}
+
 /**
  * A faixa da conversa concluída, logo abaixo do cabeçalho: quando, quem e como
  * ela volta. Quem abre uma conversa pela lista de "Concluídas" (ou pela ficha)

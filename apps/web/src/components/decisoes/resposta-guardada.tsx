@@ -41,7 +41,8 @@ async function cancelar(id: string): Promise<void> {
   );
 }
 
-export function RespostaGuardada({ conversaId, nome }: { conversaId: string; nome: string }) {
+/** As guardadas desta conversa e o "cancelar": o cartão e a gaveta da situação usam os dois. */
+export function useRespostasGuardadas(conversaId: string) {
   const clientes = useQueryClient();
   const guardadas = useQuery({
     queryKey: [...CHAVE_DAS_GUARDADAS, conversaId],
@@ -57,7 +58,16 @@ export function RespostaGuardada({ conversaId, nome }: { conversaId: string; nom
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Não consegui cancelar agora.'),
     onSettled: () => void clientes.invalidateQueries({ queryKey: CHAVE_DAS_GUARDADAS }),
   });
+  return { guardadas, tirar };
+}
 
+/** "De Ana, ontem às 15:38. Vale até 04/01." */
+export function deQuemEAteQuando(g: Guardada, agora: number): string {
+  return `${g.por === null ? 'Guardada' : `De ${g.por},`} ${diaEHora(g.guardadaEm, agora)}. Vale até ${diaEHora(g.valeAte, agora).replace(/^em /, '')}.`;
+}
+
+export function RespostaGuardada({ conversaId, nome }: { conversaId: string; nome: string }) {
+  const { guardadas, tirar } = useRespostasGuardadas(conversaId);
   const lista = guardadas.data ?? [];
   if (lista.length === 0) return null;
   return (
@@ -73,11 +83,7 @@ export function RespostaGuardada({ conversaId, nome }: { conversaId: string; nom
           </p>
           <p className="mt-1 break-words whitespace-pre-line text-foreground">“{g.texto}”</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 text-xs">
-            <span>
-              {g.por === null ? 'Guardada' : `De ${g.por},`}{' '}
-              {diaEHora(g.guardadaEm, guardadas.dataUpdatedAt)}. Vale até{' '}
-              {diaEHora(g.valeAte, guardadas.dataUpdatedAt).replace(/^em /, '')}.
-            </span>
+            <span>{deQuemEAteQuando(g, guardadas.dataUpdatedAt)}</span>
             {g.podeCancelar && (
               <button
                 type="button"

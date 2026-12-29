@@ -272,6 +272,15 @@ export interface Empresa {
      * Lotes. Só da Imova; a KOMUNE continua com a fila de ligação e os Grupos.
      */
     lotesDeClientes: boolean;
+    /**
+     * A situação da conversa numa linha só (29/12/2026, protótipo A escolhido pelo
+     * usuário: a tela estava "extremamente poluída, principalmente quando há avisos
+     * da IA", e ele quer "continuar sabendo de todas as informações"). O próximo
+     * passo, o tempo da janela e quem atende ficam numa linha embaixo do cabeçalho;
+     * os avisos, o resumo da IA e o resto abrem por cima da conversa. Desligado, cada
+     * aviso continua na sua faixa. Só da Imova: a KOMUNE não foi pedida.
+     */
+    situacaoNumaLinha: boolean;
   };
   /**
    * As palavras de tela que mudam com o ramo (11/11/2026: Agenda, Meu dia e Metas).
@@ -428,6 +437,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       clientesEParceiros: false,
       inteligenciaMercado: false,
       lotesDeClientes: false,
+      situacaoNumaLinha: false,
     },
     vocabulario: {
       parceiro: 'parceiro',
@@ -503,6 +513,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       clientesEParceiros: true,
       inteligenciaMercado: true,
       lotesDeClientes: true,
+      situacaoNumaLinha: true,
     },
     // Quem está do outro lado é o cliente (ou o proprietário), e quem marca sozinho é
     // a IA que atende. As métricas trocam o jargão da captação ("porta batida",

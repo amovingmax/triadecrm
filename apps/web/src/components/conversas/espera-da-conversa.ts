@@ -27,7 +27,12 @@ export function chaveDaEsperaDaConversa(conversaId: string | null) {
 
 /** Desde quando o cliente desta conversa espera resposta; `null` = não espera ou não se sabe. */
 export function useEsperandoDesde(conversaId: string | null): string | null {
-  const consulta = useQuery({
+  return useConsultaDaEspera(conversaId).data ?? null;
+}
+
+/** A mesma leitura, com o "não se sabe" à parte: quem diz "nada pendente" precisa dele. */
+export function useConsultaDaEspera(conversaId: string | null) {
+  return useQuery({
     queryKey: chaveDaEsperaDaConversa(conversaId),
     enabled: ESPERA_NA_EMPRESA && conversaId !== null,
     staleTime: 30_000,
@@ -40,7 +45,31 @@ export function useEsperandoDesde(conversaId: string | null): string | null {
       return typeof data === 'string' && data !== '' ? data : null;
     },
   });
-  return consulta.data ?? null;
+}
+
+/**
+ * A última vez que alguém tocou em "Já resolvi" nesta conversa. A passagem da IA só sai do
+ * destaque quando a equipe ESCREVE, e quem resolveu por fora não escreve: sem isto o aviso
+ * "ninguém respondeu" ficava na ficha depois do toque. Sem conseguir ler, `null`: o aviso fica.
+ */
+export function useResolvidaEm(conversaId: string | null): string | null {
+  const { data } = useQuery({
+    queryKey: ['conversas', 'espera-resolvida', conversaId] as const,
+    enabled: ESPERA_NA_EMPRESA && conversaId !== null,
+    staleTime: 30_000,
+    queryFn: async (): Promise<string | null> => {
+      const { data: marcas, error } = await createClient()
+        .from('esperas_resolvidas')
+        .select('resolvida_em')
+        .eq('conversation_id', conversaId ?? '')
+        .is('desfeita_em', null)
+        .order('resolvida_em', { ascending: false })
+        .limit(1);
+      if (error) throw error;
+      return marcas[0]?.resolvida_em ?? null;
+    },
+  });
+  return data ?? null;
 }
 
 /**

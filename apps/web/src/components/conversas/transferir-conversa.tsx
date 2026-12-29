@@ -82,7 +82,7 @@ export function TransferirConversa({
         Transferir
       </Button>
       {aberta ? (
-        <Folha
+        <FolhaDeTransferir
           fioId={fioId}
           organizacaoId={organizacaoId}
           pessoas={pessoas}
@@ -94,7 +94,8 @@ export function TransferirConversa({
   );
 }
 
-function Folha({
+/** A folha de transferir, aberta também pela linha da situação e pelo "⋯" (29/12/2026). */
+export function FolhaDeTransferir({
   fioId,
   organizacaoId,
   pessoas,
@@ -230,6 +231,24 @@ const transferenciaSchema = z.object({
   feita_em: z.string(),
 });
 
+/** A última transferência da conversa, com a nota de quem passou. */
+export function useUltimaTransferencia(fioId: string) {
+  return useQuery({
+    queryKey: ['conversas', 'transferencia', fioId],
+    queryFn: async () => {
+      const { data } = await createClient()
+        .from('conversa_transferencias')
+        .select('nota, feita_por, feita_em')
+        .eq('conversation_id', fioId)
+        .order('feita_em', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      return data ? transferenciaSchema.parse(data) : null;
+    },
+    staleTime: 30_000,
+  });
+}
+
 /**
  * "Fulano está atendendo" — a trava leve contra duas pessoas respondendo a
  * mesma conversa sem saber uma da outra. Não bloqueia: quem responde assume, e
@@ -254,21 +273,7 @@ export function AvisoDeQuemAtende({
   nomeDaPessoa: Map<string, string>;
   acao?: React.ReactNode;
 }) {
-  const ultima = useQuery({
-    queryKey: ['conversas', 'transferencia', fioId],
-    queryFn: async () => {
-      const { data } = await createClient()
-        .from('conversa_transferencias')
-        .select('nota, feita_por, feita_em')
-        .eq('conversation_id', fioId)
-        .order('feita_em', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      return data ? transferenciaSchema.parse(data) : null;
-    },
-    staleTime: 30_000,
-  });
-
+  const ultima = useUltimaTransferencia(fioId);
   const nota = ultima.data?.nota ?? null;
   const quem = ultima.data ? (nomeDaPessoa.get(ultima.data.feita_por) ?? 'alguém do time') : null;
 

@@ -52,6 +52,7 @@ describe('empresas', () => {
       clientesEParceiros: false,
       inteligenciaMercado: false,
       lotesDeClientes: false,
+      situacaoNumaLinha: false,
     });
     // As palavras que a Agenda, o Meu dia e as Metas já escreviam (11/11/2026).
     expect(k.vocabulario).toEqual({
@@ -139,6 +140,7 @@ describe('empresas', () => {
       clientesEParceiros: true,
       inteligenciaMercado: true,
       lotesDeClientes: true,
+      situacaoNumaLinha: true,
     });
     expect(i.tipos.cerimonialista).toBeNull();
   });

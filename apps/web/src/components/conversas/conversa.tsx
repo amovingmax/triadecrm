@@ -11,6 +11,7 @@ import {
   BotOff,
   EllipsisVertical,
   ExternalLink,
+  Handshake,
   MessageSquarePlus,
   PanelRight,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { useMidia } from '@/lib/use-midia';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {
   Sheet,
   SheetContent,
@@ -39,9 +41,10 @@ import {
 } from '@/components/ligacao-whatsapp/botao-na-conversa';
 
 import { arquivarConversa } from './acoes';
+import { BotaoDeLigar, ItemDaAcao, useAcoesDaConversa } from './acoes-da-conversa';
 import { AssumirConversa, useEu } from './assumir-conversa';
 import { CONCLUIR_NA_EMPRESA, ConcluirConversa, FaixaDeConcluida } from './concluir-conversa';
-import { FaixaDoPerfil } from './perfil-da-conversa';
+import { FaixaDoPerfil, usePerfilDaConversa } from './perfil-da-conversa';
 import { FileiraDeNumeros } from './fileira-de-numeros';
 import { escolherFio, numerosDaFicha } from './numeros-da-ficha';
 import { sugestaoDeTipo } from './perfil-regra';
@@ -53,7 +56,12 @@ import { OrigemNoPortal } from './origem-no-portal';
 import { AnuncioDaMetaNaConversa } from './anuncio-da-meta';
 import { useAnuncioDaMetaDaConversa } from './anuncio-da-meta-dados';
 import { origemCurta, useOrigemNoPortal } from './origem-no-portal-dados';
-import { rotuloDaEspera, useEsperandoDesde } from './espera-da-conversa';
+import {
+  ESPERA_NA_EMPRESA,
+  rotuloDaEspera,
+  useConsultaDaEspera,
+  useEsperandoDesde,
+} from './espera-da-conversa';
 import { AvisoWhatsapp } from './aviso-whatsapp';
 import { ProvedorDoFio } from './contexto-do-fio';
 import { carregarLinhaDoParceiro, chaveDaLinha, CHAVE_CONVERSAS, mensagemDoErro } from './dados';
@@ -76,6 +84,7 @@ import { SeloDaRetomada } from '@/components/ia-que-atende/retomada';
 import { ClienteDeTeste } from '@/components/ia-que-atende/cliente-de-teste';
 import { FaixaDoResumoDaPassagem } from '@/components/ia-que-atende/resumo-da-passagem';
 import { useLeituraDoFio } from './leitura-do-fio';
+import { LinhaDaSituacao } from './linha-da-situacao';
 import { LinhaDoTempo } from './linha-do-tempo';
 import { JANELA_APERTADA_MIN, montarFio, podeEscreverLivre } from './mensagens';
 import { BarraDeBuscaNoFio, BotaoDeBuscarNoFio, MenuDaConversa } from './menu-da-conversa';
@@ -89,12 +98,9 @@ import { BotaoDoLinkDaAgenda } from './enviar-link-da-agenda';
 import { CaixaDeResposta } from './responder';
 import { RespostaGuardada } from '@/components/decisoes/resposta-guardada';
 import { FaixaDaEspera } from './ja-resolvi';
+import { SITUACAO_NUMA_LINHA } from './situacao-regra';
 import { useRolagemNoFim } from './rolagem-no-fim';
-import {
-  type DependenciasDaMeta,
-  type FioDaConversa,
-  type ItemConversa,
-} from './tipos';
+import { type DependenciasDaMeta, type FioDaConversa, type ItemConversa } from './tipos';
 import { AvatarDaConversa, BotaoRedondo } from './wpp';
 
 /**
@@ -582,6 +588,33 @@ export function Conversa({
   const temperatura = item.temperatura;
   const definicao = definicaoTemperatura(temperatura);
 
+  // A SITUAÇÃO NUMA LINHA (29/12/2026, só na Imova): ligar, assumir, transferir, parar a
+  // IA e a troca de perfil saem do cabeçalho e das faixas, e vêm todas daqui.
+  const mudarPerfil = usePerfilDaConversa();
+  const acoes = useAcoesDaConversa({
+    fioId: SITUACAO_NUMA_LINHA ? (fio?.id ?? null) : null,
+    organizacaoId: SITUACAO_NUMA_LINHA ? item.id : null,
+    nome: item.nome,
+    temTelefone: Boolean(item.telefone) || item.telefoneMascarado,
+    podeEscrever: SITUACAO_NUMA_LINHA && Boolean(eu?.podeEscrever),
+    podeAssumir,
+    pessoas: catalogos.pessoas,
+    setores,
+  });
+  const leituraDaEspera = useConsultaDaEspera(fio?.id ?? null);
+  const alvoDoPerfil =
+    item.parceiro !== undefined
+      ? {
+          organizacaoId: item.id,
+          nome: item.nome,
+          parceiro: item.parceiro,
+          sugestao: sugestaoDeTipo(item),
+        }
+      : null;
+  const primeiroNomeDe = (id: string) => nomeDaPessoa.get(id)?.split(' ')[0] ?? null;
+  const outroAtende =
+    fio && fio.responsavel && fio.responsavelId !== eu?.id ? fio.responsavel.split(' ')[0] : null;
+
   const corpo = (
     <div className="flex h-full min-h-0">
       {/* `@container` no painel da conversa: no tablet, o desenho do celular vale
@@ -626,8 +659,9 @@ export function Conversa({
             <span className="sr-only">: ver a etapa, as etiquetas, as ações e a ficha</span>
           </button>
           {/* O canal de chegada (Imova): o chip abre o porquê e a correção. No
-              celular ele mora na folha, em "Como chegou". */}
-          {fio ? (
+              celular ele mora na folha, em "Como chegou"; com a situação numa linha, na
+              gaveta ("Chegou por"). */}
+          {fio && !SITUACAO_NUMA_LINHA ? (
             <CanalNoTopo
               conversaId={fio.id}
               podeEscrever={Boolean(eu?.podeEscrever)}
@@ -645,14 +679,15 @@ export function Conversa({
               quando a coluna dos dados do contato está aberta (17/11/2026: em 1280
               o nome do contato ficava com 12 px). */}
           {fio ? <BotaoDeBuscarNoFio className="max-lg:hidden" /> : null}
-          {eu?.podeEscrever ? (
+          {SITUACAO_NUMA_LINHA ? <BotaoDeLigar acoes={acoes.ligar} compacto={!largo} /> : null}
+          {eu?.podeEscrever && !SITUACAO_NUMA_LINHA ? (
             <BotaoLigar
               organizationId={item.id}
               temTelefone={Boolean(item.telefone) || item.telefoneMascarado}
               className="h-10 flex-none rounded-full border-wpp-linha-forte bg-transparent px-3.5 text-[13.5px] max-lg:hidden sm:flex-none md:h-10"
             />
           ) : null}
-          {fio && eu?.podeEscrever ? (
+          {fio && eu?.podeEscrever && !SITUACAO_NUMA_LINHA ? (
             // A pílula de 40 px das outras ações do cabeçalho (o botão é de outro
             // módulo e nasce com 36 px).
             <span
@@ -670,7 +705,7 @@ export function Conversa({
               />
             </span>
           ) : null}
-          {podeAssumir && fio ? (
+          {podeAssumir && fio && !SITUACAO_NUMA_LINHA ? (
             <AssumirConversa
               fioId={fio.id}
               organizacaoId={item.id}
@@ -679,10 +714,10 @@ export function Conversa({
             />
           ) : null}
           {/* A IA que atende (Imova, 06/11/2026): o estado e o "parar" a um toque. */}
-          {fio && eu?.podeEscrever ? (
+          {fio && eu?.podeEscrever && !SITUACAO_NUMA_LINHA ? (
             <ControleDaIa fioId={fio.id} variante="pilula" className="ml-1 max-lg:hidden" />
           ) : null}
-          {fio && eu?.podeEscrever ? (
+          {fio && eu?.podeEscrever && !SITUACAO_NUMA_LINHA ? (
             CONCLUIR_NA_EMPRESA ? (
               <ConcluirConversa
                 fioId={fio.id}
@@ -694,14 +729,16 @@ export function Conversa({
               <Arquivar fio={fio} className="max-lg:hidden" />
             )
           ) : null}
-          <BotaoRedondo
-            onClick={abrirFicha}
-            aria-pressed={fichaVisivel}
-            aria-label={fichaVisivel ? 'Fechar os dados do contato' : 'Ver os dados do contato'}
-            className="max-lg:hidden"
-          >
-            <PanelRight aria-hidden="true" />
-          </BotaoRedondo>
+          {SITUACAO_NUMA_LINHA ? null : (
+            <BotaoRedondo
+              onClick={abrirFicha}
+              aria-pressed={fichaVisivel}
+              aria-label={fichaVisivel ? 'Fechar os dados do contato' : 'Ver os dados do contato'}
+              className="max-lg:hidden"
+            >
+              <PanelRight aria-hidden="true" />
+            </BotaoRedondo>
+          )}
           {/* De 1024 para cima: o menu "⋯". Abaixo: o "⋯" abre a folha, que tem tudo. */}
           {fio ? (
             <span className="hidden lg:contents">
@@ -714,6 +751,25 @@ export function Conversa({
                 concluidaEm={fio.arquivadaEm}
                 registrarHref={registrarHref}
                 fichaHref={fichaHref}
+                acoes={
+                  SITUACAO_NUMA_LINHA ? (
+                    <>
+                      {[acoes.assumir, acoes.transferir, acoes.ia].map((a) =>
+                        a ? <ItemDaAcao key={a.id} acao={a} /> : null,
+                      )}
+                      {alvoDoPerfil && !alvoDoPerfil.parceiro && mudarPerfil && eu?.podeEscrever ? (
+                        <DropdownMenuItem onSelect={() => mudarPerfil.pedirParceiro(alvoDoPerfil)}>
+                          <Handshake aria-hidden="true" />
+                          Mudar para Parceiro
+                        </DropdownMenuItem>
+                      ) : null}
+                      <DropdownMenuItem onSelect={abrirFicha}>
+                        <PanelRight aria-hidden="true" />
+                        {fichaVisivel ? 'Fechar os dados do contato' : 'Dados do contato'}
+                      </DropdownMenuItem>
+                    </>
+                  ) : undefined
+                }
               />
             </span>
           ) : null}
@@ -726,6 +782,57 @@ export function Conversa({
           </BotaoRedondo>
         </header>
 
+        {SITUACAO_NUMA_LINHA && fio ? (
+          <>
+            <LinhaDaSituacao
+              key={fio.id}
+              fioId={fio.id}
+              nome={item.nome.split(' ')[0] ?? item.nome}
+              janela={janela}
+              concluida={
+                fio.arquivadaEm
+                  ? {
+                      em: fio.arquivadaEm,
+                      por: fio.arquivadaPor,
+                      semPessoa: fio.concluidaSemPessoa,
+                    }
+                  : null
+              }
+              naoContatar={item.naoContatar}
+              podeEscrever={Boolean(eu?.podeEscrever)}
+              responsavel={fio.responsavel}
+              souEu={fio.responsavelId !== null && fio.responsavelId === eu?.id}
+              temperatura={temperatura}
+              proximaAcaoEm={negocio?.next_action_at ?? null}
+              espera={{
+                desde: esperandoDesde,
+                falhou: ESPERA_NA_EMPRESA && leituraDaEspera.isError,
+              }}
+              carregando={consulta.isPending}
+              falhou={consulta.isError}
+              aoTentarDeNovo={() => void consulta.refetch()}
+              acoes={acoes}
+              perfil={
+                alvoDoPerfil
+                  ? {
+                      alvo: alvoDoPerfil,
+                      ganhou: Boolean(item.ganhou),
+                      podeMudar: Boolean(eu?.podeEscrever),
+                    }
+                  : null
+              }
+              chegouPor={
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <CanalNoTopo conversaId={fio.id} podeEscrever={Boolean(eu?.podeEscrever)} />
+                  {anuncioDaMeta?.rotulo ?? origemCurta(origemNoPortal)}
+                </span>
+              }
+              nomeDe={primeiroNomeDe}
+            />
+            {acoes.dialogos}
+          </>
+        ) : null}
+
         <BarraDeBuscaNoFio />
 
         <FileiraDeNumeros
@@ -733,7 +840,7 @@ export function Conversa({
           emFoco={fio?.id ?? null}
           aoEscolher={setFioEscolhidoId}
         />
-        {fio ? (
+        {fio && !SITUACAO_NUMA_LINHA ? (
           <FaixaDeConcluida
             fioId={fio.id}
             concluidaEm={fio.arquivadaEm}
@@ -745,7 +852,7 @@ export function Conversa({
         {/* OS AVISOS NUMA FAIXA PRÓPRIA (protótipo responsivo, 24/11/2026): a
             ligação perdida e a janela de 24 h, de largura toda, acima das
             mensagens. A janela era uma pílula por cima da primeira mensagem. */}
-        {fio ? (
+        {fio && !SITUACAO_NUMA_LINHA ? (
           <div className="flex shrink-0 flex-col">
             <FaixaDaLigacao conversaId={fio.id} className={CLASSE_DA_FAIXA_DA_LIGACAO} />
             <AvisoDaJanela estado={janela} />
@@ -754,17 +861,12 @@ export function Conversa({
           </div>
         ) : null}
         {/* Clientes e Parceiros (Imova, 23/11/2026): o perfil e a troca dele. */}
-        {item.parceiro !== undefined ? (
+        {alvoDoPerfil && !(SITUACAO_NUMA_LINHA && fio) ? (
           <FaixaDoPerfil
-            alvo={{
-              organizacaoId: item.id,
-              nome: item.nome,
-              parceiro: item.parceiro,
-              sugestao: sugestaoDeTipo(item),
-            }}
+            alvo={alvoDoPerfil}
             ganhou={Boolean(item.ganhou)}
             podeMudar={Boolean(eu?.podeEscrever)}
-            nomeDe={(id) => nomeDaPessoa.get(id)?.split(' ')[0] ?? null}
+            nomeDe={primeiroNomeDe}
           />
         ) : null}
 
@@ -832,7 +934,10 @@ export function Conversa({
         <div className="max-h-[42%] shrink-0 space-y-2 overflow-y-auto border-t border-wpp-linha bg-wpp-painel2 px-2 py-1.5 max-md:max-h-[60%] max-md:pb-[calc(0.375rem+var(--folga-inferior,0px))] md:px-3 md:py-2.5">
           {/* O cartão inteiro da janela só volta quando ela está APERTADA — aí a
               regra importa de novo, porque a decisão muda em minutos. */}
-          {fio && janela.situacao === 'aberta' && janela.restanteMin <= JANELA_APERTADA_MIN ? (
+          {fio &&
+          !SITUACAO_NUMA_LINHA &&
+          janela.situacao === 'aberta' &&
+          janela.restanteMin <= JANELA_APERTADA_MIN ? (
             <Janela24h estado={janela} className="mx-1" />
           ) : null}
           {/* Quem atende, logo acima da caixa: quem vai responder precisa saber
@@ -842,7 +947,7 @@ export function Conversa({
               e não num bloco de largura inteira embaixo dele (16/11/2026), que
               comia 52 px da conversa num celular de 667. Quem pode assumir é
               sempre quem não está atendendo, então o aviso sempre aparece junto. */}
-          {fio ? (
+          {fio && !SITUACAO_NUMA_LINHA ? (
             <AvisoDeQuemAtende
               fioId={fio.id}
               atendente={fio.responsavel}
@@ -861,10 +966,12 @@ export function Conversa({
           ) : null}
           {/* A resposta decidida com a janela fechada (28/12/2026, só na Imova): sai
               sozinha quando o cliente escrever. */}
-          {fio ? <RespostaGuardada conversaId={fio.id} nome={item.nome} /> : null}
+          {fio && !SITUACAO_NUMA_LINHA ? (
+            <RespostaGuardada conversaId={fio.id} nome={item.nome} />
+          ) : null}
           {/* Quem espera há mais de uma hora (22/12/2026, só na Imova): "Já resolvi"
               para quem falou com o cliente por fora do CRM. */}
-          {fio && eu?.podeEscrever ? (
+          {fio && eu?.podeEscrever && !SITUACAO_NUMA_LINHA ? (
             <FaixaDaEspera conversaId={fio.id} nome={item.nome} desde={esperandoDesde} />
           ) : null}
           {/* Só no computador de teste e só na conversa do treino da IA. */}
@@ -874,6 +981,7 @@ export function Conversa({
             janela={janela}
             organizacaoId={item.id}
             naoContatar={item.naoContatar}
+            dica={SITUACAO_NUMA_LINHA && outroAtende ? `Responder por ${outroAtende}` : undefined}
           />
         </div>
       </div>

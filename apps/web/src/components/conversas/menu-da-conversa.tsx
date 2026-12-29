@@ -100,6 +100,7 @@ export function MenuDaConversa({
   concluidaEm,
   registrarHref,
   fichaHref,
+  acoes,
 }: {
   fioId: string;
   bloqueada: boolean;
@@ -119,6 +120,8 @@ export function MenuDaConversa({
   /** "Registrar contato" e "Abrir a ficha", quando a conversa é de uma ficha. */
   registrarHref?: string;
   fichaHref?: string;
+  /** As ações que saíram do cabeçalho (29/12/2026): itens de menu, logo abaixo do Concluir. */
+  acoes?: React.ReactNode;
 }) {
   const fio = useFio();
   const concluir = useConcluirConversa(fioId);
@@ -320,6 +323,12 @@ export function MenuDaConversa({
                 {concluida ? <RotateCcw aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
                 {concluida ? 'Reabrir a conversa' : 'Concluir conversa'}
               </DropdownMenuItem>
+              {acoes ? null : <DropdownMenuSeparator />}
+            </>
+          ) : null}
+          {acoes ? (
+            <>
+              {acoes}
               <DropdownMenuSeparator />
             </>
           ) : null}

@@ -6,10 +6,12 @@ import { ChevronDown, ChevronUp, ClipboardList, Hourglass, TriangleAlert } from 
 
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
-import { useFio } from '@/components/conversas/contexto-do-fio';
+import { useFio, useGaveta } from '@/components/conversas/contexto-do-fio';
 import { ChipTemperatura } from '@/components/temperatura';
 
 import { CHAVE_DA_IA } from './dados';
+import { marcaDaPassagem } from '@/components/conversas/situacao-regra';
+
 import { IA_QUE_ATENDE, useEstadoDaIa } from './na-conversa';
 import {
   ancoraDaPassagem,
@@ -64,7 +66,7 @@ async function carregarPassagens(fioId: string): Promise<PassagensDaConversa | n
   return lerPassagens(data);
 }
 
-function usePassagens(fioId: string) {
+export function usePassagens(fioId: string) {
   return useQuery({
     queryKey: chaveDasPassagens(fioId),
     queryFn: () => carregarPassagens(fioId),
@@ -140,7 +142,7 @@ function CamposDoResumo({ passagem, passo }: { passagem: PassagemDaIa; passo: st
 }
 
 /** O resumo ainda não chegou, ou não vai chegar: diz qual, e o que fazer. */
-function SemResumoAinda({ passagem }: { passagem: PassagemDaIa }) {
+export function SemResumoAinda({ passagem }: { passagem: PassagemDaIa }) {
   const motivo = fraseDoMotivo(passagem.motivo);
   const frase = fraseDaSituacao(passagem);
   if (frase === null) return null;
@@ -165,15 +167,7 @@ function SemResumoAinda({ passagem }: { passagem: PassagemDaIa }) {
 export function ResumoNaMensagem({ fioId, mensagemId }: { fioId: string; mensagemId: string }) {
   const { data } = usePassagens(fioId);
   const fio = useFio();
-  const daqui = useMemo(() => {
-    const mensagens = fio?.mensagens ?? [];
-    return (data?.passagens ?? []).filter(
-      (p) =>
-        p.situacao !== 'antes' &&
-        (p.messageId === mensagemId ||
-          (p.messageId === null && ancoraDaPassagem(mensagens, p.criadaEm) === mensagemId)),
-    );
-  }, [data, fio?.mensagens, mensagemId]);
+  const daqui = usePassagensDaMensagem(data, mensagemId);
   if (!IA_QUE_ATENDE || daqui.length === 0) return null;
   return (
     <>
@@ -208,6 +202,81 @@ export function ResumoNaMensagem({ fioId, mensagemId }: { fioId: string; mensage
 }
 
 /**
+ * A passagem como UMA LINHA no meio da conversa (29/12/2026, no lugar do cartão de cima):
+ * "A IA passou para Rafael às 12:27. Ver o resumo". O resumo inteiro continua a um toque,
+ * na gaveta da situação, de qualquer passagem e não só da última. Pedido do usuário: o
+ * cartão tomava mais da metade da conversa.
+ */
+export function MarcaDaPassagem({ fioId, mensagemId }: { fioId: string; mensagemId: string }) {
+  const { data } = usePassagens(fioId);
+  const fio = useFio();
+  const daqui = usePassagensDaMensagem(data, mensagemId);
+  if (!IA_QUE_ATENDE || !fio || daqui.length === 0) return null;
+  return (
+    <>
+      {[...daqui].reverse().map((p) => (
+        <p key={p.respostaId} className="my-2.5 flex justify-center">
+          <BotaoDoResumo
+            respostaId={p.respostaId}
+            className="toque inline-flex min-h-8 max-w-[92%] flex-wrap items-center justify-center gap-x-1.5 rounded-2xl bg-wpp-sis px-3.5 py-1.5 text-[12.5px] leading-snug text-wpp-sis-texto shadow-wpp outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <ClipboardList className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              {marcaDaPassagem({
+                criadaEm: p.criadaEm,
+                // O nome de quem recebeu é o da última passagem; nas de antes ele não se sabe.
+                para: data?.passagens[0]?.respostaId === p.respostaId ? data.passadaPara : null,
+                simulada: p.simulada,
+                avisoSaiu: p.messageId !== null,
+              })}
+            </span>
+            <span className="font-semibold text-wpp-autor">
+              {p.situacao === 'pronto' ? 'Ver o resumo' : 'Ver o motivo'}
+            </span>
+          </BotaoDoResumo>
+        </p>
+      ))}
+    </>
+  );
+}
+
+/** Só o botão lê o estado da gaveta: a marca é montada em cada balão, e não se redesenha. */
+function BotaoDoResumo({
+  respostaId,
+  className,
+  children,
+}: {
+  respostaId: string;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const daGaveta = useGaveta();
+  return (
+    <button type="button" onClick={() => daGaveta?.abrirGaveta(respostaId)} className={className}>
+      {children}
+    </button>
+  );
+}
+
+/** As passagens que moram embaixo desta mensagem: a do aviso, ou a da última antes dela. */
+function usePassagensDaMensagem(
+  data: PassagensDaConversa | null | undefined,
+  mensagemId: string,
+): readonly PassagemDaIa[] {
+  const mensagens = useFio()?.mensagens;
+  return useMemo(
+    () =>
+      (data?.passagens ?? []).filter(
+        (p) =>
+          p.situacao !== 'antes' &&
+          (p.messageId === mensagemId ||
+            (p.messageId === null && ancoraDaPassagem(mensagens ?? [], p.criadaEm) === mensagemId)),
+      ),
+    [data, mensagens, mensagemId],
+  );
+}
+
+/**
  * A faixa do topo: a passagem em destaque enquanto ninguém da equipe respondeu. Mostra a
  * linha do que ele quer, a temperatura e o próximo passo; "Ver o resumo" abre o resto.
  * Some quando alguém da equipe escreve (na hora, pelo fio carregado; e pelo banco, na
@@ -220,49 +289,12 @@ export function FaixaDoResumoDaPassagem({
   fioId: string;
   className?: string;
 }) {
-  const { data } = usePassagens(fioId);
+  const { data, passagem } = usePassagemEmDestaque(fioId);
   const fio = useFio();
   const [aberta, setAberta] = useState(false);
   const idDoResumo = useId();
-  const clientes = useQueryClient();
   const { data: ia } = useEstadoDaIa(fioId);
-
-  // Mensagem nova da IA na conversa aberta (o "já vou te passar"): lê as passagens de
-  // novo na hora, sem esperar a janela voltar ao foco nem a próxima volta do relógio.
-  const ultimaDaIa = useMemo(() => {
-    const mensagens = fio?.mensagens ?? [];
-    for (let i = mensagens.length - 1; i >= 0; i -= 1) {
-      const m = mensagens[i];
-      if (m !== undefined && !m.entrada && m.autorTipo === 'bot_ai') return m.id;
-    }
-    return null;
-  }, [fio?.mensagens]);
-  const vista = useRef<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (!IA_QUE_ATENDE) return;
-    if (vista.current !== undefined && vista.current !== ultimaDaIa) {
-      void clientes.invalidateQueries({ queryKey: chaveDasPassagens(fioId) });
-    }
-    vista.current = ultimaDaIa;
-  }, [clientes, fioId, ultimaDaIa]);
-
-  const passagem = data?.destaque ?? null;
-
-  // O resumo ficou pronto: o banco já escreveu o próximo passo dele no negócio. Lê a
-  // conversa de novo, para o painel e o destaque mostrarem o mesmo na hora.
-  const pronta = passagem?.situacao === 'pronto' ? passagem.respostaId : null;
-  const prontaVista = useRef<string | null | undefined>(undefined);
-  const atualizarConversa = fio?.atualizar;
-  useEffect(() => {
-    if (!IA_QUE_ATENDE) return;
-    if (prontaVista.current !== undefined && pronta !== null && prontaVista.current !== pronta) {
-      atualizarConversa?.();
-    }
-    prontaVista.current = pronta;
-  }, [pronta, atualizarConversa]);
-
-  if (!IA_QUE_ATENDE || !data || !passagem) return null;
-  if (fio && equipeRespondeuDepois(fio.mensagens, passagem.criadaEm)) return null;
+  if (!data || !passagem) return null;
 
   const r = passagem.situacao === 'pronto' ? passagem.resumo : null;
   const linha = r ? manchete(r) : null;
@@ -332,4 +364,56 @@ export function FaixaDoResumoDaPassagem({
       ) : null}
     </section>
   );
+}
+
+/**
+ * A passagem que espera alguém da equipe, e as leituras que a mantêm em dia: mensagem nova
+ * da IA relê as passagens na hora, e o resumo que ficou pronto relê a conversa. Serve à
+ * faixa do topo e à linha da situação; uma das duas está montada por conversa.
+ */
+export function usePassagemEmDestaque(fioId: string) {
+  const consulta = usePassagens(fioId);
+  const { data } = consulta;
+  const fio = useFio();
+  const clientes = useQueryClient();
+
+  // Mensagem nova da IA na conversa aberta (o "já vou te passar"): lê as passagens de
+  // novo na hora, sem esperar a janela voltar ao foco nem a próxima volta do relógio.
+  const ultimaDaIa = useMemo(() => {
+    const mensagens = fio?.mensagens ?? [];
+    for (let i = mensagens.length - 1; i >= 0; i -= 1) {
+      const m = mensagens[i];
+      if (m !== undefined && !m.entrada && m.autorTipo === 'bot_ai') return m.id;
+    }
+    return null;
+  }, [fio?.mensagens]);
+  const vista = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!IA_QUE_ATENDE) return;
+    if (vista.current !== undefined && vista.current !== ultimaDaIa) {
+      void clientes.invalidateQueries({ queryKey: chaveDasPassagens(fioId) });
+    }
+    vista.current = ultimaDaIa;
+  }, [clientes, fioId, ultimaDaIa]);
+
+  const passagem = data?.destaque ?? null;
+
+  // O resumo ficou pronto: o banco já escreveu o próximo passo dele no negócio. Lê a
+  // conversa de novo, para o painel e o destaque mostrarem o mesmo na hora.
+  const pronta = passagem?.situacao === 'pronto' ? passagem.respostaId : null;
+  const prontaVista = useRef<string | null | undefined>(undefined);
+  const atualizarConversa = fio?.atualizar;
+  useEffect(() => {
+    if (!IA_QUE_ATENDE) return;
+    if (prontaVista.current !== undefined && pronta !== null && prontaVista.current !== pronta) {
+      atualizarConversa?.();
+    }
+    prontaVista.current = pronta;
+  }, [pronta, atualizarConversa]);
+
+  const semDono =
+    IA_QUE_ATENDE &&
+    passagem !== null &&
+    !(fio && equipeRespondeuDepois(fio.mensagens, passagem.criadaEm));
+  return { data: data ?? null, passagem: semDono ? passagem : null, consulta };
 }

@@ -39,8 +39,13 @@ import { VirarTarefa } from './virar-tarefa';
 import { dataHoraCompleta, hora } from './formatos';
 import { entregaDaMensagem, separarAssinatura } from './mensagens';
 import { avisoSemConteudo, ROTULO_DO_ROBO, type MensagemDoFio } from './tipos';
-import { AvaliacaoDaIa, IA_QUE_ATENDE } from '@/components/ia-que-atende/na-conversa';
-import { ResumoNaMensagem } from '@/components/ia-que-atende/resumo-da-passagem';
+import {
+  AvaliacaoDaIa,
+  IA_QUE_ATENDE,
+  useAvaliacaoDaIa,
+} from '@/components/ia-que-atende/na-conversa';
+import { MarcaDaPassagem, ResumoNaMensagem } from '@/components/ia-que-atende/resumo-da-passagem';
+import { SITUACAO_NUMA_LINHA } from './situacao-regra';
 import { RabichoDoBalao, Tiques, type Tique } from './wpp';
 
 /**
@@ -162,12 +167,17 @@ export function Mensagem({
   // O "Boa / Corrigir" da IA que atende (Imova, 06/11/2026), em toda resposta dela.
   const avaliaIa =
     IA_QUE_ATENDE && fio !== null && mensagem.autorTipo === 'bot_ai' && !mensagem.aprovadoPor;
+  const avaliacao = useAvaliacaoDaIa(fio?.fioId ?? null, mensagem.id, avaliaIa);
+  // Com a situação numa linha (29/12/2026), os botões ficam ao lado do balão e só com o
+  // mouse (ou na folha de quem segura o balão); embaixo fica só o que já foi avaliado.
+  const porAvaliar = SITUACAO_NUMA_LINHA && avaliacao !== null && !avaliacao.resposta.avaliacao;
+  const avaliacaoEmbaixo = avaliacao !== null && !porAvaliar;
   const temRodape =
     (entrega.detalhe !== null && !mensagem.cancelada) ||
     (fechaGrupo && (selos.length > 0 || entrada)) ||
-    avaliaIa;
+    (SITUACAO_NUMA_LINHA ? avaliacaoEmbaixo : avaliaIa);
 
-  return (
+  const balao = (
     <div
       // A âncora da citação, da lupa e da busca da lista (`irPara`).
       id={idDoBalao(mensagem.id)}
@@ -182,8 +192,10 @@ export function Mensagem({
         className={cn(
           'flex min-w-0 max-w-[85%] flex-col gap-1 md:max-w-[65%]',
           entrada ? 'items-start' : 'items-end',
+          porAvaliar && 'relative',
         )}
       >
+        {porAvaliar ? <AvaliacaoDaIa avaliacao={avaliacao} soAoPassar /> : null}
         <div
           {...toque}
           className={cn(
@@ -206,6 +218,7 @@ export function Mensagem({
               mensagem={mensagem}
               folhaAberta={folha}
               aoMudarFolha={setFolha}
+              daIa={porAvaliar ? { boa: avaliacao.boa, corrigir: avaliacao.corrigir } : null}
               className={cn(
                 'absolute top-0.5 right-0.5 z-10 shadow-none ring-0',
                 semFundo ? 'bg-wpp-painel' : entrada ? 'bg-wpp-entra' : 'bg-wpp-sai',
@@ -331,16 +344,25 @@ export function Mensagem({
                 <VirarTarefa mensagemId={mensagem.id} />
               </span>
             ) : null}
-            {avaliaIa && fio ? <AvaliacaoDaIa fioId={fio.fioId} mensagemId={mensagem.id} /> : null}
+            {avaliacaoEmbaixo ? <AvaliacaoDaIa avaliacao={avaliacao} /> : null}
           </p>
         ) : null}
         {/* O resumo para o corretor, no ponto em que a IA passou a conversa (11/11/2026):
             embaixo do aviso dela, ou da última mensagem quando o aviso não saiu. */}
-        {IA_QUE_ATENDE && fio ? (
+        {IA_QUE_ATENDE && fio && !SITUACAO_NUMA_LINHA ? (
           <ResumoNaMensagem fioId={fio.fioId} mensagemId={mensagem.id} />
         ) : null}
       </div>
     </div>
+  );
+  if (!SITUACAO_NUMA_LINHA || !IA_QUE_ATENDE || !fio) return balao;
+  // O resumo saiu do meio da conversa (29/12/2026): fica uma linha dizendo que a IA
+  // passou o cliente, e o resumo abre na gaveta da situação.
+  return (
+    <>
+      {balao}
+      <MarcaDaPassagem fioId={fio.fioId} mensagemId={mensagem.id} />
+    </>
   );
 }
 

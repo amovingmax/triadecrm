@@ -85,6 +85,7 @@ export function CaixaDeResposta({
   organizacaoId,
   naoContatar = false,
   recolhida = false,
+  dica,
   className,
 }: {
   fio: FioDaConversa | null;
@@ -109,6 +110,8 @@ export function CaixaDeResposta({
    * escrever à mão continua a um toque.
    */
   recolhida?: boolean;
+  /** O texto de fundo da caixa ("Responder por Rafael"): só o desenho, nada do envio. */
+  dica?: string;
   className?: string;
 }) {
   const [aberta, setAberta] = useState(false);
@@ -159,6 +162,7 @@ export function CaixaDeResposta({
       key={fio.id}
       fioId={fio.id}
       atualizar={[chaveDaLinha(organizacaoId)]}
+      dica={dica}
       className={className}
     />
   ) : (
@@ -217,11 +221,13 @@ const ALTURA_MAXIMA = 220;
 export function TextoLivre({
   fioId,
   atualizar = [],
+  dica = 'Mensagem',
   className,
 }: {
   fioId: string;
   /** Chaves de consulta a refazer depois do envio, além da lista de conversas. */
   atualizar?: readonly (readonly unknown[])[];
+  dica?: string;
   className?: string;
 }) {
   const clientes = useQueryClient();
@@ -457,7 +463,7 @@ export function TextoLivre({
               if (pode) mandar();
             }}
             rows={1}
-            placeholder="Mensagem"
+            placeholder={dica}
             title="/ abre as respostas prontas · Enter envia, Shift+Enter quebra a linha"
             // 16px no celular: abaixo disso o Safari do iPhone dá zoom no campo.
             className={cn(

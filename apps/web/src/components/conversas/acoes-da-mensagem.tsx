@@ -12,6 +12,7 @@ import {
   Reply,
   Star,
   StarOff,
+  ThumbsUp,
   Trash2,
   Undo2,
   type LucideIcon,
@@ -125,12 +126,18 @@ export function AcoesDaMensagem({
   mensagem,
   folhaAberta,
   aoMudarFolha,
+  daIa = null,
   className,
 }: {
   mensagem: MensagemDoFio;
   /** A folha do celular, aberta por quem segurou o balão. */
   folhaAberta: boolean;
   aoMudarFolha: (aberta: boolean) => void;
+  /**
+   * Avaliar a resposta da IA por aqui (29/12/2026, a situação numa linha): no toque não
+   * há mouse para mostrar os botões ao lado do balão. `null` onde não se aplica.
+   */
+  daIa?: { boa: () => void; corrigir: () => void } | null;
   className?: string;
 }) {
   const fio = useFio();
@@ -216,6 +223,17 @@ export function AcoesDaMensagem({
       icone: PenLine,
       fazer: () => setDialogo('corrigir'),
     });
+  }
+  if (daIa) {
+    acoes.push(
+      { id: 'ia-boa', rotulo: 'Boa resposta da IA', icone: ThumbsUp, fazer: daIa.boa },
+      {
+        id: 'ia-corrigir',
+        rotulo: 'Corrigir a resposta da IA',
+        icone: PenLine,
+        fazer: daIa.corrigir,
+      },
+    );
   }
   acoes.push({ id: 'info', rotulo: 'Informações', icone: Info, fazer: () => setDialogo('info') });
   if (fio.podeEscrever && m.apagadaEm && !m.cancelada) {
