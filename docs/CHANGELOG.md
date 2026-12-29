@@ -14195,15 +14195,16 @@ Pedido do dono, com o print de uma conversa em que o cartão "2 pedidos de visit
 
 Pedido do dono: "Dentro da aba de agenda deve ser possível a pessoa integrar com a conta pessoal do google agenda, dessa forma toda visita e reunião que for marcada lá na imova chega no google agenda da pessoa que fez a integração".
 
-**Pronto na branch local `google-agenda-pessoal`. Nada publicado.**
-
-- **Onde:** Agenda → ajustes → "Seu Google Agenda". Admin, gestor e SDR; cada um liga a própria conta.
-- **O que chega:** as visitas e reuniões de toda a equipe, numa agenda separada "Imova". A pessoa pode trocar para "Só as minhas". Mudou, cancelou ou excluiu no CRM, muda no Google em até um minuto.
-- **É uma cópia de ida, e o ADR-15 continua valendo:** o CRM é o calendário e não lê nada do Google. A permissão pedida (`calendar.app.created`) só alcança a agenda que o CRM criou.
+- **Onde:** Agenda → ajustes → "Seu Google Agenda". Admin, gestor e SDR; cada um diz o próprio e-mail e toca uma vez em "Adicionar ao meu Google".
+- **O que chega:** as visitas e reuniões de toda a equipe, numa agenda separada "Imova", só para ler. A pessoa pode trocar para "Só as minhas". Mudou, cancelou ou excluiu no CRM, muda no Google em até um minuto.
+- **É uma cópia de ida, e o ADR-15 continua valendo:** o CRM é o calendário e não lê nada do Google.
 - **Dado pessoal:** vão nome do cliente, data, endereço e código do imóvel e quem atende. Telefone e e-mail não vão, e ninguém é convidado. A página de privacidade da Imova passou a dizer isso (versão de 30/12/2026).
-- **Quem sai da equipe** perde os eventos, e a chave é esquecida. A chave de cada pessoa fica no Vault.
-- **Por baixo:** migração `20261230100000` (só Imova), Edge Functions `google-agenda` e `google-agenda-rotina`, módulo `googleAgendaPessoal`. O WhatsApp, os robôs, o Calendly e o espelho "Ocupado" não mudam. Sem custo de IA nem de Meta.
-- **Conferido:** no Chrome, com um Google de mentira, do conectar ao desconectar, no computador, no celular e no tema escuro; mudança de hora, cancelamento, Google fora do ar, acesso retirado e agenda apagada; pgTAP 305 (71 provas) e as suítes da Imova e da KOMUNE em bancos limpos; testes, tipos, lint e build.
+- **Desconectar, trocar de e-mail ou sair da equipe** apaga a agenda inteira no Google.
+- **A primeira forma foi trocada no mesmo dia.** Ela pedia a autorização de cada conta, o que exige entrar no Google Cloud, que só abre com verificação em duas etapas. O dono: "Eu não quero que tenhamos 2FA no momento.. vá ao que interessa de fato". Agora quem cria e compartilha a agenda é o robô da Imova, com a conta de serviço que já existia para o espelho do Calendly. Perda: o aviso antes da visita, que cada um liga no próprio Google.
+- **Por baixo:** migrações `20261230100000` e `20261230110000` (só Imova), módulo `google-pessoal.ts` no `imova-worker-wa` e `googleAgendaPessoal` no site. O módulo roda ao lado do laço do WhatsApp, sem fazê-lo esperar. Sem custo de IA nem de Meta.
+- **Conferido:** no Chrome, com um Google de mentira e o módulo do robô, do conectar ao desconectar, no computador e no celular; mudança de hora, cancelamento, e-mail recusado, Google fora do ar e agenda apagada; pgTAP 305 (74 provas) e as suítes da Imova e da KOMUNE em bancos limpos; testes, tipos, lint e build.
 - **Não testado:** com uma conta Google de verdade e no app do iPhone.
 
-**Pendente, e só o dono faz** ([google-agenda-pessoal.md](operacao/google-agenda-pessoal.md), Parte 1): ativar a Calendar API no projeto Imova CRM, adicionar o escopo, confirmar que o app está "Em produção", criar o cliente OAuth e guardar as duas chaves no Supabase. Depois, publicar banco, funções e site, nessa ordem.
+**Situação em 29/12:** no ar na Imova, sem efeito para ninguém, a primeira migração (`20261230100000`) e as funções `google-agenda` e `google-agenda-rotina`, que saem na publicação da forma nova.
+
+**Pendente:** publicar, com o ok do dono: a segunda migração, o robô e o site, nessa ordem ([google-agenda-pessoal.md](operacao/google-agenda-pessoal.md)).
