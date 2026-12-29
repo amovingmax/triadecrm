@@ -14114,17 +14114,19 @@ Pedido do dono: varrer as conversas da IA que atende e achar o que melhorar. Lid
 - **FICHA 9, continuação (id 98):** não há sala de esquina no Brisa Mall.
 - **Ensaio sem gastar a API**, com o caderno real e agentes no lugar do modelo: nos 9 casos novos, 3 certos com o caderno de antes e 9 com o novo. Nos 18 antigos, 12 certos; as 6 falhas não vêm desta mudança (`D02` já falhava em 28/12; `AUT4` e `HUM3` cumprem as notas 24 e 99, que a régua ainda não conhece; `TC1`, `TC2` e `TC4` são da régua anterior a 24/12). O ensaio mostra que nada quebrou; não prova o ganho com cliente de verdade.
 
-**Pronto e não publicado: o "Ignorar" com dois caminhos.** De 6 avisos ignorados, 3 deixaram o cliente esperando um retorno que não veio.
+**O "Ignorar" com dois caminhos, no ar na Imova desde 29/12/2026, 15h15.** De 6 avisos ignorados, 3 deixaram o cliente esperando um retorno que não veio.
 
 - **"Já respondi"** é o Ignorar de antes: o aviso some para todos e nada vai ao cliente.
 - **"A IA encerra"** manda uma frase gentil ("Clara, sobre o desconto: não consegui confirmar isso para você...") e a IA segue a conversa. O texto exato aparece antes do toque.
 - **Travas:** só com a janela de 24 h aberta, nunca modelo; se a equipe já escreveu ao cliente, só fecha o aviso; se a mensagem não sai, o aviso continua aberto; proposta de valor segue com o "Recusar".
 - **Custo:** não chama a IA. É uma mensagem comum, como as outras respostas do aviso (a Meta cobra as que passam de 1.000 no mês).
-- **Banco:** `20261229230000_a_ia_encerra_a_pergunta.sql`, só da Imova. Publicar o banco antes do site: sem ele, o "A IA encerra" fica desligado na tela.
+- **Banco:** `20261229230000_a_ia_encerra_a_pergunta.sql`, só da Imova; aplicado às 15h14 (365 migrações), antes do site.
 - **Conferido:** pgTAP 304 (40 provas) e a suíte da Imova inteira num banco local; testes, tipos e lint do site e dos prompts; e no Chrome, com conversas inventadas, no computador e no celular.
+
+- **Publicação** ("Pode publicar o Ignorar na Imova e levar para a main"): na `main` (`6a45ac77`, com o CI do GitHub todo verde), site `imova-97anvl6xl`. **Voltar**: pela Vercel, `imova-ggjaxz6jp`; o banco pode ficar. Os robôs e a KOMUNE não foram tocados.
+- **Não provado:** o toque num aviso de verdade. Na hora da publicação não havia nenhum aviso aberto.
 
 **Pendente:**
 
-- Publicar o "Ignorar" novo, quando o dono mandar.
 - Janeiro: acertar a régua (`AUT4`, `HUM3`, `TC1`, `TC2`, `TC4`) e rodar a bateria paga com os casos novos (`PAG`, `SOM`, `AVI`, `ESQ`).
 - **Decisão humana, deixada em aberto pelo dono:** a regra do corretor parceiro (divisão da comissão e o que perguntar). A IA segue como estava.
