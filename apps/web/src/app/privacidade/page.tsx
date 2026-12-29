@@ -36,7 +36,12 @@ export default function Privacidade() {
       para: 'o serviço que envia e organiza as mensagens do WhatsApp, em São Paulo',
     },
     { nome: 'Vercel', para: 'hospedagem das telas do sistema' },
-    { nome: 'Google', para: 'login da equipe no sistema' },
+    {
+      nome: 'Google',
+      para: EMPRESA.modulos.googleAgendaPessoal
+        ? 'login da equipe no sistema e, para quem da equipe liga a própria conta, a cópia das visitas e reuniões no Google Agenda (nome do cliente, data e endereço do imóvel, sem telefone nem e-mail)'
+        : 'login da equipe no sistema',
+    },
     ...(EMPRESA.modulos.ia
       ? [{ nome: 'Anthropic', para: 'leitura das conversas por IA, sem telefone nem e-mail' }]
       : []),
