@@ -1,11 +1,11 @@
 -- =====================================================================
--- pgTAP — O Assistente Imova, 1ª parte (migração 20261230170000, Imova)
+-- pgTAP — O Assistente Imova (migrações 20261230170000 e 20261230171000, Imova)
 --
 -- Prova:
 --   1. só admin pede, e cada admin só vê o próprio chat (pelas funções e pelas tabelas);
 --   2. o pedido entra na fila própria, um de cada vez, e não toca `ai_jobs`;
 --   3. o robô lê o pedido uma vez só; o histórico leva o apelido do lead, nunca o telefone;
---   4. as ferramentas só leem, sem telefone, sem nome inteiro e sem o código do imóvel;
+--   4. as ferramentas leem sem telefone, e o nome inteiro vai só no campo que o robô guarda;
 --   5. a resposta vira cartão; lead que não existe não vira nada;
 --   6. nada sai para o cliente sem o toque do admin;
 --   7. janela aberta: UMA mensagem, pela IA; com alguém na conversa, em nome do admin;
@@ -14,7 +14,10 @@
 --      escreve, uma vez, e o cumprimento dele não ganha outra resposta da IA;
 --  10. pediu para sair, a equipe respondeu, venceu: a guardada não sai;
 --  11. a fala pedida pelo admin não é cancelada quando o cliente escreve em cima;
---  12. com o orçamento na linha de alerta, o assistente para; quem não é da casa não executa.
+--  12. com o orçamento na linha de alerta, o assistente para; quem não é da casa não executa;
+--  13. preparar ensaia e não deixa rastro; visita, etapa, nota, preço e lote só acontecem no
+--      toque do admin dono do chat, uma vez, e mudam só o que o cartão diz;
+--  14. cartão refeito aposenta o anterior; Parar encerra o pedido e a resposta atrasada não entra.
 --
 -- Só na Imova. Roda em transação e desfaz tudo.
 -- =====================================================================
@@ -81,7 +84,7 @@ create function pg_temp.guarda(p_chave text, p_valor text) returns void language
 $$;
 
 insert into public.anuncios (codigo, titulo, tipo, bairro, cidade, area_total, preco_venda, situacao)
-values ('PGT310', 'Terreno perto da praia', 'terreno', 'Pipa', 'Tibau do Sul', 300, 90000, 'rascunho');
+values ('TE9310', 'Terreno perto da praia', 'terreno', 'Pipa', 'Tibau do Sul', 300, 90000, 'rascunho');
 
 -- Um cliente com ficha e conversa; `p_janela`: a última mensagem dele foi há 1 h ou há 3 dias.
 create function pg_temp.cliente(p_chave text, p_nome text, p_tel text, p_janela boolean, p_texto text)
@@ -104,7 +107,7 @@ begin
      set window_expires_at = v_em + interval '24 hours', last_inbound_at = v_em where id = v_conv;
   insert into public.funil_clientes (conversation_id, temperatura, pontos, desde) values (v_conv, 'quente', 10, now())
   on conflict (conversation_id) do update set temperatura = 'quente';
-  insert into public.interesse_no_imovel (conversation_id, codigo, nivel) values (v_conv, 'PGT310', 'muito')
+  insert into public.interesse_no_imovel (conversation_id, codigo, nivel) values (v_conv, 'TE9310', 'muito')
   on conflict do nothing;
   perform pg_temp.guarda('c_' || p_chave, v_conv::text);
   perform pg_temp.guarda('r_' || p_chave, app.assistente_ref(v_conv));
@@ -139,8 +142,11 @@ begin
   v := public.assistente_pedir(null, 'manda mensagem', null);
   perform pg_temp.sair();
   perform public.assistente_pedido((v ->> 'pedido')::bigint);
-  v_r := public.assistente_responder((v ->> 'pedido')::bigint, jsonb_build_object(
-           'fala', 'Confira o texto.', 'cartao', 'mensagem', 'lead', pg_temp.v('r_' || p_lead), 'mensagem', p_texto));
+  v_r := public.assistente_ferramenta((v ->> 'pedido')::bigint, 'preparar_mensagem',
+           jsonb_build_object('lead', pg_temp.v('r_' || p_lead), 'mensagem', p_texto));
+  perform pg_temp.sair();
+  if v_r ? 'erro' then raise exception 'preparar: %', v_r; end if;
+  v_r := public.assistente_responder((v ->> 'pedido')::bigint, '{"fala": "Confira o texto.", "cartao": "nenhum"}');
   if not (v_r ->> 'ok')::boolean then raise exception 'responder: %', v_r; end if;
   perform pg_temp.guarda('k_' || p_chave, v ->> 'conversa');
   perform pg_temp.guarda('m_' || p_chave, (select m.id::text from public.assistente_mensagens m
@@ -207,24 +213,34 @@ select is(pg_temp.usa('buscar_leads', '{"nome":"tadeu","parado_ha_dias":2}') ->>
 select is(app.assistente_quando('2026-12-24 15:06:00+00'), '24 dez 2026 às 12h06',
           'a data tem o mês por extenso: em número, a trava lia um telefone');
 select unalike(pg_temp.usa('buscar_leads', '{}')::text, '%98883%', 'a busca não leva telefone');
-select unalike(pg_temp.usa('buscar_leads', '{}')::text, '%Costa%', 'nem sobrenome');
-select unalike(pg_temp.usa('buscar_leads', '{}')::text, '%PGT310%', 'nem o código do imóvel');
+select unalike((select jsonb_agg(l - 'inteiro') from jsonb_array_elements(pg_temp.usa('buscar_leads', '{}') -> 'leads') l)::text,
+               '%Costa%', 'o sobrenome só vai no campo que o robô não mostra ao modelo');
+select unalike(pg_temp.usa('buscar_leads', '{}')::text, '%TE9310%', 'nem o código do imóvel');
 select is(pg_temp.usa('ler_conversa', jsonb_build_object('lead', pg_temp.v('r_marina'))) -> 'mensagens' -> 0 ->> 'texto',
           'Qual o valor do terreno?', 'lê a conversa');
 select ok(pg_temp.usa('ler_conversa', '{"lead":"lead-zzzzzz"}') ? 'erro', 'lead que não existe volta erro');
 select is(pg_temp.usa('procurar_imovel', '{"texto":"terreno pipa"}') -> 'imoveis' -> 0 ->> 'preco_venda_reais', '90000',
           'lê o imóvel com o preço');
-select unalike(pg_temp.usa('procurar_imovel', '{"texto":"PGT310"}')::text, '%PGT310%', 'sem devolver o código');
+select is(pg_temp.usa('procurar_imovel', '{"texto":"TE9310"}') -> 'imoveis' -> 0 ->> 'codigo', 'TE9310', 'com o código, que as outras ferramentas pedem');
+select is(pg_temp.usa('procurar_nas_conversas', '{"texto":"valor terreno"}') -> 'leads' -> 0 ->> 'lead', pg_temp.v('r_marina'),
+          'acha quem falou de um assunto');
+select matches(pg_temp.usa('listar_consultas', '{"busca":"visita"}')::text, 'visita_dias_lista', 'lista as consultas do CRM');
+select is(pg_temp.usa('ler_tabela', jsonb_build_object('nome', 'conversations', 'colunas', '["id","status"]'::jsonb,
+            'filtros', jsonb_build_object('id', pg_temp.v('r_marina')))) -> 'apelidos' -> pg_temp.v('c_marina') ->> 'lead',
+          pg_temp.v('r_marina'), 'nas tabelas, o código do lead filtra, e o id volta com o apelido');
 insert into public.ia_caderno (texto, origem, criado_por) values ('Escritura: a do terreno demora 30 dias.', 'tela', pg_temp.ana());
 select matches(pg_temp.usa('ler_caderno', '{"assunto":"escritura"}')::text, '30 dias', 'lê o caderno');
 select ok(pg_temp.usa('apagar_tudo', '{}') ? 'erro', 'ferramenta que não existe volta erro');
 select ok(public.assistente_ferramenta(-1, 'buscar_leads', '{}') ? 'erro', 'sem pedido em andamento, não lê');
 select pg_temp.sair();
+select ok(pg_temp.usa('preparar_mensagem', '{"lead":"lead-000000","mensagem":"oi"}') ? 'erro', 'lead inventado não vira cartão');
+select is((select jsonb_array_length(dados -> 'passos') from public.assistente_itens
+            where id = (pg_temp.v('p1')::jsonb ->> 'pedido')::bigint) > 10, true, 'cada passo fica no pedido, para a tela');
 
 -- ---------------------------------------------------------------- 5 e 6. a resposta
 select is(public.assistente_responder((pg_temp.v('p1')::jsonb ->> 'pedido')::bigint,
-            '{"fala":"x","cartao":"mensagem","lead":"lead-000000","mensagem":"oi"}') ->> 'motivo',
-          'lead_desconhecido', 'lead inventado não vira cartão');
+            '{"fala":" ","cartao":"lista","leads":[{"lead":"lead-000000","porque":"x"}]}') ->> 'motivo',
+          'sem_resposta', 'só lead inventado: não é resposta');
 select is((select count(*) from public.assistente_itens where tipo <> 'pedido'
             and conversa_id = (pg_temp.v('p1')::jsonb ->> 'conversa')::uuid), 0::bigint, 'e nada é gravado');
 select ok((public.assistente_responder((pg_temp.v('p1')::jsonb ->> 'pedido')::bigint, jsonb_build_object(
@@ -347,10 +363,13 @@ select pg_temp.escreve('sair', 'SAIR');
 select is(pg_temp.situacao('sair'), 'pediu_para_sair', 'pediu para sair: não sai');
 select is((select count(*) from public.messages x join public.assistente_mensagens m on m.message_id = x.id
             where m.id = pg_temp.v('m_sair')::uuid), 0::bigint, 'nada do assistente foi para ela');
+select pg_temp.rascunho('sair2', 'sair', 'Oi de novo');
 -- O webhook marca a ficha quando lê o SAIR.
 update public.organizations set do_not_contact = true
  where id = (select organization_id from public.conversations where id = pg_temp.v('c_sair')::uuid);
-select pg_temp.rascunho('sair2', 'sair', 'Oi de novo');
+select throws_like($$ select pg_temp.rascunho('sair3', 'sair', 'Oi') $$, '%pediu para não receber%',
+                   'depois disso, a IA nem prepara mensagem para ela');
+select pg_temp.sair();
 select pg_temp.entrar(pg_temp.ana(), 'admin');
 select is(public.assistente_mensagem_enviar(pg_temp.v('m_sair2')::uuid, 'Oi de novo', 'agora', true) ->> 'motivo', 'nao_pode_receber',
           'e o admin não consegue mandar');
@@ -372,6 +391,143 @@ select ok((public.assistente_pedir((pg_temp.v('p9')::jsonb ->> 'conversa')::uuid
           'depois da falha dá para pedir de novo');
 select pg_temp.sair();
 
+-- ---------------------------------------------------------------- 13. as ações
+-- Um pedido com uma ferramenta de preparo; o cartão fica em `x_<chave>`, a conversa em `k_<chave>`.
+create function pg_temp.prepara(p_chave text, p_nome text, p_args jsonb, p_chat text default null)
+returns text language plpgsql as $$
+declare v jsonb; v_r jsonb;
+begin
+  perform pg_temp.entrar(pg_temp.ana(), 'admin');
+  v := public.assistente_pedir(pg_temp.v('k_' || p_chat)::uuid, 'prepara', null);
+  perform pg_temp.sair();
+  perform public.assistente_pedido((v ->> 'pedido')::bigint);
+  v_r := public.assistente_ferramenta((v ->> 'pedido')::bigint, p_nome, p_args);
+  perform pg_temp.sair();
+  perform public.assistente_responder((v ->> 'pedido')::bigint, '{"fala": "Confira.", "cartao": "nenhum"}');
+  perform pg_temp.guarda('k_' || p_chave, v ->> 'conversa');
+  perform pg_temp.guarda('x_' || p_chave, (select a.id::text from public.assistente_acoes a
+    join public.assistente_itens i on i.id = a.item_id where i.em_resposta_a = (v ->> 'pedido')::bigint));
+  return coalesce(v_r ->> 'erro', 'ok');
+end $$;
+create function pg_temp.toca(p_chave text) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  perform pg_temp.entrar(pg_temp.ana(), 'admin');
+  v := public.assistente_acao_fazer(pg_temp.v('x_' || p_chave)::uuid);
+  perform pg_temp.sair();
+  return v;
+end $$;
+create function pg_temp.visitas() returns bigint language sql stable security definer as $$
+  select count(*) from public.tasks t join public.conversations c on c.organization_id = t.organization_id
+   where c.id = pg_temp.v('c_marina')::uuid and t.kind = 'visit'::app.task_kind
+$$;
+create function pg_temp.dia_util(p_n int) returns text language sql stable as $$
+  select to_char(d, 'YYYY-MM-DD') from generate_series(current_date + 7, current_date + 40, interval '1 day') d
+   where extract(isodow from d) < 6 and not exists (select 1 from public.holidays h where h.date = d::date)
+   order by d offset p_n limit 1
+$$;
+
+-- preço
+select pg_temp.guarda('anuncio', (select to_jsonb(a) - 'preco_venda' - 'updated_at' - 'atualizado_por' from public.anuncios a where codigo = 'TE9310')::text);
+select is(pg_temp.prepara('preco', 'preparar_preco', '{"imovel":"TE9310","venda":85000}'), 'ok', 'prepara o preço');
+select is((select preco_venda from public.anuncios where codigo = 'TE9310'), 90000::bigint, 'o ensaio não muda o preço');
+select is((select resumo -> 'linhas' -> 1 ->> 'v' from public.assistente_acoes where id = pg_temp.v('x_preco')::uuid),
+          'R$ 90.000,00 → R$ 85.000,00', 'o cartão diz de quanto para quanto');
+select pg_temp.entrar(pg_temp.gil(), 'gestor');
+select is(public.assistente_acao_fazer(pg_temp.v('x_preco')::uuid) ->> 'motivo', 'sem_permissao', 'gestor não executa');
+select pg_temp.entrar(pg_temp.beto(), 'admin');
+select is(public.assistente_acao_fazer(pg_temp.v('x_preco')::uuid) ->> 'motivo', 'nao_existe', 'nem outro admin');
+select is(public.assistente_acao_cancelar(pg_temp.v('x_preco')::uuid) ->> 'motivo', 'ja_decidida', 'nem cancela');
+select is((select count(*) from public.assistente_acoes), 0::bigint, 'nem vê pela tabela');
+select pg_temp.sair();
+select ok((pg_temp.toca('preco') ->> 'ok')::boolean, 'o toque da Ana muda');
+select is((select preco_venda from public.anuncios where codigo = 'TE9310'), 85000::bigint, 'para o valor do cartão');
+select is((select to_jsonb(a) - 'preco_venda' - 'updated_at' - 'atualizado_por' from public.anuncios a where codigo = 'TE9310')::text,
+          pg_temp.v('anuncio'), 'e nada mais no anúncio');
+select is(pg_temp.toca('preco') ->> 'motivo', 'ja_decidida', 'dois toques não fazem duas vezes');
+select matches(pg_temp.prepara('preco2', 'preparar_preco', '{"imovel":"NAOTEM","venda":1}'), '.', 'imóvel que não existe volta erro');
+select is(pg_temp.v('x_preco2'), null, 'e não vira cartão');
+
+-- visita
+select pg_temp.guarda('visitas', pg_temp.visitas()::text);
+select is(pg_temp.prepara('visita', 'preparar_visita', jsonb_build_object('lead', pg_temp.v('r_marina'),
+            'quando', pg_temp.dia_util(0) || ' 09:00')), 'ok', 'prepara a visita, no imóvel de interesse');
+select is(pg_temp.visitas()::text, pg_temp.v('visitas'), 'o ensaio não marca');
+select is(pg_temp.prepara('visita2', 'preparar_visita', jsonb_build_object('lead', pg_temp.v('r_marina'),
+            'quando', pg_temp.dia_util(1) || ' 10:00'), 'visita'), 'ok', 'mudou o dia no mesmo chat');
+select is(pg_temp.toca('visita') ->> 'motivo', 'ja_decidida', 'o cartão velho perdeu o botão');
+select is(pg_temp.toca('visita2') ->> 'feito' is not null, true, 'o novo marca');
+select is(pg_temp.visitas(), pg_temp.v('visitas')::bigint + 1, 'uma visita');
+select is((select to_char(max(t.due_at) at time zone 'America/Fortaleza', 'YYYY-MM-DD HH24:MI') from public.tasks t
+             join public.conversations c on c.organization_id = t.organization_id
+            where c.id = pg_temp.v('c_marina')::uuid and t.kind = 'visit'::app.task_kind),
+          pg_temp.dia_util(1) || ' 10:00', 'no dia e na hora do cartão');
+
+-- nota do Caderno
+select pg_temp.guarda('notas', (select count(*)::text from public.ia_caderno where ativo));
+select is(pg_temp.prepara('nota', 'preparar_nota', '{"texto":"Aos domingos não há visita."}'), 'ok', 'prepara a nota');
+select is((select count(*)::text from public.ia_caderno where ativo), pg_temp.v('notas'), 'o ensaio não escreve');
+select is(pg_temp.prepara('nota2', 'preparar_nota', '{"texto":"Aos domingos não há visita, só na segunda.","refaz":true}', 'nota'), 'ok', 'refaz');
+select is(pg_temp.toca('nota') ->> 'motivo', 'ja_decidida', 'a versão velha não entra');
+select ok((pg_temp.toca('nota2') ->> 'ok')::boolean, 'a nova entra');
+select is((select count(*)::int from public.ia_caderno where ativo), pg_temp.v('notas')::int + 1, 'uma nota');
+select is((select texto from public.ia_caderno where ativo order by id desc limit 1), 'Aos domingos não há visita, só na segunda.', 'com o texto do cartão');
+select is(pg_temp.prepara('tira', 'preparar_nota', jsonb_build_object('nota', (select max(id) from public.ia_caderno), 'tirar', true)), 'ok', 'prepara tirar');
+select ok((pg_temp.toca('tira') ->> 'ok')::boolean, 'tira');
+select is((select count(*)::text from public.ia_caderno where ativo), pg_temp.v('notas'), 'e a IA deixa de usar');
+
+-- lote com mensagem: quem está fora das 24 h fica no lote e não recebe
+select pg_temp.guarda('lotes', (select count(*)::text from public.lotes_de_clientes));
+insert into public.interesse_no_imovel (conversation_id, codigo, nivel) values (pg_temp.v('c_rui')::uuid, 'TE9310', 'muito')
+on conflict do nothing;
+select pg_temp.cliente('nova', 'Nora Prado', '+5584988831007', true, 'Quero ver o terreno');
+select pg_temp.cliente('velho', 'Vito Lima', '+5584988831008', false, 'Depois');
+select is(pg_temp.prepara('lote', 'preparar_lote', jsonb_build_object('nome', 'pgTAP 310', 'mensagem', 'Oi, {nome}! Quer visitar?',
+            'leads', jsonb_build_array(pg_temp.v('r_nova'), pg_temp.v('r_velho')))), 'ok', 'prepara o lote');
+select is((select count(*)::text from public.lotes_de_clientes), pg_temp.v('lotes'), 'o ensaio não cria lote');
+select matches((select resumo ->> 'linhas' from public.assistente_acoes where id = pg_temp.v('x_lote')::uuid),
+               'Vito Lima \(passou das 24 h\)', 'o cartão diz quem não recebe, e por quê');
+select ok((pg_temp.toca('lote') ->> 'ok')::boolean, 'o toque cria e põe a mensagem na fila');
+select is((select string_agg(app.assistente_nome_inteiro(x.conversation_id) || ': ' || x.texto, '; ')
+             from public.lotes_de_clientes_envios_itens x join public.lotes_de_clientes_envios e on e.id = x.envio_id
+             join public.lotes_de_clientes l on l.id = e.lote_id where l.nome = 'pgTAP 310'),
+          'Nora Prado: Oi, Nora! Quer visitar?', 'só para quem está nas 24 h, com o nome de cada um');
+
+-- etapa: sem negócio ou etapa que não existe volta frase, e nada muda
+select isnt(pg_temp.prepara('etapa', 'preparar_etapa', jsonb_build_object('lead', pg_temp.v('r_nova'), 'etapa', 'Etapa que não existe')),
+            'ok', 'etapa que não existe não vira cartão');
+
+-- cancelar
+select pg_temp.prepara('cancela', 'preparar_preco', '{"imovel":"TE9310","venda":70000}');
+select pg_temp.entrar(pg_temp.ana(), 'admin');
+select ok((public.assistente_acao_cancelar(pg_temp.v('x_cancela')::uuid) ->> 'ok')::boolean, 'cancela');
+select pg_temp.sair();
+select is(pg_temp.toca('cancela') ->> 'motivo', 'ja_decidida', 'cancelado não executa');
+select is((select preco_venda from public.anuncios where codigo = 'TE9310'), 85000::bigint, 'e o preço fica');
+select ok(exists (select 1 from public.audit_log where table_name = 'assistente_acoes' and actor_id = pg_temp.ana()),
+          'a auditoria guarda quem tocou');
+
+-- ---------------------------------------------------------------- 14. mensagem refeita e Parar
+select pg_temp.prepara('m1', 'preparar_mensagem', jsonb_build_object('lead', pg_temp.v('r_nova'), 'mensagem', 'Oi, Nora! Primeira.'));
+select pg_temp.prepara('m2', 'preparar_mensagem', jsonb_build_object('lead', pg_temp.v('r_nova'), 'mensagem', 'Oi, Nora! Segunda.'), 'm1');
+select is((select string_agg(m.situacao, ',' order by m.item_id) from public.assistente_mensagens m
+            where m.conversation_id = pg_temp.v('c_nova')::uuid), 'substituida,rascunho', 'só o texto novo tem botão');
+
+select pg_temp.entrar(pg_temp.ana(), 'admin');
+select pg_temp.guarda('p8', public.assistente_pedir(null, 'pode parar')::text);
+select pg_temp.sair();
+select public.assistente_pedido((pg_temp.v('p8')::jsonb ->> 'pedido')::bigint);
+select pg_temp.entrar(pg_temp.beto(), 'admin');
+select is(public.assistente_parar((pg_temp.v('p8')::jsonb ->> 'conversa')::uuid) ->> 'parou', 'false', 'outro admin não para o pedido da Ana');
+select pg_temp.entrar(pg_temp.ana(), 'admin');
+select is(public.assistente_parar((pg_temp.v('p8')::jsonb ->> 'conversa')::uuid) ->> 'parou', 'true', 'ela para');
+select pg_temp.sair();
+select is(public.assistente_ferramenta((pg_temp.v('p8')::jsonb ->> 'pedido')::bigint, 'buscar_leads', '{}') ->> 'parado', 'true',
+          'e o robô fica sabendo na próxima ferramenta');
+select pg_temp.sair();
+select is(public.assistente_responder((pg_temp.v('p8')::jsonb ->> 'pedido')::bigint, '{"fala":"tarde demais"}') ->> 'motivo',
+          'pedido_ja_respondido', 'resposta atrasada não entra');
+
 -- ---------------------------------------------------------------- 12. orçamento e execução
 insert into public.ai_runs (purpose, model, prompt_version, tokens_in, tokens_out)
 values ('draft_reply', 'claude-sonnet-5-5', 'atendente-imova@v21', 100000000, 0);
@@ -383,6 +539,7 @@ select pg_temp.sair();
 select ok(not has_function_privilege('anon', 'public.assistente_pedir(uuid, text, uuid)', 'execute'), 'quem não entrou não pede');
 select ok(not has_function_privilege('service_role', 'public.assistente_mensagem_enviar(uuid, text, text, boolean)', 'execute'),
           'o robô não tem como mandar');
+select ok(not has_function_privilege('service_role', 'public.assistente_acao_fazer(uuid)', 'execute'), 'nem como executar uma ação');
 
 select * from finish();
 rollback;
