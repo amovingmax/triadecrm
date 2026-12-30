@@ -43,6 +43,7 @@ export default async function Pagina({ searchParams }: { searchParams: Promise<B
       id={null}
       podePublicar={podePublicarAnuncio(sessao.papel)}
       inicio={inicioDaBusca(await searchParams)}
+      usuarioId={sessao.id}
     />
   );
 }

@@ -17,5 +17,11 @@ export default async function Pagina({ params }: { params: Promise<{ id: string 
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const sessao = await requireRole(...PAPEIS_DO_CRM);
-  return <EditorDeAnuncio id={id} podePublicar={podePublicarAnuncio(sessao.papel)} />;
+  return (
+    <EditorDeAnuncio
+      id={id}
+      podePublicar={podePublicarAnuncio(sessao.papel)}
+      usuarioId={sessao.id}
+    />
+  );
 }

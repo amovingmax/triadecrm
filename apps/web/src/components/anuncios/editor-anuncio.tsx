@@ -55,6 +55,7 @@ import {
   NOME_DA_FAMILIA,
   perguntasDaTela,
 } from './perguntas-do-cliente';
+import { useRascunhoDoAnuncio } from './rascunho-do-anuncio';
 import {
   consequenciaForaDoArquivo,
   DESTACADOR_AUTOMATICO,
@@ -243,6 +244,20 @@ function dadosDe(v: Valores): DadosDoAnuncio {
   };
 }
 
+/** "hoje às 15:32" ou "em 28/12 às 09:10", na hora de Natal. */
+function quandoFoi(em: number): string {
+  const fuso = { timeZone: 'America/Fortaleza' } as const;
+  const dia = (d: Date) =>
+    d.toLocaleDateString('pt-BR', { ...fuso, day: '2-digit', month: '2-digit' });
+  const hora = new Date(em).toLocaleTimeString('pt-BR', {
+    ...fuso,
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const oDia = dia(new Date(em));
+  return `${oDia === dia(new Date()) ? 'hoje' : `em ${oDia}`} às ${hora}`;
+}
+
 /** O que o formulário confere antes de mandar: só o que o banco recusaria com erro, e não com pendência. */
 function conferir(v: Valores): { campo: keyof Valores; mensagem: string } | null {
   const cep = v.cep.replace(/\D/g, '');
@@ -272,9 +287,12 @@ export function EditorDeAnuncio({
   id,
   podePublicar,
   inicio,
+  usuarioId,
 }: {
   id: string | null;
   podePublicar: boolean;
+  /** De quem é o texto que fica guardado neste aparelho até o salvar. */
+  usuarioId: string;
   inicio?: InicioDoAnuncio;
 }) {
   const consulta = useQuery({
@@ -304,7 +322,13 @@ export function EditorDeAnuncio({
     );
   }
   return (
-    <Editor id={id} podePublicar={podePublicar} dados={consulta.data ?? null} inicio={inicio} />
+    <Editor
+      id={id}
+      podePublicar={podePublicar}
+      dados={consulta.data ?? null}
+      inicio={inicio}
+      usuarioId={usuarioId}
+    />
   );
 }
 
@@ -320,9 +344,11 @@ function Editor({
   podePublicar,
   dados,
   inicio,
+  usuarioId,
 }: {
   id: string | null;
   podePublicar: boolean;
+  usuarioId: string;
   dados: DadosDoEditor | null;
   inicio?: InicioDoAnuncio;
 }) {
@@ -357,6 +383,15 @@ function Editor({
   // O painel "O que o cliente vai perguntar" (17/12/2026): os campos de sempre
   // que o cliente pergunta, e depois as perguntas da ficha deste tipo.
   const visto = useWatch({ control: form.control });
+  // O que foi digitado e não foi salvo sobrevive à troca de tela (30/12/2026).
+  const guardado = useRascunhoDoAnuncio({
+    dono: usuarioId,
+    id,
+    base: anuncio ? anuncio.updated_at : JSON.stringify(inicio ?? {}),
+    vazio: VAZIO,
+    form,
+    vistos: visto,
+  });
   const tipoVisto = tipoDeImovel(visto.tipo ?? 'apartamento');
   const camposVistos = camposDoTipo(tipoVisto.id);
   const familiaVista = familiaDoTipo(tipoVisto.id);
@@ -421,6 +456,7 @@ function Editor({
       });
       return false;
     }
+    guardado.esquecer();
     reset(v);
     atualizar();
     if (id === null) {
@@ -507,6 +543,41 @@ function Editor({
           ) : null}
         </div>
       </header>
+
+      {guardado.aviso && editavel ? (
+        <div
+          role="status"
+          className="flex flex-col gap-2 rounded-xl bg-morno-fundo px-4 py-3 text-sm text-morno-texto sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p>
+            {guardado.aviso.tipo === 'recuperado'
+              ? `Voltou o que você tinha preenchido ${quandoFoi(guardado.aviso.em)}. Ainda não foi salvo.`
+              : anuncio
+                ? `Você tinha mudanças não salvas de ${quandoFoi(guardado.aviso.em)}, mas o anúncio mudou depois disso.`
+                : `Você tinha outro anúncio começado ${quandoFoi(guardado.aviso.em)}, que não foi salvo.`}
+          </p>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {guardado.aviso.tipo === 'mudou' ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="toque h-11 bg-card text-foreground md:h-9"
+                onClick={guardado.usar}
+              >
+                {anuncio ? 'Usar as minhas' : 'Continuar aquele'}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              className="toque h-11 text-morno-texto md:h-9"
+              onClick={guardado.descartar}
+            >
+              {guardado.aviso.tipo === 'recuperado' && !anuncio ? 'Começar do zero' : 'Descartar'}
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <form
