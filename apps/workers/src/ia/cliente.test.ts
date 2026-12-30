@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   RecusaDoModeloError,
+  RespostaIlegivelError,
   clienteAnthropic,
   corpoDaRequisicao,
   esquemaParaAApi,
@@ -255,6 +256,40 @@ describe('o corpo da requisição', () => {
     const erro = await cliente.conversar(pedido).catch((e: unknown) => e);
     expect(erro).toBeInstanceOf(RecusaDoModeloError);
     expect((erro as RecusaDoModeloError).categoria).toBeNull();
+  });
+
+  // 28/12/2026: a limpeza de um áudio voltou ilegível, o erro dizia só "não é JSON" e a linha
+  // de `ai_runs` ficou com zero tokens, embora a chamada tenha sido cobrada.
+  it.each([
+    ['no meio do JSON', [{ type: 'text', text: '{"textoLimpo":"Oi, boa ta' }]],
+    ['antes do texto, ainda pensando', []],
+  ])('a resposta cortada no limite %s diz isso, e leva o que custou', async (_onde, content) => {
+    const { fetch } = fetchQueGuarda(mensagemDaApi({ content, stop_reason: 'max_tokens' }));
+    const cliente = clienteAnthropic({ chave: 'chave-de-teste', fetch: fetch as never, tentativas: 0 });
+    for (const chamar of [
+      () => cliente.conversar(pedido),
+      () => cliente.conversarComFerramentas!({ ...pedido, ferramentas: [], turnos: [{ papel: 'usuario', texto: 'oi' }] }),
+    ]) {
+      const erro = await chamar().catch((e: unknown) => e);
+      expect(erro).toBeInstanceOf(RespostaIlegivelError);
+      expect((erro as Error).message).toContain(`cortada no limite de ${pedido.maxTokens} tokens`);
+      // O texto da resposta pode ser fala do cliente: não vai no erro.
+      expect((erro as Error).message).not.toContain('boa ta');
+      expect((erro as RespostaIlegivelError).uso).toEqual({
+        entrada: 120,
+        saida: 30,
+        escritaDeCache: 0,
+        leituraDeCache: 900,
+      });
+    }
+  });
+
+  it('o texto que não é JSON, sem corte, continua com o nome de sempre', async () => {
+    const { fetch } = fetchQueGuarda(mensagemDaApi({ content: [{ type: 'text', text: 'Claro! Segue.' }] }));
+    const cliente = clienteAnthropic({ chave: 'chave-de-teste', fetch: fetch as never, tentativas: 0 });
+    const erro = await cliente.conversar(pedido).catch((e: unknown) => e);
+    expect((erro as Error).message).toBe('A resposta do modelo não deu para ler: o bloco de texto não é JSON');
+    expect((erro as RespostaIlegivelError).uso?.saida).toBe(30);
   });
 
   it('a resposta normal continua sendo lida como antes', async () => {

@@ -56,6 +56,7 @@ import { avaliacaoDoAtendimentoV3 } from './prompts/avaliacao-do-atendimento/v3'
 import { licaoDoAcertoV2 } from './prompts/licao-do-acerto/v2';
 import { fimDaConversaV1 } from './prompts/fim-da-conversa/v1';
 import { transcricaoAudioImovaV1 } from './prompts/transcricao-audio-imova/v1';
+import { transcricaoAudioImovaV2 } from './prompts/transcricao-audio-imova/v2';
 import { notaDaRespostaV2 } from './prompts/nota-da-resposta/v2';
 import { oportunidadeDeCaptacaoV2 } from './prompts/oportunidade-de-captacao/v2';
 import { publicoDoAnuncioV2 } from './prompts/publico-do-anuncio/v2';
@@ -168,7 +169,7 @@ export const CATALOGO = {
   'fim-da-conversa': { 1: fimDaConversaV1 },
   // Só da Imova (17/12/2026): a limpeza do áudio do cliente, ouvido pelo transcritor
   // próprio (Whisper aberto numa máquina nossa). A KOMUNE segue na `transcricao-audio`.
-  'transcricao-audio-imova': { 1: transcricaoAudioImovaV1 },
+  'transcricao-audio-imova': { 1: transcricaoAudioImovaV1, 2: transcricaoAudioImovaV2 },
 } as const;
 
 export type IdDePrompt = keyof typeof CATALOGO;
@@ -308,7 +309,9 @@ export const VIGENTES = {
   // agentes). Voltar é trocar este número e o import do worker.
   'roteiro-do-terreno': 2,
   'fim-da-conversa': 1,
-  'transcricao-audio-imova': 1,
+  // v2 (30/12/2026): a v1 com espaço para a resposta inteira (o pensamento do modelo conta
+  // no limite, e a limpeza de um áudio de 28/12 voltou ilegível).
+  'transcricao-audio-imova': 2,
 } as const satisfies Record<IdDePrompt, number>;
 
 /** Uma versão específica, com o tipo daquela versão. */

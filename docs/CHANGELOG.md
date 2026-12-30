@@ -14284,4 +14284,23 @@ Itens 19, 17 e 18 da varredura de 30/12.
 
 Testes, já com o retorno combinado: robô 1.143, prompts 805, site 3.009; pgTAP 7.538 na Imova e 4.734 na KOMUNE.
 
-Pendente: ver o primeiro áudio de medidas entrar com texto. Dois áudios de 28/12 (13h37 e 13h42) continuam sem texto: o conserto vale para os novos. Na KOMUNE a limpeza espera as 140 migrações pendentes. Continuam altas no `pnpm audit` as versões de `sharp` e `zod`, não mexidas aqui.
+Os dois áudios de 28/12 (13h37 e 13h42) foram refeitos em 30/12, às 12h53, e estão com texto; o das 13h37 entrou pelo conserto. O das 13h42 tinha outro defeito (próxima entrada). Pendente: na KOMUNE a limpeza espera as 140 migrações pendentes. Continuam altas no `pnpm audit` as versões de `sharp` e `zod`, não mexidas aqui.
+
+## O áudio do cliente nunca fica sem texto: a limpeza que falha (30/12/2026)
+
+RF-CON-27, só na Imova. **Pronto na branch `audio-nunca-sem-texto`, não publicado.** É a segunda falha dos áudios de 28/12.
+
+**O que aconteceu:** o transcritor ouviu o áudio das 13h42, mas a limpeza do texto (Haiku 5.5) voltou ilegível ("não é JSON") e a conversa ficou sem o texto. Eram três defeitos juntos:
+- O limite da resposta era de 1.200 tokens, herdado da KOMUNE, onde o modelo não pensa antes de responder. No Haiku 5.5 o pensamento conta no limite: áudios de 400 letras já gastavam 1.064. O corte é a causa provável, não provada, porque a resposta não ficou guardada; o mesmo áudio, refeito em 30/12, gastou 1.064 em 4,9 s, e a chamada que falhou levou 5,9 s.
+- O trabalho do áudio entra na fila sem a `chave` (sabido desde a `20261218103000`), então a primeira falha já é a última.
+- A chamada que falhou foi cobrada e entrou em `ai_runs` com zero tokens, e o motivo dizia só "não é JSON".
+
+**O que muda:**
+- `transcricao-audio-imova@v2`: a v1 com limite de 8.000 tokens. O texto do prompt é o mesmo, então não precisou de bateria paga. O limite não custa: paga-se o que o modelo escreve.
+- `tarefas.ts` (`transcrever`): se a limpeza falhar por qualquer motivo (resposta cortada ou fora do combinado, recusa, rede, mês sem dinheiro), a conversa recebe o texto como o transcritor ouviu, sem segunda chamada. Confiança abaixo de 0,6 ganha "[inaudível]". Quem pediu para sair continua de fora. O registro leva só o nome do erro, nunca a fala.
+- `cliente.ts` e `execucao.ts`: resposta cortada diz "cortada no limite de N tokens", e a resposta que não deu para ler entra em `ai_runs` com os tokens e o custo. Vale para todos os prompts e para as duas empresas.
+- **Não muda:** a entrada e o envio do WhatsApp, o banco, o prompt da IA que atende e a transcrição da KOMUNE.
+
+**Conferido:** robô 1.155 testes, prompts 806, tipos e lint. Seis dos testes novos falham sem o conserto. Nenhuma chamada paga.
+
+**Pendente:** publicar o robô de IA da Imova. Continua valendo a falta de repetição quando quem falha é o próprio transcritor (rede ou máquina fora): aí não há texto a gravar, e a IA pede para o cliente escrever. Para repetir, o worker-wa teria de mandar a `chave`, e o caminho de entrada do WhatsApp está congelado.

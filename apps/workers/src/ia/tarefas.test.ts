@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { bancoFalso, type LinhaFalsa, type TabelasFalsas } from './banco-de-teste';
 import { clienteDuble } from './duble';
+import { ErroDoModelo, RespostaIlegivelError } from './cliente';
 import { ErroDeterministico, eDeterministico, tratarTrabalho } from './tarefas';
 
 import { AlvoSuprimidoError, OrcamentoEsgotadoError, type ContextoDaIa } from './execucao';
@@ -220,7 +221,7 @@ describe('1. transcrever o áudio recebido (R13, RF-CON-27)', () => {
     expect(conversa.bot_paused).toBe(false);
     // A limpeza é a de imobiliária, não a da KOMUNE.
     const corrida = banco.tabelas.ai_runs?.[0] as LinhaFalsa;
-    expect(String(corrida.prompt_version)).toBe('transcricao-audio-imova@v1');
+    expect(String(corrida.prompt_version)).toBe('transcricao-audio-imova@v2');
   });
 
   // 28/12/2026: a pessoa descreveu a casa num áudio, as medidas viraram telefone para a
@@ -271,6 +272,106 @@ describe('1. transcrever o áudio recebido (R13, RF-CON-27)', () => {
       },
     );
     expect((banco.tabelas.messages?.[0] as LinhaFalsa).transcript).toBe(`${AS_MEDIDAS} [inaudível]`);
+  });
+
+  // 28/12/2026, o segundo áudio: a limpeza saiu, custou, e voltou ilegível. O
+  // trabalho do áudio não se repete (entra na fila sem `chave`), então a rede é aqui.
+  const PEDIDO_DO_TERRENO = {
+    purpose: 'transcribe_audio',
+    chave: `msg:${MENSAGEM}`,
+    message_id: MENSAGEM,
+    transcricao_bruta: ' oi é... vi o terreno de Pipa e queria saber o valor do lote ',
+    confianca_asr: 0.9,
+    duracao_seg: 9,
+    contexto: null,
+  };
+  const COMO_FOI_OUVIDO = 'oi é... vi o terreno de Pipa e queria saber o valor do lote';
+
+  it.each([
+    [
+      'veio cortada',
+      () =>
+        new RespostaIlegivelError('a resposta foi cortada no limite de 8000 tokens', {
+          entrada: 900,
+          saida: 8000,
+          escritaDeCache: 0,
+          leituraDeCache: 0,
+        }),
+      'RespostaIlegivelError',
+    ],
+    ['caiu na rede', () => new ErroDoModelo('529 sobrecarregado', 529, true), 'ErroDoModelo'],
+    ['foi recusada na porta', () => new ErroDoModelo('401 chave inválida', 401, false), 'ErroDoModelo'],
+  ])('na Imova, a limpeza que %s não perde o áudio: entra como foi ouvido', async (_caso, falharCom, nome) => {
+    const { banco, contexto, linhas } = montar({ falharCom });
+    const resultado = await tratarTrabalho({ ...contexto, empresa: 'imova' }, PEDIDO_DO_TERRENO);
+
+    expect(resultado.feito).toBe(true);
+    expect(resultado.detalhes).toEqual({
+      destino: 'ia_que_atende',
+      confianca: 'media',
+      sem_limpeza: true,
+    });
+    expect((banco.tabelas.messages?.[0] as LinhaFalsa).transcript).toBe(COMO_FOI_OUVIDO);
+    // A IA que atende segue na conversa, e a falha fica registrada uma vez só.
+    expect((banco.tabelas.conversations?.[0] as LinhaFalsa).bot_paused).toBe(false);
+    expect(banco.tabelas.ai_runs).toHaveLength(1);
+    expect((banco.tabelas.ai_runs?.[0] as LinhaFalsa).status).toBe('erro');
+    // O registro diz qual erro foi, nunca o que o cliente falou.
+    const aviso = linhas.find((l) => l.msg === 'áudio gravado como foi ouvido: a limpeza falhou');
+    expect(aviso?.campos.erro).toBe(nome);
+    expect(JSON.stringify(linhas)).not.toContain('terreno de Pipa');
+  });
+
+  it('na Imova, a limpeza que volta fora do combinado também não perde o áudio', async () => {
+    const { banco, contexto } = montar({ forcar: { transcricao: { textoLimpo: 42 } } });
+    const resultado = await tratarTrabalho({ ...contexto, empresa: 'imova' }, PEDIDO_DO_TERRENO);
+    expect(resultado.detalhes?.sem_limpeza).toBe(true);
+    expect((banco.tabelas.messages?.[0] as LinhaFalsa).transcript).toBe(COMO_FOI_OUVIDO);
+  });
+
+  it('e o áudio mal ouvido, sem a limpeza, leva o [inaudível]', async () => {
+    const { banco, contexto } = montar({ falharCom: () => new RespostaIlegivelError('x') });
+    await tratarTrabalho({ ...contexto, empresa: 'imova' }, { ...PEDIDO_DO_TERRENO, confianca_asr: 0.5 });
+    expect((banco.tabelas.messages?.[0] as LinhaFalsa).transcript).toBe(`${COMO_FOI_OUVIDO} [inaudível]`);
+  });
+
+  it('mês sem dinheiro: o áudio entra como foi ouvido, sem chamar o modelo', async () => {
+    const banco = bancoFalso(tabelas(), {
+      rpcs: {
+        alvo_suprimido: () => false,
+        ia_pode_gastar: () => ({ pode: false, motivo: 'orcamento_esgotado' }),
+      },
+    });
+    const duble = clienteDuble();
+    const { logger } = loggerDeTeste();
+    await tratarTrabalho(
+      { cliente: banco.cliente, modelo: duble, logger, empresa: 'imova' },
+      PEDIDO_DO_TERRENO,
+    );
+    expect(duble.chamadas).toEqual([]);
+    expect((banco.tabelas.messages?.[0] as LinhaFalsa).transcript).toBe(COMO_FOI_OUVIDO);
+  });
+
+  it('quem pediu para sair continua fora: o áudio dele não é tratado', async () => {
+    const banco = bancoFalso(tabelas(), {
+      rpcs: { alvo_suprimido: () => true, ia_pode_gastar: () => ({ pode: true, motivo: null }) },
+    });
+    const { logger } = loggerDeTeste();
+    const antes = (banco.tabelas.messages?.[0] as LinhaFalsa).transcript;
+    await expect(
+      tratarTrabalho(
+        { cliente: banco.cliente, modelo: clienteDuble(), logger, empresa: 'imova' },
+        PEDIDO_DO_TERRENO,
+      ),
+    ).rejects.toBeInstanceOf(AlvoSuprimidoError);
+    expect((banco.tabelas.messages?.[0] as LinhaFalsa).transcript).toBe(antes);
+  });
+
+  it('na KOMUNE a falha da limpeza continua subindo para a fila', async () => {
+    const { banco, contexto } = montar({ falharCom: () => new RespostaIlegivelError('cortada') });
+    const antes = (banco.tabelas.messages?.[0] as LinhaFalsa).transcript;
+    await expect(tratarTrabalho(contexto, PEDIDO_DO_TERRENO)).rejects.toBeInstanceOf(RespostaIlegivelError);
+    expect((banco.tabelas.messages?.[0] as LinhaFalsa).transcript).toBe(antes);
   });
 
   it('na KOMUNE nada muda: a limpeza é barrada e vira tarefa para gente', async () => {
