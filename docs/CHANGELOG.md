@@ -14256,3 +14256,27 @@ Pedido do dono, com uma conversa de 30/12 em que a cliente preferiu falar "na se
 - **Conferido:** banco da Imova do zero (219 arquivos, 7.528 testes, 76 deles no pgTAP 306) e da KOMUNE (135 arquivos, 4.724 testes, nenhuma peça nova lá), lint dos dois sem erro; no site, testes, tipos, lint e build. No Chrome, no computador e no celular: a frase na conversa, mudar o dia, a recusa do domingo, cancelar e o Meu dia. Foi a tela que mostrou o cancelamento pelo pedido de visita sem dia e a cobrança que continuava no "esperando a gente"; os dois foram corrigidos antes de publicar.
 - **NO AR na Imova desde 30/12/2026, 12h27:** banco (`20261230150000`) e site (`imova-842cskwyo`, main `680012e9`; volta `imova-ogc7fm6xw`). A KOMUNE não foi publicada; o arquivo da migração não faz nada lá. O `db push` da Imova ainda pede os arquivos `20261224110000` e `20261224130000` da branch `laboratorio-2312`.
 - **Pendente:** ver a primeira chamada de verdade, na segunda, 04/01, às 9h.
+
+## Três consertos da varredura: áudio barrado, Next.js e histórico do cron (30/12/2026)
+
+Só na branch local `tres-consertos`; nada publicado. Itens 19, 17 e 18 da varredura de 30/12.
+
+**A trava de dado pessoal confundia medida e preço com telefone (RF-IA, LGPD).**
+- Em dezembro ela barrou 52 chamadas da IA da Imova, quase sempre por preço colado na área ("R$ 450.000,00 450 m²"), faixa de aluguel ("R$3000-3600") ou medida de imóvel ditada em áudio. Em 28/12 um áudio de proprietária oferecendo duas casas ficou sem transcrição por isso.
+- `apps/workers/src/ia/blindagem.ts`: antes de cortar, o robô tenta separar o que está colado sem perder nada (`SEPARACOES`: "e" entre preço e área; "m²" → "metros quadrados"; "3000-3600" → "3000 a 3600"). `execucao.ts` (`montarChamada`) faz o mesmo quando a conferência acusa e passa o texto pela conferência inteira de novo. A auditoria (`auditoria-pii.ts`) não mudou: nenhum desconto nela. 24 grafias de telefone em 7 frases continuam barradas nos testes.
+- `packages/prompts/src/nucleo/pseudonimizacao.ts`: "1.338,99, 2.021 m²" não vira mais `[[TELEFONE_1]]`.
+- `tarefas.ts` (`transcrever`), só na Imova: se a limpeza do áudio seria barrada, a conversa recebe o texto como o transcritor ouviu, sem chamar modelo nenhum; antes ficava sem texto. Confiança abaixo de 0,6 ganha "[inaudível]". Na KOMUNE nada muda.
+
+**Next.js 16.3.4 → 16.5.3**, com as correções de segurança da 16.5.2.
+- `pnpm audit --prod`: as críticas caem de 5 para 2, e nenhuma das que sobram é do Next (`proxy-addr` e `cross-spawn`, da ferramenta `shadcn`, que não roda no site).
+- `inteligencia/pagina-pronta.ts` ganhou `turbopackIgnore` nas duas leituras de disco: sem isso o 16.5 levava o projeto inteiro (1.172 arquivos) na função do painel. O arquivo da página continua indo por `outputFileTracingIncludes` (conferido na montagem).
+- `experimental.agentUpgrade: false`: o Next passou a escrever no AGENTS.md ordens de atualização para assistentes de IA.
+- Conferido no Chrome, com o site montado para produção: 8 telas, no computador e no celular, iguais pixel a pixel às da versão no ar.
+
+**O histórico do cron se limpa** (`20261230120000`, as duas empresas).
+- `cron.job_run_details` nunca era limpo: na Imova, 2,1 milhões de linhas e 436 dos 582 MB do banco; na KOMUNE, 1,1 milhão e 181 dos 310 MB.
+- `app.cron_historico_limpar()` guarda 7 dias, e 30 dias das falhas; roda todo dia às 4h50 de Natal. A migração faz a primeira limpeza. Ensaio com 2,1 milhões de linhas: 0,6 s, de 362 para 37 MB.
+
+Testes: robô 1.143, prompts 805, site 3.004; pgTAP 7.462 na Imova e 4.734 na KOMUNE.
+
+Pendente: publicar (banco, site e robô de IA da Imova). Na KOMUNE a limpeza espera as 140 migrações pendentes. Continuam altas no `pnpm audit` as versões de `sharp` e `zod`, não mexidas aqui.
