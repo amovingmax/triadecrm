@@ -14288,7 +14288,10 @@ Os dois áudios de 28/12 (13h37 e 13h42) foram refeitos em 30/12, às 12h53, e e
 
 ## O áudio do cliente nunca fica sem texto: a limpeza que falha (30/12/2026)
 
-RF-CON-27, só na Imova. **Pronto na branch `audio-nunca-sem-texto`, não publicado.** É a segunda falha dos áudios de 28/12.
+RF-CON-27, só na Imova. É a segunda falha dos áudios de 28/12.
+
+- **NO AR na Imova desde 30/12/2026, 13h06** ("Pode publicar na Imova e subir o limite para 110"): robô `imova-worker-ai` v50, imagem `audio-1b858af0` (volta: `medidas-05801451`). Banco, site e KOMUNE não mudaram.
+- **Limite de IA da Imova:** de US$ 100 para US$ 110 por mês (`ia.orcamento`), com o alerta em US$ 99. Dezembro estava em US$ 86,98 e chegaria aos US$ 90 do alerta antigo, onde a IA para de atender, em 31/12. O valor fica até alguém mudar.
 
 **O que aconteceu:** o transcritor ouviu o áudio das 13h42, mas a limpeza do texto (Haiku 5.5) voltou ilegível ("não é JSON") e a conversa ficou sem o texto. Eram três defeitos juntos:
 - O limite da resposta era de 1.200 tokens, herdado da KOMUNE, onde o modelo não pensa antes de responder. No Haiku 5.5 o pensamento conta no limite: áudios de 400 letras já gastavam 1.064. O corte é a causa provável, não provada, porque a resposta não ficou guardada; o mesmo áudio, refeito em 30/12, gastou 1.064 em 4,9 s, e a chamada que falhou levou 5,9 s.
@@ -14303,4 +14306,4 @@ RF-CON-27, só na Imova. **Pronto na branch `audio-nunca-sem-texto`, não public
 
 **Conferido:** robô 1.155 testes, prompts 806, tipos e lint. Seis dos testes novos falham sem o conserto. Nenhuma chamada paga.
 
-**Pendente:** publicar o robô de IA da Imova. Continua valendo a falta de repetição quando quem falha é o próprio transcritor (rede ou máquina fora): aí não há texto a gravar, e a IA pede para o cliente escrever. Para repetir, o worker-wa teria de mandar a `chave`, e o caminho de entrada do WhatsApp está congelado.
+**Pendente:** ver o primeiro áudio limpo pela v2. Continua valendo a falta de repetição quando quem falha é o próprio transcritor (rede ou máquina fora): aí não há texto a gravar, e a IA pede para o cliente escrever. Para repetir, o worker-wa teria de mandar a `chave`, e o caminho de entrada do WhatsApp está congelado.
