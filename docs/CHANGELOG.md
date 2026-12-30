@@ -14256,6 +14256,8 @@ O admin pede à IA, dentro do CRM, o que hoje pede por fora. Protótipo aprovado
 
 **Verificado,** já com o retorno combinado, os três consertos e o áudio juntos: Vitest da web (3.034), dos workers (1.174) e dos prompts (813); pgTAP da Imova inteiro num banco do zero (221 arquivos, 140 provas no 310) e da KOMUNE (136 arquivos, 4.734); lint dos dois esquemas sem erro; `next build`; no Chrome, com o Claude de verdade, computador, celular, tema claro e escuro.
 
+**NO AR na Imova desde 30/12/2026, 14h43** ("Pode publicar hoje na Imova e juntar na main"): `main` `d9978f40`, com o CI do GitHub verde; banco às 14h40 (`20261230170000` e `20261230171000`); robô `imova-worker-ai` v51 às 14h42, imagem `assistente-d9978f40` (volta: `audio-1b858af0`); site `imova-dtpqpj0y2` (volta: `imova-guqp6wqcq`). O formato do pedido foi aceito pela API da Anthropic na contagem de tokens, que é grátis; o primeiro pedido pago fica para o dono. A KOMUNE não foi publicada. O conserto do áudio (v50), que estava no ar e fora da `main`, entrou junto.
+
 **Custo medido:** 23 pedidos reais, US$ 0,013 a 0,057 cada, em média US$ 0,026, no preço da API.
 
 **Pendente**
@@ -14316,7 +14318,7 @@ Os dois áudios de 28/12 (13h37 e 13h42) foram refeitos em 30/12, às 12h53, e e
 
 RF-CON-27, só na Imova. É a segunda falha dos áudios de 28/12.
 
-- **NO AR na Imova desde 30/12/2026, 13h06** ("Pode publicar na Imova e subir o limite para 110"): robô `imova-worker-ai` v50, imagem `audio-1b858af0` (volta: `medidas-05801451`). Banco, site e KOMUNE não mudaram.
+- **NO AR na Imova desde 30/12/2026, 13h06** ("Pode publicar na Imova e subir o limite para 110"): robô `imova-worker-ai` v50, imagem `audio-1b858af0` (volta: `medidas-05801451`). Banco, site e KOMUNE não mudaram. Na `main` desde 14h36, junto do Assistente.
 - **Limite de IA da Imova:** de US$ 100 para US$ 110 por mês (`ia.orcamento`), com o alerta em US$ 99. Dezembro estava em US$ 86,98 e chegaria aos US$ 90 do alerta antigo, onde a IA para de atender, em 31/12. O valor fica até alguém mudar.
 
 **O que aconteceu:** o transcritor ouviu o áudio das 13h42, mas a limpeza do texto (Haiku 5.5) voltou ilegível ("não é JSON") e a conversa ficou sem o texto. Eram três defeitos juntos:
