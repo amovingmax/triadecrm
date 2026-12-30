@@ -1,6 +1,6 @@
 -- =====================================================================
 -- pgTAP — O histórico das tarefas automáticas se limpa sozinho
--- (migração 20261230120000, nas duas empresas)
+-- (migração 20261230160000, nas duas empresas)
 --
 -- Prova: sai o que passou de 7 dias; a falha fica 30; o recente e o que ainda não começou
 -- ficam; o prazo não aceita apagar tudo; a tarefa está agendada uma vez; ninguém de fora chama.

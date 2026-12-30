@@ -14273,7 +14273,7 @@ Só na branch local `tres-consertos`; nada publicado. Itens 19, 17 e 18 da varre
 - `experimental.agentUpgrade: false`: o Next passou a escrever no AGENTS.md ordens de atualização para assistentes de IA.
 - Conferido no Chrome, com o site montado para produção: 8 telas, no computador e no celular, iguais pixel a pixel às da versão no ar.
 
-**O histórico do cron se limpa** (`20261230120000`, as duas empresas).
+**O histórico do cron se limpa** (`20261230160000`, as duas empresas).
 - `cron.job_run_details` nunca era limpo: na Imova, 2,1 milhões de linhas e 436 dos 582 MB do banco; na KOMUNE, 1,1 milhão e 181 dos 310 MB.
 - `app.cron_historico_limpar()` guarda 7 dias, e 30 dias das falhas; roda todo dia às 4h50 de Natal. A migração faz a primeira limpeza. Ensaio com 2,1 milhões de linhas: 0,6 s, de 362 para 37 MB.
 
