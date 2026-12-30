@@ -14347,4 +14347,5 @@ RF-CON-05, só na Imova. Pedido do dono, com print do cartão: "Tem que ter o bo
 - **O retorno que a IA prometeu** deixa de ser cobrado e conta como sem retorno, igual ao aviso de decisão ignorado.
 - **Não muda:** os textos, o envio do WhatsApp, os robôs e a KOMUNE, onde a migração não faz nada.
 - **Conferido:** bancos do zero, pgTAP 7.709 na Imova (31 novos, no 311) e 4.734 na KOMUNE; site 3.037 testes, tipos e lint. No Chrome, no computador e no celular: o aviso some, o número do topo cai e nenhuma mensagem sai.
-- **Pendente:** publicar na Imova (banco antes do site). Achado e não mexido: "Não é possível" tem o defeito da reabertura, e o pedido volta em 1 minuto se o cliente falou de novo em visita com o aviso aberto.
+- **NO AR na Imova desde 30/12/2026, 16h50** ("Pode subir"): na `main` (`614a5e01`), banco (`20261230180000`) e site `imova-klqxlpn3v` (volta: `imova-dtpqpj0y2`). As cinco funções trocadas estão iguais às testadas; as de antes ficaram em `~/triadecrm-backups/imova-antes-ignorar-visita-20261230/VOLTAR.sql`. Robôs e KOMUNE não mudaram.
+- **Pendente:** achado e não mexido: "Não é possível" tem o defeito da reabertura, e o pedido volta em 1 minuto se o cliente falou de novo em visita com o aviso aberto.
