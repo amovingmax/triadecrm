@@ -23,13 +23,13 @@ import { type FotoDoAnuncio, fraseDaRecusa } from './tipos';
  * o máximo é 60 (era 40 até 18/11/2026). Sem mínimo maior: decisão do usuário em 05/11/2026.
  *
  * No celular (16/11/2026) os quatro botões de cada foto dividem a largura dela
- * em partes iguais, com 40px de altura: na coluna de ~145px de um iPhone eles
+ * em partes iguais, com 44px de altura: na coluna de ~145px de um iPhone eles
  * eram quatro quadrados de 32px espremidos à esquerda, fáceis de errar com o
  * dedo — e errar aqui é tirar a foto em vez de mover. A lixeira fica sempre na
  * última casa, também na capa (que não tem a estrela). Do `md` para cima, o
  * desenho de antes.
  */
-const BOTAO_DA_FOTO = 'toque h-10 w-full md:size-8';
+const BOTAO_DA_FOTO = 'toque h-11 w-full md:size-8';
 
 export function FotosDoAnuncio({
   anuncioId,

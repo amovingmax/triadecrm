@@ -413,7 +413,7 @@ function Moldura({ children }: { children: React.ReactNode }) {
       <div>
         <Link
           href="/anuncios"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="toque inline-flex h-11 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground md:h-8"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Anúncios

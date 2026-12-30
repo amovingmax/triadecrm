@@ -387,7 +387,7 @@ export function TelaAnuncios({ podePublicar }: { podePublicar: boolean }) {
                   title={rotulo}
                   onClick={() => escolherModo(id)}
                   className={cn(
-                    'toque grid h-9 w-10 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-8',
+                    'dedo toque grid h-9 w-11 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-8 md:w-10',
                     modo === id
                       ? 'bg-menta text-menta-tinta'
                       : 'text-muted-foreground hover:text-foreground',

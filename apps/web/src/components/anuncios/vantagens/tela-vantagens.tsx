@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 
 import { Skeleton } from '@/components/ui/skeleton';
+import { TextoQueRecolhe } from '@/components/ui/texto-que-recolhe';
 import { carregarPessoas } from '@/components/admin/dados';
 import { CHAVE_DO_MERCADO, carregarMercado } from '@/components/admin/mercado-dados';
 import { coletaLigada } from '@/components/admin/mercado-regras';
@@ -52,10 +53,10 @@ export function TelaVantagens() {
           <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
             Vantagens dos anúncios
           </h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
+          <TextoQueRecolhe>
             O que a IA pode contar aos clientes sobre cada anúncio: o que ela já usa e o que espera
             a sua aprovação. O Cientista propõe; a IA só usa depois que alguém da gestão aprova.
-          </p>
+          </TextoQueRecolhe>
         </div>
       </header>
 

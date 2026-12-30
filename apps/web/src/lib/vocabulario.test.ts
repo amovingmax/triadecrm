@@ -26,7 +26,7 @@ describe('vocabulário da empresa', () => {
     const imova = EMPRESAS.imova.vocabulario;
     expect(metricaNaEmpresa('doors_knocked', DO_BANCO, imova)).toEqual({
       rotulo: 'Contatos feitos',
-      fonte: 'activities com desfecho do catálogo; máx. 1 por cliente ou proprietário por dia',
+      fonte: 'contatos registrados com um desfecho; máx. 1 por cliente ou proprietário por dia',
     });
     expect(metricaNaEmpresa('calls_made', { rotulo: 'Ligações', fonte: 'x' }, imova)).toEqual({
       rotulo: 'Ligações',

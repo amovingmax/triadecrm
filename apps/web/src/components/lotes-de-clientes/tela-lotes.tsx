@@ -302,7 +302,7 @@ function ListaDeLotes({
             Grupos de clientes com as mesmas características. Cada lote se atualiza sozinho.
           </p>
         </div>
-        <Button size="lg" onClick={aoMontar}>
+        <Button size="lg" className="toque h-11 md:h-9" onClick={aoMontar}>
           <Plus aria-hidden="true" />
           Montar lote
         </Button>
@@ -376,7 +376,7 @@ function ListaDeLotes({
             <p className="max-w-md text-sm text-muted-foreground">
               Monte o primeiro lote escolhendo as características, ou comece por uma sugestão acima.
             </p>
-            <Button size="lg" onClick={aoMontar}>
+            <Button size="lg" className="toque h-11 md:h-9" onClick={aoMontar}>
               <Plus aria-hidden="true" />
               Montar lote
             </Button>

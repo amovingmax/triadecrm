@@ -39,7 +39,10 @@ export function FaixaDeslizante({
   const faixa = useRef<HTMLDivElement>(null);
   const [lados, setLados] = useState({ antes: false, depois: false });
 
-  useEffect(() => {
+  /** Depois que a pessoa arrasta a faixa, ela é que manda; até a próxima troca de item. */
+  const arrastada = useRef(false);
+
+  const trazerOAtivo = useCallback(() => {
     const trilho = faixa.current;
     if (!trilho || trilho.scrollWidth <= trilho.clientWidth) return;
     const item = trilho.querySelector<HTMLElement>(
@@ -51,7 +54,12 @@ export function FaixaDeslizante({
     const folga = 24;
     if (a.left < t.left + folga) trilho.scrollLeft -= t.left - a.left + folga;
     else if (a.right > t.right - folga) trilho.scrollLeft += a.right - t.right + folga;
-  }, [ativo]);
+  }, []);
+
+  useEffect(() => {
+    arrastada.current = false;
+    trazerOAtivo();
+  }, [ativo, trazerOAtivo]);
 
   // O que está escondido de cada lado: muda ao rolar, ao mudar a largura da tela
   // e quando entram ou saem itens (a contagem que chega depois, o escopo de
@@ -71,18 +79,30 @@ export function FaixaDeslizante({
     trilho.addEventListener('scroll', medir, { passive: true });
     const tamanho = new ResizeObserver(medir);
     tamanho.observe(trilho);
-    const itens = new MutationObserver(medir);
+    // A contagem que chega depois alarga os itens e empurrava o escolhido para fora da vista.
+    const itens = new MutationObserver(() => {
+      if (!arrastada.current) trazerOAtivo();
+      medir();
+    });
+    const aoArrastar = () => {
+      arrastada.current = true;
+    };
+    trilho.addEventListener('touchmove', aoArrastar, { passive: true });
+    trilho.addEventListener('wheel', aoArrastar, { passive: true });
     itens.observe(trilho, { childList: true, subtree: true, characterData: true });
     return () => {
       trilho.removeEventListener('scroll', medir);
+      trilho.removeEventListener('touchmove', aoArrastar);
+      trilho.removeEventListener('wheel', aoArrastar);
       tamanho.disconnect();
       itens.disconnect();
     };
-  }, [medir]);
+  }, [medir, trazerOAtivo]);
 
   const rolar = (sentido: 1 | -1) => {
     const trilho = faixa.current;
     if (!trilho) return;
+    arrastada.current = true;
     const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     trilho.scrollBy({
       left: sentido * Math.max(trilho.clientWidth * 0.75, 120),

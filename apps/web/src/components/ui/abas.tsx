@@ -78,7 +78,9 @@ export function SeletorDeAba<T extends string>({
   // estava. Ao montar e a cada troca, a faixa rola só o necessário para mostrar a
   // aba ativa. Não é `scrollIntoView`, que também rolaria a PÁGINA na vertical
   // quando a faixa está fora da dobra.
+  // As contagens chegam depois e alargam as abas: elas também contam como mudança (30/12/2026).
   const faixa = useRef<HTMLDivElement>(null);
+  const larguras = itens.map((i) => `${i.id}${i.contagem ?? ''}`).join('|');
   useEffect(() => {
     const trilho = faixa.current;
     const aba = trilho?.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -88,7 +90,7 @@ export function SeletorDeAba<T extends string>({
     const folga = 8;
     if (a.left < t.left) trilho.scrollLeft -= t.left - a.left + folga;
     else if (a.right > t.right) trilho.scrollLeft += a.right - t.right + folga;
-  }, [ativo]);
+  }, [ativo, larguras]);
 
   return (
     <div

@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TextoQueRecolhe } from '@/components/ui/texto-que-recolhe';
 import { formatarTelefone } from '@/components/parceiros/formatos';
 
 import { SecoesDosAnuncios } from '../secoes';
@@ -203,11 +204,11 @@ export function TelaLeads({
           <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
             Leads dos portais
           </h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
+          <TextoQueRecolhe>
             Quem mandou mensagem depois de ver um anúncio da Imova no ZAP Imóveis, no Viva Real ou
             na OLX, pelo WhatsApp ou pelo próprio portal. Cada pessoa aparece uma vez, com todos os
             caminhos por onde falou. Quem só clicou fica à parte, para a equipe ligar.
-          </p>
+          </TextoQueRecolhe>
         </div>
 
         {consulta.isPending ? (

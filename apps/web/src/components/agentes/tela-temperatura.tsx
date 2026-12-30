@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TextoQueRecolhe } from '@/components/ui/texto-que-recolhe';
 import { ChipTemperatura } from '@/components/temperatura/chip-temperatura';
 
 import { CHAVE_DO_PAINEL } from './agentes-dados';
@@ -54,11 +55,11 @@ export function TelaTemperatura() {
           <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
             A temperatura do Funil acertou?
           </h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
+          <TextoQueRecolhe>
             Todo dia de manhã, a Avaliadora olha quem o Funil marcou como quente ou frio há 7 dias e
             confere o que aconteceu: o quente pediu visita ou proposta? O frio sumiu mesmo? Quando o
             Funil erra muito, ela sugere um ajuste, e só vale se você aprovar.
-          </p>
+          </TextoQueRecolhe>
         </div>
       </header>
 

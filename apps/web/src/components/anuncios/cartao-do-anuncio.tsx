@@ -428,12 +428,14 @@ export function CartaoDoAnuncio({
         type="button"
         onClick={aoAbrir}
         className={cn(
-          'line-clamp-2 rounded-sm text-left outline-none hover:underline hover:underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50',
+          'block w-full rounded-sm text-left outline-none hover:underline hover:underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50',
           modo === 'grade' ? 'min-h-10' : 'min-h-9',
           !a.titulo.trim() && 'font-normal text-muted-foreground italic',
         )}
       >
-        {a.titulo.trim() || 'Sem título'}
+        {/* No `span`, e não no botão: o Safari ignora o corte em linhas num `<button>`, e o
+            título de quatro linhas desalinhava a grade no iPhone. */}
+        <span className="line-clamp-2">{a.titulo.trim() || 'Sem título'}</span>
       </button>
     </h2>
   );

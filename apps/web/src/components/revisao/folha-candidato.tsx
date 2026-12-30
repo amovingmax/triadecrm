@@ -313,6 +313,8 @@ function Corpo({
               <Input
                 id={id}
                 inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
                 placeholder="buffetdanatal.com.br"
                 className="h-11 md:h-9"
                 {...form.register('site')}
@@ -341,6 +343,8 @@ function Corpo({
               <Input
                 id={id}
                 inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
                 placeholder="https://..."
                 className="h-11 md:h-9"
                 {...form.register('origemUrl')}

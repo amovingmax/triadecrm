@@ -58,7 +58,7 @@ export function SeletorPeriodo({
                 // 40px no celular, dentro da pílula de 48; 36px no computador. No
                 // celular cada um cresce a partir da largura do próprio nome: em
                 // partes iguais, "Semana" não cabia nos 54px de 360.
-                'toque h-10 flex-auto rounded-full px-2 text-sm font-medium whitespace-nowrap transition-colors outline-none sm:flex-none sm:px-4 md:h-9',
+                'dedo toque h-10 flex-auto rounded-full px-2 text-sm font-medium whitespace-nowrap transition-colors outline-none sm:flex-none sm:px-4 md:h-9',
                 'focus-visible:ring-3 focus-visible:ring-ring/50',
                 ativo
                   ? 'bg-menta text-menta-tinta'

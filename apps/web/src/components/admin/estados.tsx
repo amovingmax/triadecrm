@@ -90,7 +90,7 @@ export function Aviso({
   if (tom === 'nota' && titulo) {
     return (
       <details className="group text-sm">
-        <summary className="flex min-h-9 w-fit cursor-pointer list-none items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
+        <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground md:min-h-9">
           <Info className="size-4 shrink-0" aria-hidden="true" />
           <span className="font-medium">{titulo}</span>
           <ChevronRight

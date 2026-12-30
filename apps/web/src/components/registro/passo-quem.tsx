@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Loader2, Search, UserPlus } from 'lucide-react';
 
 import { HREF_NOVO_PARCEIRO } from '@/lib/navegacao';
+import { VOCABULARIO } from '@/lib/vocabulario';
 import { Input } from '@/components/ui/input';
 import { RevelarItem, RevelarLista } from '@/components/movimento';
 
@@ -84,11 +85,13 @@ export function PassoQuem({
             className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
             aria-hidden="true"
           />
-          <span className="sr-only">Buscar parceiro por nome, telefone, @instagram ou bairro</span>
+          <span className="sr-only">
+            Buscar {VOCABULARIO.parceiro} por nome, telefone, @instagram ou bairro
+          </span>
           <Input
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder="Buscar parceiro"
+            placeholder={`Buscar ${VOCABULARIO.parceiro}`}
             enterKeyHint="search"
             autoComplete="off"
             className="h-12 pl-10 text-base"

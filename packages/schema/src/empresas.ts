@@ -155,7 +155,7 @@ export interface Empresa {
     horaNaVisita: boolean;
     /**
      * Toda a equipe recebe aviso, e a gestão vê quem não recebe (11/11/2026): a
-     * faixa "Ligar avisos" no alto do CRM, o "Testar aviso deste computador" no
+     * faixa "Ligar avisos" no alto do CRM, o "Testar aviso deste aparelho" no
      * menu da conta, o registro de cada navegador no banco e Ajustes → Avisos
      * ("Quem recebe avisos"). Só da Imova: no banco da KOMUNE a migração
      * 20261111202000 não cria nada, e lá o convite de sempre continua.
@@ -557,23 +557,23 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       metricas: {
         doors_knocked: {
           rotulo: 'Contatos feitos',
-          fonte: 'activities com desfecho do catálogo; máx. 1 por cliente ou proprietário por dia',
+          fonte: 'contatos registrados com um desfecho; máx. 1 por cliente ou proprietário por dia',
           definicao: 'Contato registrado com cliente ou proprietário. Um por pessoa, por dia.',
         },
         doors_opened: {
           rotulo: 'Atendimentos',
           fonte:
-            'activities cujo desfecho vale atendimento e com quem se falou decide ou influencia; máx. 1 por cliente ou proprietário a cada 30 dias',
+            'contatos cujo desfecho vale atendimento, com quem decide ou influencia; máx. 1 por cliente ou proprietário a cada 30 dias',
           definicao: 'O cliente ou o proprietário respondeu, e quem falou decide ou influencia.',
         },
         meetings_booked: {
           rotulo: 'Visitas e avaliações marcadas',
-          fonte: 'deal_stage_history: entradas nas etapas "Visita marcada" e "Avaliação marcada"',
+          fonte: 'entradas nas etapas "Visita marcada" e "Avaliação marcada"',
           definicao: 'Negócios que chegaram a Visita marcada ou a Avaliação marcada.',
         },
         new_targets: {
           rotulo: 'Contatos novos',
-          fonte: 'organizations criadas no período com a pessoa como responsável',
+          fonte: 'fichas criadas no período com a pessoa como responsável',
           definicao: 'Clientes e proprietários novos com você como responsável.',
         },
         pre_registrations: {

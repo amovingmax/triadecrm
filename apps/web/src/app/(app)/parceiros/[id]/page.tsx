@@ -76,6 +76,7 @@ import { TelefoneRevelavel } from '@/components/parceiros/telefone-revelavel';
 import { PainelPreCadastro } from '@/components/precadastro/painel-precadastro';
 import { requireSession } from '@/lib/auth/session';
 import { podeExcluirParceiro, podeMarcarConsultoria } from '@/lib/navegacao';
+import { FILTRO_DE_PERFIL } from '@/components/parceiros/tipos';
 import { whatsappConectado } from '@/components/conversas/whatsapp-conectado';
 import { CanalNoTopoDaFicha, ComoChegouNaFicha } from '@/components/conversas/canal-de-chegada';
 
@@ -805,7 +806,7 @@ function Contato({
   className?: string;
 }) {
   const lugar = formatarLocal(ficha.bairro, ficha.cidade);
-  const faltam = camposQueFaltam(ficha);
+  const faltam = camposQueFaltam(ficha, FILTRO_DE_PERFIL);
 
   return (
     <section

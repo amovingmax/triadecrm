@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TextoQueRecolhe } from '@/components/ui/texto-que-recolhe';
 
 import {
   CHAVE_DO_MERCADO_DA_SEMANA,
@@ -70,11 +71,11 @@ export function TelaMercadoDaSemana({ podeVerVantagens }: { podeVerVantagens: bo
           <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
             Conferir o mercado da semana
           </h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
+          <TextoQueRecolhe>
             As vantagens que a IA conta aos clientes vêm de anúncios de outros sites. Para ter
             certeza de que o CRM leu certo, abra um anúncio, compare com o que está aqui e diga se
             confere. Basta 1 por semana.
-          </p>
+          </TextoQueRecolhe>
         </div>
       </header>
 

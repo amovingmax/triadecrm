@@ -205,7 +205,7 @@ export function AcoesDaFicha({
                 {hrefDoFunil || editar ? <DropdownMenuSeparator /> : null}
                 <DropdownMenuItem variant="destructive" onSelect={() => setExcluindo(true)}>
                   <Trash2 aria-hidden="true" />
-                  Excluir parceiro
+                  Excluir ficha
                 </DropdownMenuItem>
               </>
             ) : null}
@@ -236,7 +236,7 @@ export function AcoesDaFicha({
           }
           motivo="obrigatorio"
           exemploDeMotivo="Ex.: cadastrado duas vezes, é o mesmo da outra ficha"
-          rotuloConfirmar="Excluir parceiro"
+          rotuloConfirmar="Excluir ficha"
           ocupado={ocupado}
           aoConfirmar={(motivo) => void excluir(motivo)}
         />

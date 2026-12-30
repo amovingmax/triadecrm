@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TextoQueRecolhe } from '@/components/ui/texto-que-recolhe';
 import { SeletorDeAba } from '@/components/ui/abas';
 
 import { SecoesDosAnuncios } from '../secoes';
@@ -138,7 +139,7 @@ export function TelaOportunidades({ abaInicial = 'todas' }: { abaInicial?: AbaDa
           <h1 className="font-heading text-[32px] leading-tight font-normal tracking-[-0.02em]">
             Oportunidades de captação
           </h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">{textos.descricao}</p>
+          <TextoQueRecolhe>{textos.descricao}</TextoQueRecolhe>
         </div>
         {consulta.isSuccess ? (
           <SeletorDeAba<AbaDasOportunidades>

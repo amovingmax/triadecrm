@@ -265,22 +265,28 @@ export type CampoQueFalta = 'instagram_handle' | 'website' | 'email' | 'cnpj' | 
  * vira uma fila de botões "+ Instagram", "+ Site" — a mesma informação, sem
  * ocupar o lugar da que existe.
  *
- * Pessoa física não tem CNPJ a completar: a ficha já diz "MEI ou autônomo".
+ * Pessoa física não tem CNPJ a completar: a ficha já diz "MEI ou autônomo". Onde quem se
+ * cadastra é gente (`dePessoas`, a Imova), site e CNPJ também não são falta (30/12/2026).
  */
-export function camposQueFaltam(ficha: {
-  instagram: string | null;
-  site: string | null;
-  email: string | null;
-  cnpj: string | null;
-  endereco: string | null;
-  pessoaFisica: boolean;
-}): { campo: CampoQueFalta; rotulo: string }[] {
+export function camposQueFaltam(
+  ficha: {
+    instagram: string | null;
+    site: string | null;
+    email: string | null;
+    cnpj: string | null;
+    endereco: string | null;
+    pessoaFisica: boolean;
+  },
+  dePessoas = false,
+): { campo: CampoQueFalta; rotulo: string }[] {
   const faltam: { campo: CampoQueFalta; rotulo: string }[] = [];
   const vazio = (v: string | null) => v === null || v.trim() === '';
   if (vazio(ficha.instagram)) faltam.push({ campo: 'instagram_handle', rotulo: 'Instagram' });
-  if (vazio(ficha.site)) faltam.push({ campo: 'website', rotulo: 'Site' });
+  if (vazio(ficha.site) && !dePessoas) faltam.push({ campo: 'website', rotulo: 'Site' });
   if (vazio(ficha.email)) faltam.push({ campo: 'email', rotulo: 'E-mail' });
-  if (vazio(ficha.cnpj) && !ficha.pessoaFisica) faltam.push({ campo: 'cnpj', rotulo: 'CNPJ' });
+  if (vazio(ficha.cnpj) && !ficha.pessoaFisica && !dePessoas) {
+    faltam.push({ campo: 'cnpj', rotulo: 'CNPJ' });
+  }
   if (vazio(ficha.endereco)) faltam.push({ campo: 'address', rotulo: 'Endereço' });
   return faltam;
 }

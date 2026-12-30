@@ -162,13 +162,13 @@ export function TelaExcluidos() {
           <Aviso
             icone={<Search className="size-5" aria-hidden="true" />}
             titulo="Ninguém com esse nome entre os excluídos."
-            texto="A busca aqui é só pelo nome. Se o parceiro não foi excluído, ele está em Prospectados."
+            texto="A busca aqui é só pelo nome. Se a ficha não foi excluída, ela está em Prospectados."
           />
         ) : (
           <Aviso
             icone={<Trash2 className="size-5" aria-hidden="true" />}
-            titulo="Nenhum parceiro excluído."
-            texto='Para excluir um, abra a ficha dele e use o menu "⋯" no alto. Ele vem para cá, e daqui dá para trazer de volta.'
+            titulo="Nenhuma ficha excluída."
+            texto='Para excluir, abra a ficha e use o menu "⋯" no alto. Ela vem para cá, e daqui dá para trazer de volta.'
           />
         )
       ) : (

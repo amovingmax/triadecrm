@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Pencil } from 'lucide-react';
+import { ChevronRight, Pencil } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -27,7 +27,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 
-import type { Catalogos } from './tipos';
+import { type Catalogos, FILTRO_DE_PERFIL } from './tipos';
 
 /**
  * Editar a ficha de um parceiro.
@@ -118,7 +118,7 @@ export type FichaParaEditar = {
 /** O que o banco recusa, dito para quem está editando. */
 const RECUSA: Record<string, string> = {
   '42501': 'O seu acesso não edita esta ficha. Fale com um gestor.',
-  '23505': 'Já existe outro parceiro com esse telefone, CNPJ ou @instagram.',
+  '23505': 'Já existe outra ficha com esse telefone, CNPJ ou @instagram.',
   '23514': 'Algum campo não passou na conferência do banco. Revise e tente de novo.',
 };
 
@@ -251,6 +251,33 @@ export function FolhaEditarFicha({
     toast.success('Ficha salva.');
   }
 
+  const campoDaRazao = (
+    <Campo id={`${id}-razao`} rotulo="Razão social">
+      <Input id={`${id}-razao`} className="h-11 md:h-9" {...form.register('legal_name')} />
+    </Campo>
+  );
+  const campoDoSite = (
+    <Campo id={`${id}-site`} rotulo="Site">
+      <Input
+        id={`${id}-site`}
+        inputMode="url"
+        autoCapitalize="none"
+        className="h-11 md:h-9"
+        {...form.register('website')}
+      />
+    </Campo>
+  );
+  const campoDoCnpj = (
+    <Campo id={`${id}-cnpj`} rotulo="CNPJ" dica="Só os números; os dígitos são conferidos.">
+      <Input
+        id={`${id}-cnpj`}
+        inputMode="numeric"
+        className="h-11 md:h-9"
+        {...form.register('cnpj')}
+      />
+    </Campo>
+  );
+
   return (
     <Sheet open={aberta} onOpenChange={setAberta}>
       {controlada ? null : (
@@ -271,8 +298,8 @@ export function FolhaEditarFicha({
         <SheetHeader>
           <SheetTitle>Editar {ficha.name}</SheetTitle>
           <SheetDescription>
-            O telefone, o CNPJ e o @instagram passam pela mesma conferência do cadastro: se já forem
-            de outra ficha, o banco recusa e diz qual.
+            Se o telefone, o CNPJ ou o @instagram já forem de outra ficha, o CRM não salva e diz
+            qual é.
           </SheetDescription>
         </SheetHeader>
 
@@ -286,9 +313,7 @@ export function FolhaEditarFicha({
             <Input id={`${id}-nome`} className="h-11 md:h-9" {...form.register('name')} />
           </Campo>
 
-          <Campo id={`${id}-razao`} rotulo="Razão social">
-            <Input id={`${id}-razao`} className="h-11 md:h-9" {...form.register('legal_name')} />
-          </Campo>
+          {FILTRO_DE_PERFIL ? null : campoDaRazao}
 
           <Campo
             id={`${id}-tel`}
@@ -367,15 +392,7 @@ export function FolhaEditarFicha({
             />
           </Campo>
 
-          <Campo id={`${id}-site`} rotulo="Site">
-            <Input
-              id={`${id}-site`}
-              inputMode="url"
-              autoCapitalize="none"
-              className="h-11 md:h-9"
-              {...form.register('website')}
-            />
-          </Campo>
+          {FILTRO_DE_PERFIL ? null : campoDoSite}
 
           <Campo id={`${id}-email`} rotulo="E-mail">
             <Input
@@ -387,18 +404,41 @@ export function FolhaEditarFicha({
             />
           </Campo>
 
-          <Campo id={`${id}-cnpj`} rotulo="CNPJ" dica="Só os números; os dígitos são conferidos.">
-            <Input
-              id={`${id}-cnpj`}
-              inputMode="numeric"
-              className="h-11 md:h-9"
-              {...form.register('cnpj')}
-            />
-          </Campo>
+          {FILTRO_DE_PERFIL ? null : campoDoCnpj}
 
           <Campo id={`${id}-desc`} rotulo="Descrição">
             <Input id={`${id}-desc`} className="h-11 md:h-9" {...form.register('description')} />
           </Campo>
+
+          {/* Na Imova quase toda ficha é de gente: razão social, CNPJ e site ficam guardados no
+              pé, e abertos só quando há algo neles (30/12/2026). */}
+          {FILTRO_DE_PERFIL ? (
+            <details
+              className="group rounded-lg border border-hairline px-3"
+              open={
+                Boolean(ficha.legalName || ficha.site || ficha.cnpj) ||
+                campoInicial === 'legal_name' ||
+                campoInicial === 'website' ||
+                campoInicial === 'cnpj'
+              }
+            >
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium">
+                <ChevronRight
+                  className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+                  aria-hidden="true"
+                />
+                Dados de empresa
+                <span className="font-normal text-muted-foreground">
+                  (razão social, CNPJ, site)
+                </span>
+              </summary>
+              <div className="flex flex-col gap-4 pt-1 pb-4">
+                {campoDaRazao}
+                {campoDoCnpj}
+                {campoDoSite}
+              </div>
+            </details>
+          ) : null}
 
           <SheetFooter className="px-0">
             <Button type="submit" disabled={salvando} className="toque h-11 md:h-9">

@@ -80,7 +80,7 @@ export function BarraFiltros({
           <CampoDeBusca
             valor={filtros.q}
             aoMudar={(q) => aoMudar({ q })}
-            rotulo="Buscar parceiro"
+            rotulo={FILTRO_DE_PERFIL ? 'Buscar contato' : 'Buscar parceiro'}
             placeholder="Nome, telefone, @instagram, CNPJ ou bairro"
             dica="Nome, telefone, @instagram, CNPJ ou bairro."
           />

@@ -62,7 +62,8 @@ export function ChavesDeAvisos({ iniciais }: { iniciais: AvisoDaPessoa[] }) {
               aria-hidden="true"
               className={cn(
                 'inline-flex h-7 w-12 items-center rounded-full transition-colors group-focus-visible/chave:ring-3 group-focus-visible/chave:ring-ring/50',
-                aviso.ligado ? 'bg-foreground' : 'bg-foreground/15',
+                // A mesma cor da chave de Ajustes (`admin/chave.tsx`).
+                aviso.ligado ? 'bg-menta' : 'bg-foreground/15',
               )}
             >
               <span

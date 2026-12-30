@@ -776,7 +776,8 @@ function Montagem({
         rotuloDoBotao={rotuloDoBotao}
         podeEnviar={podeEnviar}
         enviando={criar.isPending}
-        falta={falta}
+        // Lista vazia: a frase grande já diz por onde começar.
+        falta={ids.length === 0 ? null : falta}
         aoEnviar={() =>
           criar.mutate({
             organizacoes: destinatarios.map((p) => p.organization_id),

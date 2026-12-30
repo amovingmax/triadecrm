@@ -26,7 +26,7 @@ export function NotaRecolhida({
 }) {
   return (
     <details className={cn('group border-t border-hairline pt-3 text-xs', className)}>
-      <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 text-muted-foreground transition-colors hover:text-foreground">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-muted-foreground transition-colors hover:text-foreground md:min-h-9">
         <ChevronRight
           className="size-3.5 shrink-0 transition-transform group-open:rotate-90"
           aria-hidden="true"

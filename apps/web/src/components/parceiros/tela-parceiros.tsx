@@ -26,6 +26,7 @@ import {
   FILTROS_VAZIOS,
   PERFIS_DA_LISTA,
   POR_PAGINA,
+  FILTRO_DE_PERFIL,
   ROTULO_DO_NOVO,
   temRecorte,
   urlDosFiltros,
@@ -231,7 +232,7 @@ export function TelaParceiros({
             ) : (
               <>
                 <span className="numerico">{formatarNumero(total)}</span>
-                {total === 1 ? ' parceiro' : ' parceiros'}
+                {` ${FILTRO_DE_PERFIL ? 'contato' : 'parceiro'}${total === 1 ? '' : 's'}`}
                 {!recorte ? ' na base' : soBusca ? ' com essa busca' : ' com esse filtro'}
               </>
             )}

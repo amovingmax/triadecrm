@@ -84,7 +84,7 @@ import { EMPRESA } from '@/lib/empresa';
  * navegador oferece a instalação, abre a pergunta dele; quando não oferece, o passo
  * a passo daquele navegador (`components/avisos/instalar-app.ts`).
  *
- * **Testar aviso deste computador (11/11/2026, só na Imova).** Logo abaixo do som:
+ * **Testar aviso deste aparelho (11/11/2026, só na Imova).** Logo abaixo do som:
  * mostra uma notificação de teste e toca o som, aqui mesmo, para a pessoa conferir
  * que o aviso chega neste navegador (`components/avisos/testar-aviso.ts`). Não
  * aparece dentro do app de celular, que tem os avisos dele.
@@ -240,7 +240,7 @@ export function UserMenu({ sessao }: { sessao: Sessao }) {
                   onSelect={() => void testarAvisoDesteComputador(avisos.somLigado)}
                 >
                   <BellRing aria-hidden="true" />
-                  Testar aviso deste computador
+                  Testar aviso deste aparelho
                 </DropdownMenuItem>
               ) : null}
               {!avisos.silenciado && avisos.permissao === 'bloqueada' ? (

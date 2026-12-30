@@ -164,7 +164,7 @@ Só iPhone: o Android ainda não tem build. Quem faz é o Titular da conta Apple
 1. Abra o CRM da Imova no navegador em que você atende: Google Chrome, Edge ou Safari do Mac.
 2. No alto do CRM aparece a faixa **"Ligue os avisos deste computador para saber na hora quando um cliente escreve"**. Clique em **Ligar avisos** e, na pergunta do navegador, em **Permitir**. A faixa some.
    - Sem a faixa? Ela não aparece em Conversas nem nos três dias seguintes a um "Agora não". O mesmo pedido está no menu com o seu nome: **Ativar avisos neste navegador**.
-3. No menu com o seu nome, clique em **Testar aviso deste computador**: aparece uma notificação "Imova · Aviso de teste" no canto da tela e toca o som do CRM. Nada é gravado e ninguém mais é avisado.
+3. No menu com o seu nome, clique em **Testar aviso deste aparelho**: aparece uma notificação "Imova · Aviso de teste" no canto da tela e toca o som do CRM. Nada é gravado e ninguém mais é avisado.
 4. A notificação não apareceu?
    - **Mac:** Ajustes do Sistema → Notificações → Google Chrome (ou o navegador que você usa): "Permitir notificações" ligado. Confira também se o Foco (Não perturbe) está desligado.
    - **Windows:** Configurações → Sistema → Notificações: o navegador ligado, e o "Não incomodar" desligado.

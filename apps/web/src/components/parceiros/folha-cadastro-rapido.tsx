@@ -292,7 +292,9 @@ function Formulario({
           <Input
             id={id}
             autoFocus
-            autoComplete="organization"
+            // Na Imova quem se cadastra é gente: "organization" oferecia a empresa do aparelho.
+            autoComplete={FILTRO_DE_PERFIL ? 'off' : 'organization'}
+            autoCapitalize="words"
             enterKeyHint="next"
             aria-invalid={invalido}
             className="h-11 md:h-9"

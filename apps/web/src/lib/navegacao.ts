@@ -295,7 +295,7 @@ export const NAVEGACAO: readonly ItemNavegacao[] = [
     icone: MessageCircle,
     grupo: 'todo_dia',
     descricao:
-      'O histórico de cada parceiro, a fila de aprovação dos rascunhos da IA e o relógio da janela de 24 h do WhatsApp.',
+      'O WhatsApp da equipe: responder cada pessoa, quem espera resposta, o histórico, as mensagens automáticas e o relógio da janela de 24 h.',
     posicaoNaBarra: 5,
     // Do pivô de 06/10/2026 a 20/10/2026 o WhatsApp foi só da gestão; o SDR voltou
     // a atender as conversas dele.
