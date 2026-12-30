@@ -14220,4 +14220,5 @@ Pedido do dono: "A integração do google agenda deve aparecer na própria agend
 - **Abre a folha "Seu Google Agenda"** com o mesmo de antes: e-mail, "Adicionar ao meu Google", o que copiar e desconectar. Saiu da engrenagem, para não ficar em dois lugares.
 - **Só o site da Imova.** Sem migração e sem mexer no robô. Na KOMUNE nada muda.
 - **Conferido:** no Chrome, com dados inventados, do conectar ao desconectar, como admin e como SDR (1440, 1180, 1024, 390 e 360 px); testes, tipos, lint e build.
-- **Pendente:** publicar, com o ok do dono. Continua faltando o teste com uma conta Google de verdade.
+- **No ar na Imova desde 30/12/2026, 10h16** ("Pode publicar e subir para a main"): na `main` (`3fb39803`, com o CI do GitHub todo verde), site `imova-610k9i95g`, volta `imova-3a7l30fmq`. A KOMUNE não foi publicada.
+- **Pendente:** o teste com uma conta Google de verdade, antes de avisar a equipe.
