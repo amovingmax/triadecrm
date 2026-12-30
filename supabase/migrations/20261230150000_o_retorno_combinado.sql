@@ -24,9 +24,10 @@
 --   4. SE ERA PARA SAIR E NÃO SAIU (IA desligada na conversa, modelo sem aprovação, recusa
 --      da porteira ou da Meta), os admins recebem o aviso "A IA precisa de você" e a
 --      cobrança volta para a equipe.
---   5. Enquanto está marcado: a equipe não é cobrada por esse retorno, a retomada
---      automática não chama antes, o Corretor não conclui a conversa, e a próxima ação do
---      negócio diz o dia e a hora certos.
+--   5. Enquanto está marcado: a equipe não é cobrada por esse retorno (nem no aviso de
+--      espera, no Meu dia ou no "esperando a gente"), a retomada automática não chama
+--      antes, o Corretor não conclui a conversa, e a próxima ação do negócio diz o dia e a
+--      hora certos. Se ele escrever outra coisa antes, a espera volta a contar dali.
 --   6. Quando o cliente responde, a IA lê, junto do "Bom dia!", qual era o combinado.
 --   7. A tela mostra o combinado na conversa, e quem é da equipe muda o dia ou cancela.
 --
@@ -282,9 +283,13 @@ begin
   if app.ia_retomada_tem_visita(c.id, p_pedido_em) then
     return 'visita_marcada';
   end if;
+  -- O pedido SEM DIA não conta: `visita_pedidos_completar` abre um para quem só falou em
+  -- visitar, minutos depois, e o dia é justamente o que ficou para conversar.
   if exists (select 1 from public.visita_pedidos v
-              where v.conversation_id = c.id and v.criado_em > p_pedido_em
-                and v.situacao in ('pendente', 'aprovada', 'outro_dia')) then
+              where v.conversation_id = c.id
+                and ((v.situacao = 'pendente' and v.data is not null and v.criado_em > p_pedido_em)
+                     or (v.situacao in ('aprovada', 'outro_dia')
+                         and coalesce(v.decidido_em, v.criado_em) > p_pedido_em))) then
     return 'pediu_visita';
   end if;
   if exists (select 1 from public.esperas_resolvidas z
@@ -691,6 +696,10 @@ begin
      set quando = p_quando, combinado_para = (p_quando at time zone 'America/Fortaleza')::date,
          motivo = null, mudado_por = auth.uid(), atualizado_em = now()
    where id = n.id;
+  -- Na hora, e não na rodada de um minuto: a tela não pode dizer o contrário do clique.
+  perform app.proxima_acao_gravar(d.id)
+     from public.deals d
+     join public.conversations c on c.id = n.conversation_id and c.organization_id = d.organization_id;
   return jsonb_build_object('ok', true, 'quando', p_quando);
 end $f$;
 comment on function public.ia_retorno_mudar(uuid, timestamptz) is
@@ -719,6 +728,10 @@ begin
   update public.ia_retornos
      set situacao = 'cancelado', motivo = 'cancelado_pela_equipe', mudado_por = auth.uid(), atualizado_em = now()
    where id = n.id;
+  -- Na hora, e não na rodada de um minuto: a tela não pode dizer o contrário do clique.
+  perform app.proxima_acao_gravar(d.id)
+     from public.deals d
+     join public.conversations c on c.id = n.conversation_id and c.organization_id = d.organization_id;
   return jsonb_build_object('ok', true);
 end $f$;
 comment on function public.ia_retorno_cancelar(uuid) is
@@ -744,6 +757,44 @@ grant execute on function public.ia_retorno_cancelar(uuid) to authenticated;
        || E'            order by n.marcado_em limit 1)\n'
        || E'          union all\n'
        || E'          -- Concluída sem retorno (o rastro do gatilho'),
+
+      -- Nem o cliente conta como "esperando a gente" pelo que pediu para depois...
+      ('app.esperas_de_resposta(timestamptz)',
+       E'        select max(z.resolvida_em) as em from public.esperas_resolvidas z\n'
+       || E'         where z.conversation_id = c.id and z.desfeita_em is null and z.resolvida_em <= p_agora\n',
+       E'        select greatest(\n'
+       || E'          (select max(z.resolvida_em) from public.esperas_resolvidas z\n'
+       || E'            where z.conversation_id = c.id and z.desfeita_em is null and z.resolvida_em <= p_agora),\n'
+       || E'          -- 30/12/2026: até o pedido, quem responde é a IA, no dia que ele escolheu.\n'
+       || E'          (select max(n.pedido_em) from public.ia_retornos n\n'
+       || E'            where n.conversation_id = c.id and n.vale and n.marcado_em <= p_agora)) as em\n'),
+      -- ... e o "ok, obrigado" de depois não reabre a cobrança: a promessa já tem quem cumpra,
+      -- a não ser que a equipe tenha ficado de descobrir outra coisa.
+      ('app.corretor_prometeu_voltar(uuid, uuid)',
+       E'  select coalesce(\n    -- A última frase nossa é uma promessa de voltar.\n',
+       E'  -- 30/12/2026: a promessa de falar no dia que ele pediu é da IA (`ia_retornos`).\n'
+       || E'  select not exists (\n'
+       || E'    select 1 from public.ia_retornos n, o\n'
+       || E'     where n.conversation_id = p_conversation_id and n.vale\n'
+       || E'       and n.pedido_em < o.created_at and n.marcado_em > o.created_at\n'
+       || E'       and not exists (select 1 from public.compromissos_da_conversa k\n'
+       || E'                        where k.conversation_id = p_conversation_id and k.quem = ''equipe''\n'
+       || E'                          and k.status = ''aberto'' and k.created_at > o.created_at\n'
+       || E'                          and not app.ia_retorno_e_so_conversar(k.o_que))\n'
+       || E'  ) and coalesce(\n    -- A última frase nossa é uma promessa de voltar.\n'),
+      -- O resumo da manhã e a lista antiga do Meu dia.
+      ('app.conversas_esperando_gente(uuid)',
+       E'                            and z.resolvida_em >= c.last_inbound_at)\n',
+       E'                            and z.resolvida_em >= c.last_inbound_at)\n'
+       || E'         -- 30/12/2026: nem quem pediu para conversar em outro dia, se não escreveu mais nada.\n'
+       || E'         and not exists (select 1 from public.ia_retornos n\n'
+       || E'                          where n.conversation_id = c.id and n.vale\n'
+       || E'                            and not exists (select 1 from public.messages m\n'
+       || E'                                             where m.conversation_id = c.id\n'
+       || E'                                               and m.direction = ''in''::app.msg_direction\n'
+       || E'                                               and m.type not in (''reaction''::app.msg_type, ''system''::app.msg_type)\n'
+       || E'                                               and m.created_at > n.pedido_em\n'
+       || E'                                               and not app.mensagem_encerra(m.id)))\n'),
 
       -- Ninguém chama antes do dia, nem insiste logo depois.
       ('app.ia_retomada_impedimento(uuid, timestamptz)',

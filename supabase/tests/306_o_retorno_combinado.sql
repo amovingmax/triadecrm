@@ -23,7 +23,7 @@ begin
   end if;
 end $$;
 
-select plan(65);
+select plan(76);
 
 insert into public.allowed_users (email, role, note) values
   ('a306@teste.local', 'admin', 'pgTAP 306'), ('l306@teste.local', 'leitura', 'pgTAP 306'), ('s306@teste.local', 'sdr', 'pgTAP 306');
@@ -177,10 +177,28 @@ select is(to_char(app.ia_retorno_quando(pg_temp.c(1), '2026-12-02 19:30-03', '20
 select is((select r.como from app.retornos_da_ia('2026-12-01', '2026-12-02 11:09-03', pg_temp.c(1)) r), null, 'antes de marcar, a equipe devia o retorno');
 select is((select r.como from app.retornos_da_ia('2026-12-01', '2026-12-03 10:00-03', pg_temp.c(1)) r), 'combinado', 'marcado, não deve mais');
 select is((select r.como from app.retornos_da_ia('2026-12-01', '2026-12-03 10:00-03', pg_temp.c(2)) r), null, 'e quem perguntou o valor continua cobrando');
+-- "Esperando a gente": o aviso de espera, o Meu dia e o cabeçalho da conversa.
+create function pg_temp.espera(p_agora timestamptz, variadic p_n int[]) returns text language sql as $$
+  select coalesce(string_agg(n || ' ' || to_char(e.desde at time zone 'America/Fortaleza', 'DD/MM HH24:MI'), ', ' order by n), 'ninguém')
+    from unnest(p_n) n join app.esperas_de_resposta(p_agora) e on e.conversation_id = pg_temp.c(n) $$;
+select is(pg_temp.espera('2026-12-02 11:09-03', 1, 2), '1 02/12 11:00, 2 02/12 11:00', 'antes de marcar, os dois esperavam');
+select is(pg_temp.espera('2026-12-03 10:00-03', 1, 2), '2 02/12 11:00', 'marcado, só espera quem perguntou o valor');
+select pg_temp.msg(1, 'cliente', 'Obrigada!', '2026-12-02 11:20-03');
+select is(pg_temp.espera('2026-12-03 10:00-03', 1), 'ninguém', 'o "obrigada" de depois não reabre a cobrança');
+select is((select string_agg(n::text, ',' order by n) from generate_series(1, 2) n join app.conversas_esperando_gente() g on g.conversation_id = pg_temp.c(n)), '2', 'nem o resumo do dia conta');
+insert into public.compromissos_da_conversa (id, conversation_id, organization_id, quem, o_que, message_id, created_at)
+select pg_temp.o(903), pg_temp.c(1), pg_temp.o(1), 'equipe', 'Verificar o valor do condomínio', n.id, '2026-12-02 11:07-03'
+  from (select m.id from public.messages m where m.conversation_id = pg_temp.c(1) and m.author_kind = 'bot_ai' limit 1) n;
+select is(pg_temp.espera('2026-12-03 10:00-03', 1), '1 02/12 11:20', 'se a equipe também ficou de descobrir algo, o "obrigada" espera');
+delete from public.compromissos_da_conversa where id = pg_temp.o(903);
+select ok(app.ia_retomada_impedimento(pg_temp.c(1)) is not null, 'nem com o "obrigada" a retomada chama antes');
+delete from public.messages where conversation_id = pg_temp.c(1) and body = 'Obrigada!';
+update public.conversations set last_inbound_at = '2026-12-02 11:00-03', last_message_at = '2026-12-02 11:01-03' where id = pg_temp.c(1);
 select is(app.ia_retomada_impedimento(pg_temp.c(1)), 'retorno_combinado', 'a retomada não chama antes do dia');
 insert into public.ia_retornos (conversation_id, pedido_em, assunto, combinado_para, quando)
 values (pg_temp.c(22), '2026-12-02 11:00-03', 'Conversar com o cliente na segunda-feira', '2026-12-07', '2026-12-07 09:00-03');
-select is(app.corretor_trava(pg_temp.c(22), pg_temp.msg(22, 'cliente', 'Combinado, obrigada!', '2026-12-02 11:20-03')), 'retorno_combinado', 'o Corretor não conclui');
+select pg_temp.msg(22, 'cliente', 'Combinado, obrigada!', '2026-12-02 11:20-03');
+select is(app.corretor_trava(pg_temp.c(22), (select m.id from public.messages m where m.conversation_id = pg_temp.c(22))), 'retorno_combinado', 'o Corretor não conclui');
 delete from public.ia_retornos where conversation_id = pg_temp.c(22);
 insert into public.deals (organization_id, pipeline_id, stage_id, owner_id)
 select pg_temp.o(1), p.id, s.id, pg_temp.ari() from public.pipelines p join public.stages s on s.pipeline_id = p.id
@@ -193,6 +211,8 @@ select is((select a.texto || ' | ' || to_char(a.em at time zone 'America/Fortale
 
 -- ---------- 5. no dia ----------
 -- Daqui em diante a mensagem passa pela porteira de verdade, que olha o relógio de verdade.
+-- Para o arquivo valer a qualquer hora do dia, a janela abre inteira (só dentro desta transação).
+alter table public.channel_windows drop constraint channel_windows_teto_legal;
 delete from public.channel_windows where channel = 'whatsapp'::app.channel;
 insert into public.channel_windows (channel, dow, de, ate, requires_reply, "position")
 select 'whatsapp'::app.channel, d, 0, 24, false, 1 from generate_series(0, 6) d;
@@ -223,12 +243,15 @@ select is((select concat_ws(' ', m.type, m.body, n.com_modelo) from public.ia_re
 -- ---------- 6. o que cancela e o que não sai ----------
 create function pg_temp.segunda(n int) returns void language sql as $$
   select pg_temp.combina(n, 'Vamos conversar na segunda', 'Combinado, até segunda!', 'Conversar com o cliente na segunda-feira', '2026-12-07 08:00-03') $$;
-select pg_temp.segunda(n) from generate_series(10, 18) n;
-select is(app.ia_retornos_marcar('2026-12-02 11:10-03'), 9, 'nove combinados para segunda, às 9h: ninguém falou nas 8h que a leitura anotou');
+select pg_temp.msg(19, 'cliente', 'Tenho interesse no terreno. Dá para visitar?', '2026-12-02 10:50-03');
+select pg_temp.segunda(n) from generate_series(10, 19) n;
+select is(app.ia_retornos_marcar('2026-12-02 11:10-03'), 10, 'dez combinados para segunda, às 9h: ninguém falou nas 8h que a leitura anotou');
 select pg_temp.combina(10, 'Melhor na quarta', 'Fechado, quarta então!', 'Conversar com o cliente na quarta-feira', '2026-12-09 00:00-03', '2026-12-03 10:00-03');
 select pg_temp.msg(11, 'cliente', 'Oi, bom dia', '2026-12-07 08:20-03');
 select pg_temp.msg(12, 'human', 'Bom dia, Cliente12!', '2026-12-07 08:30-03');
-insert into public.visita_pedidos (conversation_id, organization_id, situacao, criado_em) values (pg_temp.c(13), pg_temp.o(13), 'pendente', '2026-12-04 10:00-03');
+insert into public.visita_pedidos (conversation_id, organization_id, situacao, data, criado_em) values (pg_temp.c(13), pg_temp.o(13), 'pendente', '2026-12-09', '2026-12-04 10:00-03');
+-- Como `app.visita_pedidos_completar` abre, minutos depois, para quem só falou em visitar.
+insert into public.visita_pedidos (conversation_id, organization_id, situacao, prompt_version, criado_em) values (pg_temp.c(19), pg_temp.o(19), 'pendente', 'regra: visita sem dia', '2026-12-02 11:20-03');
 insert into public.ia_atendimento (conversation_id, estado, motivo, mudou_em, mudou_por) values (pg_temp.c(14), 'parada', 'ícone', '2026-12-04 10:00-03', pg_temp.ari())
 on conflict (conversation_id) do update set estado = 'parada', mudou_por = excluded.mudou_por;
 select pg_temp.msg(15, 'cliente', 'E o condomínio, quanto é?', '2026-12-04 09:00-03');
@@ -240,17 +263,23 @@ select is(pg_temp.r(10), 'marcado 09/12 09:00', 'combinaram outro dia: vale o ú
 select is((select motivo from public.ia_retornos where conversation_id = pg_temp.c(10) and situacao = 'cancelado'), 'combinaram_outro_dia', 'e o primeiro sai de cena');
 select is(pg_temp.r(11), 'cancelado cliente_ja_escreveu 07/12 09:00', 'ele escreveu antes, no dia');
 select is(pg_temp.r(12), 'cancelado a_equipe_ja_chamou 07/12 09:00', 'a equipe chamou antes, no dia');
-select is(pg_temp.r(13), 'cancelado pediu_visita 07/12 09:00', 'ele pediu a visita no meio do caminho');
+select is(pg_temp.r(13), 'cancelado pediu_visita 07/12 09:00', 'ele pediu a visita, com dia, no meio do caminho');
+select is((select concat_ws(' ', v.situacao, v.prompt_version, v.data) from public.visita_pedidos v where v.conversation_id = pg_temp.c(19)) || ' / ' || pg_temp.r(19),
+          'pendente regra: visita sem dia / enviado 07/12 09:00', 'o pedido sem dia, que o CRM abre sozinho, não desfaz o combinado');
 select is(pg_temp.r(14), 'nao_saiu a_ia_nao_atende 07/12 09:00', 'a IA foi parada nesta conversa: não sai');
 select is(pg_temp.r(15), 'enviado 07/12 09:00', 'uma dúvida respondida na sexta não desfaz o combinado de segunda');
 select is(pg_temp.r(16) || ' / ' || pg_temp.r(17), 'cancelado conversa_bloqueada 07/12 09:00 / cancelado conversa_concluida 07/12 09:00', 'bloqueada e concluída');
 select is((select r.como from app.retornos_da_ia('2026-12-01', '2026-12-07 10:00-03', pg_temp.c(14)) r), null, 'o que não saiu volta a ser cobrado da equipe');
+select is(pg_temp.espera('2026-12-07 10:00-03', 14, 15, 18), '14 02/12 11:00', 'e volta a esperar; quem a IA chamou, não');
+select pg_temp.msg(18, 'cliente', 'E tem escritura?', '2026-12-04 09:00-03');
+select is(pg_temp.espera('2026-12-04 10:00-03', 18), '18 04/12 09:00', 'pergunta nova no meio do caminho conta, a partir dela');
+delete from public.messages where conversation_id = pg_temp.c(18) and body = 'E tem escritura?';
 select is((select string_agg(distinct f.corpo, '|') from app.push_fila f where f.chave like 'retorno_nao_saiu:%'),
           'Chame você · Cliente14 Teste: o combinado era para hoje e a mensagem da IA não saiu. Conversar com o cliente na segunda-feira', 'e os admins ficam sabendo');
 -- A Meta recusou depois de sair da fila.
-select set_config('session_replication_role', 'replica', true);
-update public.messages set status = 'failed' where id = (select message_id from public.ia_retornos where conversation_id = pg_temp.c(18));
-select set_config('session_replication_role', 'origin', true);
+set local session_replication_role = replica;
+update public.messages set status = 'failed', error_code = '131026' where id = (select message_id from public.ia_retornos where conversation_id = pg_temp.c(18));
+set local session_replication_role = origin;
 do $$ begin perform app.ia_retornos_rodar('2026-12-07 09:05-03'); end $$;
 select is(pg_temp.r(18) || ' ' || (select k.status from public.compromissos_da_conversa k where k.conversation_id = pg_temp.c(18)),
           'nao_saiu nao_entregue 07/12 09:00 aberto', 'recusada pela Meta: não saiu, e o compromisso reabre');
@@ -262,11 +291,18 @@ select is(pg_temp.r(10), 'nao_saiu passou_do_dia 09/12 09:00', 'passou do dia: n
 insert into public.ia_retornos (id, conversation_id, pedido_em, assunto, combinado_para, quando)
 values (pg_temp.o(901), pg_temp.c(20), now() - interval '1 hour', 'Conversar na semana que vem', current_date + 7, now() + interval '7 days'),
        (pg_temp.o(902), pg_temp.c(21), now() - interval '1 hour', 'Conversar na semana que vem', current_date + 7, now() + interval '7 days');
+update public.app_settings set value = value || '{"ligada": true}' where key = 'ficha_automatica';
+insert into public.deals (organization_id, pipeline_id, stage_id, owner_id)
+select pg_temp.o(n), p.id, s.id, pg_temp.ari() from generate_series(20, 21) n, public.pipelines p join public.stages s on s.pipeline_id = p.id
+ where p.slug = 'produtor' and s.slug = 'respondeu' on conflict do nothing;
+do $$ begin perform app.proxima_acao_gravar(d.id) from public.deals d where d.organization_id in (pg_temp.o(20), pg_temp.o(21)); end $$;
 select pg_temp.entrar(pg_temp.sol(), 'sdr');
 select is((select concat_ws(' ', x ->> 'assunto', x ->> 'com_modelo', x ->> 'pode_mudar') from public.ia_retorno_da_conversa(pg_temp.c(20)) x), 'Conversar na semana que vem true true', 'a equipe vê o combinado');
 select is(public.ia_retorno_mudar(pg_temp.o(901), now() - interval '1 day') ->> 'motivo', 'data_invalida', 'não dá para marcar no passado');
 select is(public.ia_retorno_mudar(pg_temp.o(901), now() + interval '3 days') ->> 'ok', 'true', 'muda o dia');
+select is((select d.next_action ~ '^A IA vai chamar em' and d.next_action_at > now() + interval '2 days' from public.deals d where d.organization_id = pg_temp.o(20)), true, 'e a próxima ação muda na hora');
 select is(public.ia_retorno_cancelar(pg_temp.o(902)) ->> 'ok', 'true', 'cancela');
+select is((select d.next_action ~ '^A IA vai chamar' from public.deals d where d.organization_id = pg_temp.o(21)), false, 'e a próxima ação deixa de dizer que a IA chama');
 select is(public.ia_retorno_cancelar(pg_temp.o(902)) ->> 'motivo', 'ja_saiu', 'uma vez');
 select pg_temp.sair();
 select is((select situacao || ' ' || motivo || ' ' || vale from public.ia_retornos where id = pg_temp.o(902)), 'cancelado cancelado_pela_equipe false', 'e o retorno volta a ser da equipe');

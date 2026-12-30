@@ -14248,9 +14248,10 @@ Pedido do dono, com uma conversa de 30/12 em que a cliente preferiu falar "na se
 - **Só entra** o que o cliente pediu e foi a IA quem combinou. "Vou verificar e retorno", mandar foto ou valor, ligação e visita seguem com a equipe: das 20 promessas com data já anotadas na Imova, só uma é um retorno desses.
 - **Não sai** se, no dia, ele já escreveu ou a equipe já falou com ele, ou se antes houve visita, desinteresse, negócio fechado, conversa concluída ou outro dia combinado.
 - **Se era para sair e não saiu**, os admins recebem "Chame você" no celular e a cobrança volta para a equipe.
-- **Enquanto está marcado:** a equipe não é cobrada, a retomada automática e o Corretor esperam, e a próxima ação do negócio diz o dia certo.
+- **Enquanto está marcado:** a equipe não é cobrada (nem no aviso de espera, no Meu dia ou no "esperando a gente" da conversa), a retomada automática e o Corretor esperam, e a próxima ação do negócio diz o dia certo. Um "obrigada" depois não reabre a cobrança; uma pergunta nova, sim, a partir dela.
+- **O pedido de visita sem dia não desfaz o combinado:** o CRM abre um sozinho, minutos depois, para quem só falou em visitar. Só cancela o pedido com dia, ou o que a equipe já aprovou ou respondeu.
 - **Na conversa:** "A IA chama Fulano na segunda, 04/01, às 09:00, como combinado", com "Mudar o dia" e "Cancelar".
 - **Não muda:** o caminho de envio e as travas do WhatsApp, o prompt da IA (sem bateria e sem gasto de IA), o worker e a KOMUNE.
 - **Custo:** um modelo de marketing por combinado, quando a janela já fechou.
-- **Conferido:** testes, tipos e lint do site; a sintaxe e as regras de texto da migração num Postgres em memória.
-- **Pendente:** rodar o pgTAP 306 num banco da Imova (o Docker desta máquina travou depois de reiniciar o Mac), ver a tela no Chrome e publicar: primeiro o banco, depois o site.
+- **Conferido:** banco da Imova do zero (219 arquivos, 7.528 testes, 76 deles no pgTAP 306) e da KOMUNE (135 arquivos, 4.724 testes, nenhuma peça nova lá), lint dos dois sem erro; no site, testes, tipos, lint e build. No Chrome, no computador e no celular: a frase na conversa, mudar o dia, a recusa do domingo, cancelar e o Meu dia. Foi a tela que mostrou o cancelamento pelo pedido de visita sem dia e a cobrança que continuava no "esperando a gente"; os dois foram corrigidos antes de publicar.
+- **Pendente:** publicar, primeiro o banco e depois o site.
