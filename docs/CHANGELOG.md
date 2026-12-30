@@ -14259,7 +14259,12 @@ Pedido do dono, com uma conversa de 30/12 em que a cliente preferiu falar "na se
 
 ## Três consertos da varredura: áudio barrado, Next.js e histórico do cron (30/12/2026)
 
-Só na branch local `tres-consertos`; nada publicado. Itens 19, 17 e 18 da varredura de 30/12.
+Itens 19, 17 e 18 da varredura de 30/12.
+
+- **NO AR na Imova desde 30/12/2026, 12h43** ("Pode publicar na Imova e subir para a main"): na `main` (`05801451`, com o CI do GitHub todo verde); banco às 12h40 (`20261230160000`); robô `imova-worker-ai` v49 às 12h42, imagem `medidas-05801451` (volta: `fonte-f8099e16`); site `imova-guqp6wqcq` (volta: `imova-842cskwyo`). A KOMUNE não foi publicada.
+- **Banco da Imova depois da limpeza:** de 582 para 195 MB; o histórico ficou com 323 mil linhas. Uma rodada do avisador falhou no segundo da limpeza e a seguinte correu normal.
+- **A página da Inteligência de mercado voltou:** o arquivo `privado/inteligencia/painel.html.gz` não ia nos deploys da Imova desde 21/12, 18h28 (`imova-q7arjohb9`), e o menu abria "ainda não tem página". Foi junto agora, na mesma versão que estava no ar até ali. **Quem publicar o site da Imova** copia esse arquivo de `~/triadecrm-publicar-imova` para a cópia limpa.
+- O `db push` da Imova ainda pede os arquivos `20261224110000` e `20261224130000` da branch `laboratorio-2312`.
 
 **A trava de dado pessoal confundia medida e preço com telefone (LGPD, PRD §10).**
 - Em dezembro ela barrou 52 chamadas da IA da Imova, quase sempre por preço colado na área ("R$ 450.000,00 450 m²"), faixa de aluguel ("R$3000-3600") ou medida de imóvel ditada em áudio. Em 28/12 um áudio de proprietária oferecendo duas casas ficou sem transcrição por isso.
@@ -14277,6 +14282,6 @@ Só na branch local `tres-consertos`; nada publicado. Itens 19, 17 e 18 da varre
 - `cron.job_run_details` nunca era limpo: na Imova, 2,1 milhões de linhas e 436 dos 582 MB do banco; na KOMUNE, 1,1 milhão e 181 dos 310 MB.
 - `app.cron_historico_limpar()` guarda 7 dias, e 30 dias das falhas; roda todo dia às 4h50 de Natal. A migração faz a primeira limpeza. Ensaio com 2,1 milhões de linhas: 0,6 s, de 362 para 37 MB.
 
-Testes: robô 1.143, prompts 805, site 3.004; pgTAP 7.462 na Imova e 4.734 na KOMUNE.
+Testes, já com o retorno combinado: robô 1.143, prompts 805, site 3.009; pgTAP 7.538 na Imova e 4.734 na KOMUNE.
 
-Pendente: publicar (banco, site e robô de IA da Imova). Na KOMUNE a limpeza espera as 140 migrações pendentes. Continuam altas no `pnpm audit` as versões de `sharp` e `zod`, não mexidas aqui.
+Pendente: ver o primeiro áudio de medidas entrar com texto. Dois áudios de 28/12 (13h37 e 13h42) continuam sem texto: o conserto vale para os novos. Na KOMUNE a limpeza espera as 140 migrações pendentes. Continuam altas no `pnpm audit` as versões de `sharp` e `zod`, não mexidas aqui.
