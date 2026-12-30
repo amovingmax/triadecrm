@@ -14239,25 +14239,26 @@ Pedido do dono: "Quando cadastramos algum prospectado devemos colocar se é um p
 - **No ar na Imova desde 30/12/2026, 10h47** ("Pode publicar e subir para a main"): na `main` (`ee5a29aa`, com o CI do GitHub todo verde), site `imova-ogc7fm6xw`, volta `imova-610k9i95g`. A KOMUNE não foi publicada.
 - **Pendente:** ver com dados reais (um cadastro de cada tipo e uma troca na ficha).
 
-## Assistente Imova, primeira parte, só no computador — 30/12/2026 (RF-CON-05, RF-CON-09)
-O admin pede à IA, dentro do CRM, o que hoje pede por fora. Protótipo aprovado em 30/12. **Nada publicado:** está na branch `assistente-imova`, testado em `localhost` com clientes inventados e respostas simuladas.
+## Assistente Imova: o Claude dentro do CRM, só no computador — 30/12/2026 (RF-CON-05, RF-CON-09)
+O admin pede à IA, dentro do CRM, o que hoje pede por fora. Protótipo aprovado em 30/12; no mesmo dia, depois de ver a primeira versão, o pedido mudou: "quero que essa IA seja basicamente o Claude, da mesma forma que eu uso aqui". **Nada publicado:** está na branch `assistente-imova`, testado em `localhost` com clientes inventados.
 
 **Entregue**
-- **Botão "Assistente" no topo, em qualquer tela** (`components/assistente`), só para admin e só na Imova (módulo `assistente`). Abre um painel largo ou estreito; em Conversas a conversa aberta continua ao lado. No celular ocupa a tela inteira e também se abre pelo "⋯" da conversa.
-- **Perguntas:** quem espera resposta, quem está quente, quem sumiu, quem chegou, o resumo de uma conversa, preço de imóvel e o que o Caderno diz. Tocar num nome abre a conversa.
-- **Mensagem para um lead:** a IA escreve, o admin confere, edita e toca em Enviar. Nada sai sem esse toque. "Ela" é o cliente que está na tela; com dois do mesmo nome, pergunta qual.
-- **Fora das 24 h:** guardar (sai quando o cliente escrever, até 7 dias) ou chamar agora com o cumprimento aprovado pela Meta (R$ 0,32) e o texto sai com a resposta.
-- **Travas:** mensagem nova do cliente pede releitura antes de enviar; quem pediu para sair não recebe; aviso quando o texto traz número sem origem, código de imóvel, "corretor", "equipe" ou "venda direta". O envio passa pela mesma porteira do aviso de decisão.
-- **Na conversa** a mensagem aparece como "IA · Fulano aprovou", e não "respondeu sozinha".
-- **O cartão "Nova mensagem"** sai de cima do painel enquanto ele está aberto.
-- **Banco:** migração `20261230170000_o_assistente_da_imova.sql` (não faz nada na KOMUNE). **Robô:** fila própria no `worker-ai`, com ferramentas só de leitura; nomes abreviados e telefone mascarado para o modelo. **Instrução:** `assistente-imova@v1`, no Sonnet 5.5.
-- **Para testar sem gastar:** `scripts/seed-assistente-imova.sql` (8 clientes inventados), `apps/workers/src/ia/duble-servidor.ts` (respostas simuladas por regra) e `scripts/correio-de-teste.sql` (marca como entregue; nada sai). A faixa amarela "Teste" só aparece com `NEXT_PUBLIC_ASSISTENTE_SIMULADO=1`, que não vai para produção.
+- **Botão "Assistente" no topo, em qualquer tela** (`components/assistente`), só para admin e só na Imova (módulo `assistente`). Em Conversas, a conversa aberta continua ao lado. No celular ocupa a tela inteira e também se abre pelo "⋯" da conversa.
+- **Conversa solta, em vários passos.** A IA lê leads, conversas inteiras, imóveis, Caderno e as mesmas consultas e tabelas do conector do Claude (`app.api_v1_*`), em até 14 idas. Cada passo aparece na hora ("Leu a conversa com Denise Rocha") e fica recolhido depois. O botão **Parar** interrompe. A resposta aceita negrito, lista e tabela.
+- **Seis coisas que ela prepara e só o admin confirma, num cartão:** mensagem a um lead, visita na Agenda, etapa do Funil, nota do Caderno (geral ou do imóvel; mudar e tirar), preço do imóvel e lote de clientes com mensagem. O banco confere e **ensaia** cada ação antes de mostrar o cartão (roda e volta atrás); no toque, confere de novo e executa como o admin. O robô não tem permissão para executar nenhuma.
+- **O cartão refeito aposenta o anterior** ("muda para 8h"), para não sobrar botão velho. O do lote diz quem não recebe e por quê.
+- **Mensagem fora das 24 h:** guardar (sai quando o cliente escrever, até 7 dias) ou chamar agora com o cumprimento aprovado pela Meta (R$ 0,32) e o texto sai com a resposta. No lote, quem está fora das 24 h não recebe (para esses, a tela Lotes, com modelo).
+- **Travas:** mensagem nova do cliente pede releitura antes de enviar; quem pediu para sair não recebe; aviso quando o texto traz número sem origem, código de imóvel, "corretor", "equipe" ou "venda direta". O envio passa pela mesma porteira do aviso de decisão. Na conversa aparece "IA · Fulano aprovou".
+- **Dados pessoais:** telefone, e-mail e documento vão mascarados; o lead vai como código e nome curto; o nome inteiro volta só na tela.
+- **Banco:** migrações `20261230170000_o_assistente_da_imova.sql` e `20261230171000_as_acoes_do_assistente.sql` (não fazem nada na KOMUNE). **Robô:** fila própria no `worker-ai`. **Instrução:** `assistente-imova@v1`, no Sonnet 5.5.
+- **Para testar sem gastar crédito da API:** `apps/workers/src/ia/ponte-do-claude-local.ts` usa o Claude Code conectado neste computador (plano de quem testa, decisão de 30/12); `scripts/seed-assistente-imova.sql` traz 12 clientes inventados; `scripts/correio-de-teste.sql` marca como entregue sem nada sair. A faixa amarela só aparece com `NEXT_PUBLIC_ASSISTENTE_EM_TESTE=1`, que não vai para produção.
 
-**Verificado:** Vitest da web (3.019), dos workers (1.142), dos prompts (807) e do schema (119); pgTAP 310 (85) e os vizinhos 297 a 305; no Chrome, computador, celular, tema claro e escuro. O pgTAP 297 conta os admins do banco e falha no banco do computador, que tem o admin de teste; sem ele, passa.
+**Verificado:** Vitest da web (3.029), dos workers (1.144) e dos prompts (806); pgTAP 310 (137) e os vizinhos 297 a 305 (297 e 298 contam admins e clientes do banco: no do computador só passam sem a carga de teste); no Chrome, com o Claude de verdade, computador, celular, tema claro e escuro.
+
+**Custo medido:** 23 pedidos reais, US$ 0,013 a 0,057 cada, em média US$ 0,026, no preço da API.
 
 **Pendente**
-- Testar com o modelo de verdade a partir de 01/01/2027 (até 31/12 o crédito é só do atendimento). Estimativa: US$ 0,01 a 0,04 por pedido.
-- Publicar, quando o Rafael pedir, nesta ordem: banco, worker, site.
-- Partes 2 (lotes), 3 (Caderno e preço) e 4 (visitas e funil). Hoje o Assistente diz em que tela se faz.
+- Publicar, quando o Rafael pedir, nesta ordem: banco, worker, site. A partir de 01/01/2027 (até 31/12 o crédito da API é só do atendimento). Antes: `next build` e um iPhone de verdade.
+- Mandar mensagem a um lote que já existe e chamar com modelo da Meta quem está fora das 24 h: hoje, na tela Lotes.
 
 **Decisão humana:** por quanto tempo guardar as conversas do admin com o Assistente (LGPD; hoje ficam sem prazo).
