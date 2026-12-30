@@ -562,14 +562,17 @@ function Quem({ mensagem }: { mensagem: MensagemDoFio }) {
     mensagem.autorTipo === 'human'
       ? (mensagem.autor ?? 'Alguém do time')
       : // A IA que atende sozinha (Imova, 06/11/2026) não tem rascunho nem quem aprove.
-        daIa && !mensagem.aprovadoPor && IA_QUE_ATENDE
-        ? 'IA · respondeu sozinha'
+        // A que o admin pediu ao Assistente diz ao lado quem aprovou (30/12/2026).
+        daIa && IA_QUE_ATENDE
+        ? mensagem.aprovadoPor
+          ? 'IA'
+          : 'IA · respondeu sozinha'
         : ROTULO_DO_ROBO[mensagem.autorTipo];
 
   return (
     <p className="mb-px flex items-center gap-1 pr-6 text-[12.5px] font-semibold text-wpp-autor">
       {daIa ? (
-        <Sparkles className="size-3" aria-hidden="true" />
+        <Sparkles className="size-3 shrink-0" aria-hidden="true" />
       ) : doRobo || doSistema ? (
         <Bot className="size-3" aria-hidden="true" />
       ) : null}
@@ -578,7 +581,7 @@ function Quem({ mensagem }: { mensagem: MensagemDoFio }) {
         <span className="inline-flex shrink-0 items-center gap-1 font-normal text-wpp-meta-s">
           <span aria-hidden="true">·</span>
           <BadgeCheck className="size-3" aria-hidden="true" />
-          {mensagem.aprovadoPor} aprovou
+          {IA_QUE_ATENDE ? mensagem.aprovadoPor.split(' ')[0] : mensagem.aprovadoPor} aprovou
         </span>
       ) : null}
     </p>
