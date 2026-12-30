@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarPlus, Loader2 } from 'lucide-react';
+import { CalendarPlus, Check, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { DialogoExcluir } from '@/components/exclusao/dialogo-excluir';
+import { IconeGoogle } from '@/components/icone-google';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -15,6 +16,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 import { EMPRESA } from '@/lib/empresa';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
@@ -26,6 +35,7 @@ import {
   lerEstadoDoGoogle,
   linkParaAdicionar,
   precisaDeAtencao,
+  rotuloDoBotao,
   type Alcance,
   type EstadoDoGoogle,
 } from './google-agenda';
@@ -53,11 +63,6 @@ function useGoogleAgenda() {
   });
 }
 
-/** O Google está recusando a cópia: a Agenda marca o botão de ajustes. */
-export function useGoogleAgendaComProblema(): boolean {
-  return precisaDeAtencao(useGoogleAgenda().data);
-}
-
 async function chamar(funcao: string, args?: Record<string, unknown>): Promise<void> {
   const { error } = await createClient().rpc(funcao as never, args as never);
   if (!error) return;
@@ -70,10 +75,70 @@ async function chamar(funcao: string, args?: Record<string, unknown>): Promise<v
 }
 
 /**
- * "Seu Google Agenda" (30/12/2026, só na Imova): a pessoa diz o e-mail e as visitas e reuniões
- * aparecem no Google dela. Cada um vê e mexe só no próprio.
+ * O Google Agenda à vista no topo da Agenda, nas quatro abas (30/12/2026, só na Imova): branco e
+ * cheio para quem ainda não ligou, discreto para quem já ligou. Abre a folha com a conexão.
  */
-export function CartaoGoogleAgenda() {
+export function BotaoGoogleAgenda({ className }: { className?: string }) {
+  const { data: estado, isError } = useGoogleAgenda();
+  if (!GOOGLE_NA_EMPRESA || (!estado && !isError)) return null;
+
+  const ligada = estado?.ligada === true;
+  const criando = estado?.ligada === true && !estado.comErro && !estado.calendario;
+  return (
+    <div className={className}>
+      <Sheet>
+        <SheetTrigger asChild>
+          <button
+            type="button"
+            className={cn(
+              'toque flex h-11 max-w-full items-center gap-2.5 rounded-xl px-3.5 text-[15px] whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-white/50 lg:h-10',
+              ligada
+                ? 'bg-white/10 text-[#d6e7e4] hover:bg-white/16 hover:text-white'
+                : 'bg-white font-semibold text-[#0f3a37] hover:bg-[#e8f1ef]',
+            )}
+          >
+            <span
+              className={cn(
+                'flex shrink-0 items-center justify-center rounded-full',
+                ligada && 'size-6 bg-white',
+              )}
+            >
+              <IconeGoogle className={ligada ? 'size-3.5' : 'size-[18px]'} />
+            </span>
+            <span className="truncate">{estado ? rotuloDoBotao(estado) : 'Google Agenda'}</span>
+            {precisaDeAtencao(estado) ? (
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-[#f38121]" />
+            ) : criando ? (
+              <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+            ) : ligada ? (
+              <Check className="size-4 shrink-0" aria-hidden="true" />
+            ) : null}
+          </button>
+        </SheetTrigger>
+        <SheetContent
+          className="overflow-y-auto sm:max-w-lg"
+          // O foco vai para a folha, e não para o campo: no celular ele abriria o teclado.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus();
+          }}
+        >
+          <SheetHeader>
+            <SheetTitle>Seu Google Agenda</SheetTitle>
+            <SheetDescription>
+              As visitas e reuniões da {EMPRESA.nomeNoAviso} aparecem no seu Google, numa agenda
+              separada. O CRM não vê os seus outros compromissos.
+            </SheetDescription>
+          </SheetHeader>
+          <ConexaoComOGoogle />
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}
+
+/** A pessoa diz o e-mail e o robô faz o resto. Cada um vê e mexe só no próprio. */
+function ConexaoComOGoogle() {
   const cliente = useQueryClient();
   const consulta = useGoogleAgenda();
   const [email, setEmail] = useState<string | null>(null);
@@ -103,38 +168,24 @@ export function CartaoGoogleAgenda() {
   });
 
   const estado = consulta.data;
-  if (!GOOGLE_NA_EMPRESA || (!estado && !consulta.isError)) return null;
 
   return (
-    <section
-      aria-labelledby="google-de-cada-um"
-      className="sombra-base flex flex-col gap-4 rounded-xl bg-card p-4 text-sm"
-    >
-      <div className="flex flex-col gap-1">
-        <h3 id="google-de-cada-um" className="text-base font-semibold">
-          Seu Google Agenda
-        </h3>
-        {!estado ? (
-          <p className="text-muted-foreground">Não deu para ler a sua conexão agora.</p>
-        ) : estado.ligada ? (
-          <>
-            <p className="break-words">{estado.email}</p>
-            <p
-              className={cn(
-                precisaDeAtencao(estado) ? 'text-destructive-texto' : 'text-muted-foreground',
-              )}
-              aria-live="polite"
-            >
-              {fraseDoGoogle(estado)}
-            </p>
-          </>
-        ) : (
-          <p className="leading-relaxed text-muted-foreground">
-            As visitas e reuniões da {agenda} aparecem no seu Google, numa agenda separada. O CRM
-            não vê os seus outros compromissos.
+    <div className="flex flex-col gap-4 px-4 pb-6 text-sm">
+      {!estado ? (
+        <p className="text-muted-foreground">Não deu para ler a sua conexão agora.</p>
+      ) : estado.ligada ? (
+        <div className="flex flex-col gap-1">
+          <p className="font-medium break-words">{estado.email}</p>
+          <p
+            className={cn(
+              precisaDeAtencao(estado) ? 'text-destructive-texto' : 'text-muted-foreground',
+            )}
+            aria-live="polite"
+          >
+            {fraseDoGoogle(estado)}
           </p>
-        )}
-      </div>
+        </div>
+      ) : null}
 
       {estado && !estado.ligada ? (
         <form
@@ -225,6 +276,6 @@ export function CartaoGoogleAgenda() {
         ocupado={desligar.isPending}
         aoConfirmar={() => desligar.mutate()}
       />
-    </section>
+    </div>
   );
 }

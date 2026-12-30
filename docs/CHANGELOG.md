@@ -14210,3 +14210,14 @@ Pedido do dono: "Dentro da aba de agenda deve ser possível a pessoa integrar co
 **Volta:** site `imova-ftycpygo0`; robô v6, imagem `deployment-01M7AZPZKS5H9ES3EPADSK9TH0`.
 
 **Pendente:** o teste com uma conta Google de verdade, antes de avisar a equipe ([google-agenda-pessoal.md](operacao/google-agenda-pessoal.md)).
+
+## O Google Agenda à vista na própria Agenda, só na Imova — 30/12/2026 (RF-AGE-01)
+
+Pedido do dono: "A integração do google agenda deve aparecer na própria agenda do crm. Quero que fique explícito, um botão ou algo do tipo". Estava atrás da engrenagem, dentro de "Ajustes da agenda".
+
+- **Onde fica agora:** um botão no topo da Agenda, nas quatro abas (Dia, Semana, Rota e Dias de visita), no computador e no celular. Branco e cheio para quem ainda não ligou: "Conectar meu Google Agenda".
+- **Para quem já ligou**, fica discreto e diz como está: "Criando no seu Google", "Google Agenda conectado" ou "Google Agenda precisa de atenção".
+- **Abre a folha "Seu Google Agenda"** com o mesmo de antes: e-mail, "Adicionar ao meu Google", o que copiar e desconectar. Saiu da engrenagem, para não ficar em dois lugares.
+- **Só o site da Imova.** Sem migração e sem mexer no robô. Na KOMUNE nada muda.
+- **Conferido:** no Chrome, com dados inventados, do conectar ao desconectar, como admin e como SDR (1440, 1180, 1024, 390 e 360 px); testes, tipos, lint e build.
+- **Pendente:** publicar, com o ok do dono. Continua faltando o teste com uma conta Google de verdade.

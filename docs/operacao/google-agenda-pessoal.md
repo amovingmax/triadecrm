@@ -5,9 +5,13 @@ reuniões da Imova passam a aparecer no Google Agenda dela. É só da Imova: na 
 
 ## Como a pessoa usa
 
-1. **Agenda → botão de ajustes → Seu Google Agenda.** O e-mail do login já vem escrito; pode trocar.
+1. **Agenda → Conectar meu Google Agenda**, o botão branco no topo, nas quatro abas. O e-mail do login já
+   vem escrito; pode trocar.
 2. **Conectar Google Agenda.** Em até um minuto a agenda fica pronta.
 3. **Adicionar ao meu Google**, uma vez só. O Google também manda esse link por e-mail.
+
+Depois disso o botão fica discreto e diz como está: *Criando no seu Google*, *Google Agenda conectado* ou
+*Google Agenda precisa de atenção*. É por ele que se troca o que copiar e se desconecta.
 
 Para ser avisada antes de cada visita, a pessoa liga o aviso no próprio Google: *Configurações → a agenda
 Imova → Notificações de eventos*. O Google não deixa o CRM ligar o aviso de outra pessoa.
@@ -21,7 +25,7 @@ Imova → Notificações de eventos*. O Google não deixa o CRM ligar o aviso de
 | Reunião, com o link ou o lugar | Ligações e outras tarefas |
 | Quem atende e o link para abrir no CRM | O que já tinha passado quando a pessoa ligou |
 
-- **De quem:** de toda a equipe. A pessoa pode trocar para "Só as minhas" no mesmo cartão.
+- **De quem:** de toda a equipe. A pessoa pode trocar para "Só as minhas" na mesma folha.
 - **Mudou no CRM, muda no Google** em até um minuto: hora, endereço, cancelamento e exclusão.
 - **A pessoa só lê.** Não dá para mudar um compromisso pelo Google.
 - **O cliente não recebe nada:** nenhum evento tem convidado.

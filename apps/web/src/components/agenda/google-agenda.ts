@@ -46,6 +46,13 @@ export function emAndamento(e: EstadoDoGoogle | null | undefined): boolean {
   return e?.ligada === true && (e.calendario === null || e.pendentes > 0);
 }
 
+/** O botão no topo da Agenda: convida quem não ligou e diz a quem ligou como está. */
+export function rotuloDoBotao(e: EstadoDoGoogle): string {
+  if (!e.ligada) return 'Conectar meu Google Agenda';
+  if (e.comErro) return 'Google Agenda precisa de atenção';
+  return e.calendario ? 'Google Agenda conectado' : 'Criando no seu Google';
+}
+
 /** Uma frase só: o que está acontecendo com a cópia. */
 export function fraseDoGoogle(e: Extract<EstadoDoGoogle, { ligada: true }>): string {
   if (e.comErro) {

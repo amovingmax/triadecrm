@@ -6,6 +6,7 @@ import {
   lerEstadoDoGoogle,
   linkParaAdicionar,
   precisaDeAtencao,
+  rotuloDoBotao,
   type EstadoDoGoogle,
 } from './google-agenda';
 
@@ -47,6 +48,13 @@ describe('o Google Agenda da própria pessoa', () => {
     expect(emAndamento(ligada())).toBe(false);
     expect(precisaDeAtencao(ligada({ pendentes: 5 }))).toBe(false);
     expect(precisaDeAtencao(ligada({ com_erro: true }))).toBe(true);
+  });
+
+  it('o botão do topo convida quem não ligou e diz como está a quem ligou', () => {
+    expect(rotuloDoBotao(lerEstadoDoGoogle({ ligada: false }))).toBe('Conectar meu Google Agenda');
+    expect(rotuloDoBotao(ligada({ calendario: null }))).toBe('Criando no seu Google');
+    expect(rotuloDoBotao(ligada({ pendentes: 2 }))).toBe('Google Agenda conectado');
+    expect(rotuloDoBotao(ligada({ calendario: null, com_erro: true }))).toContain('atenção');
   });
 
   it('o link leva a agenda certa, na conta certa', () => {

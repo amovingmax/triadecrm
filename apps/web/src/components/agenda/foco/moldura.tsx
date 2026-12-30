@@ -21,7 +21,7 @@ import {
 import { DIAS_DE_VISITA_NA_EMPRESA } from '@/components/visitas/dias-de-visita';
 
 import { useEspelhoComProblema } from '../cartao-do-espelho';
-import { useGoogleAgendaComProblema } from '../cartao-google-agenda';
+import { BotaoGoogleAgenda } from '../cartao-google-agenda';
 import type { ContextoDaAgenda } from '../dados';
 import {
   diasDaSemana,
@@ -67,7 +67,7 @@ export interface ComumDoFoco {
   aoMarcar: (() => void) | null;
   aoPedirDesfecho: (pedido: PedidoDeDesfecho) => void;
   aoMudar: () => void;
-  /** O que mora atrás da engrenagem: Google, espelho, Calendly e o que ainda não está ligado. */
+  /** O que mora atrás da engrenagem: o espelho, o Calendly e o que ainda não está ligado. */
   ajustes: ReactNode;
 }
 
@@ -122,9 +122,7 @@ export function Moldura({
 }) {
   const { contexto, dia, hoje, pessoa } = comum;
   const [ajustando, setAjustando] = useState(false);
-  const espelhoComProblema = useEspelhoComProblema(comum.comEspelho);
-  const googleComProblema = useGoogleAgendaComProblema();
-  const pedeAtencao = espelhoComProblema || googleComProblema;
+  const pedeAtencao = useEspelhoComProblema(comum.comEspelho);
   const refDoPainel = usePainelNoCelular(cobrindo, aoVoltar);
   const ir = aoIr ?? comum.aoIrParaDia;
 
@@ -194,6 +192,8 @@ export function Moldura({
                   ) : null}
                 </div>
               </div>
+
+              <BotaoGoogleAgenda className={cn('pt-3', larga && 'lg:mr-4 lg:pt-0')} />
 
               {comPessoa ? (
                 <div
@@ -301,7 +301,11 @@ export function Moldura({
         >
           <SheetHeader>
             <SheetTitle>Ajustes da agenda</SheetTitle>
-            <SheetDescription>O que liga a agenda ao Google e ao Calendly.</SheetDescription>
+            <SheetDescription>
+              {comum.ehAdmin
+                ? 'O Calendly da empresa e o que ainda não está ligado.'
+                : 'O que ainda não está ligado.'}
+            </SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-5 px-4 pb-6">{comum.ajustes}</div>
         </SheetContent>
