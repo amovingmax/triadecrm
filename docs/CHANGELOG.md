@@ -14348,4 +14348,12 @@ RF-CON-05, só na Imova. Pedido do dono, com print do cartão: "Tem que ter o bo
 - **Não muda:** os textos, o envio do WhatsApp, os robôs e a KOMUNE, onde a migração não faz nada.
 - **Conferido:** bancos do zero, pgTAP 7.709 na Imova (31 novos, no 311) e 4.734 na KOMUNE; site 3.037 testes, tipos e lint. No Chrome, no computador e no celular: o aviso some, o número do topo cai e nenhuma mensagem sai.
 - **NO AR na Imova desde 30/12/2026, 16h50** ("Pode subir"): na `main` (`614a5e01`), banco (`20261230180000`) e site `imova-klqxlpn3v` (volta: `imova-dtpqpj0y2`). As cinco funções trocadas estão iguais às testadas; as de antes ficaram em `~/triadecrm-backups/imova-antes-ignorar-visita-20261230/VOLTAR.sql`. Robôs e KOMUNE não mudaram.
-- **Pendente:** achado e não mexido: "Não é possível" tem o defeito da reabertura, e o pedido volta em 1 minuto se o cliente falou de novo em visita com o aviso aberto.
+
+## "Não é possível" não reabre o pedido de visita (30/12/2026)
+
+RF-CON-05, só na Imova. Defeito achado ao fazer o "Ignorar".
+
+- **O que acontecia:** o cliente falou de novo em visita com o aviso ainda aberto, o admin tocou em "Não é possível", e em 1 minuto a rodada (`app.visita_pedidos_completar`) abria outro pedido por causa da fala que já estava lá.
+- **O que muda** (`20261230190000`): o que ele disse até a hora da decisão está decidido, como no "Ignorar"; vale também para o "Para decidir" (`app.visita_sem_dia`). Se ele falar em visita depois, nasce pedido novo.
+- **Não muda:** o botão, o motivo, os textos, a Agenda, o envio, o site e a KOMUNE.
+- **Conferido:** bancos do zero, pgTAP 7.721 na Imova (12 novos, no 312, que falham sem o conserto) e 4.734 na KOMUNE.
