@@ -32,6 +32,7 @@ import { JanelaComoFoi } from '@/components/visitas/janela-como-foi';
 import {
   faixaDeHoras,
   linkDoMapa,
+  temMapa,
   ondeDoCompromisso,
   recortesDoCompromisso,
   type Compromisso,
@@ -312,7 +313,7 @@ export function CartaoCompromisso({
                 aoMudar={aoMudarReuniao ?? (() => {})}
               />
             ) : null}
-            {ehVisita ? (
+            {ehVisita && temMapa(compromisso) ? (
               <Button asChild variant="outline" size="lg" className="toque h-11 md:h-9">
                 <a href={linkDoMapa(compromisso)} target="_blank" rel="noopener noreferrer">
                   <MapPin aria-hidden="true" />
@@ -411,7 +412,7 @@ export function CartaoCompromisso({
               />
             ) : null}
 
-            {ehVisita ? (
+            {ehVisita && temMapa(compromisso) ? (
               <Button asChild variant="outline" size="lg" className="toque h-11 md:h-9">
                 <a href={linkDoMapa(compromisso)} target="_blank" rel="noopener noreferrer">
                   <MapPin aria-hidden="true" />

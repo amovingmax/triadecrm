@@ -132,6 +132,13 @@ const SEM_PREVIAS: Record<string, string> = {};
  */
 const NOVO = EMPRESA.modulos.meuDiaNovo;
 
+/**
+ * No celular, onde há o Painel do dia (a Imova), quem chega aqui tocou em "Ver todas" e quer a
+ * lista: os números, que o painel já mostrou, vão para depois dela (30/12/2026). Antes ela
+ * começava na segunda tela.
+ */
+const DEPOIS_DA_LISTA = EMPRESA.modulos.painelDoDia ? 'max-md:order-last' : undefined;
+
 /** Uma pessoa do seletor "De quem é o dia". O papel decide o bloco de quem respondeu. */
 export type PessoaDoSeletor = { id: string; nome: string; papel: AppRole | null };
 
@@ -504,11 +511,13 @@ export function TelaMeuDia({
           O resumo do dia não carregou. {mensagemDoErro(resumo.error)}
         </p>
       ) : NOVO ? (
-        <ResumoCompacto
-          metricas={resumo.data ?? []}
-          carregando={resumo.isPending}
-          podeDefinirMeta={podeDefinirMeta}
-        />
+        <div className={DEPOIS_DA_LISTA}>
+          <ResumoCompacto
+            metricas={resumo.data ?? []}
+            carregando={resumo.isPending}
+            podeDefinirMeta={podeDefinirMeta}
+          />
+        </div>
       ) : (
         <ResumoDoDia
           metricas={resumo.data ?? []}
@@ -522,13 +531,15 @@ export function TelaMeuDia({
           números do dia, porque também é número do dia. Para admin e gestor, a
           equipe. Fora do Meu dia novo (a KOMUNE), nada. */}
       {NOVO ? (
-        <BlocoPrimeiraResposta
-          pessoa={pessoa}
-          doProprio={doProprio}
-          usuarioId={usuarioId}
-          selecionaveis={pessoas.map((p) => p.id)}
-          aoVerPessoa={setPessoa}
-        />
+        <div className={cn('empty:hidden', DEPOIS_DA_LISTA)}>
+          <BlocoPrimeiraResposta
+            pessoa={pessoa}
+            doProprio={doProprio}
+            usuarioId={usuarioId}
+            selecionaveis={pessoas.map((p) => p.id)}
+            aoVerPessoa={setPessoa}
+          />
+        </div>
       ) : null}
 
       {/* O Pulso é o CONTEXTO da fila — por que o dia está assim —, e contexto vem

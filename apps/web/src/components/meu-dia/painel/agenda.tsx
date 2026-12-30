@@ -79,7 +79,7 @@ function LinhaDaVisita({
   const mapa = linkDoMapa(endereco);
   const imovel = v.imovel;
   return (
-    <li className="flex items-center gap-3 border-t border-border/60 px-2 py-3 first:border-t-0 sm:gap-4">
+    <li className="flex flex-wrap items-center gap-3 border-t border-border/60 px-2 py-3 first:border-t-0 sm:gap-4 md:flex-nowrap">
       <div className="w-12 shrink-0 text-center sm:w-14">
         <p
           className={cn(
@@ -142,15 +142,26 @@ function LinhaDaVisita({
           </p>
         ) : null}
       </div>
-      <div className="hidden shrink-0 items-center gap-2 md:flex">
+      {/* No celular os botões descem para a linha de baixo (30/12/2026). Antes sumiam, e quem
+          está na rua, indo para a visita, é justamente quem usa o "Como chegar". */}
+      <div
+        className={cn(
+          'flex shrink-0 items-center gap-2 empty:hidden max-md:basis-full max-md:pl-15',
+          v.feito && 'max-md:hidden',
+        )}
+      >
         {v.caminho ? (
           <Link
             href={v.caminho}
-            className={buttonVariants({ variant: 'outline', size: 'icon' })}
+            className={cn(
+              buttonVariants({ variant: 'outline', size: 'icon' }),
+              'max-md:order-last max-md:h-11 max-md:w-auto max-md:gap-1.5 max-md:px-4',
+            )}
             aria-label={`Conversa com ${v.cliente}`}
             title="Abrir a conversa"
           >
             <MessageCircle className="size-4" aria-hidden="true" />
+            <span className="md:hidden">Conversa</span>
           </Link>
         ) : null}
         {mapa && !v.feito ? (
@@ -158,7 +169,10 @@ function LinhaDaVisita({
             href={mapa}
             target="_blank"
             rel="noreferrer"
-            className={buttonVariants({ variant: principal ? 'default' : 'outline' })}
+            className={cn(
+              buttonVariants({ variant: principal ? 'default' : 'outline' }),
+              'max-md:h-11 max-md:px-4',
+            )}
           >
             <Navigation className="size-4" aria-hidden="true" />
             Como chegar

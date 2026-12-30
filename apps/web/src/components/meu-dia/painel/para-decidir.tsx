@@ -352,7 +352,7 @@ function LinhaParaDecidir({ grupo: g }: { grupo: GrupoParaDecidir }) {
   const idLista = `painel-decidir-${g.tipo}`;
   const estilo = cn(
     buttonVariants({ variant: EM_DESTAQUE.has(g.tipo) ? 'default' : 'outline' }),
-    'shrink-0',
+    'dedo shrink-0 max-md:h-10 max-md:px-3',
   );
 
   return (
@@ -417,7 +417,7 @@ function LinhaParaDecidir({ grupo: g }: { grupo: GrupoParaDecidir }) {
                 {respondeAqui && i.id ? (
                   <button
                     type="button"
-                    className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0')}
+                    className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'dedo shrink-0 max-md:h-9 max-md:px-3')}
                     aria-label={`${botao}: ${nome}`}
                     onClick={() => setVisita(i)}
                   >
@@ -426,7 +426,7 @@ function LinhaParaDecidir({ grupo: g }: { grupo: GrupoParaDecidir }) {
                 ) : (
                   <Link
                     href={i.link}
-                    className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0')}
+                    className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'dedo shrink-0 max-md:h-9 max-md:px-3')}
                     aria-label={`${botao}: ${nome}`}
                   >
                     {botao}

@@ -91,7 +91,7 @@ export function BotaoJaResolvi({
       onClick={() => acao.mutate(false)}
       title="Falei com o cliente por fora do CRM. Tira da lista de quem espera, sem enviar nada."
       className={cn(
-        'toque inline-flex min-h-8 items-center gap-1 rounded-md text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60',
+        'dedo toque inline-flex min-h-8 items-center gap-1 rounded-md text-[13px] font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60',
         className,
       )}
     >

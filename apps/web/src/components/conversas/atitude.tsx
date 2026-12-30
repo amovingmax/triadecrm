@@ -158,7 +158,7 @@ export function AtitudeDaConversaNoTopo({
   const nomesAbertos = abertas
     .map((id) => objecoes.find((o) => o.id === id)?.nome)
     .filter((n): n is string => Boolean(n));
-  const tamanho = naFolha ? 'h-9 px-3 text-sm' : 'h-5 px-2 text-[11px]';
+  const tamanho = naFolha ? 'h-10 px-3.5 text-sm' : 'h-5 px-2 text-[11px]';
 
   const gatilho = (
     <span
@@ -171,7 +171,7 @@ export function AtitudeDaConversaNoTopo({
       {atitude?.etiqueta === 'muito_interessado' ? (
         <Flame className="size-3 shrink-0" aria-hidden="true" />
       ) : null}
-      {atitude ? textoDa(atitude) : 'Sem etiqueta ainda'}
+      {atitude ? textoDa(atitude) : 'Atitude: sem marcar'}
       {nomesAbertos.length > 0 ? ` · objeção: ${nomesAbertos.join(', ').toLowerCase()}` : ''}
       {podeEscrever ? <ChevronDown className="size-3 shrink-0 opacity-60" aria-hidden="true" /> : null}
     </span>
@@ -184,7 +184,7 @@ export function AtitudeDaConversaNoTopo({
   return (
     <DropdownMenu open={aberto} onOpenChange={setAberto}>
       <DropdownMenuTrigger
-        className="toque rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="dedo toque rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         aria-label={`Atitude do cliente: ${atitude ? textoDa(atitude) : 'sem etiqueta'}. Mudar`}
       >
         {gatilho}

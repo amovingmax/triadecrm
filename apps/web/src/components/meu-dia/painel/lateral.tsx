@@ -255,7 +255,7 @@ export function PrecisaDeVoce({
                     href={p.caminho}
                     className={cn(
                       buttonVariants({ variant: p.acao === 'responder' ? 'default' : 'outline' }),
-                      'shrink-0',
+                      'dedo shrink-0 max-md:h-10 max-md:px-3',
                     )}
                   >
                     {p.acao === 'ligar' ? <Phone className="size-4" aria-hidden="true" /> : null}
@@ -275,7 +275,7 @@ export function PrecisaDeVoce({
               lista completa
             </>
           ) : (
-            'A lista completa tem também os próximos dias'
+            'A lista completa tem também as tarefas e os próximos dias'
           )}
         </span>
         <LinkDoBloco href="/meu-dia?aba=fazer">Ver todas</LinkDoBloco>

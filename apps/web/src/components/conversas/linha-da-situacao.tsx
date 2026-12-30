@@ -545,7 +545,7 @@ export function LinhaDaSituacao({
 }
 
 const BOTAO_DA_LINHA =
-  'toque inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13.5px] outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60';
+  'dedo toque inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13.5px] outline-none transition-colors hover:bg-foreground/[0.06] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60';
 
 /** A hora anda sozinha: a janela, a espera e "às 12:27" mudam com a conversa aberta. */
 function useAgora(): number {

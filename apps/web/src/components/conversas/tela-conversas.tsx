@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CircleCheck,
   Handshake,
+  Plus,
   Search,
   SquarePen,
   Store,
@@ -18,6 +19,8 @@ import { Popover as PopoverPrimitive } from 'radix-ui';
 import { ROTULO_DO_CANAL as ROTULO_DA_CHEGADA } from '@komune/schema';
 
 import { EMPRESA } from '@/lib/empresa';
+import { HREF_NOVO_PARCEIRO } from '@/lib/navegacao';
+import { ROTULO_DO_NOVO } from '@/components/parceiros/tipos';
 import { cn } from '@/lib/utils';
 import { Chip } from '@/components/ui/chip';
 import { FaixaDeslizante } from '@/components/ui/faixa-deslizante';
@@ -611,6 +614,18 @@ export function TelaConversas({
   // A ficha ao lado da conversa (computador): aberta ou fechada vale para todas as
   // conversas, como no WhatsApp, e não volta a fechar a cada troca.
   const [fichaAberta, setFichaAberta] = useState(false);
+  // BUSCANDO, NO CELULAR (30/12/2026): com o teclado aberto sobram uns 360 px, e o título, as
+  // caixas e as abas tomavam 200 deles; via-se uma conversa e meia. Enquanto a busca tem o foco
+  // o alto fica só com ela. A volta espera um instante, para o toque numa conversa não cair na
+  // linha de baixo quando o alto cresce de novo.
+  const [buscando, setBuscando] = useState(false);
+  const relogioDaBusca = useRef(0);
+  const aoFocarABusca = useCallback((focada: boolean) => {
+    window.clearTimeout(relogioDaBusca.current);
+    if (focada) setBuscando(true);
+    else relogioDaBusca.current = window.setTimeout(() => setBuscando(false), 350);
+  }, []);
+  useEffect(() => () => window.clearTimeout(relogioDaBusca.current), []);
   const alternarFicha = useCallback(() => setFichaAberta((v) => !v), []);
 
   // O ALTO DA LISTA EM TRÊS FAIXAS (protótipo responsivo da Imova, 24/11/2026):
@@ -801,7 +816,7 @@ export function TelaConversas({
               <CabecalhoDasConcluidas aoVoltar={() => setClientesConcluidos(false)} />
             ) : (
               <div className="flex shrink-0 flex-col gap-2.5 px-4 pt-3.5 pb-2 md:px-5">
-                <div className="flex items-center gap-1">
+                <div className={cn('flex items-center gap-1', buscando && 'max-md:hidden')}>
                   <h1 className="font-heading text-2xl font-bold tracking-tight md:max-lg:text-[21px]">
                     Conversas
                   </h1>
@@ -828,21 +843,23 @@ export function TelaConversas({
                 {/* O recorte é da lista de conversas. Nas outras abas ele não aparece
                     porque não se aplica: lá a lista já é curta e é inteira. */}
                 {aba === 'conversas' ? (
-                  <BuscaDaLista valor={filtros.q} aoMudar={mudarBusca} />
+                  <BuscaDaLista valor={filtros.q} aoMudar={mudarBusca} aoFocar={aoFocarABusca} />
                 ) : CAIXAS && aba === 'fora' ? (
                   <BuscaDaLista
                     valor={buscaClientes}
                     aoMudar={setBuscaClientes}
                     placeholder="Buscar nome, telefone ou mensagem"
+                    aoFocar={aoFocarABusca}
                   />
                 ) : PERFIS && aba === 'consultoria' ? (
                   <BuscaDaLista
                     valor={recorteParceiros.busca}
                     aoMudar={(busca) => setRecorteParceiros((r) => ({ ...r, busca }))}
                     placeholder="Buscar nome, bairro ou imóvel"
+                    aoFocar={aoFocarABusca}
                   />
                 ) : null}
-                {chips}
+                <div className={cn('contents', buscando && 'max-md:hidden')}>{chips}</div>
               </div>
             )}
 
@@ -1481,7 +1498,7 @@ function NovaConversa({
           <p className="mx-2.5 mt-1.5 mb-2 shrink-0 text-xs font-medium text-wpp-suave">
             Prospectados ainda sem conversa
           </p>
-          <label className="mx-1 mb-1 flex h-9 shrink-0 items-center gap-2 rounded-full bg-wpp-busca px-3 text-wpp-suave">
+          <label className="mx-1 mb-1 flex h-11 shrink-0 items-center gap-2 rounded-full bg-wpp-busca px-3 text-wpp-suave">
             <Search className="size-4 shrink-0" aria-hidden="true" />
             <span className="sr-only">Procurar prospectado</span>
             <input
@@ -1521,8 +1538,15 @@ function NovaConversa({
           </div>
           <span className="mx-1 my-1.5 h-px shrink-0 bg-wpp-linha" />
           <Link
+            href={HREF_NOVO_PARCEIRO}
+            className="flex h-11 shrink-0 items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-wpp-sel md:h-10"
+          >
+            <Plus className="size-4 text-wpp-suave" aria-hidden="true" />
+            {ROTULO_DO_NOVO}
+          </Link>
+          <Link
             href="/parceiros"
-            className="flex h-10 shrink-0 items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-wpp-sel"
+            className="flex h-11 shrink-0 items-center gap-2.5 rounded-xl px-3 text-sm hover:bg-wpp-sel md:h-10"
           >
             <Users className="size-4 text-wpp-suave" aria-hidden="true" />
             Ver todos em Prospectados

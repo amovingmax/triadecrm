@@ -283,7 +283,26 @@ function Formulario({
         ) : null}
       </div>
 
-      {alvo === null || diaBloqueado ? null : tipo === 'reuniao' ? (
+      {alvo === null || diaBloqueado ? (
+        // O que ainda vem, dito desde o começo (30/12/2026): a folha parecia terminar no Dia,
+        // sem imóvel, sem hora e sem botão, para quem não tinha escolhido o cliente.
+        <div className="flex flex-col gap-3 border-t border-hairline pt-4">
+          <p id={`${id}-falta`} className="text-sm text-muted-foreground">
+            {diaBloqueado
+              ? 'Troque o dia para continuar.'
+              : `Escolha o ${VOCABULARIO.parceiro} para ver ${
+                  tipo === 'reuniao'
+                    ? 'os horários livres e o formato da reunião'
+                    : IMOVEL_NA_VISITA
+                      ? 'o imóvel e a hora da visita'
+                      : 'a hora da visita'
+                }.`}
+          </p>
+          <Button size="lg" className="h-11 md:h-10" disabled aria-describedby={`${id}-falta`}>
+            {tipo === 'reuniao' ? 'Marcar reunião' : 'Marcar visita'}
+          </Button>
+        </div>
+      ) : tipo === 'reuniao' ? (
         <ParteDaReuniao
           key={`${alvo.id}-${dia}-${para}`}
           alvo={alvo}

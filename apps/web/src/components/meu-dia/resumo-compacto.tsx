@@ -157,13 +157,13 @@ function CartaoCompacto({ metrica, ritmo }: { metrica: MetricaDoDia; ritmo: Ritm
           e o número dos dois cartões lado a lado fica na mesma altura. */}
       <p className="flex items-center gap-2.5 text-sm text-muted-foreground max-md:min-h-10">
         {Icone ? (
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-muted text-foreground">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-muted text-foreground max-md:hidden">
             <Icone className="size-4" aria-hidden="true" strokeWidth={1.75} />
           </span>
         ) : null}
-        {/* No celular o nome quebra em até duas linhas: em duas colunas de 375 px
-            sobram ~90 px ao lado do ícone, e "Contatos feitos" e "Visitas e
-            avaliações" viravam "Contatos fei…" e "Visitas e aval…". */}
+        {/* No celular o nome quebra em até duas linhas e o ícone sai (30/12/2026): ao lado
+            dele sobravam ~85 px, "Atendimentos" saía cortado e "Visitas e avaliações
+            marcadas" perdia a última palavra. */}
         <span className="min-w-0 leading-snug max-md:line-clamp-2 md:truncate">
           {metrica.rotulo}
         </span>

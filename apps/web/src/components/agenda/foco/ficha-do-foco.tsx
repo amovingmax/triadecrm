@@ -28,6 +28,7 @@ import {
   chaveDoCompromisso,
   diaDoInstante,
   linkDoMapa,
+  temMapa,
   lugarDeVerdade,
   ondeDoCompromisso,
   recortesDoCompromisso,
@@ -421,7 +422,7 @@ function Contato({
           </a>
         </Button>
       ) : null}
-      {c.tipo === 'visita' ? (
+      {c.tipo === 'visita' && temMapa(c) ? (
         <Button asChild variant="outline" className={tamanho}>
           <a href={linkDoMapa(c)} target="_blank" rel="noopener noreferrer">
             <MapPin aria-hidden="true" className={cn(emBarra && 'max-sm:hidden')} />

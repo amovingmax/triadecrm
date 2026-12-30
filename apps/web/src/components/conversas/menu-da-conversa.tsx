@@ -245,7 +245,7 @@ export function MenuDaConversa({
                       key={s.id}
                       type="button"
                       variant="outline"
-                      className="toque h-9 px-3"
+                      className="toque h-11 px-3 md:h-9"
                       onClick={fazer(() => void silenciar(s.id))}
                     >
                       {s.rotulo}

@@ -361,7 +361,7 @@ function Abas({ visao, aoTrocarVisao }: { visao: Visao; aoTrocarVisao: (v: Visao
           aria-selected={v.id === visao}
           onClick={() => aoTrocarVisao(v.id)}
           className={cn(
-            'toque h-[54px] border-b-2 text-[15px] whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-white/50',
+            'dedo toque h-[54px] border-b-2 text-[15px] whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-white/50',
             v.id === visao
               ? 'border-white font-semibold text-white'
               : 'border-transparent text-[#a5c3be] hover:text-white',

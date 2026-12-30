@@ -817,14 +817,14 @@ function CartaoDaDecisao({
             aria-expanded={modo?.tipo === 'ignorar'}
             onClick={() => abrir(modo?.tipo === 'ignorar' ? null : { tipo: 'ignorar' })}
             title="Fechar o aviso: já respondi, ou a IA encerra a pergunta."
-            className="inline-flex items-center gap-1 font-medium hover:text-foreground hover:underline disabled:opacity-50"
+            className="dedo inline-flex items-center gap-1 font-medium hover:text-foreground hover:underline disabled:opacity-50 max-md:min-h-11"
           >
             <EyeOff className="size-3.5" aria-hidden />
             Ignorar
           </button>
           <LinkDaConversa
             caminho={d.caminho}
-            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+            className="dedo inline-flex items-center gap-1 font-medium text-primary hover:underline max-md:min-h-11"
           >
             <MessageSquare className="size-3.5" aria-hidden />
             Ver conversa

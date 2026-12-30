@@ -128,6 +128,8 @@ function Formulario({ destino, aoFechar }: { destino: DestinoDoAnexo; aoFechar: 
           value={ponto}
           onChange={(e) => setPonto(e.target.value)}
           inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
           autoComplete="off"
           className={CAMPO}
         />

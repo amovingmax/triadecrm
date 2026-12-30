@@ -254,7 +254,9 @@ function Formulario({
         )}
       </div>
 
-      <fieldset className="flex flex-col gap-1.5">
+      {/* `min-w-0`: o fieldset nasce do tamanho do conteúdo, e um título comprido empurrava a
+          lista para fora da folha no celular, com o código do imóvel cortado (30/12/2026). */}
+      <fieldset className="flex min-w-0 flex-col gap-1.5">
         <legend className="pb-1.5 text-sm font-medium">O que mostrar</legend>
         {listaDeAnuncios.isPending ? (
           <p className="text-sm text-muted-foreground">Lendo os anúncios…</p>

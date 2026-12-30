@@ -5,11 +5,13 @@ import { ListTodo } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { createClient } from '@/lib/supabase/client';
+import { excluirTarefa } from '@/components/exclusao/acoes';
 
 /**
  * "Virar tarefa" (Fase 3): o que a pessoa pediu na mensagem vira tarefa minha,
  * para o próximo dia útil às 9h, com o texto dela no título. Um toque; a data
- * e o texto se ajustam depois, no Meu dia.
+ * e o texto se ajustam depois, no Meu dia. Um toque também por engano, com o
+ * botão embaixo de cada balão: o aviso traz o "Desfazer" (30/12/2026).
  */
 export function VirarTarefa({ mensagemId }: { mensagemId: string }) {
   const [feito, setFeito] = useState(false);
@@ -19,14 +21,29 @@ export function VirarTarefa({ mensagemId }: { mensagemId: string }) {
     setIndo(true);
     const { data, error } = await createClient().rpc('virar_tarefa', { p_message_id: mensagemId });
     setIndo(false);
-    if (error || !(data as { ok?: boolean } | null)?.ok) {
+    const r = data as { ok?: boolean; task_id?: string } | null;
+    if (error || !r?.ok) {
       toast.error('Não virou tarefa.');
       return;
     }
     setFeito(true);
     toast.success('Virou tarefa sua, para o próximo dia útil às 9h.', {
       description: 'Ajuste a data no Meu dia, se precisar.',
+      duration: 8_000,
+      action: r.task_id
+        ? { label: 'Desfazer', onClick: () => void desfazer(r.task_id!) }
+        : undefined,
     });
+  }
+
+  async function desfazer(tarefaId: string) {
+    const r = await excluirTarefa(tarefaId, 'Virou tarefa por engano, na conversa');
+    if (!r.ok) {
+      toast.error('Não deu para desfazer.', { description: 'A tarefa continua no Meu dia.' });
+      return;
+    }
+    setFeito(false);
+    toast.success('Desfeito: a tarefa saiu do Meu dia.');
   }
 
   // A pílula é pequena para não pesar embaixo de cada balão, mas o dedo acerta

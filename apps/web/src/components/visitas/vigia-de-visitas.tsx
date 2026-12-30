@@ -321,7 +321,7 @@ function HorariosLivres({
                   size="sm"
                   variant={ativo ? 'default' : 'outline'}
                   aria-pressed={ativo}
-                  className="toque max-md:h-10 max-md:px-3.5"
+                  className="toque max-md:px-3.5"
                   onClick={() => aoEscolher(a.dia, h)}
                 >
                   {horaTexto(h)}
@@ -427,7 +427,7 @@ function SugestaoDeHorario({
                 size="sm"
                 variant={ativo ? 'default' : 'outline'}
                 aria-pressed={ativo}
-                className="toque max-md:h-10 max-md:px-3.5"
+                className="toque max-md:px-3.5"
                 disabled={enviando}
                 onClick={() => aoEscolher(x)}
               >
@@ -774,7 +774,7 @@ export function CartaoDoPedido({
               <label
                 key={m}
                 htmlFor={`visita-motivo-${p.id}-${i}`}
-                className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm ${
+                className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm max-md:min-h-11 ${
                   motivo === m ? 'border-primary bg-primary/10' : 'bg-background'
                 }`}
               >
@@ -814,7 +814,7 @@ export function CartaoDoPedido({
         <span>Todos os admins foram avisados. Vale a primeira decisão.</span>
         <LinkDaConversa
           caminho={p.caminho}
-          className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+          className="dedo inline-flex items-center gap-1 font-medium text-primary hover:underline max-md:min-h-11"
         >
           <MessageSquare className="size-3.5" aria-hidden />
           Ver conversa
@@ -924,7 +924,7 @@ export function CartaoAguardando({
         )}
         <LinkDaConversa
           caminho={a.caminho}
-          className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          className="dedo ml-auto inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline max-md:min-h-11"
         >
           <MessageSquare className="size-3.5" aria-hidden />
           Ver conversa

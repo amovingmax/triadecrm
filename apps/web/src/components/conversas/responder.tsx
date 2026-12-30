@@ -475,13 +475,26 @@ export function TextoLivre({
           {(respostas.data ?? []).length > 0 ? (
             <BotaoRedondo
               onClick={() => {
+                // Com a lista aberta, o segundo toque a fecha e tira o "/" que o
+                // primeiro pôs: sem isto ele ficava na mensagem (30/12/2026).
+                if (digitando !== null) {
+                  setTexto(texto.replace(/\s?\/[a-z0-9_-]*$/i, ''));
+                  caixa.current?.focus();
+                  return;
+                }
                 // O "/" no fim do texto abre a lista das respostas prontas, a
                 // mesma que aparece quando se digita a barra.
                 setTexto(texto.length === 0 || /\s$/.test(texto) ? `${texto}/` : `${texto} /`);
                 caixa.current?.focus();
               }}
               aria-label="Respostas prontas"
-              className="max-md:h-[42px] max-md:w-9 md:order-3"
+              aria-expanded={digitando !== null}
+              // No celular o raio dá lugar ao texto, como no WhatsApp: com a mensagem começada
+              // ele tomava 36 dos 200 px da linha. O "/" digitado continua abrindo a lista.
+              className={cn(
+                'max-md:h-[42px] max-md:w-9 md:order-3',
+                limpo.length > 0 && digitando === null && 'max-md:hidden',
+              )}
             >
               <Zap aria-hidden="true" />
             </BotaoRedondo>

@@ -194,12 +194,15 @@ export function BuscaDaLista({
   aoMudar,
   className,
   placeholder = 'Buscar nome, bairro ou mensagem',
+  aoFocar,
 }: {
   valor: string;
   aoMudar: (q: string) => void;
   className?: string;
   /** A caixa Clientes (13/11/2026) busca por nome, telefone ou mensagem. */
   placeholder?: string;
+  /** No celular, com o teclado aberto, a tela tira do alto o que não é a busca. */
+  aoFocar?: (focada: boolean) => void;
 }) {
   const id = useId();
   const [texto, setTexto] = useState(valor);
@@ -238,6 +241,8 @@ export function BuscaDaLista({
         inputMode="search"
         autoComplete="off"
         enterKeyHint="search"
+        onFocus={() => aoFocar?.(true)}
+        onBlur={() => aoFocar?.(false)}
         placeholder={placeholder}
         aria-describedby={`${id}-dica`}
         value={texto}

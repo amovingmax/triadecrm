@@ -1,10 +1,12 @@
 'use client';
 
-import { Plus } from 'lucide-react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Plus, UserRound } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useRouter } from 'next/navigation';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
+import { buscarParceirosParaAgenda } from '@/components/agenda/consultas';
 import { TEMAS } from '@/components/tema/alternador-tema';
 import {
   CommandDialog,
@@ -18,6 +20,10 @@ import {
 import { FILTRO_DE_PERFIL, ROTULO_DO_NOVO } from '@/components/parceiros/tipos';
 import { type AppRole } from '@/lib/auth/role';
 import { HREF_NOVO_PARCEIRO, navegacaoPara, podeCriarParceiro } from '@/lib/navegacao';
+import { maiuscula, VOCABULARIO } from '@/lib/vocabulario';
+
+/** Com uma letra só, a lista de nomes seria quase a base inteira. */
+const MINIMO_PARA_BUSCAR = 2;
 
 /**
  * Paleta de comandos (⌘K, ou Ctrl+K fora do Mac): ir para qualquer módulo, abrir o
@@ -27,6 +33,10 @@ import { HREF_NOVO_PARCEIRO, navegacaoPara, podeCriarParceiro } from '@/lib/nave
  * tem um "Buscar no CRM" que abre esta mesma paleta (16/11/2026).
  *
  * A lista de módulos é a mesma da lateral e já vem filtrada pelo papel.
+ *
+ * Desde 30/12/2026 ela também acha GENTE: quem digita "Maria" ou o fim de um telefone
+ * na lupa do celular procura uma pessoa, e recebia "Nada com esse nome". A busca é a do
+ * campo de cliente da Agenda (nome, telefone, @, CNPJ, bairro), e vem antes dos módulos.
  *
  * ===========================================================================
  * A DESCRIÇÃO É O ÍNDICE, E AGORA TAMBÉM É TEXTO
@@ -57,6 +67,29 @@ export function ListaDaPaleta({
 
   const itens = navegacaoPara(papel);
 
+  const [texto, setTexto] = useState('');
+  const [consulta, setConsulta] = useState('');
+  useEffect(() => {
+    const espera = setTimeout(() => setConsulta(texto.trim()), 200);
+    return () => clearTimeout(espera);
+  }, [texto]);
+  // Fechou, a próxima abertura começa em branco.
+  const [estavaAberta, setEstavaAberta] = useState(aberta);
+  if (estavaAberta !== aberta) {
+    setEstavaAberta(aberta);
+    if (!aberta) setTexto('');
+  }
+  const buscando = texto.trim().length >= MINIMO_PARA_BUSCAR;
+  const pessoas = useQuery({
+    queryKey: ['agenda', 'autocompletar-parceiro', consulta],
+    queryFn: () => buscarParceirosParaAgenda(consulta),
+    enabled: aberta && consulta.length >= MINIMO_PARA_BUSCAR,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+  const achadas = buscando ? (pessoas.data ?? []) : [];
+  const procurando = buscando && (pessoas.isFetching || consulta !== texto.trim());
+
   /** Fecha antes de navegar: a paleta não pode ficar por cima da tela que ela abriu. */
   const executar = useCallback(
     (acao: () => void) => {
@@ -70,15 +103,49 @@ export function ListaDaPaleta({
     <CommandDialog
       open={aberta}
       onOpenChange={aoMudar}
-      titulo="Paleta de comandos"
-      descricao="Busque um módulo ou uma ação e confirme com Enter."
+      titulo="Buscar no CRM"
+      descricao={`Busque um ${VOCABULARIO.parceiro}, uma tela ou uma ação e confirme com Enter.`}
     >
-      <CommandInput placeholder="Buscar módulo ou ação" />
+      <CommandInput
+        value={texto}
+        onValueChange={setTexto}
+        aria-label="Buscar no CRM"
+        placeholder="Nome, telefone ou tela"
+        enterKeyHint="go"
+      />
       <CommandList>
         <CommandEmpty>
-          Nada com esse nome. Busque pelo módulo (parceiros, funis) ou pelo que você quer fazer
-          (registrar, importar planilha, rota).
+          {procurando
+            ? 'Procurando…'
+            : pessoas.isError
+              ? 'A busca de pessoas falhou. Tente de novo em instantes.'
+              : 'Nada com esse nome. Tente parte do nome, o fim do telefone, ou o nome da tela.'}
         </CommandEmpty>
+
+        {achadas.length > 0 ? (
+          <CommandGroup heading={maiuscula(VOCABULARIO.parceiros)}>
+            {achadas.map((p) => (
+              <CommandItem
+                key={p.id}
+                className="group h-auto min-h-11 items-start py-2 md:min-h-9"
+                value={`pessoa ${p.id}`}
+                // Quem achou foi o banco (telefone, @, bairro): o que foi digitado vai como
+                // palavra-chave para o filtro da paleta não esconder o achado.
+                keywords={[texto, p.nome]}
+                onSelect={() => executar(() => router.push(`/parceiros/${p.id}`))}
+              >
+                <UserRound className="mt-0.5" aria-hidden="true" />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate">{p.nome}</span>
+                  <span className="truncate text-xs leading-snug text-muted-foreground group-data-[selected=true]:text-accent-foreground">
+                    {[p.categoria, p.bairro, p.etapa].filter(Boolean).join(' · ') ||
+                      'Abrir a ficha'}
+                  </span>
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ) : null}
 
         <CommandGroup heading="Ir para">
           {itens.map((item) => {

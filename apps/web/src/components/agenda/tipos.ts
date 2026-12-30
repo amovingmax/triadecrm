@@ -10,6 +10,7 @@ import {
   SLUGS_REUNIAO_AGENDADA,
   type DesfechoCatalogo,
 } from '@/components/registro/tipos';
+import { EMPRESA } from '@/lib/empresa';
 import { maiuscula, VOCABULARIO } from '@/lib/vocabulario';
 
 import type { ImovelDaVisita } from './imovel-da-visita';
@@ -748,6 +749,14 @@ export function linkDoMapa(c: Compromisso): string {
 /** `true` quando o link do mapa é uma busca pelo nome, e não por endereço. */
 export function mapaPorNome(c: Compromisso): boolean {
   return !enderecoDaVisita(c);
+}
+
+/**
+ * O botão do Maps leva a algum lugar? Na KOMUNE a busca pelo nome acha o buffet; na Imova quem
+ * se visita é o imóvel, e procurar o nome do cliente no mapa abria qualquer coisa (30/12/2026).
+ */
+export function temMapa(c: Compromisso): boolean {
+  return !EMPRESA.modulos.agendaComImovel || !mapaPorNome(c);
 }
 
 /** Onde o compromisso acontece, para a linha do cartão. */
