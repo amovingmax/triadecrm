@@ -14357,3 +14357,4 @@ RF-CON-05, só na Imova. Defeito achado ao fazer o "Ignorar".
 - **O que muda** (`20261230190000`): o que ele disse até a hora da decisão está decidido, como no "Ignorar"; vale também para o "Para decidir" (`app.visita_sem_dia`). Se ele falar em visita depois, nasce pedido novo.
 - **Não muda:** o botão, o motivo, os textos, a Agenda, o envio, o site e a KOMUNE.
 - **Conferido:** bancos do zero, pgTAP 7.721 na Imova (12 novos, no 312, que falham sem o conserto) e 4.734 na KOMUNE.
+- **NO AR na Imova desde 30/12/2026, 16h57** (só banco, `20261230190000`; `main` `f23e9808`). As duas funções estão iguais às testadas; as de antes estão em `~/triadecrm-backups/imova-antes-nao-e-possivel-20261230`.
