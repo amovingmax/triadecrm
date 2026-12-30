@@ -417,11 +417,11 @@ export async function executar<Entrada, Saida>(
 
 /** O laço passou do teto de voltas ou do prazo sem resposta final. Nada foi decidido. */
 export class TetoDoLacoError extends Error {
-  readonly motivo: 'voltas' | 'prazo';
+  readonly motivo: 'voltas' | 'prazo' | 'parado';
   readonly aiRunIds: readonly number[];
 
-  constructor(motivo: 'voltas' | 'prazo', aiRunIds: readonly number[]) {
-    super(`O laço com ferramentas parou sem resposta final (${motivo === 'voltas' ? 'teto de voltas' : 'prazo'}).`);
+  constructor(motivo: 'voltas' | 'prazo' | 'parado', aiRunIds: readonly number[]) {
+    super(`O laço com ferramentas parou sem resposta final (${motivo === 'voltas' ? 'teto de voltas' : motivo}).`);
     this.name = 'TetoDoLacoError';
     this.motivo = motivo;
     this.aiRunIds = aiRunIds;
@@ -438,6 +438,8 @@ export interface OpcoesDoLaco {
   readonly prazoMs?: number;
   /** O modelo, quando a configuração escolheu outro que não o da versão. */
   readonly modelo?: ModeloAlvo;
+  /** Quem pediu desistiu: a próxima volta não sai (o "Parar" do Assistente, 30/12/2026). */
+  readonly parar?: () => boolean;
 }
 
 export interface ExecutadaComFerramentas<Saida> {
@@ -536,6 +538,7 @@ export async function executarComFerramentas<Entrada, Saida>(
     if (opcoes.prazoMs !== undefined && Date.now() - comecou > opcoes.prazoMs) {
       throw new TetoDoLacoError('prazo', aiRunIds);
     }
+    if (opcoes.parar?.() === true) throw new TetoDoLacoError('parado', aiRunIds);
     if (await alvoEstaSuprimido(contexto, vinculos)) {
       const id = await bloquear('alvo suprimido na entrega (RF-CON-18): a volta não saiu');
       throw new AlvoSuprimidoError(vinculos.organizationId ?? null, id);

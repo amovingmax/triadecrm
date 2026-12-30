@@ -460,16 +460,15 @@ describe('preços e conta por chamada', () => {
         comCache: 0.00006,
       },
       {
-        // O chat de comandos dos admins da Imova (30/12/2026), no Sonnet 5.5. A conta é de UMA
-        // ida, sem ferramenta; um pedido real faz de duas a quatro, relendo as buscas e a
-        // conversa do lead: de US$ 0,01 a 0,04 por pedido.
+        // O Claude dentro do CRM, para os admins da Imova (30/12/2026), no Sonnet 5.5. A conta
+        // é de UMA ida, sem ferramenta; um pedido real faz de duas a dez, relendo o que achou.
         id: 'assistente-imova',
         modelo: 'claude-sonnet-5-5',
-        tokensDeSistema: 1987,
-        tokensDaMensagem: 58,
-        tokensDeSaida: 59,
-        semCache: 0.00468,
-        comCache: 0.0011,
+        tokensDeSistema: 4329,
+        tokensDaMensagem: 60,
+        tokensDeSaida: 29,
+        semCache: 0.00907,
+        comCache: 0.00128,
       },
     ]);
   });
