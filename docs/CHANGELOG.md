@@ -14356,6 +14356,9 @@ A crítica (`/impeccable critique`) deu 24 de 40, com 36 achados: 5 para corrigi
 - **Conversas:** "Virar tarefa" tem Desfazer; o raio fecha no segundo toque e tira o "/"; "Novo contato" dentro da Nova conversa.
 - **Na Imova:** "Como chegar" some da visita sem endereço (abria o mapa pelo nome do cliente); razão social, CNPJ e site ficam recolhidos em "Dados de empresa".
 
+**O cartão de aviso no alto**
+- "Cliente ainda sem resposta" e "Novo lead do portal" caíam em cima do cabeçalho e, por até 30 s, a lupa, as decisões, o Assistente e o voltar da conversa não respondiam ao toque. No celular todo aviso sai abaixo do cabeçalho (`app/layout.tsx`), e esses dois ficam 8 s (`avisos/duracao-do-cartao.ts`). No computador nada mudou. Achado na última conferência, fora dos 36 da crítica.
+
 **Toque e leitura**
 - Botões abaixo de 44 px passaram a ter área de toque de 44 px (`@utility dedo`), sem mudar o desenho.
 - Explicações longas no alto das telas mostram duas linhas e "Ler mais" (`ui/texto-que-recolhe.tsx`).

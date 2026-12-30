@@ -22,6 +22,7 @@ import {
   type Anunciadas,
   type EsperaParaAvisar,
 } from './aviso-de-espera';
+import { duracaoDoCartao } from './duracao-do-cartao';
 import { estaSilenciado, somEstaLigado } from './preferencias';
 import { useAvisos, type AlvoDaConversa } from './provedor-avisos';
 import { destinoDoAviso } from './regra';
@@ -137,7 +138,7 @@ export function VigiaDeEspera({
         toast(tituloDaEspera(espera), {
           id: `espera:${chaveDaEspera(espera)}`,
           description: linhaDaEspera(espera),
-          duration: DURACAO_DO_CARTAO_MS,
+          duration: duracaoDoCartao(DURACAO_DO_CARTAO_MS),
           action: { label: botaoDaEspera(espera), onClick: () => abrir([alvoDa(espera)]) },
         });
       }
@@ -147,7 +148,7 @@ export function VigiaDeEspera({
           `Mais ${resto} ${resto === 1 ? 'cliente esperando' : 'clientes esperando'} resposta`,
           {
             id: `esperas:${novas.map(chaveDaEspera).join(',')}`,
-            duration: DURACAO_DO_CARTAO_MS,
+            duration: duracaoDoCartao(DURACAO_DO_CARTAO_MS),
             action: {
               label: 'Ver conversas',
               onClick: () => roteadorAgora.current.push('/conversas'),

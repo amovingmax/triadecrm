@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef } fr
 import { toast } from 'sonner';
 
 import { mostrarAviso, ouvirCliqueNoAviso } from '@/components/avisos/aviso-do-navegador';
+import { duracaoDoCartao } from '@/components/avisos/duracao-do-cartao';
 import { estaSilenciado, somEstaLigado } from '@/components/avisos/preferencias';
 import { outraAbaJaTocou, somDestravado, tocarSom } from '@/components/avisos/som';
 import { EMPRESA } from '@/lib/empresa';
@@ -136,7 +137,7 @@ export function VigiaDeLeads({
         toast('Novo lead do portal', {
           id: `lead:${lead.id}`,
           description: linhaDoLead(lead),
-          duration: DURACAO_DO_CARTAO_MS,
+          duration: duracaoDoCartao(DURACAO_DO_CARTAO_MS),
           action: { label: 'Ver lead', onClick: () => abrir([lead.id]) },
         });
       }
@@ -144,7 +145,7 @@ export function VigiaDeLeads({
       if (resto > 0) {
         toast(`Mais ${resto} ${resto === 1 ? 'lead novo' : 'leads novos'} do portal`, {
           id: `leads:${leads.map((l) => l.id).join(',')}`,
-          duration: DURACAO_DO_CARTAO_MS,
+          duration: duracaoDoCartao(DURACAO_DO_CARTAO_MS),
           action: { label: 'Ver leads', onClick: () => abrir([]) },
         });
       }

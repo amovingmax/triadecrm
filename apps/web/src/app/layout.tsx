@@ -151,7 +151,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               âmbar e azul) fora da rampa, e o verde de sucesso é praticamente o #34d399
               que significa `cliente` na escala térmica. Sem ele o aviso volta aos tokens
               de sonner.tsx, e o erro entra pela brasa só no ícone e na borda (globals.css). */}
-          <Toaster position="top-center" closeButton />
+          {/* No celular o aviso sai abaixo do cabeçalho, na altura do cartão "Nova mensagem"
+              (30/12/2026): em cima dele, cobria por até 30 s a lupa, as decisões, o Assistente
+              e o voltar da conversa. */}
+          <Toaster
+            position="top-center"
+            closeButton
+            mobileOffset={{ top: 'calc(env(safe-area-inset-top, 0px) + 4rem)' }}
+          />
         </ProvedorTema>
       </body>
     </html>
