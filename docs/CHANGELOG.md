@@ -14336,6 +14336,29 @@ RF-CON-27, só na Imova. É a segunda falha dos áudios de 28/12.
 
 **Pendente:** ver o primeiro áudio limpo pela v2. Continua valendo a falta de repetição quando quem falha é o próprio transcritor (rede ou máquina fora): aí não há texto a gravar, e a IA pede para o cliente escrever. Para repetir, o worker-wa teria de mandar a `chave`, e o caminho de entrada do WhatsApp está congelado.
 
+## "Ignorar" no aviso de pedido de visita (30/12/2026)
+
+RF-CON-05, só na Imova. Pedido do dono, com print do cartão: "Tem que ter o botão de ignorar".
+
+- **O botão:** "Ignorar" no cartão do pedido de visita, no botão "Visitas" do topo e na Agenda ("Precisam de você"). Um toque, sem confirmação: o aviso some para todos os admins, nada é mandado ao cliente, nada entra na Agenda e a IA segue como estava. O primeiro admin vale.
+- **Banco** (`20261230180000`): situação `ignorada` em `visita_pedidos` e `public.visita_pedido_ignorar`, só para admin. O push, a cobrança dos 30 minutos e o "Para decidir" param junto.
+- **O aviso só some** (dono: "o aviso so some e nao acontece nada"): o pedido aberto segura a retomada (a IA escrever sozinha a quem ficou quieto) e a conclusão automática do Corretor. Ignorar não solta nenhuma das duas; elas só voltam ao normal se o cliente escrever de novo.
+- **O ignorado não volta sozinho:** a rodada de 1 minuto que abre pedido para quem falou em visitar (`app.visita_pedidos_completar`) reabriria o aviso quando o cliente tivesse falado de novo com ele ainda na tela. O que ele disse até a hora do "Ignorar" fica ignorado; se falar em visita depois, nasce pedido novo.
+- **O retorno que a IA prometeu** deixa de ser cobrado e conta como sem retorno, igual ao aviso de decisão ignorado.
+- **Não muda:** os textos, o envio do WhatsApp, os robôs e a KOMUNE, onde a migração não faz nada.
+- **Conferido:** bancos do zero, pgTAP 7.709 na Imova (31 novos, no 311) e 4.734 na KOMUNE; site 3.037 testes, tipos e lint. No Chrome, no computador e no celular: o aviso some, o número do topo cai e nenhuma mensagem sai.
+- **NO AR na Imova desde 30/12/2026, 16h50** ("Pode subir"): na `main` (`614a5e01`), banco (`20261230180000`) e site `imova-klqxlpn3v` (volta: `imova-dtpqpj0y2`). As cinco funções trocadas estão iguais às testadas; as de antes ficaram em `~/triadecrm-backups/imova-antes-ignorar-visita-20261230/VOLTAR.sql`. Robôs e KOMUNE não mudaram.
+
+## "Não é possível" não reabre o pedido de visita (30/12/2026)
+
+RF-CON-05, só na Imova. Defeito achado ao fazer o "Ignorar".
+
+- **O que acontecia:** o cliente falou de novo em visita com o aviso ainda aberto, o admin tocou em "Não é possível", e em 1 minuto a rodada (`app.visita_pedidos_completar`) abria outro pedido por causa da fala que já estava lá.
+- **O que muda** (`20261230190000`): o que ele disse até a hora da decisão está decidido, como no "Ignorar"; vale também para o "Para decidir" (`app.visita_sem_dia`). Se ele falar em visita depois, nasce pedido novo.
+- **Não muda:** o botão, o motivo, os textos, a Agenda, o envio, o site e a KOMUNE.
+- **Conferido:** bancos do zero, pgTAP 7.721 na Imova (12 novos, no 312, que falham sem o conserto) e 4.734 na KOMUNE.
+- **NO AR na Imova desde 30/12/2026, 16h57** (só banco, `20261230190000`; `main` `f23e9808`). As duas funções estão iguais às testadas; as de antes estão em `~/triadecrm-backups/imova-antes-nao-e-possivel-20261230`.
+
 ## O Tríade no celular: varredura e consertos (30/12/2026)
 
 RF-CON-05, RF-BAS-15. Pedido do dono: conferir a responsividade da Imova no celular (campos, layout, informação faltando, o teclado no Assistente) e corrigir. **Só local**, branch `celular-imova`: nada publicado, nada na `main`. Sem migração, sem mudança nos workers e sem tocar no envio e na entrada do WhatsApp.

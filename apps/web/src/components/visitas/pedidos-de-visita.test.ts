@@ -26,6 +26,7 @@ import {
   textoDaDecisao,
   textoDaProposta,
   textoDaResposta,
+  textoDoIgnorar,
 } from './pedidos-de-visita';
 
 /** O aviso do pedido de visita presencial (24 e 25/11/2026, só na Imova). */
@@ -332,6 +333,32 @@ describe('o que o aviso diz depois da decisão', () => {
       descricao: 'Quem decidiu foi Ana Admin.',
       tom: 'aviso',
     });
+  });
+});
+
+describe('"Ignorar" (30/12/2026)', () => {
+  it('diz que nada foi mandado ao cliente', () => {
+    expect(textoDoIgnorar(lerResultado({ ok: true }))).toEqual({
+      titulo: 'Pedido ignorado',
+      descricao: 'Nada foi mandado ao cliente.',
+      tom: 'sucesso',
+    });
+  });
+
+  it('outro admin decidiu antes: diz quem', () => {
+    expect(
+      textoDoIgnorar(lerResultado({ ok: false, motivo: 'ja_decidido', por: 'Janio Ramalho' })),
+    ).toEqual({
+      titulo: 'Esse pedido já foi decidido',
+      descricao: 'Quem decidiu foi Janio Ramalho.',
+      tom: 'aviso',
+    });
+  });
+
+  it('não some calado quando dá errado', () => {
+    expect(textoDoIgnorar(lerResultado({ ok: false, motivo: 'nao_existe' })).tom).toBe('aviso');
+    expect(textoDoIgnorar(lerResultado({ ok: false, motivo: 'sem_permissao' })).tom).toBe('erro');
+    expect(textoDoIgnorar(lerResultado(null))).toMatchObject({ tom: 'erro' });
   });
 });
 

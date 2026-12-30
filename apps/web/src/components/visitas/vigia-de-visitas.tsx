@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, CalendarDays, Clock, MapPin, MessageSquare } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Clock, EyeOff, MapPin, MessageSquare } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -31,6 +31,7 @@ import {
   horaSugerida,
   horaTexto,
   horariosDoPeriodo,
+  ignorarPedidoDeVisita,
   janelaDoPedido,
   lerPedidosAguardando,
   lerPedidosDeVisita,
@@ -47,6 +48,7 @@ import {
   textoDaConfirmacao,
   textoDaDecisao,
   textoDaResposta,
+  textoDoIgnorar,
 } from './pedidos-de-visita';
 import {
   buscarHorariosAbertos,
@@ -64,7 +66,8 @@ import {
  * do banco, na rodada de 10 segundos); qualquer admin decide, e o primeiro vale. Em
  * 25/11/2026, depois do protótipo aprovado: o aviso mostra o nome do cliente, o local
  * da visita e o dia e o horário pedidos, com Aceitar, Agendar e Não é possível; cada
- * botão abre, dentro do próprio aviso, a mensagem exata que o cliente vai receber.
+ * botão abre, dentro do próprio aviso, a mensagem exata que o cliente vai receber. Em
+ * 30/12/2026, "Ignorar": um toque, o aviso some para todos e nada vai ao cliente.
  *
  * O que faz, em qualquer tela do CRM:
  * - a cada 30 segundos, e ao voltar para a aba, lê os pedidos abertos e as propostas
@@ -544,6 +547,23 @@ export function CartaoDoPedido({
     }
   };
 
+  // "Ignorar" (30/12/2026): some para todos os admins, num toque; nada vai ao cliente.
+  const ignorar = async () => {
+    setEnviando(true);
+    setErro(null);
+    try {
+      const r = await ignorarPedidoDeVisita(p.id);
+      mostrar(textoDoIgnorar(r));
+      if (r.ok || r.motivo === 'ja_decidido' || r.motivo === 'nao_existe') aoMudar();
+    } catch (e) {
+      toast.error('Não deu para ignorar', {
+        description: e instanceof Error ? e.message : 'Tente de novo.',
+      });
+    } finally {
+      setEnviando(false);
+    }
+  };
+
   const voltar = (
     <Button size="sm" variant="ghost" onClick={() => abrir(null)} disabled={enviando}>
       Voltar
@@ -636,6 +656,20 @@ export function CartaoDoPedido({
             Não é possível
           </Button>
         </div>
+      )}
+
+      {modo === null && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-full text-muted-foreground"
+          disabled={enviando}
+          title="O aviso some para todos os admins. Nada é mandado ao cliente."
+          onClick={() => void ignorar()}
+        >
+          <EyeOff aria-hidden />
+          Ignorar
+        </Button>
       )}
 
       {modo === 'aceitar' && (

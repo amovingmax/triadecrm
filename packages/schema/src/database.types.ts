@@ -14838,6 +14838,7 @@ export type Database = {
         }
         Returns: Json
       }
+      visita_pedido_ignorar: { Args: { p_id: string }; Returns: Json }
       visita_pedidos_abertos: { Args: never; Returns: Json }
       visita_pedidos_aguardando: { Args: never; Returns: Json }
       voz_abrir_ligacao: {
