@@ -14262,3 +14262,50 @@ O admin pede à IA, dentro do CRM, o que hoje pede por fora. Protótipo aprovado
 - Mandar mensagem a um lote que já existe e chamar com modelo da Meta quem está fora das 24 h: hoje, na tela Lotes.
 
 **Decisão humana:** por quanto tempo guardar as conversas do admin com o Assistente (LGPD; hoje ficam sem prazo).
+
+## A IA chama o cliente no dia que ele pediu, só na Imova — 30/12/2026 (RF-CON-09, RF-CON-05)
+
+Pedido do dono, com uma conversa de 30/12 em que a cliente preferiu falar "na segunda-feira": "a IA que atende deve ter isso como uma tarefa futura e quando chegar o dia ela deve enviar essa mensagem ao lead", com o modelo "Bom dia", "e assim que ela responder a IA que atende prossegue o atendimento".
+
+- **O que já existia:** a leitura do cliente anotava o combinado com a data certa (`compromissos_da_conversa`), mas ninguém o cumpria. Faltava só quem executasse.
+- **Como fica:** o combinado vira uma tarefa da IA (`ia_retornos`). No dia, às 9h ou na hora que o cliente disse, ela manda "Bom dia!": o modelo aprovado com a janela de 24 h fechada, a mesma frase sem custo com ela aberta. Domingo e feriado passam para o próximo dia de envio. Quando ele responde, a IA lê junto qual era o combinado e continua.
+- **Só entra** o que o cliente pediu e foi a IA quem combinou. "Vou verificar e retorno", mandar foto ou valor, ligação e visita seguem com a equipe: das 20 promessas com data já anotadas na Imova, só uma é um retorno desses.
+- **Não sai** se, no dia, ele já escreveu ou a equipe já falou com ele, ou se antes houve visita, desinteresse, negócio fechado, conversa concluída ou outro dia combinado.
+- **Se era para sair e não saiu**, os admins recebem "Chame você" no celular e a cobrança volta para a equipe.
+- **Enquanto está marcado:** a equipe não é cobrada (nem no aviso de espera, no Meu dia ou no "esperando a gente" da conversa), a retomada automática e o Corretor esperam, e a próxima ação do negócio diz o dia certo. Um "obrigada" depois não reabre a cobrança; uma pergunta nova, sim, a partir dela.
+- **O pedido de visita sem dia não desfaz o combinado:** o CRM abre um sozinho, minutos depois, para quem só falou em visitar. Só cancela o pedido com dia, ou o que a equipe já aprovou ou respondeu.
+- **Na conversa:** "A IA chama Fulano na segunda, 04/01, às 09:00, como combinado", com "Mudar o dia" e "Cancelar".
+- **Não muda:** o caminho de envio e as travas do WhatsApp, o prompt da IA (sem bateria e sem gasto de IA), o worker e a KOMUNE.
+- **Custo:** um modelo de marketing por combinado, quando a janela já fechou.
+- **Conferido:** banco da Imova do zero (219 arquivos, 7.528 testes, 76 deles no pgTAP 306) e da KOMUNE (135 arquivos, 4.724 testes, nenhuma peça nova lá), lint dos dois sem erro; no site, testes, tipos, lint e build. No Chrome, no computador e no celular: a frase na conversa, mudar o dia, a recusa do domingo, cancelar e o Meu dia. Foi a tela que mostrou o cancelamento pelo pedido de visita sem dia e a cobrança que continuava no "esperando a gente"; os dois foram corrigidos antes de publicar.
+- **NO AR na Imova desde 30/12/2026, 12h27:** banco (`20261230150000`) e site (`imova-842cskwyo`, main `680012e9`; volta `imova-ogc7fm6xw`). A KOMUNE não foi publicada; o arquivo da migração não faz nada lá. O `db push` da Imova ainda pede os arquivos `20261224110000` e `20261224130000` da branch `laboratorio-2312`.
+- **Pendente:** ver a primeira chamada de verdade, na segunda, 04/01, às 9h.
+
+## Três consertos da varredura: áudio barrado, Next.js e histórico do cron (30/12/2026)
+
+Itens 19, 17 e 18 da varredura de 30/12.
+
+- **NO AR na Imova desde 30/12/2026, 12h43** ("Pode publicar na Imova e subir para a main"): na `main` (`05801451`, com o CI do GitHub todo verde); banco às 12h40 (`20261230160000`); robô `imova-worker-ai` v49 às 12h42, imagem `medidas-05801451` (volta: `fonte-f8099e16`); site `imova-guqp6wqcq` (volta: `imova-842cskwyo`). A KOMUNE não foi publicada.
+- **Banco da Imova depois da limpeza:** de 582 para 195 MB; o histórico ficou com 323 mil linhas. Uma rodada do avisador falhou no segundo da limpeza e a seguinte correu normal.
+- **A página da Inteligência de mercado voltou:** o arquivo `privado/inteligencia/painel.html.gz` não ia nos deploys da Imova desde 21/12, 18h28 (`imova-q7arjohb9`), e o menu abria "ainda não tem página". Foi junto agora, na mesma versão que estava no ar até ali. **Quem publicar o site da Imova** copia esse arquivo de `~/triadecrm-publicar-imova` para a cópia limpa.
+- O `db push` da Imova ainda pede os arquivos `20261224110000` e `20261224130000` da branch `laboratorio-2312`.
+
+**A trava de dado pessoal confundia medida e preço com telefone (LGPD, PRD §10).**
+- Em dezembro ela barrou 52 chamadas da IA da Imova, quase sempre por preço colado na área ("R$ 450.000,00 450 m²"), faixa de aluguel ("R$3000-3600") ou medida de imóvel ditada em áudio. Em 28/12 um áudio de proprietária oferecendo duas casas ficou sem transcrição por isso.
+- `apps/workers/src/ia/blindagem.ts`: antes de cortar, o robô tenta separar o que está colado sem perder nada (`SEPARACOES`: "e" entre preço e área; "m²" → "metros quadrados"; "3000-3600" → "3000 a 3600"). `execucao.ts` (`montarChamada`) faz o mesmo quando a conferência acusa e passa o texto pela conferência inteira de novo. A auditoria (`auditoria-pii.ts`) não mudou: nenhum desconto nela. 24 grafias de telefone em 7 frases continuam barradas nos testes.
+- `packages/prompts/src/nucleo/pseudonimizacao.ts`: "1.338,99, 2.021 m²" não vira mais `[[TELEFONE_1]]`.
+- `tarefas.ts` (`transcrever`), só na Imova: se a limpeza do áudio seria barrada, a conversa recebe o texto como o transcritor ouviu, sem chamar modelo nenhum; antes ficava sem texto. Confiança abaixo de 0,6 ganha "[inaudível]". Na KOMUNE nada muda.
+
+**Next.js 16.3.4 → 16.5.3**, com as correções de segurança da 16.5.2.
+- `pnpm audit --prod`: as críticas caem de 5 para 2, e nenhuma das que sobram é do Next (`proxy-addr` e `cross-spawn`, da ferramenta `shadcn`, que não roda no site).
+- `inteligencia/pagina-pronta.ts` ganhou `turbopackIgnore` nas duas leituras de disco: sem isso o 16.5 levava o projeto inteiro (1.172 arquivos) na função do painel. O arquivo da página continua indo por `outputFileTracingIncludes` (conferido na montagem).
+- `experimental.agentUpgrade: false`: o Next passou a escrever no AGENTS.md ordens de atualização para assistentes de IA.
+- Conferido no Chrome, com o site montado para produção: 8 telas, no computador e no celular, iguais pixel a pixel às da versão no ar.
+
+**O histórico do cron se limpa** (`20261230160000`, as duas empresas).
+- `cron.job_run_details` nunca era limpo: na Imova, 2,1 milhões de linhas e 436 dos 582 MB do banco; na KOMUNE, 1,1 milhão e 181 dos 310 MB.
+- `app.cron_historico_limpar()` guarda 7 dias, e 30 dias das falhas; roda todo dia às 4h50 de Natal. A migração faz a primeira limpeza. Ensaio com 2,1 milhões de linhas: 0,6 s, de 362 para 37 MB.
+
+Testes, já com o retorno combinado: robô 1.143, prompts 805, site 3.009; pgTAP 7.538 na Imova e 4.734 na KOMUNE.
+
+Pendente: ver o primeiro áudio de medidas entrar com texto. Dois áudios de 28/12 (13h37 e 13h42) continuam sem texto: o conserto vale para os novos. Na KOMUNE a limpeza espera as 140 migrações pendentes. Continuam altas no `pnpm audit` as versões de `sharp` e `zod`, não mexidas aqui.

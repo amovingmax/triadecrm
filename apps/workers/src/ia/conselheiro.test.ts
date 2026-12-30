@@ -604,15 +604,28 @@ describe('o conselheiro: número que parece telefone não para a leitura (30/11/
     proxima_acao: null,
   };
 
-  it('o caso de 28/11 ("1.700.000, 450" na ficha): o trecho sai da leitura, e o conselho é gravado', async () => {
-    const { banco, contexto, gravacoes, pedidos } = montar({
+  // O que a separação das medidas não resolve: números sem unidade nenhuma.
+  const SEM_UNIDADE = { ...FICHA, resumo: 'Gostou da casa 1700; 450; 320; 12, na Av. Estrela do Mar.' };
+
+  it('o caso de 28/11 ("1.700.000, 450" na ficha): preço e área vão inteiros para a leitura', async () => {
+    const { contexto, gravacoes, pedidos, linhas } = montar({
       entradaLead: entradaDoLead({ ficha: FICHA }),
+    });
+    expect(await tratarTrabalho(contexto, DO_LEAD)).toMatchObject({ feito: true });
+    expect(gravacoes).toHaveLength(1);
+    expect(JSON.stringify(pedidos[0])).toContain('R$ 1.700.000, e 450 m²');
+    expect(linhas.some((l) => l.msg.includes('parecia ter dado pessoal'))).toBe(false);
+  });
+
+  it('número sem unidade: o trecho sai da leitura, e o conselho é gravado', async () => {
+    const { banco, contexto, gravacoes, pedidos } = montar({
+      entradaLead: entradaDoLead({ ficha: SEM_UNIDADE }),
     });
     const r = await tratarTrabalho(contexto, DO_LEAD);
     expect(r).toMatchObject({ feito: true });
     expect(gravacoes).toHaveLength(1);
     const enviado = JSON.stringify(pedidos[0]);
-    expect(enviado).not.toContain('1.700.000, 450');
+    expect(enviado).not.toContain('1700; 450');
     expect(enviado).toContain('[número tirado]');
     // O resto da leitura continua igual: a carteira e o telefone já trocado.
     expect(enviado).toContain('TE0002_IMOVA');
@@ -623,11 +636,11 @@ describe('o conselheiro: número que parece telefone não para a leitura (30/11/
   });
 
   it('o log diz só o tipo, nunca o trecho', async () => {
-    const { contexto, linhas } = montar({ entradaLead: entradaDoLead({ ficha: FICHA }) });
+    const { contexto, linhas } = montar({ entradaLead: entradaDoLead({ ficha: SEM_UNIDADE }) });
     await tratarTrabalho(contexto, DO_LEAD);
     const aviso = linhas.find((l) => l.msg.includes('parecia ter dado pessoal'));
     expect(aviso?.campos).toMatchObject({ tipos: ['TELEFONE'], tirado: true });
-    expect(JSON.stringify(linhas)).not.toContain('1.700.000, 450');
+    expect(JSON.stringify(linhas)).not.toContain('1700; 450');
   });
 });
 

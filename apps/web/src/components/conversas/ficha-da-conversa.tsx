@@ -8,6 +8,7 @@ import {
   Bot,
   BotOff,
   Building2,
+  CalendarClock,
   CircleAlert,
   CircleCheck,
   ClipboardList,
@@ -171,6 +172,7 @@ const ICONE_DO_AVISO: Record<string, LucideIcon> = {
   resposta: Reply,
   ligacao: PhoneMissed,
   guardada: MessageSquareDashed,
+  retorno: CalendarClock,
   transferida: ArrowRightLeft,
   ganho: BadgeCheck,
 };

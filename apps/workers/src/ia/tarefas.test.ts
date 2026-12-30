@@ -223,6 +223,73 @@ describe('1. transcrever o áudio recebido (R13, RF-CON-27)', () => {
     expect(String(corrida.prompt_version)).toBe('transcricao-audio-imova@v1');
   });
 
+  // 28/12/2026: a pessoa descreveu a casa num áudio, as medidas viraram telefone para a
+  // conferência, e o CRM ficou sem o texto. O texto já existia: agora ele é gravado.
+  const AS_MEDIDAS =
+    'O terreno é 1.400 metros quadrados terreno e aqui a casa é, acho que cento e pouco, 120 metros quadrados construídos e lá em cima acho que 40, 50.';
+
+  it('na Imova, áudio que a conferência barraria é gravado como foi ouvido, sem gastar modelo', async () => {
+    const { banco, contexto, duble, linhas } = montar();
+    const resultado = await tratarTrabalho(
+      { ...contexto, empresa: 'imova' },
+      {
+        purpose: 'transcribe_audio',
+        chave: `msg:${MENSAGEM}`,
+        message_id: MENSAGEM,
+        transcricao_bruta: AS_MEDIDAS,
+        confianca_asr: 0.9,
+        duracao_seg: 24,
+        contexto: null,
+      },
+    );
+
+    expect(resultado.feito).toBe(true);
+    expect(resultado.detalhes).toMatchObject({ destino: 'ia_que_atende', sem_limpeza: true });
+    expect((banco.tabelas.messages?.[0] as LinhaFalsa).transcript).toBe(AS_MEDIDAS);
+    // Nada foi ao modelo, nada virou tarefa, e a IA que atende segue na conversa.
+    expect(duble.chamadas).toEqual([]);
+    expect(banco.tabelas.tasks).toHaveLength(0);
+    expect((banco.tabelas.conversations?.[0] as LinhaFalsa).bot_paused).toBe(false);
+    // O registro diz o tipo, nunca o trecho.
+    const aviso = linhas.find((l) => l.msg.startsWith('áudio gravado como foi ouvido'));
+    expect(aviso?.campos.tipos).toEqual(['TELEFONE']);
+    expect(JSON.stringify(aviso)).not.toContain('1.400');
+  });
+
+  it('e, se o áudio foi mal ouvido, leva o [inaudível] que faz a IA pedir para repetir', async () => {
+    const { banco, contexto } = montar();
+    await tratarTrabalho(
+      { ...contexto, empresa: 'imova' },
+      {
+        purpose: 'transcribe_audio',
+        chave: `msg:${MENSAGEM}`,
+        message_id: MENSAGEM,
+        transcricao_bruta: AS_MEDIDAS,
+        confianca_asr: 0.4,
+        duracao_seg: 24,
+        contexto: null,
+      },
+    );
+    expect((banco.tabelas.messages?.[0] as LinhaFalsa).transcript).toBe(`${AS_MEDIDAS} [inaudível]`);
+  });
+
+  it('na KOMUNE nada muda: a limpeza é barrada e vira tarefa para gente', async () => {
+    const { banco, contexto, duble } = montar();
+    await expect(
+      tratarTrabalho(contexto, {
+        purpose: 'transcribe_audio',
+        chave: `msg:${MENSAGEM}`,
+        message_id: MENSAGEM,
+        transcricao_bruta: AS_MEDIDAS,
+        confianca_asr: 0.9,
+        duracao_seg: 24,
+        contexto: null,
+      }),
+    ).rejects.toThrow(/guardrail de PII/);
+    expect(duble.chamadas).toEqual([]);
+    expect(banco.tabelas.tasks).toHaveLength(1);
+  });
+
   it('mensagem que não existe é erro determinístico, não tentativa perdida', async () => {
     const { contexto } = montar();
     await expect(
@@ -1016,13 +1083,13 @@ describe('7b. a leitura do cliente da Imova', () => {
   });
 
   it('o perfil que pareceria telefone fica fora desta leitura, e a leitura acontece (01/12/2026)', async () => {
-    // Preço e área colados ("1.700.000, 450") bloqueavam toda leitura do cliente. O item
-    // continua na ficha: o banco soma o perfil e mantém o que a leitura não devolve.
+    // Números sem unidade, colados, bloqueavam toda leitura do cliente. (Preço e área colados
+    // passam desde 30/12/2026, sem perder nada: ver blindagem.test.ts.) O item continua na ficha: o banco soma o perfil e mantém o que a leitura não devolve.
     const pedidos: string[] = [];
     const { contexto, gravacoes, linhas } = montarLeitura(
       entradaDoClienteNoBanco({
         perfil_anterior: [
-          { campo: 'imovel_de_interesse', valor: 'Casa de R$ 1.700.000, 450 m²' },
+          { campo: 'imovel_de_interesse', valor: 'Casa 1700; 450; 320; 12' },
           { campo: 'tipo_imovel', valor: 'apartamento' },
         ],
       }),
@@ -1046,11 +1113,11 @@ describe('7b. a leitura do cliente da Imova', () => {
     expect(resultado.feito).toBe(true);
     expect(gravacoes).toHaveLength(1);
     expect(pedidos[0]).toContain('- tipo_imovel: apartamento');
-    expect(pedidos[0]).not.toContain('1.700.000');
+    expect(pedidos[0]).not.toContain('1700; 450');
     expect(pedidos[0]).not.toContain('[número tirado]');
     const aviso = linhas.find((l) => l.msg.includes('perfil com número'));
     expect(aviso?.campos).toMatchObject({ tirados: 1, tipos: ['TELEFONE'] });
-    expect(JSON.stringify(linhas)).not.toContain('1.700.000');
+    expect(JSON.stringify(linhas)).not.toContain('1700; 450');
   });
 
   it.each([

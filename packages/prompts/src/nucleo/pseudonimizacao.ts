@@ -208,6 +208,10 @@ const GRAFIAS_NAO_TELEFONICAS: readonly RegExp[] = [
   /(?<!\d)\d{2}\/\d{2}\/\d{4}(?!\d)/g, // data BR
   /(?<!\d)\d{2}\/\d{2}\/\d{2}(?!\d)/g,
   /R\$\s?\d[\d.,]*/g, // valor em reais
+  // Preço ou metragem com ponto de milhar, seguido de vírgula, ponto e vírgula ou parêntese e
+  // de outro número (30/12/2026): "1.338,99, 2.021 m²" virava `[[TELEFONE_1]] m²`, e a IA não
+  // lia as medidas. Com um número logo antes ("84 3.222, 1188"), continua sendo telefone.
+  /(?<!\d[\s().-]{0,3})\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?(?=\s*[,;(]\s*\d)/g,
 ];
 
 /**

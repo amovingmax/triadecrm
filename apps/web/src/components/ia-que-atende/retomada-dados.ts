@@ -63,6 +63,7 @@ const ROTULOS_DOS_MOTIVOS: Readonly<Record<string, string>> = {
   esperando_decisao: 'o cliente espera uma decisão dos admins',
   esperando_a_equipe: 'o cliente espera a resposta da equipe',
   esperando_visita: 'o cliente espera a resposta do pedido de visita',
+  retorno_combinado: 'o cliente pediu para conversar em outro dia, e a IA chama no dia',
   deixou_de_ser_quente: 'esfriou no Funil antes de a mensagem sair',
   sem_leitura_da_ia: 'a IA não leu a conversa antes do modelo',
   a_ia_nao_leu_a_tempo: 'a IA não leu a conversa a tempo',
