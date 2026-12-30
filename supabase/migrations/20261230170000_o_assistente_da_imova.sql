@@ -38,8 +38,9 @@
 --   * o modelo de IA nunca envia: quem envia é o admin, com a sessão dele;
 --   * chegou mensagem do cliente depois do rascunho: a tela mostra e pede para confirmar;
 --   * cliente que pediu para não receber, bloqueado ou excluído: não sai;
---   * o gasto conta em `ai_runs` como `assistant`, que para na linha de alerta do
---     orçamento, ANTES da IA que atende.
+--   * o gasto conta em `ai_runs` como `assistant`. Na linha de alerta do orçamento param os
+--     dois, ele e a IA que atende (`app.ia_pode_gastar`); por isso ele para de aceitar pedido
+--     ANTES, a 95% da linha: o que o admin pergunta não cala a IA com os clientes.
 --
 -- Na KOMUNE não faz nada.
 --
@@ -404,8 +405,10 @@ begin
        where k.dono = v_uid and i.tipo = 'pedido' and i.criado_em > now() - interval '1 hour') >= 60 then
     return jsonb_build_object('ok', false, 'motivo', 'muitos_pedidos');
   end if;
+  -- A IA que atende para na linha de alerta. O Assistente deixa os últimos 5% para ela.
   v_freio := app.ia_pode_gastar('assistant');
-  if not coalesce((v_freio ->> 'pode')::boolean, false) then
+  if not coalesce((v_freio ->> 'pode')::boolean, false)
+     or (v_freio ->> 'gasto_usd')::numeric >= 0.95 * (v_freio ->> 'linha_de_alerta_usd')::numeric then
     return jsonb_build_object('ok', false, 'motivo', 'orcamento');
   end if;
 

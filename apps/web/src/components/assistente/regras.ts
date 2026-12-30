@@ -266,7 +266,7 @@ export function oQueFoiFeito(a: AcaoDoCartao, agora = Date.now()): string | null
 const PEDIDO_FALHOU: Record<string, string> = {
   parado: 'Parei. O que já estava pronto continua aqui.',
   interrompido: 'Parei no meio deste pedido. Tente de novo.',
-  orcamento: 'O orçamento da IA deste mês acabou. O atendimento aos clientes vem primeiro.',
+  orcamento: 'Parei por este mês: o resto do limite de IA fica para o atendimento aos clientes.',
   dado_pessoal: 'Este pedido levaria dado pessoal para fora do CRM, então parei.',
   demorou: 'Demorei demais neste pedido. Tente dividir em partes.',
   recusou: 'Não consigo fazer este pedido. Tente escrever de outro jeito.',
@@ -285,7 +285,7 @@ const MOTIVOS: Record<string, string> = {
   conversa_nao_existe: 'Este chat não existe mais. Comece um novo.',
   ainda_pensando: 'Ainda estou no pedido anterior. Espere eu terminar.',
   muitos_pedidos: 'Foram 60 pedidos em uma hora. Espere um pouco.',
-  orcamento: 'O orçamento da IA deste mês acabou. O atendimento aos clientes vem primeiro.',
+  orcamento: 'Parei por este mês: o resto do limite de IA fica para o atendimento aos clientes.',
   nao_existe: 'Este cartão não existe mais.',
   ja_decidida: 'Este cartão já foi decidido.',
   nao_pode_receber: 'Este contato não pode receber mensagem.',

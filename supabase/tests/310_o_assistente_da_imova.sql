@@ -498,7 +498,7 @@ select isnt(pg_temp.prepara('etapa', 'preparar_etapa', jsonb_build_object('lead'
             'ok', 'etapa que não existe não vira cartão');
 
 -- cancelar
-select pg_temp.prepara('cancela', 'preparar_preco', '{"imovel":"TE9310","venda":70000}');
+select pg_temp.prepara('cancela', 'preparar_preco', '{"imovel":"TE9310","venda":70000}') = 'ok' as preparado;
 select pg_temp.entrar(pg_temp.ana(), 'admin');
 select ok((public.assistente_acao_cancelar(pg_temp.v('x_cancela')::uuid) ->> 'ok')::boolean, 'cancela');
 select pg_temp.sair();
@@ -508,8 +508,8 @@ select ok(exists (select 1 from public.audit_log where table_name = 'assistente_
           'a auditoria guarda quem tocou');
 
 -- ---------------------------------------------------------------- 14. mensagem refeita e Parar
-select pg_temp.prepara('m1', 'preparar_mensagem', jsonb_build_object('lead', pg_temp.v('r_nova'), 'mensagem', 'Oi, Nora! Primeira.'));
-select pg_temp.prepara('m2', 'preparar_mensagem', jsonb_build_object('lead', pg_temp.v('r_nova'), 'mensagem', 'Oi, Nora! Segunda.'), 'm1');
+select pg_temp.prepara('m1', 'preparar_mensagem', jsonb_build_object('lead', pg_temp.v('r_nova'), 'mensagem', 'Oi, Nora! Primeira.')) = 'ok' as preparado;
+select pg_temp.prepara('m2', 'preparar_mensagem', jsonb_build_object('lead', pg_temp.v('r_nova'), 'mensagem', 'Oi, Nora! Segunda.'), 'm1') = 'ok' as preparado;
 select is((select string_agg(m.situacao, ',' order by m.item_id) from public.assistente_mensagens m
             where m.conversation_id = pg_temp.v('c_nova')::uuid), 'substituida,rascunho', 'só o texto novo tem botão');
 
@@ -533,6 +533,22 @@ insert into public.ai_runs (purpose, model, prompt_version, tokens_in, tokens_ou
 values ('draft_reply', 'claude-sonnet-5-5', 'atendente-imova@v21', 100000000, 0);
 select pg_temp.entrar(pg_temp.ana(), 'admin');
 select is(public.assistente_pedir(null, 'oi') ->> 'motivo', 'orcamento', 'orçamento no limite: o assistente para');
+select pg_temp.sair();
+-- O limite do mês vira um em que o gasto está a 97% (e depois a 90%) da linha de alerta.
+create function pg_temp.gasto_na_linha(p numeric) returns void language sql as $$
+  update public.app_settings
+     set value = value || jsonb_build_object('fracao_alerta', 0.9,
+                   'mensal_usd', ceil((app.ia_pode_gastar('assistant') ->> 'gasto_usd')::numeric / p / 0.9 * 100) / 100)
+   where key = 'ia.orcamento';
+$$;
+select pg_temp.gasto_na_linha(0.97);
+select is(app.ia_pode_gastar('draft_reply') ->> 'pode', 'true', 'perto da linha, a IA que atende segue');
+select pg_temp.entrar(pg_temp.ana(), 'admin');
+select is(public.assistente_pedir(null, 'oi') ->> 'motivo', 'orcamento', 'e o assistente já parou, para sobrar para ela');
+select pg_temp.sair();
+select pg_temp.gasto_na_linha(0.90);
+select pg_temp.entrar(pg_temp.ana(), 'admin');
+select is(public.assistente_pedir(null, 'oi') ->> 'ok', 'true', 'com folga, ele atende');
 select throws_ok($$ select public.assistente_pedido(1) $$, '42501', null, 'o site não usa as funções do robô');
 select throws_ok($$ select public.assistente_ferramenta(1, 'buscar_leads', '{}') $$, '42501', null, 'nem as ferramentas');
 select pg_temp.sair();
