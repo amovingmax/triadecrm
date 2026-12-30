@@ -14261,7 +14261,7 @@ Pedido do dono, com uma conversa de 30/12 em que a cliente preferiu falar "na se
 
 Só na branch local `tres-consertos`; nada publicado. Itens 19, 17 e 18 da varredura de 30/12.
 
-**A trava de dado pessoal confundia medida e preço com telefone (RF-IA, LGPD).**
+**A trava de dado pessoal confundia medida e preço com telefone (LGPD, PRD §10).**
 - Em dezembro ela barrou 52 chamadas da IA da Imova, quase sempre por preço colado na área ("R$ 450.000,00 450 m²"), faixa de aluguel ("R$3000-3600") ou medida de imóvel ditada em áudio. Em 28/12 um áudio de proprietária oferecendo duas casas ficou sem transcrição por isso.
 - `apps/workers/src/ia/blindagem.ts`: antes de cortar, o robô tenta separar o que está colado sem perder nada (`SEPARACOES`: "e" entre preço e área; "m²" → "metros quadrados"; "3000-3600" → "3000 a 3600"). `execucao.ts` (`montarChamada`) faz o mesmo quando a conferência acusa e passa o texto pela conferência inteira de novo. A auditoria (`auditoria-pii.ts`) não mudou: nenhum desconto nela. 24 grafias de telefone em 7 frases continuam barradas nos testes.
 - `packages/prompts/src/nucleo/pseudonimizacao.ts`: "1.338,99, 2.021 m²" não vira mais `[[TELEFONE_1]]`.
