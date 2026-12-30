@@ -10,7 +10,9 @@
 --   5. o ignorado não volta sozinho, nem quando o cliente falou de novo em visita com o
 --      aviso ainda aberto; se ele falar DEPOIS do "Ignorar", nasce pedido novo;
 --   6. o retorno prometido deixa de ser cobrado, como 'dispensada';
---   7. só quem entrou executa a função.
+--   7. ignorar não solta a retomada (a IA não escreve sozinha por causa disso) nem a
+--      conclusão automática do Corretor; as duas voltam ao normal se o cliente escrever;
+--   8. só quem entrou executa a função.
 --
 -- Só na Imova. Roda em transação e desfaz tudo.
 -- =====================================================================
@@ -23,7 +25,7 @@ begin
   end if;
 end $$;
 
-select plan(25);
+select plan(31);
 
 insert into public.allowed_users (email, role, note) values
   ('a311@teste.local', 'admin', 'pgTAP 311'), ('b311@teste.local', 'admin', 'pgTAP 311'),
@@ -161,7 +163,32 @@ select is((pg_temp.p(1)).situacao, 'ignorada', 'sem reabrir o antigo');
 select is((select string_agg(distinct como, ',') from app.retornos_da_ia(now() - interval '1 day', now() + interval '1 second', pg_temp.c(3))), 'dispensada',
           'o retorno que a IA prometeu fecha como dispensado, não como visita respondida');
 
--- ---------- 7. privilégios ----------
+-- ---------- 7. ignorar não solta nenhuma automação ----------
+insert into public.app_settings (key, value, description) values
+  ('ia.atendente', '{"ligada": true, "modo": "clientes"}', 'pgTAP 311'),
+  ('ia.retomada', '{"ligada": true, "ligada_em": "2026-01-01T00:00:00-03:00"}', 'pgTAP 311')
+on conflict (key) do update set value = public.app_settings.value || excluded.value;
+select pg_temp.msg(4, 'cliente', 'Qual o tamanho do terreno?', now() - interval '5 hours');
+create temp table fala4 as select pg_temp.msg(4, 'bot_ai', 'São 450 metros quadrados.', now() - interval '4 hours 50 minutes') as id;
+insert into public.ia_respostas (conversation_id, message_id, acao, corpo, criada_em, prompt_version)
+select pg_temp.c(4), id, 'respondeu', 'São 450 metros quadrados.', now() - interval '4 hours 50 minutes', 'atendente-imova@v21' from fala4;
+select is(app.ia_retomada_impedimento(pg_temp.c(4)), null, 'sem pedido, a IA poderia retomar esta conversa');
+insert into public.visita_pedidos (id, conversation_id, organization_id, como_disse) values (pg_temp.o(704), pg_temp.c(4), pg_temp.o(4), 'sábado');
+select is(app.ia_retomada_impedimento(pg_temp.c(4)) || '|' || app.corretor_trava(pg_temp.c(4), (select id from fala4)),
+          'esperando_visita|pedido_de_visita', 'com o pedido aberto, a retomada e o Corretor esperam');
+select pg_temp.entrar(pg_temp.ana(), 'admin');
+select is(public.visita_pedido_ignorar(pg_temp.o(704)), '{"ok": true}'::jsonb, 'o admin ignora');
+select pg_temp.sair();
+select is(app.ia_retomada_impedimento(pg_temp.c(4)) || '|' || app.corretor_trava(pg_temp.c(4), (select id from fala4)),
+          'esperando_visita|pedido_de_visita', 'ignorado, os dois continuam esperando: nada muda');
+-- O cliente escreveu depois do "Ignorar": a conversa segue o caminho de sempre.
+set local session_replication_role = replica;
+update public.visita_pedidos set decidido_em = now() - interval '6 hours', criado_em = now() - interval '7 hours' where id = pg_temp.o(704);
+set local session_replication_role = origin;
+select is(app.ia_retomada_impedimento(pg_temp.c(4)), null, 'se ele escrever depois, a retomada volta ao normal');
+select isnt(app.corretor_trava(pg_temp.c(4), (select id from fala4)), 'pedido_de_visita', 'e o Corretor também');
+
+-- ---------- 8. privilégios ----------
 select ok(not has_function_privilege('anon', 'public.visita_pedido_ignorar(uuid)', 'execute')
           and has_function_privilege('authenticated', 'public.visita_pedido_ignorar(uuid)', 'execute'), 'só quem entrou executa');
 select throws_ok($$ insert into public.visita_pedidos (conversation_id, situacao) values (pg_temp.c(4), 'qualquer') $$, '23514', null,

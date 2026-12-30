@@ -11,6 +11,10 @@
 --     para todos (a lista, o push, a cobrança e o "Para decidir" só olham 'pendente').
 --     Nada é mandado ao cliente, nada entra na Agenda, e a IA segue como estava na
 --     conversa. O primeiro admin vale, como nas outras decisões.
+--   * O aviso só some, e nada mais acontece (dono, 30/12). O pedido aberto segura duas
+--     automações: a retomada (a IA escrever sozinha a quem ficou quieto) e a conclusão
+--     automática do Corretor. Ignorar não solta nenhuma das duas: elas continuam esperando
+--     até o cliente escrever de novo.
 --   * O ignorado não volta sozinho. `app.visita_pedidos_completar` (a cada minuto) abre
 --     pedido para quem falou em visitar DEPOIS do pedido anterior; o cliente que falou de
 --     novo com o aviso ainda aberto ganharia outro um minuto depois de ignorado. Agora o
@@ -24,7 +28,7 @@
 -- COMO DESFAZER:
 --   drop function public.visita_pedido_ignorar(uuid);
 --   trocar as linhas 'ignorada' por 'recusada' e reaplicar o check de `situacao` de
---   20261124190000. As três funções trocadas podem ficar: sem 'ignorada', nada muda nelas.
+--   20261124190000. As cinco funções trocadas podem ficar: sem 'ignorada', nada muda nelas.
 -- =====================================================================
 
 do $imova$
@@ -109,7 +113,20 @@ grant execute on function public.visita_pedido_ignorar(uuid) to authenticated;
        $b$(select v.decidido_em, case v.situacao when 'ignorada' then 'dispensada' else 'visita' end, v.decidido_por$b$),
       ('app.retornos_da_ia(timestamptz, timestamptz, uuid)',
        $a$v.situacao in ('aprovada', 'outro_dia', 'recusada')$a$,
-       $b$v.situacao in ('aprovada', 'outro_dia', 'recusada', 'ignorada')$b$)
+       $b$v.situacao in ('aprovada', 'outro_dia', 'recusada', 'ignorada')$b$),
+      -- Ignorar não solta a retomada nem a conclusão automática: valem as travas do pedido
+      -- aberto, até o cliente escrever de novo.
+      ('app.ia_retomada_impedimento(uuid, timestamptz)',
+       $a$where v.conversation_id = c.id and v.situacao = 'pendente') then$a$,
+       $b$where v.conversation_id = c.id
+                and (v.situacao = 'pendente'
+                     or (v.situacao = 'ignorada' and v.decidido_em >= c.last_inbound_at))) then$b$),
+      ('app.corretor_trava(uuid, uuid)',
+       $a$and v.situacao = 'pendente') then 'pedido_de_visita'$a$,
+       $b$and (v.situacao = 'pendente'
+                         or (v.situacao = 'ignorada'
+                             and v.decidido_em >= (select x.last_inbound_at from public.conversations x
+                                                    where x.id = p_conversation_id)))) then 'pedido_de_visita'$b$)
     ) as x (funcao, de, para)
   loop
     v_def := pg_get_functiondef(t.funcao::regprocedure);
