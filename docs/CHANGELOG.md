@@ -14236,4 +14236,5 @@ Pedido do dono: "Quando cadastramos algum prospectado devemos colocar se é um p
 - **KOMUNE:** cadastro e ficha iguais (conferido na tela).
 - **Conferido:** no Chrome, com dados inventados e um servidor que imita o banco (o Docker desta máquina não estava de pé), no computador, no celular e no escuro; testes, tipos, lint e build. As funções do banco não mudaram e já têm teste (196 e 199).
 - **Não feito:** quem entra por "Trazer uma lista" continua entrando como Cliente; a tag se põe na lista, em vários de uma vez.
-- **Pendente:** publicar, com o ok do dono. Só o site da Imova.
+- **No ar na Imova desde 30/12/2026, 10h47** ("Pode publicar e subir para a main"): na `main` (`ee5a29aa`, com o CI do GitHub todo verde), site `imova-ogc7fm6xw`, volta `imova-610k9i95g`. A KOMUNE não foi publicada.
+- **Pendente:** ver com dados reais (um cadastro de cada tipo e uma troca na ficha).
