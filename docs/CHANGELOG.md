@@ -14361,7 +14361,9 @@ RF-CON-05, só na Imova. Defeito achado ao fazer o "Ignorar".
 
 ## O Tríade no celular: varredura e consertos (30/12/2026)
 
-RF-CON-05, RF-BAS-15. Pedido do dono: conferir a responsividade da Imova no celular (campos, layout, informação faltando, o teclado no Assistente) e corrigir. **Só local**, branch `celular-imova`: nada publicado, nada na `main`. Sem migração, sem mudança nos workers e sem tocar no envio e na entrada do WhatsApp.
+RF-CON-05, RF-BAS-15. Pedido do dono: conferir a responsividade da Imova no celular (campos, layout, informação faltando, o teclado no Assistente) e corrigir. Sem migração, sem mudança nos workers e sem tocar no envio e na entrada do WhatsApp.
+
+- **NO AR na Imova desde 30/12/2026** ("sim", ao pedido de publicar o site): `imova-od300hmfp`, commit `52347abd` (volta: `imova-klqxlpn3v`). Só o site. Na `main` desde o mesmo dia. KOMUNE não mudou.
 
 A crítica (`/impeccable critique`) deu 24 de 40, com 36 achados: 5 para corrigir primeiro, 22 que valiam o conserto e 9 de acabamento.
 
@@ -14389,7 +14391,7 @@ A crítica (`/impeccable critique`) deu 24 de 40, com 36 achados: 5 para corrigi
 
 **Vale também para a KOMUNE** (código comum): teclado, busca de pessoas, áreas de toque, "Desfazer", contraste. Rascunho do anúncio, "Dados de empresa", lista na frente no Meu dia e mapa sem endereço são só da Imova.
 
-**Conferido:** 32 telas em 390 px e 14 em 360 px, sem nada passando da largura e sem campo com letra abaixo de 16 px; seis telas também no motor do Safari; computador em 1280 px conferido em seis telas. Site: 3.046 testes, tipos e lint.
+**Conferido:** 32 telas em 390 px e 14 em 360 px, sem nada passando da largura e sem campo com letra abaixo de 16 px; seis telas também no motor do Safari; computador em 1280 px conferido em seis telas. Site, já com a `main` junto: 3.049 testes, tipos e lint. No ar: a tela de entrada abre sem erro no Chrome e no motor do Safari, com o código novo.
 
 **Não conferido:** o teclado foi simulado no Chrome, encolhendo a área visível. Falta abrir num iPhone de verdade.
 
