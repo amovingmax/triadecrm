@@ -5,16 +5,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  quickCreateOrganizationInput,
   RECADO_TELEFONE_INVALIDO,
   toQuickCreateOrganizationArgs,
   type OrgKind,
-  type QuickCreateOrganization,
-  type QuickCreateOrganizationFormInput,
   type QuickCreateOrganizationResult,
 } from '@komune/schema';
+import { useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
+import type * as z from 'zod';
 
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -35,9 +34,62 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 
+import { EscolhaEmPilulas } from '@/components/conversas/perfil-da-conversa';
+import {
+  avisoDaIaNoParceiro,
+  REGRA_DA_IA_NOS_PARCEIROS,
+  TIPOS_DE_PARCERIA,
+} from '@/components/conversas/perfil-regra';
+
+import { CHAVE_CONSULTORIA, marcarParceirosComTag, recadoDaConsultoria } from './consultoria';
 import { dicaDoTelefone, ROTULO_TIPO } from './formatos';
+import { entradaDoCadastro, erroDoPerfil, nomeDoPerfil, tagDoPerfil } from './perfil-no-cadastro';
 import { useEhCelular } from './usar-eh-celular';
-import type { Catalogos, OpcaoCategoria } from './tipos';
+import {
+  FILTRO_DE_PERFIL,
+  ROTULO_DO_NOVO,
+  type Catalogos,
+  type OpcaoCategoria,
+  type PerfilDaLista,
+} from './tipos';
+
+type Entrada = z.input<ReturnType<typeof entradaDoCadastro>>;
+type Validada = z.output<ReturnType<typeof entradaDoCadastro>>;
+
+/** Cliente ou Parceiro: a primeira das duas perguntas do perfil. */
+const PERFIS: readonly { id: 'cliente' | 'parceiro'; rotulo: string }[] = [
+  { id: 'cliente', rotulo: 'Cliente' },
+  { id: 'parceiro', rotulo: 'Parceiro' },
+];
+
+/**
+ * As palavras da folha. Na Imova, "parceiro" virou só uma parte de quem se cadastra
+ * (30/12/2026), e "Salvar parceiro" num cadastro de Cliente seria mentira; os erros
+ * de nome e de origem vêm do schema compartilhado, com as palavras da KOMUNE.
+ */
+const TEXTOS = FILTRO_DE_PERFIL
+  ? {
+      descricao: 'Poucos campos e a pessoa entra no funil, com o primeiro contato marcado.',
+      nome: 'Nome',
+      dicaDoNome: 'Como a equipe chama essa pessoa.',
+      erroDoNome: 'Informe o nome (pelo menos 2 caracteres).',
+      dicaDaOrigem: 'Como você chegou nessa pessoa. Indicação entra como prioridade A+.',
+      erroDaOrigem: 'Escolha a origem (como você chegou nessa pessoa).',
+      jaExiste: 'uma ficha com esse número',
+      motivoDaPessoa: 'Esse WhatsApp já é o de uma pessoa ligada a outra ficha.',
+      salvar: 'Salvar contato',
+    }
+  : {
+      descricao: 'Quatro campos e o parceiro entra no funil, com o primeiro contato marcado.',
+      nome: 'Nome do parceiro',
+      dicaDoNome: 'Como o time chama esse parceiro.',
+      erroDoNome: null,
+      dicaDaOrigem: 'Como você chegou nesse parceiro. Indicação entra como prioridade A+.',
+      erroDaOrigem: null,
+      jaExiste: 'um parceiro com esse número',
+      motivoDaPessoa: 'Esse WhatsApp já é o de uma pessoa ligada a um parceiro.',
+      salvar: 'Salvar parceiro',
+    };
 
 /**
  * Cadastro rápido (RF-BAS-15): quatro campos e pronto, em menos de 30 segundos
@@ -49,16 +101,25 @@ import type { Catalogos, OpcaoCategoria } from './tipos';
  * A dedup por telefone é do banco (`quick_create_organization`): quando o número já
  * existe, a resposta traz o id da ficha e a folha vira um atalho para ela, em vez de
  * criar um segundo cartão para a mesma pessoa.
+ *
+ * O PERFIL (Imova, 30/12/2026): Cliente ou Parceiro e, no Parceiro, Proprietário,
+ * Colaborador ou Inquilino. É obrigatório e nada vem marcado, porque decide em que
+ * caixa de Conversas a pessoa fica e se a IA responde por ela. A marca é a segunda
+ * escrita, depois que a ficha existe (`parceiros_marcar`): se ela falhar, a ficha
+ * está salva como Cliente e o aviso diz isso, com o caminho para corrigir.
  */
 export function FolhaCadastroRapido({
   aberta,
   aoFechar,
   catalogos,
+  podeMarcarPerfil,
   aoCriar,
 }: {
   aberta: boolean;
   aoFechar: () => void;
   catalogos: Catalogos;
+  /** Quem põe a marca de Parceiro (`podeMarcarConsultoria`): sem isso o banco recusaria. */
+  podeMarcarPerfil: boolean;
   /** Avisa a lista para recarregar depois de um cadastro. */
   aoCriar?: () => void;
 }) {
@@ -74,18 +135,21 @@ export function FolhaCadastroRapido({
         className="sombra-base-forte max-h-[92dvh] overflow-y-auto pb-[calc(1rem+var(--area-segura-inferior))] max-md:rounded-t-xl sm:max-w-md md:max-h-none"
       >
         <SheetHeader>
-          <SheetTitle>Novo parceiro</SheetTitle>
+          <SheetTitle>{ROTULO_DO_NOVO}</SheetTitle>
           {/* Não diz mais "o resto da ficha pode ser preenchido depois": a ficha do
               parceiro não tem edição, então a frase prometia uma porta que não existe
               e mandava a pessoa procurar por ela. O que existe de verdade é o número
               de WhatsApp, que a ficha sem telefone aceita depois (procurar-telefone),
               e o que a folha entrega agora — que é o funil já andando. */}
-          <SheetDescription>
-            Quatro campos e o parceiro entra no funil, com o primeiro contato marcado.
-          </SheetDescription>
+          <SheetDescription>{TEXTOS.descricao}</SheetDescription>
         </SheetHeader>
 
-        <Formulario catalogos={catalogos} aoFechar={aoFechar} aoCriar={aoCriar} />
+        <Formulario
+          catalogos={catalogos}
+          comPerfil={FILTRO_DE_PERFIL && podeMarcarPerfil}
+          aoFechar={aoFechar}
+          aoCriar={aoCriar}
+        />
       </SheetContent>
     </Sheet>
   );
@@ -96,20 +160,25 @@ type JaExiste = { id: string | null; nome: string | null; motivo: string };
 
 function Formulario({
   catalogos,
+  comPerfil,
   aoFechar,
   aoCriar,
 }: {
   catalogos: Catalogos;
+  /** Pergunta Cliente ou Parceiro. */
+  comPerfil: boolean;
   aoFechar: () => void;
   aoCriar?: () => void;
 }) {
   const router = useRouter();
+  const consultas = useQueryClient();
   const [jaExiste, setJaExiste] = useState<JaExiste | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
 
-  const form = useForm<QuickCreateOrganizationFormInput, unknown, QuickCreateOrganization>({
-    resolver: zodResolver(quickCreateOrganizationInput),
-    defaultValues: { name: '', phone: '', kind: 'fornecedor' },
+  const [entrada] = useState(() => entradaDoCadastro(comPerfil));
+  const form = useForm<Entrada, unknown, Validada>({
+    resolver: zodResolver(entrada),
+    defaultValues: { name: '', phone: '', kind: 'fornecedor', perfil: null },
   });
 
   // `useWatch` em vez de `form.watch`: devolve valor, não uma função nova a cada
@@ -119,7 +188,7 @@ function Formulario({
   const tipo = categoria ? tipoDaCategoria(categoria) : 'fornecedor';
   const telefone = useWatch({ control: form.control, name: 'phone' });
 
-  async function enviar(valores: QuickCreateOrganization) {
+  async function enviar(valores: Validada) {
     setJaExiste(null);
     setFalha(null);
 
@@ -137,8 +206,24 @@ function Formulario({
     const resultado = data as unknown as QuickCreateOrganizationResult;
 
     if (resultado.created) {
-      // O rótulo do botão e o aviso de sucesso dizem a mesma coisa.
-      toast.success('Parceiro salvo.', { description: valores.name });
+      const tag = comPerfil ? tagDoPerfil(valores.perfil) : null;
+      const marca = tag ? await marcarParceirosComTag([resultado.organization_id], tag) : null;
+      if (marca && !marca.ok) {
+        // A ficha existe; só a marca não entrou. Dizer "não salvou" faria a pessoa
+        // cadastrar de novo e cair no "já existe".
+        toast.warning(`${valores.name} foi salvo como Cliente.`, {
+          description: `O perfil de Parceiro não entrou: ${recadoDaConsultoria(marca.motivo)} Dá para mudar no alto da ficha.`,
+          duration: 12_000,
+        });
+      } else {
+        if (tag) void consultas.invalidateQueries({ queryKey: CHAVE_CONSULTORIA });
+        // O rótulo do botão e o aviso de sucesso dizem a mesma coisa.
+        toast.success(comPerfil ? 'Contato salvo.' : 'Parceiro salvo.', {
+          description: comPerfil
+            ? `${valores.name} · ${nomeDoPerfil(valores.perfil)}`
+            : valores.name,
+        });
+      }
       aoCriar?.();
       aoFechar();
       form.reset();
@@ -155,7 +240,7 @@ function Formulario({
           nome,
           motivo:
             resultado.reason === 'telefone_de_contato_existente'
-              ? 'Esse WhatsApp já é o de uma pessoa ligada a um parceiro.'
+              ? TEXTOS.motivoDaPessoa
               : 'Esse WhatsApp já está cadastrado.',
         });
         return;
@@ -169,7 +254,7 @@ function Formulario({
         form.setError('phone', { message: `WhatsApp inválido. ${RECADO_TELEFONE_INVALIDO}` });
         return;
       case 'nome_obrigatorio':
-        form.setError('name', { message: 'Informe o nome do parceiro.' });
+        form.setError('name', { message: TEXTOS.erroDoNome ?? 'Informe o nome do parceiro.' });
         return;
       case 'categoria_invalida':
         form.setError('category_id', {
@@ -197,9 +282,11 @@ function Formulario({
       noValidate
     >
       <Campo
-        rotulo="Nome do parceiro"
-        erro={form.formState.errors.name?.message}
-        dica="Como o time chama esse parceiro."
+        rotulo={TEXTOS.nome}
+        erro={
+          form.formState.errors.name && (TEXTOS.erroDoNome ?? form.formState.errors.name.message)
+        }
+        dica={TEXTOS.dicaDoNome}
       >
         {(id, invalido) => (
           <Input
@@ -214,10 +301,38 @@ function Formulario({
         )}
       </Campo>
 
+      {comPerfil ? (
+        <Controller
+          control={form.control}
+          name="perfil"
+          render={({ field }) => (
+            <CampoDoPerfil
+              valor={field.value}
+              erro={form.formState.errors.perfil?.message}
+              aoMudar={(perfil) =>
+                // Depois do primeiro "Salvar", o aviso some assim que a escolha fica completa.
+                form.setValue('perfil', perfil, {
+                  shouldDirty: true,
+                  shouldValidate: form.formState.isSubmitted,
+                })
+              }
+            />
+          )}
+        />
+      ) : null}
+
       <Campo
         rotulo="Categoria"
         erro={form.formState.errors.category_id?.message}
-        dica={categoria ? `Entra no funil como ${ROTULO_TIPO[tipo]?.toLowerCase()}.` : undefined}
+        dica={
+          !categoria
+            ? undefined
+            : comPerfil
+              ? // O funil sai da categoria, e não do perfil: "como proprietário" embaixo
+                // de um Inquilino pareceria outra resposta para a pergunta de cima.
+                `Entra no funil de ${tipo === 'produtor' ? 'clientes' : 'captação de imóveis'}.`
+              : `Entra no funil como ${ROTULO_TIPO[tipo]?.toLowerCase()}.`
+        }
       >
         {(id, invalido) => (
           <Controller
@@ -266,8 +381,14 @@ function Formulario({
 
       <Campo
         rotulo="Origem"
-        erro={form.formState.errors.source_id?.message}
-        dica="Como você chegou nesse parceiro. Indicação entra como prioridade A+."
+        erro={
+          form.formState.errors.source_id &&
+          // O erro do banco (origem desligada) vem com o texto dele; o vazio, com o daqui.
+          (form.formState.errors.source_id.type === 'custom'
+            ? form.formState.errors.source_id.message
+            : (TEXTOS.erroDaOrigem ?? form.formState.errors.source_id.message))
+        }
+        dica={TEXTOS.dicaDaOrigem}
       >
         {(id, invalido) => (
           <Controller
@@ -297,9 +418,13 @@ function Formulario({
       {jaExiste ? (
         <div className="rounded-xl border border-border bg-muted/40 p-3 text-sm">
           <p className="font-medium">
-            Já existe{jaExiste.nome ? `: ${jaExiste.nome}` : ' um parceiro com esse número'}
+            Já existe{jaExiste.nome ? `: ${jaExiste.nome}` : ` ${TEXTOS.jaExiste}`}
           </p>
-          <p className="mt-0.5 text-muted-foreground">{jaExiste.motivo}</p>
+          <p className="mt-0.5 text-muted-foreground">
+            {jaExiste.motivo}
+            {/* O perfil escolhido aqui não vai para a ficha que já existe. */}
+            {comPerfil && jaExiste.id ? ' O perfil dela você muda no alto da ficha.' : null}
+          </p>
           {jaExiste.id ? (
             <Link
               href={`/parceiros/${jaExiste.id}`}
@@ -327,10 +452,54 @@ function Formulario({
           Cancelar
         </Button>
         <Button type="submit" disabled={form.formState.isSubmitting} className="toque h-11 md:h-9">
-          {form.formState.isSubmitting ? 'Salvando...' : 'Salvar parceiro'}
+          {form.formState.isSubmitting ? 'Salvando...' : TEXTOS.salvar}
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Cliente ou Parceiro e, no Parceiro, qual dos três. A segunda pergunta só aparece
+ * quando cabe, e a linha de baixo diz o que a escolha muda no atendimento.
+ */
+function CampoDoPerfil({
+  valor,
+  erro,
+  aoMudar,
+}: {
+  valor: PerfilDaLista | null;
+  erro?: string;
+  aoMudar: (perfil: PerfilDaLista) => void;
+}) {
+  const tag = tagDoPerfil(valor);
+  const ehParceiro = valor !== null && valor !== 'cliente';
+
+  return (
+    <div className="flex flex-col gap-3">
+      <EscolhaEmPilulas
+        legenda="Perfil"
+        opcoes={PERFIS}
+        valor={valor === null ? null : ehParceiro ? 'parceiro' : 'cliente'}
+        erro={valor === null ? erro : undefined}
+        // Tocar em "Parceiro" de novo não apaga a tag já escolhida.
+        aoMudar={(p) => (p === 'parceiro' && ehParceiro ? undefined : aoMudar(p))}
+      />
+      {ehParceiro ? (
+        <EscolhaEmPilulas
+          legenda="Que tipo de parceiro?"
+          opcoes={TIPOS_DE_PARCERIA}
+          valor={tag}
+          erro={erro && erroDoPerfil(valor) ? erro : undefined}
+          aoMudar={aoMudar}
+        />
+      ) : null}
+      {ehParceiro ? (
+        <p className="text-xs text-muted-foreground">
+          {tag ? avisoDaIaNoParceiro(tag) : REGRA_DA_IA_NOS_PARCEIROS}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

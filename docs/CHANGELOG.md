@@ -14222,3 +14222,18 @@ Pedido do dono: "A integração do google agenda deve aparecer na própria agend
 - **Conferido:** no Chrome, com dados inventados, do conectar ao desconectar, como admin e como SDR (1440, 1180, 1024, 390 e 360 px); testes, tipos, lint e build.
 - **No ar na Imova desde 30/12/2026, 10h16** ("Pode publicar e subir para a main"): na `main` (`3fb39803`, com o CI do GitHub todo verde), site `imova-610k9i95g`, volta `imova-3a7l30fmq`. A KOMUNE não foi publicada.
 - **Pendente:** o teste com uma conta Google de verdade, antes de avisar a equipe.
+
+## Cliente ou Parceiro no cadastro e na ficha, só na Imova — 30/12/2026 (RF-BAS-15, RF-BAS-01)
+
+Pedido do dono: "Quando cadastramos algum prospectado devemos colocar se é um parceiro ou um cliente. Ao cadastrar como parceiros devemos conseguir dizer se são Proprietários, Colaboradores ou Inquilinos. Isso também deve conseguir ser alterado dentro da própria ficha da pessoa".
+
+- **No cadastro:** campo "Perfil", obrigatório e sem nada marcado. Parceiro abre a segunda pergunta (Proprietário, Colaborador ou Inquilino), e a linha de baixo diz se a IA responde por aquela pessoa.
+- **Na ficha:** o selo ao lado do nome ("Cliente", "Parceiro · Inquilino") é o botão de mudar. O toque troca na hora, com "Desfazer" no aviso. Embaixo do nome aparecem o imóvel, desde quando e por quem, e o mesmo menu troca o imóvel.
+- **É a mesma marca de Conversas** (`public.consultoria`, de 23/11/2026), e não um dado novo: o que muda num lugar aparece no outro, na lista de Prospectados e no filtro de perfil. Admin, gestor e SDR. Sem migração.
+- **Trocar a tag não mexe no imóvel** (`parceiros_marcar`): o anúncio de quem alugou costuma sair do ar, e `parceiro_mudar` recusaria a troca por causa dele.
+- **Se a marca falhar depois de a ficha existir**, o aviso diz que a pessoa foi salva como Cliente e que dá para mudar na ficha.
+- **Nomes, na Imova:** "Novo parceiro" virou "Novo contato", porque agora Parceiro é só uma parte de quem se cadastra. Na ficha, o tipo do funil saiu do subtítulo: chamava de "Proprietário" um inquilino do funil de captação.
+- **KOMUNE:** cadastro e ficha iguais (conferido na tela).
+- **Conferido:** no Chrome, com dados inventados e um servidor que imita o banco (o Docker desta máquina não estava de pé), no computador, no celular e no escuro; testes, tipos, lint e build. As funções do banco não mudaram e já têm teste (196 e 199).
+- **Não feito:** quem entra por "Trazer uma lista" continua entrando como Cliente; a tag se põe na lista, em vários de uma vez.
+- **Pendente:** publicar, com o ok do dono. Só o site da Imova.

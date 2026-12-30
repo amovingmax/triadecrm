@@ -26,6 +26,7 @@ import {
   FILTROS_VAZIOS,
   PERFIS_DA_LISTA,
   POR_PAGINA,
+  ROTULO_DO_NOVO,
   temRecorte,
   urlDosFiltros,
   type Catalogos,
@@ -285,7 +286,7 @@ export function TelaParceiros({
               className="toque hidden h-10 md:inline-flex"
             >
               <Plus aria-hidden="true" />
-              Novo parceiro
+              {ROTULO_DO_NOVO}
             </Button>
           ) : null}
         </div>
@@ -389,7 +390,7 @@ export function TelaParceiros({
               baixo dele, inclusive o último. */}
           <Button
             onClick={() => setFolhaAberta(true)}
-            aria-label="Novo parceiro"
+            aria-label={ROTULO_DO_NOVO}
             className="toque sombra-base-forte fixed right-4 bottom-[calc(var(--altura-barra-inferior)+var(--area-segura-inferior)+1rem)] z-40 size-14 rounded-full ring-4 ring-background md:hidden"
           >
             <Plus className="size-5" aria-hidden="true" />
@@ -399,6 +400,7 @@ export function TelaParceiros({
             aberta={folhaAberta}
             aoFechar={() => setFolhaAberta(false)}
             catalogos={catalogos}
+            podeMarcarPerfil={podeMarcarConsultoria}
             aoCriar={() => void clienteDeConsultas.invalidateQueries({ queryKey: ['parceiros'] })}
           />
         </>

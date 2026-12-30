@@ -61,6 +61,7 @@ import {
   carregarPaineis,
   type PaineisDaFicha,
 } from '@/components/parceiros/paineis-da-ficha-dados';
+import { PerfilNaFicha } from '@/components/parceiros/perfil-da-ficha';
 import { ProximaAcao } from '@/components/parceiros/proxima-acao';
 import { carregarCatalogos } from '@/components/parceiros/catalogos';
 import {
@@ -74,7 +75,7 @@ import {
 import { TelefoneRevelavel } from '@/components/parceiros/telefone-revelavel';
 import { PainelPreCadastro } from '@/components/precadastro/painel-precadastro';
 import { requireSession } from '@/lib/auth/session';
-import { podeExcluirParceiro } from '@/lib/navegacao';
+import { podeExcluirParceiro, podeMarcarConsultoria } from '@/lib/navegacao';
 import { whatsappConectado } from '@/components/conversas/whatsapp-conectado';
 import { CanalNoTopoDaFicha, ComoChegouNaFicha } from '@/components/conversas/canal-de-chegada';
 
@@ -218,6 +219,17 @@ export default async function Pagina({ params }: { params: Promise<{ id: string 
                 <h1 className="font-heading text-2xl leading-tight font-normal tracking-[-0.02em] md:text-[30px]">
                   {ficha.nome}
                 </h1>
+                {/* Cliente ou Parceiro, e a tag (Imova, 30/12/2026): o selo é o botão de mudar. */}
+                {ficha.perfil ? (
+                  <PerfilNaFicha
+                    alvo={{
+                      organizacaoId: ficha.id,
+                      nome: ficha.nome,
+                      parceiro: ficha.perfil.parceiro,
+                    }}
+                    podeMudar={podeMarcarConsultoria(sessao.papel)}
+                  />
+                ) : null}
                 <ChipTemperatura
                   temperatura={ficha.temperatura}
                   esfriando={principal?.precisaAtencao ?? false}
@@ -238,11 +250,17 @@ export default async function Pagina({ params }: { params: Promise<{ id: string 
                   celular. `unir()` cola o ponto ao termo SEGUINTE. */}
               <p className="text-sm text-muted-foreground">
                 {unir(
-                  ROTULO_TIPO[ficha.tipo] ?? ficha.tipo,
+                  // Com o selo do perfil, o tipo sai daqui: ele é o funil da ficha, e
+                  // chamava de "Proprietário" um inquilino do funil de captação.
+                  ficha.perfil ? null : (ROTULO_TIPO[ficha.tipo] ?? ficha.tipo),
                   ficha.categorias.join(', '),
                   formatarLocal(ficha.bairro, ficha.cidade),
                 )}
               </p>
+
+              {ficha.perfil?.descricao ? (
+                <p className="text-xs text-muted-foreground">{ficha.perfil.descricao}</p>
+              ) : null}
 
               <PresencaPublica ficha={ficha} />
 

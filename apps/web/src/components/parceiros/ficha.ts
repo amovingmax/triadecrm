@@ -11,6 +11,14 @@ import {
   type ChegadaDaConversa,
 } from '@/components/conversas/canal-de-chegada-regra';
 
+import {
+  CLIENTES_E_PARCEIROS,
+  descricaoDoParceiro,
+  mapaDosParceiros,
+  type MarcaDeParceiro,
+} from '@/components/conversas/perfil-regra';
+import type { PerfilDoParceiro } from '@/components/conversas/tipos';
+
 import type { FichaExcluidaLida } from './ficha-excluida';
 import {
   proximaAcaoAutomatica,
@@ -122,6 +130,19 @@ export type Ficha = {
    * leitura falhar: o bloco "Como chegou" simplesmente não aparece.
    */
   chegadas: ChegadaDaConversa[];
+  /**
+   * Cliente ou Parceiro, com a tag e o imóvel (Imova, 30/12/2026; a marca é de
+   * 23/11). `null` = a ficha não mostra o perfil: a empresa não tem o módulo, ou a
+   * leitura falhou, e aí é melhor calar do que chamar um inquilino de Cliente.
+   */
+  perfil: PerfilDaFicha | null;
+};
+
+export type PerfilDaFicha = {
+  /** `null` = Cliente. */
+  parceiro: PerfilDoParceiro | null;
+  /** "TE0007 · Lote em Pipa · desde 21/11, por Janio"; vazio para Cliente. */
+  descricao: string;
 };
 
 /**
@@ -250,9 +271,25 @@ async function lerFicha(id: string): Promise<Ficha | null> {
           .order('inicio_em', { ascending: true })
           .limit(50)
       : Promise.resolve({ data: [] as ChegadaCrua[] }),
+    // O perfil (Imova): a marca de Parceiro, com a tag e o imóvel. Sem linha, é Cliente.
+    CLIENTES_E_PARCEIROS
+      ? supabase
+          .from('consultoria')
+          .select('organization_id, tipo, anuncio_id, desde, por, anuncios(codigo, titulo)')
+          .eq('organization_id', id)
+      : Promise.resolve({ data: null, error: null }),
   ]);
-  const [categorias, negocios, origem, time, conversas, funisLidos, gravadas, chegadasLidas] =
-    leituras;
+  const [
+    categorias,
+    negocios,
+    origem,
+    time,
+    conversas,
+    funisLidos,
+    gravadas,
+    chegadasLidas,
+    marcaLida,
+  ] = leituras;
 
   const nomeDoTime = new Map((time.data ?? []).map((p) => [p.id, p.full_name]));
   const gravadaPorNegocio = new Map<string, ProximaAcaoGravada>(
@@ -296,6 +333,17 @@ async function lerFicha(id: string): Promise<Ficha | null> {
         ultimaEntradaEm: fio.last_inbound_at,
       }
     : null;
+
+  let perfil: PerfilDaFicha | null = null;
+  if (CLIENTES_E_PARCEIROS && marcaLida.data) {
+    const parceiro = mapaDosParceiros(marcaLida.data as unknown as MarcaDeParceiro[]).get(id) ?? null;
+    perfil = {
+      parceiro,
+      descricao: parceiro
+        ? descricaoDoParceiro(parceiro, (quem) => nomeDoTime.get(quem) ?? null)
+        : '',
+    };
+  }
 
   const listaDeCategorias = (categorias.data ?? [])
     // O PostgREST devolve o embed como lista mesmo quando a relação é para um só.
@@ -346,6 +394,7 @@ async function lerFicha(id: string): Promise<Ficha | null> {
     chegadas: ((chegadasLidas.data ?? []) as ChegadaCrua[])
       .map(montarChegada)
       .filter((c): c is ChegadaDaConversa => c !== null),
+    perfil,
     negocios: (negocios.data ?? []).map((d) => ({
       id: d.id,
       funil: funilPorId.get(d.pipeline_id) ?? 'Funil',

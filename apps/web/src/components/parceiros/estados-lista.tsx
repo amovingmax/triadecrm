@@ -5,6 +5,8 @@ import { FilterX, Plus, RotateCw, SearchX, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { ROTULO_DO_NOVO } from './tipos';
+
 /**
  * Os três jeitos de a lista não ter linhas, mais a espera.
  *
@@ -84,7 +86,7 @@ export function VazioDeVerdade({ aoCadastrar }: { aoCadastrar: (() => void) | nu
       {aoCadastrar ? (
         <Button onClick={aoCadastrar} className="toque h-11 md:h-9">
           <Plus aria-hidden="true" />
-          Novo parceiro
+          {ROTULO_DO_NOVO}
         </Button>
       ) : null}
     </Moldura>

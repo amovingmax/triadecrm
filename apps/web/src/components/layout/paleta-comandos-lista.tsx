@@ -15,6 +15,7 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command';
+import { FILTRO_DE_PERFIL, ROTULO_DO_NOVO } from '@/components/parceiros/tipos';
 import { type AppRole } from '@/lib/auth/role';
 import { HREF_NOVO_PARCEIRO, navegacaoPara, podeCriarParceiro } from '@/lib/navegacao';
 
@@ -121,12 +122,20 @@ export function ListaDaPaleta({
             <CommandGroup heading="Ações">
               <CommandItem
                 className="min-h-11 md:min-h-0"
-                value="Novo parceiro"
-                keywords={['cadastrar', 'criar', 'organizacao', 'fornecedor', 'contato']}
+                value={ROTULO_DO_NOVO}
+                keywords={[
+                  'cadastrar',
+                  'criar',
+                  'organizacao',
+                  'fornecedor',
+                  'contato',
+                  // "Novo contato" (a Imova) também se acha por quem se vai cadastrar.
+                  ...(FILTRO_DE_PERFIL ? ['parceiro', 'cliente'] : []),
+                ]}
                 onSelect={() => executar(() => router.push(HREF_NOVO_PARCEIRO))}
               >
                 <Plus aria-hidden="true" />
-                <span>Novo parceiro</span>
+                <span>{ROTULO_DO_NOVO}</span>
               </CommandItem>
             </CommandGroup>
           </>

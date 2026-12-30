@@ -223,6 +223,7 @@ const RECUSAS: Record<string, string> = {
   tipo_invalido: 'Escolha uma das três tags: Proprietário, Colaborador ou Inquilino.',
   falta_a_tag: 'Escolha a tag do Parceiro: Proprietário, Colaborador ou Inquilino.',
   anuncio_invalido: 'Este anúncio não existe mais. Escolha outro ou deixe sem imóvel.',
+  nada_mudou: 'Nada mudou: outra pessoa pode ter mexido nesta ficha. Recarregue a página.',
 };
 
 export function recadoDoPerfil(motivo: string): string {

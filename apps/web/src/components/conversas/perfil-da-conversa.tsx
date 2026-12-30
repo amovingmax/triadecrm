@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useId, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, Handshake, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
@@ -21,7 +21,7 @@ import {
 import { EscolherImovel } from '@/components/agenda/escolher-imovel';
 import { ESCOLHA_VAZIA, type EscolhaDoImovel } from '@/components/agenda/imovel-da-visita';
 import { CHAVE_DA_IA } from '@/components/ia-que-atende/dados';
-import { CHAVE_CONSULTORIA } from '@/components/parceiros/consultoria';
+import { CHAVE_CONSULTORIA, marcarParceirosComTag } from '@/components/parceiros/consultoria';
 
 import { CHAVE_CONVERSAS } from './dados';
 import {
@@ -47,6 +47,10 @@ import type { PerfilDoParceiro, TipoDeParceria } from './tipos';
  * Virar Parceiro abre um diálogo curto (a tag, Proprietário, Colaborador ou
  * Inquilino, e, se quiser, o imóvel); voltar para Clientes é um clique, com
  * "Desfazer" no aviso.
+ *
+ * Desde 30/12/2026 também na ficha da pessoa (`parceiros/perfil-da-ficha.tsx`),
+ * com este mesmo provedor: o menu de lá troca direto de Cliente para uma tag, ou
+ * de uma tag para outra (`porTag`), e abre este diálogo para o imóvel.
  */
 
 /** A ficha cujo perfil vai mudar, e o que a tela já sabe dela. */
@@ -64,6 +68,8 @@ type AcoesDoPerfil = {
   pedirParceiro: (alvo: AlvoDoPerfil) => void;
   /** Volta para Clientes na hora, com "Desfazer" no aviso. */
   voltarParaClientes: (alvo: AlvoDoPerfil) => void;
+  /** Põe a tag na hora, sem diálogo (a ficha). Quem já é Parceiro fica com o imóvel. */
+  porTag: (alvo: AlvoDoPerfil, tipo: TipoDeParceria) => void;
 };
 
 const Contexto = createContext<AcoesDoPerfil | null>(null);
@@ -73,9 +79,26 @@ export function usePerfilDaConversa(): AcoesDoPerfil | null {
   return useContext(Contexto);
 }
 
-type Pedido = { parceiro: boolean; tipo: TipoDeParceria | null; anuncioId: string | null };
+type Pedido = {
+  parceiro: boolean;
+  tipo: TipoDeParceria | null;
+  anuncioId: string | null;
+  /**
+   * Só a tag muda; o imóvel fica como está no banco. `parceiro_mudar` confere o
+   * anúncio de novo e recusa o que já saiu do ar, que é o normal de quem alugou:
+   * trocar a tag de um inquilino não pode esbarrar nisso.
+   */
+  soATag?: boolean;
+};
 
 async function mudarPerfil(organizacaoId: string, pedido: Pedido): Promise<void> {
+  if (pedido.soATag && pedido.tipo) {
+    const r = await marcarParceirosComTag([organizacaoId], pedido.tipo);
+    if (!r.ok) throw new Error(recadoDoPerfil(r.motivo));
+    // Zero mudanças com a tag diferente na tela: a ficha saiu da base no caminho.
+    if (r.mudaram === 0) throw new Error(recadoDoPerfil('nada_mudou'));
+    return;
+  }
   const { data, error } = await createClient().rpc('parceiro_mudar', {
     p_organization_id: organizacaoId,
     p_parceiro: pedido.parceiro,
@@ -87,7 +110,14 @@ async function mudarPerfil(organizacaoId: string, pedido: Pedido): Promise<void>
   if (r.ok !== true) throw new Error(recadoDoPerfil(r.motivo ?? 'falhou'));
 }
 
-export function ProvedorDoPerfil({ children }: { children: React.ReactNode }) {
+export function ProvedorDoPerfil({
+  aoMudar,
+  children,
+}: {
+  /** Depois de cada mudança, "Desfazer" inclusive: a ficha, lida no servidor, recarrega. */
+  aoMudar?: () => void;
+  children: React.ReactNode;
+}) {
   const clientes = useQueryClient();
   const [aberto, setAberto] = useState<AlvoDoPerfil | null>(null);
 
@@ -95,7 +125,8 @@ export function ProvedorDoPerfil({ children }: { children: React.ReactNode }) {
     void clientes.invalidateQueries({ queryKey: CHAVE_CONVERSAS });
     void clientes.invalidateQueries({ queryKey: CHAVE_CONSULTORIA });
     void clientes.invalidateQueries({ queryKey: CHAVE_DA_IA });
-  }, [clientes]);
+    aoMudar?.();
+  }, [clientes, aoMudar]);
 
   const mudar = useMutation({
     mutationFn: ({ alvo, pedido }: { alvo: AlvoDoPerfil; pedido: Pedido; desfazendo?: boolean }) =>
@@ -109,9 +140,16 @@ export function ProvedorDoPerfil({ children }: { children: React.ReactNode }) {
       }
       // O "Desfazer" devolve o perfil de antes, com o tipo e o imóvel de antes.
       const antes: Pedido = alvo.parceiro
-        ? { parceiro: true, tipo: alvo.parceiro.tipo, anuncioId: alvo.parceiro.anuncioId }
+        ? {
+            parceiro: true,
+            tipo: alvo.parceiro.tipo,
+            anuncioId: alvo.parceiro.anuncioId,
+            soATag: pedido.soATag,
+          }
         : { parceiro: false, tipo: null, anuncioId: null };
       const desfazer = () => mudar.mutate({ alvo, pedido: antes, desfazendo: true });
+      // Quem era Parceiro sem tag (de antes de 23/11) não volta a ficar sem ela: o banco recusa.
+      const semVolta = antes.parceiro && antes.tipo === null;
       if (!pedido.parceiro) {
         toast.success(`${alvo.nome} voltou para Clientes.`, {
           description: 'A IA que atende volta a responder, como em qualquer cliente.',
@@ -122,9 +160,12 @@ export function ProvedorDoPerfil({ children }: { children: React.ReactNode }) {
         // A tag mudou de um lado para o outro da regra da IA: a tela avisa.
         const mudouAIa =
           aIaRespondeOParceiro(alvo.parceiro.tipo) !== aIaRespondeOParceiro(pedido.tipo);
-        toast.success('Parceria corrigida.', {
+        const titulo = pedido.soATag
+          ? `${alvo.nome} agora é ${rotuloDaParceria(pedido.tipo)}.`
+          : 'Parceria corrigida.';
+        toast.success(titulo, {
           description: mudouAIa ? avisoDaIaNoParceiro(pedido.tipo) : undefined,
-          action: { label: 'Desfazer', onClick: desfazer },
+          action: semVolta ? undefined : { label: 'Desfazer', onClick: desfazer },
           duration: 8_000,
         });
       } else {
@@ -146,6 +187,8 @@ export function ProvedorDoPerfil({ children }: { children: React.ReactNode }) {
       pedirParceiro: (alvo) => setAberto(alvo),
       voltarParaClientes: (alvo) =>
         mudar.mutate({ alvo, pedido: { parceiro: false, tipo: null, anuncioId: null } }),
+      porTag: (alvo, tipo) =>
+        mudar.mutate({ alvo, pedido: { parceiro: true, tipo, anuncioId: null, soATag: true } }),
     }),
     // `mudar.mutate` é estável no TanStack Query.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -267,6 +310,67 @@ function FormularioDoParceiro({
 }
 
 /**
+ * Uma escolha entre poucas, em pílulas: as três tags e, no cadastro, Cliente ou
+ * Parceiro. O erro fica ligado ao grupo, para o leitor de tela dizer o que falta.
+ */
+export function EscolhaEmPilulas<T extends string>({
+  legenda,
+  rotulo = legenda,
+  opcoes,
+  valor,
+  erro,
+  aoMudar,
+}: {
+  legenda: string;
+  /** O nome do grupo para o leitor de tela, quando a legenda sozinha não basta. */
+  rotulo?: string;
+  opcoes: readonly { id: T; rotulo: string }[];
+  valor: T | null;
+  erro?: string;
+  aoMudar: (valor: T) => void;
+}) {
+  const id = useId();
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">{legenda}</legend>
+      <div
+        role="radiogroup"
+        aria-label={rotulo}
+        aria-describedby={erro ? id : undefined}
+        className="flex flex-wrap gap-2"
+      >
+        {opcoes.map((o) => {
+          const marcado = valor === o.id;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              role="radio"
+              aria-checked={marcado}
+              onClick={() => aoMudar(o.id)}
+              className={cn(
+                'toque inline-flex h-11 items-center rounded-full border px-4 text-sm transition-colors outline-none md:h-9',
+                'focus-visible:ring-3 focus-visible:ring-ring/50',
+                marcado
+                  ? 'border-wpp-cliente bg-wpp-cliente-fundo font-semibold text-wpp-cliente-texto'
+                  : 'border-transparent bg-wpp-chip text-wpp-chip-texto hover:bg-foreground/10',
+              )}
+            >
+              {o.rotulo}
+            </button>
+          );
+        })}
+      </div>
+      {erro ? (
+        <p id={id} role="alert" className="text-sm text-destructive-texto">
+          {erro}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/**
  * As três tags como botões de escolha (Proprietário, Colaborador, Inquilino).
  * Mora aqui e serve também ao botão "Mudar para Parceiro" de Prospectados.
  */
@@ -278,32 +382,13 @@ export function EscolhaDaTag({
   aoMudar: (tipo: TipoDeParceria) => void;
 }) {
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">Qual tag?</legend>
-      <div role="radiogroup" aria-label="Tag do Parceiro" className="flex flex-wrap gap-2">
-        {TIPOS_DE_PARCERIA.map((t) => {
-          const marcado = valor === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="radio"
-              aria-checked={marcado}
-              onClick={() => aoMudar(t.id)}
-              className={cn(
-                'toque inline-flex h-11 items-center rounded-full border px-4 text-sm transition-colors outline-none md:h-9',
-                'focus-visible:ring-3 focus-visible:ring-ring/50',
-                marcado
-                  ? 'border-wpp-cliente bg-wpp-cliente-fundo font-semibold text-wpp-cliente-texto'
-                  : 'border-transparent bg-wpp-chip text-wpp-chip-texto hover:bg-foreground/10',
-              )}
-            >
-              {t.rotulo}
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
+    <EscolhaEmPilulas
+      legenda="Qual tag?"
+      rotulo="Tag do Parceiro"
+      opcoes={TIPOS_DE_PARCERIA}
+      valor={valor}
+      aoMudar={aoMudar}
+    />
   );
 }
 
@@ -411,9 +496,12 @@ export function FaixaDoPerfil({
 export function SeloDoPerfil({
   parceiro,
   className,
+  children,
 }: {
   parceiro: PerfilDoParceiro | null;
   className?: string;
+  /** O que vem depois do nome, dentro do selo: a setinha, onde ele abre um menu. */
+  children?: React.ReactNode;
 }) {
   return (
     <span
@@ -431,6 +519,7 @@ export function SeloDoPerfil({
         <UserRound className="size-3.5" aria-hidden="true" />
       )}
       {parceiro ? `Parceiro · ${rotuloDaParceria(parceiro.tipo)}` : 'Cliente'}
+      {children}
     </span>
   );
 }

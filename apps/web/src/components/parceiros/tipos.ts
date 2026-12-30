@@ -94,6 +94,9 @@ export const PERFIS_DA_LISTA: readonly { valor: PerfilDaLista; rotulo: string; g
 /** O filtro de perfil existe nesta empresa? Só onde há Clientes e Parceiros (a Imova). */
 export const FILTRO_DE_PERFIL: boolean = EMPRESA.modulos.clientesEParceiros;
 
+/** O nome do botão de cadastrar. "Parceiro", na Imova, é só uma parte de quem se cadastra. */
+export const ROTULO_DO_NOVO = FILTRO_DE_PERFIL ? 'Novo contato' : 'Novo parceiro';
+
 function ehPerfil(v: string): v is PerfilDaLista {
   return PERFIS_DA_LISTA.some((p) => p.valor === v);
 }
