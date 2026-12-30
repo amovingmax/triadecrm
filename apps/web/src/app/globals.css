@@ -1552,3 +1552,73 @@
   --am-chip-neutro: #1c3734;
   --am-chip-neutro-texto: #c3d6d3;
 }
+
+/* ==========================================================================
+   Assistente Imova (30/12/2026): o painel ao lado da tela
+   ==========================================================================
+   `data-assistente` fica no `<html>` enquanto o painel está aberto
+   (`components/assistente/painel.tsx`). Em qualquer tela ele passa por cima; em
+   Conversas, com largura para isso, a tela encolhe e a conversa aberta continua
+   à vista ao lado dele, no lugar da lista. */
+:root {
+  --assistente-pequeno: min(446px, calc(100vw - 100px));
+  --assistente-grande: calc(100vw - 100px);
+}
+
+/* O cartão "Nova mensagem" sai de cima do painel, onde cobria a resposta e o Fechar. */
+@media (min-width: 768px) {
+  :root[data-assistente] [data-pilha-de-avisos] {
+    right: auto;
+    left: 92px;
+  }
+
+  :root[data-assistente='pequeno'] [data-pilha-de-avisos] {
+    right: calc(var(--assistente-pequeno) + 26px);
+    left: auto;
+    max-width: calc(100vw - var(--assistente-pequeno) - 118px);
+  }
+}
+
+@media (min-width: 1360px) {
+  :root {
+    --assistente-grande: min(1180px, calc((100vw - 72px) * 0.71));
+  }
+
+  :root[data-assistente='grande'] #conteudo:has([data-tela-cheia]) {
+    padding-right: calc(var(--assistente-grande) + 26px);
+  }
+
+  :root[data-assistente='grande'] [data-grade-de-conversas] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-assistente='grande']
+    [data-grade-de-conversas='conversa']
+    > :first-child:not(:only-child),
+  :root[data-assistente='grande']
+    [data-grade-de-conversas='lista']
+    > :last-child:not(:only-child) {
+    display: none;
+  }
+}
+
+@media (min-width: 1280px) {
+  :root[data-assistente='pequeno'] #conteudo:has([data-tela-cheia]) {
+    padding-right: calc(var(--assistente-pequeno) + 26px);
+  }
+}
+
+@media (min-width: 1280px) and (max-width: 1439.98px) {
+  :root[data-assistente='pequeno'] [data-grade-de-conversas] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-assistente='pequeno']
+    [data-grade-de-conversas='conversa']
+    > :first-child:not(:only-child),
+  :root[data-assistente='pequeno']
+    [data-grade-de-conversas='lista']
+    > :last-child:not(:only-child) {
+    display: none;
+  }
+}

@@ -21,6 +21,7 @@ import { EMPRESA } from '@/lib/empresa';
 import { cn } from '@/lib/utils';
 import { Chip } from '@/components/ui/chip';
 import { FaixaDeslizante } from '@/components/ui/faixa-deslizante';
+import { assistente } from '@/components/assistente/loja';
 import { useAcoesDosAvisos, useAvisos } from '@/components/avisos/provedor-avisos';
 import { TelaGrupos } from '@/components/grupos/tela-grupos';
 import {
@@ -508,6 +509,16 @@ export function TelaConversas({
     olharConversa(conversaAbertaId);
     return () => olharConversa(null);
   }, [conversaAbertaId, olharConversa]);
+  // O Assistente Imova também sabe qual cliente está na tela: "responde ela" basta.
+  const nomeDaAberta = foraAberta ? nomeDoCliente(foraAberta) : (aberta?.nome ?? null);
+  useEffect(() => {
+    assistente.olhar(
+      conversaAbertaId !== null && nomeDaAberta !== null
+        ? { id: conversaAbertaId, nome: nomeDaAberta }
+        : null,
+    );
+    return () => assistente.olhar(null);
+  }, [conversaAbertaId, nomeDaAberta]);
   useEffect(() => {
     registrarAbridor(({ conversaId, organizacaoId }) => {
       // Com as caixas, o aviso de quem não tem ficha abre na caixa Clientes. Com
@@ -730,6 +741,9 @@ export function TelaConversas({
           'md:grid-cols-[20rem_minmax(0,1fr)] lg:grid-cols-[23.75rem_minmax(0,1fr)]',
           telaCheia && 'overflow-hidden',
         )}
+        // Com o Assistente aberto ao lado, a conversa fica com o lugar da lista
+        // (`globals.css`, `data-assistente`).
+        data-grade-de-conversas={conversaAbertaId === null ? 'lista' : 'conversa'}
       >
         {/* Lista. No celular ela some quando uma conversa está aberta (não é `hidden`:
             é não renderizar, para os cartões não trafegarem à toa no 4G da rua). */}

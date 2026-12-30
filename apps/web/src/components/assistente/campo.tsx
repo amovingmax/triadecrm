@@ -1,0 +1,76 @@
+'use client';
+
+import { ArrowUp } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+
+import { useEhCelular } from '@/components/parceiros/usar-eh-celular';
+
+import { assistente, useAssistente } from './loja';
+import { TETO_DO_PEDIDO } from './regras';
+
+/** O campo do pedido. Enter manda no computador; no celular, quem manda é a seta. */
+export function CampoDoPedido({
+  ocupado,
+  foco,
+  aoPedir,
+}: {
+  ocupado: boolean;
+  /** Muda para pedir o foco de volta (sugestão que só começa a frase). */
+  foco: number;
+  aoPedir: (texto: string) => void;
+}) {
+  const texto = useAssistente((e) => e.texto);
+  const ehCelular = useEhCelular();
+  const campo = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    // No celular o teclado subindo sozinho esconderia as sugestões.
+    if (foco === 0 && window.matchMedia('(max-width: 767px)').matches) return;
+    const c = campo.current;
+    c?.focus();
+    c?.setSelectionRange(c.value.length, c.value.length);
+  }, [foco]);
+
+  const mandar = () => {
+    const pedido = texto.trim();
+    if (pedido !== '' && !ocupado) aoPedir(pedido);
+  };
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        mandar();
+      }}
+      className="flex items-end gap-2 rounded-[30px] bg-muted p-1.5 has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-ring/60"
+    >
+      <label htmlFor="pedido-ao-assistente" className="sr-only">
+        Pedido ao Assistente
+      </label>
+      <textarea
+        ref={campo}
+        id="pedido-ao-assistente"
+        value={texto}
+        rows={1}
+        maxLength={TETO_DO_PEDIDO}
+        placeholder="Escreva o seu pedido"
+        enterKeyHint={ehCelular ? 'enter' : 'send'}
+        onChange={(e) => assistente.escrever(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.shiftKey || ehCelular || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          mandar();
+        }}
+        className="field-sizing-content max-h-40 min-h-12 flex-1 resize-none bg-transparent py-3 pr-1 pl-4 text-base leading-6 outline-none placeholder:text-muted-foreground"
+      />
+      <button
+        type="submit"
+        aria-label="Mandar o pedido"
+        disabled={ocupado || texto.trim() === ''}
+        className="toque flex size-12 shrink-0 items-center justify-center rounded-full bg-menta text-menta-tinta outline-none hover:brightness-95 focus-visible:ring-3 focus-visible:ring-ring disabled:opacity-45"
+      >
+        <ArrowUp className="size-5" aria-hidden="true" />
+      </button>
+    </form>
+  );
+}

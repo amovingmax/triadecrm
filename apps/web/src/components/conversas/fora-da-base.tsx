@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { PedirAoAssistente } from '@/components/assistente/pedir-ao-assistente';
 import { EMPRESA, TIPOS_EM_USO, TIPOS_POR_EXTENSO } from '@/lib/empresa';
 import { cn } from '@/lib/utils';
 import { useMidia } from '@/lib/use-midia';
@@ -625,6 +626,7 @@ export function ConversaForaDaBase({
                   </SheetDescription>
                 </div>
               </SheetHeader>
+              <PedirAoAssistente aoAbrir={() => setFolha(false)} />
               {ficha(true)}
             </SheetContent>
           </Sheet>

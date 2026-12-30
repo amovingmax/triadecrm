@@ -16,6 +16,7 @@ import {
   PanelRight,
 } from 'lucide-react';
 
+import { PedirAoAssistente } from '@/components/assistente/pedir-ao-assistente';
 import { cn } from '@/lib/utils';
 import { useMidia } from '@/lib/use-midia';
 import { Badge } from '@/components/ui/badge';
@@ -894,6 +895,7 @@ export function Conversa({
                 </SheetDescription>
               </div>
             </SheetHeader>
+            <PedirAoAssistente aoAbrir={() => setFolha(false)} />
             {ficha(true)}
           </SheetContent>
         </Sheet>

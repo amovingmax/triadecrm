@@ -75,8 +75,8 @@ begin
   for v_fala in select * from jsonb_array_elements(p_falas) loop
     v_i := v_i + 1;
     v_em := now() - p_ultima - make_interval(mins => (v_total - v_i) * 7);
-    insert into public.messages (conversation_id, direction, type, status, body, author_kind, origin, created_at, sent_at)
-    values (v_conv, case when v_fala ->> 0 = 'c' then 'in' else 'out' end::app.msg_direction, 'text',
+    insert into public.messages (conversation_id, organization_id, direction, type, status, body, author_kind, origin, created_at, sent_at)
+    values (v_conv, v_org, case when v_fala ->> 0 = 'c' then 'in' else 'out' end::app.msg_direction, 'text',
             case when v_fala ->> 0 = 'c' then 'received' else 'queued' end::app.msg_status, v_fala ->> 1,
             case when v_fala ->> 0 = 'c' then 'system' else 'bot_ai' end, 'crm', v_em, null);
     if v_fala ->> 0 = 'c' then v_do_cliente := v_em; else v_nossa := v_em; end if;
@@ -133,6 +133,15 @@ select pg_temp.cliente(8, 'Denise Rocha', 'quente', 'SA9002',
 update public.messages set status = 'read', sent_at = created_at, delivered_at = created_at, read_at = created_at
  where direction = 'out' and status = 'queued';
 alter table public.messages enable trigger user;
+commit;
+
+-- A etiqueta da ficha mostra a mesma temperatura do Funil.
+begin;
+alter table public.organizations disable trigger user;
+update public.organizations o set temperature = f.temperatura::app.temperature
+  from public.conversations c join public.funil_clientes f on f.conversation_id = c.id
+ where o.id = c.organization_id and f.temperatura in ('quente', 'morno', 'frio');
+alter table public.organizations enable trigger user;
 commit;
 
 select pgmq.purge_queue('ai_jobs'), pgmq.purge_queue('assistente_jobs');

@@ -258,6 +258,8 @@ select is(public.assistente_mensagem_enviar(pg_temp.v('m_marina')::uuid, 'de nov
           'dois toques não mandam duas vezes');
 select pg_temp.sair();
 select is(pg_temp.saidas('marina'), 1::bigint, 'UMA mensagem para a cliente');
+select is((select m.approved_by from public.messages m join public.assistente_mensagens a on a.message_id = m.id
+            where a.id = pg_temp.v('m_marina')::uuid), pg_temp.ana(), 'na conversa fica escrito quem aprovou');
 select is((select author_kind from public.messages where conversation_id = pg_temp.v('c_marina')::uuid and direction = 'out'),
           'bot_ai', 'assinada pela IA que atende');
 
@@ -301,6 +303,8 @@ select pg_temp.sair();
 select pg_temp.guarda('msg_tiago', pg_temp.escreve('tiago', 'Bom dia')::text);
 select is(pg_temp.situacao('tiago'), 'enviada', 'ele escreveu: a guardada saiu');
 select is(pg_temp.saidas('tiago'), 1::bigint, 'uma vez');
+select is((select m.approved_by from public.messages m join public.assistente_mensagens a on a.message_id = m.id
+            where a.id = pg_temp.v('m_tiago')::uuid), pg_temp.ana(), 'a guardada também diz quem aprovou');
 select is((select r.em_resposta_a::text from public.ia_respostas r
             join public.assistente_mensagens m on m.message_id = r.message_id where m.id = pg_temp.v('m_tiago')::uuid),
           pg_temp.v('msg_tiago'), 'e responde ao cumprimento dele: a IA não fala em cima');

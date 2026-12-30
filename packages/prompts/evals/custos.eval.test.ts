@@ -465,11 +465,11 @@ describe('preços e conta por chamada', () => {
         // conversa do lead: de US$ 0,01 a 0,04 por pedido.
         id: 'assistente-imova',
         modelo: 'claude-sonnet-5-5',
-        tokensDeSistema: 1925,
+        tokensDeSistema: 1987,
         tokensDaMensagem: 58,
         tokensDeSaida: 59,
-        semCache: 0.00456,
-        comCache: 0.00109,
+        semCache: 0.00468,
+        comCache: 0.0011,
       },
     ]);
   });

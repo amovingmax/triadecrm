@@ -107,6 +107,13 @@ export interface Empresa {
      */
     iaQueAtende: boolean;
     /**
+     * O Assistente Imova (30/12/2026): o chat no topo do CRM em que o admin pede à IA
+     * para achar leads, resumir conversa e escrever mensagem. A IA prepara e a pessoa
+     * confere e envia. Só admin, só da Imova: na KOMUNE a migração não cria nada
+     * (`20261230170000_o_assistente_da_imova.sql`).
+     */
+    assistente: boolean;
+    /**
      * Os relatórios da Imova, o "relatório que vende" (09/11/2026; a primeira
      * versão é de 06/11): a aba Relatórios tem Visão geral (abre primeiro),
      * Imóveis (interessados por imóvel, o lead mais quente de cada um e as
@@ -433,6 +440,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       concluirConversa: true,
       anuncios: false,
       iaQueAtende: false,
+      assistente: false,
       relatoriosDaImova: false,
       canalDeChegada: false,
       meuDiaNovo: false,
@@ -510,6 +518,7 @@ export const EMPRESAS: Record<EmpresaSlug, Empresa> = {
       concluirConversa: true,
       anuncios: true,
       iaQueAtende: true,
+      assistente: true,
       relatoriosDaImova: true,
       canalDeChegada: true,
       meuDiaNovo: true,

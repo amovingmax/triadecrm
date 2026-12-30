@@ -85,7 +85,7 @@ function textoDaMensagem(pedido: string, c: Conversa): string {
   const imovel = c.imoveis?.[0];
   return imovel === undefined
     ? `${oi}Tudo bem? Ficou alguma dúvida que eu possa te ajudar?`
-    : `${oi}Tudo bem? Conseguiu pensar no ${minuscula(imovel)}? Se ficou alguma dúvida, me fala por aqui.`;
+    : `${oi}Tudo bem? Conseguiu pensar ${/^(sala|casa|loja|cobertura)\b/iu.test(imovel) ? 'na' : 'no'} ${minuscula(imovel)}? Se ficou alguma dúvida, me fala por aqui.`;
 }
 
 /** "mais curto", "tira o preço", "troca X por Y" em cima do último texto. */
@@ -104,7 +104,7 @@ function mudarTexto(pedido: string, texto: string): string {
 const CARTAO_DE_MENSAGEM = /\[cartão: mensagem para (lead-[0-9a-f]{6}) \(([^)]*)\), [^\]]*\]\s*([^\n]*)/gu;
 
 const FORA: readonly (readonly [RegExp, string])[] = [
-  [/\blotes?\b|\btodos (os|eles)\b|\bpara todos\b|\bpara os (quentes|mornos|frios)\b/, 'Mensagem para vários de uma vez ainda não dá por aqui. Hoje se faz em Lotes.'],
+  [/\b(cria|crie|criar|monta|monte|montar|faz|faca)\b.*\blote\b|\b(para|pro|pra|no|do|ao) lote\b(?! de (pipa|terreno))|\btodos (os|eles)\b|\bpara todos\b|\bpara os (quentes|mornos|frios)\b/, 'Mensagem para vários de uma vez ainda não dá por aqui. Hoje se faz em Lotes.'],
   [/\b(muda|mude|baixa|baixe|aumenta|aumente|altera|altere|coloca|atualiza)\b.*\b(preco|valor|anuncio)\b/, 'Mudar preço ainda não dá por aqui. Hoje se faz em Anúncios, abrindo o imóvel.'],
   [/\b(ensina|ensine|anota|anote|aprende|aprenda)\b|\b(guarda|poe|coloca)\b.*\bcaderno\b/, 'Ensinar a IA ainda não dá por aqui. Hoje se faz no Caderno.'],
   [/\b(marca|marque|agenda|agende|remarca|desmarca)\b.*\b(visita|reuniao|dia|horario)\b/, 'Marcar visita ainda não dá por aqui. Hoje se faz na Agenda.'],

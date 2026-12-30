@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 
+import { BotaoDoAssistente } from '@/components/assistente';
 import { VigiaDeDecisoes } from '@/components/decisoes/vigia-de-decisoes';
 import { PaletaComandos } from '@/components/layout/paleta-comandos';
 import { SeletorDaPessoa } from '@/components/layout/seletor-da-pessoa';
@@ -28,6 +29,9 @@ import { EMPRESA } from '@/lib/empresa';
  * Os avisos que esperam um admin (só na Imova) moram aqui desde 29/12/2026: "Decisões"
  * (25/11/2026) e "Visitas" (24/11/2026), cada um um botão com o número, que só existe
  * enquanto há o que decidir (`components/avisos/aviso-no-topo.tsx`).
+ *
+ * O botão do Assistente Imova (30/12/2026, só admin e só na Imova) abre o chat em que se
+ * pedem mensagens e perguntas à IA (`components/assistente`).
  */
 export function Header({ sessao }: { sessao: Sessao }) {
   return (
@@ -59,6 +63,9 @@ export function Header({ sessao }: { sessao: Sessao }) {
           usuarioNome={sessao.nome}
           ligado={EMPRESA.modulos.visitaPedida && sessao.papel === 'admin'}
         />
+        {EMPRESA.modulos.assistente && sessao.papel === 'admin' ? (
+          <BotaoDoAssistente className="mx-1" />
+        ) : null}
         <Suspense fallback={null}>
           <SeletorDaPessoa />
         </Suspense>

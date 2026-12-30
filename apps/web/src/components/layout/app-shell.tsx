@@ -1,3 +1,4 @@
+import { PainelDoAssistente } from '@/components/assistente';
 import { VigiaDeLeads } from '@/components/anuncios/leads/vigia-de-leads';
 import { AvisosDesteComputador } from '@/components/avisos/avisos-deste-computador';
 import { PilhaDeAvisos } from '@/components/avisos/pilha-de-avisos';
@@ -58,6 +59,9 @@ import { cn } from '@/lib/utils';
  * cartão, o som e a notificação do sistema, pela mesma regra do aviso no celular
  * (`components/avisos/vigia-de-espera.tsx`). Fica dentro de `ProvedorDeAvisos`
  * porque abre a conversa pelo mesmo caminho do clique no aviso de mensagem.
+ *
+ * `PainelDoAssistente` (30/12/2026, só admin e só na Imova) é o chat com a IA, por cima de
+ * qualquer tela (`components/assistente`).
  *
  * `ProvedorDoSoftphone` também envolve tudo, pelo mesmo motivo: a ligação feita pelo
  * navegador tem de sobreviver à troca de tela, e o painel dela fica no canto de baixo
@@ -120,6 +124,10 @@ export function AppShell({
               </div>
 
               <BottomNav papel={sessao.papel} filas={filas} />
+              {/* Antes dos avisos: o cartão "Nova mensagem" passa por cima do painel. */}
+              {EMPRESA.modulos.assistente && sessao.papel === 'admin' ? (
+                <PainelDoAssistente />
+              ) : null}
               <PilhaDeAvisos />
               <VigiaDeEspera
                 usuarioId={sessao.id}

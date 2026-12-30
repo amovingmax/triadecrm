@@ -497,6 +497,9 @@ begin
        set situacao = 'enviada', texto = v_texto, como = v_r ->> 'como',
            message_id = (v_r ->> 'message_id')::uuid, decidida_por = v_uid, decidida_em = now(), motivo = null
      where id = m.id;
+    -- Na conversa fica escrito quem aprovou, e não "respondeu sozinha".
+    update public.messages set approved_by = v_uid
+     where id = (v_r ->> 'message_id')::uuid and author_kind = 'bot_ai';
     return jsonb_build_object('ok', true, 'situacao', 'enviada', 'como', v_r ->> 'como');
   end if;
 
@@ -961,6 +964,8 @@ begin
        set situacao = 'enviada', como = v_r ->> 'como', message_id = (v_r ->> 'message_id')::uuid,
            decidida_em = now(), motivo = null
      where id = g.id;
+    update public.messages set approved_by = g.decidida_por
+     where id = (v_r ->> 'message_id')::uuid and author_kind = 'bot_ai';
     v_n := v_n + 1;
 
     -- Só cumprimento: a guardada é a resposta, e a IA não fala em cima. Trouxe assunto: a

@@ -104,6 +104,7 @@ export function PilhaDeAvisos() {
     <div
       role="region"
       aria-label="Avisos de mensagem"
+      data-pilha-de-avisos=""
       // `pointer-events-none` na pilha e `auto` em cada cartão: o espaço entre
       // eles, e ao lado deles, continua clicável.
       className="pointer-events-none fixed inset-x-3 top-16 z-40 flex flex-col gap-2.5 md:inset-x-auto md:top-[84px] md:right-5 md:w-[23.5rem]"
