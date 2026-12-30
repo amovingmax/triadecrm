@@ -51,7 +51,7 @@ import {
   triagemDoRadarV2,
   reidratar,
   resumoLigacaoV1,
-  transcricaoAudioImovaV1,
+  transcricaoAudioImovaV2,
   transcricaoAudioV1,
   validarPromessas,
   viradaProvavel,
@@ -322,7 +322,7 @@ async function transcrever(contexto: ContextoDaIa, bruto: unknown): Promise<Resu
   // Na Imova o texto vai para a IA que atende, com a limpeza de imobiliária (17/12/2026);
   // na KOMUNE, a de sempre.
   const imova = contexto.empresa === 'imova';
-  const prompt = imova ? transcricaoAudioImovaV1 : transcricaoAudioV1;
+  const prompt = imova ? transcricaoAudioImovaV2 : transcricaoAudioV1;
   const entrada = {
     leadId: leadIdCurto(ficha.organizationId),
     canal: 'whatsapp' as const,
@@ -333,42 +333,59 @@ async function transcrever(contexto: ContextoDaIa, bruto: unknown): Promise<Resu
   };
   const contato = contatoDoPrompt(ficha);
 
-  // Na Imova o áudio nunca se perde (30/12/2026). A conferência de dado pessoal lê o áudio
-  // sem fronteira de palavra (é onde se dita telefone), e quem descreve um imóvel fala um
-  // número atrás do outro: em 28/12, "1.400 metros quadrados… 120… 40, 50" virou telefone, a
-  // limpeza foi barrada e o CRM ficou sem o texto do áudio. O texto já existe, porque quem
-  // ouviu foi o transcritor daqui: sem a limpeza, ele é gravado como veio, e NADA dele vai ao
-  // modelo nesta etapa. A IA que atende o lê depois com a proteção dela, como lê uma mensagem
-  // escrita. Áudio mal ouvido leva [inaudível], que é o sinal para ela pedir para repetir.
-  if (imova) {
-    const problemas = problemasDaChamada(prompt, entrada, contato);
+  // Na Imova o áudio nunca se perde (30/12/2026): o texto já existe, porque quem ouviu foi o
+  // transcritor daqui, e a limpeza só o deixa mais legível. Quando ela não sai, o texto é
+  // gravado como foi ouvido. São os dois áudios de 28/12:
+  //   · a limpeza seria barrada: a conferência de dado pessoal lê o áudio sem fronteira de
+  //     palavra (é onde se dita telefone), e "1.400 metros quadrados… 120… 40, 50" virou
+  //     telefone. NADA do texto vai ao modelo nesta etapa;
+  //   · a limpeza falhou: a resposta do modelo veio ilegível. Vale para qualquer falha dela, até
+  //     a de rede, porque o trabalho do áudio entra na fila sem a chave que a faria repetir
+  //     (ver a migração 20261218103000): a primeira falha era a última.
+  // A IA que atende lê o texto depois com a proteção dela, como lê uma mensagem escrita.
+  let executada;
+  let semLimpeza: { motivo: string; campos: Record<string, unknown> } | null = null;
+  try {
+    const problemas = imova ? problemasDaChamada(prompt, entrada, contato) : [];
     if (problemas.length > 0) {
-      const texto = bruta.texto.trim();
-      const malOuvido = bruta.confianca < CONFIANCA_MINIMA_DO_ASR;
-      await gravarTranscricao(
-        contexto.cliente,
-        mensagem.id,
-        malOuvido ? `${texto} [inaudível]` : texto,
-      );
-      // Só os tipos: o trecho pode ser dado pessoal.
-      contexto.logger.warn('áudio gravado como foi ouvido: a limpeza seria barrada', {
-        message_id: mensagem.id,
-        tipos: [...new Set(problemas.map((p) => p.tipo))],
-        confianca_asr: bruta.confianca,
-      });
-      return {
-        proposito: 'transcribe_audio',
-        feito: true,
-        detalhes: { destino: 'ia_que_atende', confianca: malOuvido ? 'baixa' : 'media', sem_limpeza: true },
+      semLimpeza = {
+        motivo: 'a limpeza seria barrada',
+        campos: { tipos: [...new Set(problemas.map((p) => p.tipo))] },
       };
+    } else {
+      executada = await executar(contexto, prompt, entrada, contato, {
+        organizationId: ficha.organizationId,
+        contactId: ficha.contactId,
+        conversationId: conversa.id,
+      });
     }
+  } catch (erro) {
+    // Quem pediu para sair continua fora: nada dele é tratado (RF-CON-18).
+    if (!imova || erro instanceof AlvoSuprimidoError) throw erro;
+    // O motivo inteiro está em `ai_runs`; aqui vai só o nome do erro.
+    semLimpeza = {
+      motivo: 'a limpeza falhou',
+      campos: { erro: erro instanceof Error ? erro.name : 'desconhecido' },
+    };
   }
 
-  const executada = await executar(contexto, prompt, entrada, contato, {
-    organizationId: ficha.organizationId,
-    contactId: ficha.contactId,
-    conversationId: conversa.id,
-  });
+  if (executada === undefined) {
+    const malOuvido = bruta.confianca < CONFIANCA_MINIMA_DO_ASR;
+    const texto = bruta.texto.trim();
+    // Mal ouvido leva [inaudível], que é o sinal para a IA pedir para repetir.
+    await gravarTranscricao(contexto.cliente, mensagem.id, malOuvido ? `${texto} [inaudível]` : texto);
+    // Nunca o texto nem a mensagem do erro: o trecho pode ser dado pessoal.
+    contexto.logger.warn(`áudio gravado como foi ouvido: ${semLimpeza?.motivo ?? ''}`, {
+      message_id: mensagem.id,
+      confianca_asr: bruta.confianca,
+      ...semLimpeza?.campos,
+    });
+    return {
+      proposito: 'transcribe_audio',
+      feito: true,
+      detalhes: { destino: 'ia_que_atende', confianca: malOuvido ? 'baixa' : 'media', sem_limpeza: true },
+    };
+  }
 
   // Reidratar aqui é correto: `messages.transcript` é lido por gente.
   await gravarTranscricao(

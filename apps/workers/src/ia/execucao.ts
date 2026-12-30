@@ -54,6 +54,7 @@ import {
   type ChamadaDeFerramenta,
   type ClienteDoModelo,
   type TurnoComFerramentas,
+  type UsoDoModelo,
 } from './cliente';
 import { comMedidasSeparadas } from './blindagem';
 import type { BuscaNoMapa } from './mapa';
@@ -61,6 +62,13 @@ import { USO_ZERADO, registrarChamada, type VinculosDaChamada } from './registro
 
 import { ErroDaEsteira, type ClienteDoBanco } from '../fila/esteira';
 import type { Logger } from '../lib/log';
+
+/** O que a chamada que falhou custou: a recusa e a resposta ilegível vêm com `usage`. */
+function usoCobrado(erro: unknown): UsoDoModelo {
+  if (erro instanceof RecusaDoModeloError) return erro.uso;
+  if (erro instanceof RespostaIlegivelError) return erro.uso ?? USO_ZERADO;
+  return USO_ZERADO;
+}
 
 /**
  * A chamada não saiu porque a auditoria de PII a segurou. Determinístico: não
@@ -364,13 +372,13 @@ export async function executar<Entrada, Saida>(
     });
   } catch (erro) {
     const texto = erro instanceof Error ? erro.message : String(erro);
-    // A recusa custou (veio com `usage`), e a linha leva os tokens: o orçamento conta o
-    // que a fatura conta. Os outros erros não têm uso a registrar.
+    // A recusa e a resposta que não deu para ler custaram (vieram com `usage`), e a linha
+    // leva os tokens: o orçamento conta o que a fatura conta. Os outros erros não têm uso.
     const recusa = erro instanceof RecusaDoModeloError ? erro : null;
     const registro = await registrarChamada(contexto.cliente, contexto.logger, {
       ...comum,
       situacao: 'erro',
-      uso: recusa?.uso ?? USO_ZERADO,
+      uso: usoCobrado(erro),
       latenciaMs: Date.now() - comecou,
       saida: null,
       erro: texto.slice(0, 4000),
@@ -588,7 +596,7 @@ export async function executarComFerramentas<Entrada, Saida>(
       const registro = await registrarChamada(contexto.cliente, contexto.logger, {
         ...comum,
         situacao: 'erro',
-        uso: recusa?.uso ?? USO_ZERADO,
+        uso: usoCobrado(erro),
         latenciaMs: Date.now() - inicioDaVolta,
         saida: null,
         erro: (erro instanceof Error ? erro.message : String(erro)).slice(0, 4000),

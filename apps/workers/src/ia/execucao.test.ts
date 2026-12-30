@@ -215,6 +215,23 @@ describe('executar', () => {
     expect(Number(linha.cost_usd)).toBe(0);
   });
 
+  it('a resposta que não deu para ler foi cobrada: a linha leva os tokens e o custo', async () => {
+    const uso = { entrada: 900, saida: 1200, escritaDeCache: 0, leituraDeCache: 0 };
+    const { banco, contexto } = montar({}, {
+      falharCom: () => new RespostaIlegivelError('a resposta foi cortada no limite de 1200 tokens', uso),
+    });
+    await expect(
+      executar(contexto, transcricaoAudioV1, ENTRADA, CONTATO, { organizationId: 'org-1' }),
+    ).rejects.toBeInstanceOf(RespostaIlegivelError);
+
+    const linha = banco.tabelas.ai_runs?.[0] as LinhaFalsa;
+    expect(linha.status).toBe('erro');
+    expect(Number(linha.tokens_in)).toBe(900);
+    expect(Number(linha.tokens_out)).toBe(1200);
+    expect(Number(linha.cost_usd)).toBeGreaterThan(0);
+    expect(String(linha.error)).toContain('cortada no limite');
+  });
+
   it('saída fora do schema da versão é erro, e a saída torta fica gravada', async () => {
     const { banco, contexto } = montar({}, { forcar: { transcricao: { textoLimpo: 42 } } });
 

@@ -5,7 +5,7 @@ import {
   leituraDoClienteV2,
   leituraDoClienteV3,
   prepararChamada,
-  transcricaoAudioImovaV1,
+  transcricaoAudioImovaV2,
   varrerMontagem,
 } from '@komune/prompts';
 
@@ -319,11 +319,11 @@ describe('medidasSeparadas (30/12/2026)', () => {
 
   it('o áudio de 28/12 continua acusado na limpeza: a conferência não mudou', () => {
     const e = {
-      ...transcricaoAudioImovaV1.exemplos[0]!.entrada,
+      ...transcricaoAudioImovaV2.exemplos[0]!.entrada,
       transcricaoBruta:
         '1.400 metros quadrados terreno e aqui a casa é, acho que cento e pouco, 120 metros quadrados construídos e lá em cima acho que 40, 50',
     };
-    expect(problemasDaChamada(transcricaoAudioImovaV1, e, CONTATO).length).toBeGreaterThan(0);
+    expect(problemasDaChamada(transcricaoAudioImovaV2, e, CONTATO).length).toBeGreaterThan(0);
   });
 });
 

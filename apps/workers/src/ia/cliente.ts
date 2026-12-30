@@ -177,11 +177,20 @@ export class ErroDoModelo extends Error {
   }
 }
 
-/** A saída veio, mas não era JSON — ou não era o JSON combinado. */
+/**
+ * A saída veio, mas não era JSON — ou não era o JSON combinado.
+ *
+ * O `uso` vai junto quando a resposta chegou da API (30/12/2026): resposta que não se lê é
+ * cobrada como as outras, e antes disto ela entrava em `ai_runs` com zero tokens. Fica nulo
+ * quando a linha de `ai_runs` já foi escrita com o uso (saída fora do schema, em `executar`).
+ */
 export class RespostaIlegivelError extends Error {
-  constructor(motivo: string) {
+  readonly uso: UsoDoModelo | null;
+
+  constructor(motivo: string, uso: UsoDoModelo | null = null) {
     super(`A resposta do modelo não deu para ler: ${motivo}`);
     this.name = 'RespostaIlegivelError';
+    this.uso = uso;
   }
 }
 
@@ -444,6 +453,30 @@ function categoriaDaRecusa(resposta: unknown): string | null {
   return typeof detalhes?.category === 'string' ? detalhes.category : null;
 }
 
+/**
+ * O JSON da resposta, ou o motivo de não haver um.
+ *
+ * A resposta cortada no limite (`stop_reason = max_tokens`) tem nome próprio: o conserto dela
+ * é o `maxTokens` do prompt, e "não é JSON" mandava procurar defeito no modelo. O texto da
+ * resposta nunca vai no erro: pode ser fala do cliente.
+ */
+function jsonDaResposta(resposta: Anthropic.Message, maxTokens: number, uso: UsoDoModelo, semTexto: string): unknown {
+  const cortada = resposta.stop_reason === 'max_tokens';
+  const corte = `a resposta foi cortada no limite de ${maxTokens} tokens`;
+  const texto = primeiroTexto(resposta.content);
+  if (texto === null) {
+    throw new RespostaIlegivelError(
+      cortada ? corte : `${semTexto} (parada: ${resposta.stop_reason ?? 'desconhecida'})`,
+      uso,
+    );
+  }
+  try {
+    return JSON.parse(texto) as unknown;
+  } catch {
+    throw new RespostaIlegivelError(cortada ? corte : 'o bloco de texto não é JSON', uso);
+  }
+}
+
 export function clienteAnthropic(opcoes: OpcoesDoCliente): ClienteDoModelo {
   const anthropic = new Anthropic({
     apiKey: opcoes.chave,
@@ -462,46 +495,17 @@ export function clienteAnthropic(opcoes: OpcoesDoCliente): ClienteDoModelo {
         throw traduzirErro(erro);
       }
 
+      const uso = usoDaResposta(resposta.usage);
+
       // A recusa é lida ANTES do texto: uma recusa pode vir sem bloco de texto, ou com
       // texto que não é o JSON combinado, e as duas coisas virariam "resposta ilegível",
       // que a fila repete.
       if (resposta.stop_reason === 'refusal') {
-        throw new RecusaDoModeloError(
-          categoriaDaRecusa(resposta),
-          {
-            entrada: resposta.usage.input_tokens,
-            saida: resposta.usage.output_tokens,
-            escritaDeCache: resposta.usage.cache_creation_input_tokens ?? 0,
-            leituraDeCache: resposta.usage.cache_read_input_tokens ?? 0,
-          },
-          resposta.model,
-        );
+        throw new RecusaDoModeloError(categoriaDaRecusa(resposta), uso, resposta.model);
       }
 
-      const texto = primeiroTexto(resposta.content);
-      if (texto === null) {
-        throw new RespostaIlegivelError(
-          `nenhum bloco de texto (parada: ${resposta.stop_reason ?? 'desconhecida'})`,
-        );
-      }
-      let json: unknown;
-      try {
-        json = JSON.parse(texto);
-      } catch {
-        throw new RespostaIlegivelError('o bloco de texto não é JSON');
-      }
-
-      return {
-        json,
-        modelo: resposta.model,
-        paradaPor: resposta.stop_reason,
-        uso: {
-          entrada: resposta.usage.input_tokens,
-          saida: resposta.usage.output_tokens,
-          escritaDeCache: resposta.usage.cache_creation_input_tokens ?? 0,
-          leituraDeCache: resposta.usage.cache_read_input_tokens ?? 0,
-        },
-      };
+      const json = jsonDaResposta(resposta, pedido.maxTokens, uso, 'nenhum bloco de texto');
+      return { json, modelo: resposta.model, paradaPor: resposta.stop_reason, uso };
     },
 
     async conversarComFerramentas(pedido: PedidoComFerramentas): Promise<VoltaDoModelo> {
@@ -528,18 +532,7 @@ export function clienteAnthropic(opcoes: OpcoesDoCliente): ClienteDoModelo {
           paradaPor: resposta.stop_reason,
         };
       }
-      const texto = primeiroTexto(resposta.content);
-      if (texto === null) {
-        throw new RespostaIlegivelError(
-          `nenhum bloco de texto nem ferramenta (parada: ${resposta.stop_reason ?? 'desconhecida'})`,
-        );
-      }
-      let json: unknown;
-      try {
-        json = JSON.parse(texto);
-      } catch {
-        throw new RespostaIlegivelError('o bloco de texto não é JSON');
-      }
+      const json = jsonDaResposta(resposta, pedido.maxTokens, uso, 'nenhum bloco de texto nem ferramenta');
       return { tipo: 'final', json, uso, modelo: resposta.model, paradaPor: resposta.stop_reason };
     },
   };

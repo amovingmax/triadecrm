@@ -211,6 +211,7 @@ export {
 } from './prompts/fim-da-conversa/v1';
 
 export { transcricaoAudioImovaV1 } from './prompts/transcricao-audio-imova/v1';
+export { transcricaoAudioImovaV2 } from './prompts/transcricao-audio-imova/v2';
 
 export {
   type EntradaDaLicaoDoAcerto,

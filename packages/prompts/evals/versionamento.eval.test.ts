@@ -171,6 +171,17 @@ describe('catálogo do Tríade', () => {
     ]);
   });
 
+  it('a limpeza do áudio da Imova v2 é a v1 com espaço para a resposta inteira', () => {
+    const { versao: _v1, maxTokens: antes, ...daV1 } = CATALOGO['transcricao-audio-imova'][1];
+    const { versao: _v2, maxTokens: agora, ...daV2 } = CATALOGO['transcricao-audio-imova'][2];
+    // Só o limite muda: o texto do prompt é o mesmo, e a bateria da v1 vale para a v2.
+    expect(daV2).toEqual(daV1);
+    expect(antes).toBe(1200);
+    // Cabe devolver o maior áudio que a entrada aceita (12.000 letras) e ainda pensar.
+    expect(agora).toBeGreaterThanOrEqual(2 * estimarTokens('a'.repeat(12_000)));
+    expect(promptVigente('transcricao-audio-imova').versao).toBe(2);
+  });
+
   it('toda versão vigente existe no catálogo', () => {
     for (const [id, versao] of Object.entries(VIGENTES)) {
       const prompt = selecionar(
