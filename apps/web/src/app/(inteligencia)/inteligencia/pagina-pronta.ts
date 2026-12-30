@@ -25,7 +25,9 @@ export const CAMINHO_DA_PAGINA_PRONTA = 'privado/inteligencia/painel.html.gz';
 /**
  * O arquivo, a partir da pasta do site. O caminho vai escrito por extenso (e repetido
  * em `outputFileTracingIncludes`, no next.config.ts) para o build da Vercel levar o
- * arquivo junto com a função.
+ * arquivo junto com a função. Quem o leva é aquela lista: as leituras abaixo têm
+ * `turbopackIgnore`, porque desde o Next 16.5 um caminho que chega por parâmetro faz a
+ * função levar o projeto inteiro (1.172 arquivos em vez de uns 110).
  */
 export function arquivoDaPaginaPronta(): string {
   return path.join(process.cwd(), 'privado', 'inteligencia', 'painel.html.gz');
@@ -50,7 +52,7 @@ export async function lerPaginaPronta(
 ): Promise<PaginaPronta | null> {
   let info;
   try {
-    info = await stat(arquivo);
+    info = await stat(/* turbopackIgnore: true */ arquivo);
   } catch {
     return null;
   }
@@ -63,7 +65,7 @@ export async function lerPaginaPronta(
   ) {
     return guardada.pagina;
   }
-  const gz = new Uint8Array(await readFile(arquivo));
+  const gz = new Uint8Array(await readFile(/* turbopackIgnore: true */ arquivo));
   // gzip começa com 1f 8b. Outra coisa (um .html sem compressão copiado à mão) não é
   // entregue: o navegador tentaria descomprimir e mostraria lixo.
   if (gz[0] !== 0x1f || gz[1] !== 0x8b) {

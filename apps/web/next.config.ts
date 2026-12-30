@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
   // Sem o botão "N" do Next no canto da tela em `next dev` (em produção ele nunca
   // aparece). Erro de compilação ou de execução continua abrindo o aviso do Next.
   devIndicators: false,
+  // O Next 16.5 passou a escrever no AGENTS.md, a cada `next dev`, um bloco mandando o
+  // assistente de IA seguir os lembretes de atualização dele. A versão do Next daqui só
+  // muda quando alguém do time decide.
+  experimental: { agentUpgrade: false },
   // A página pronta da Inteligência de mercado (18/11/2026, só no deploy da Imova) fica
   // fora de public/ e fora do git, e a rota /inteligencia/painel a lê do disco
   // (`app/(inteligencia)/inteligencia/pagina-pronta.ts`). Isto garante que a função
