@@ -113,6 +113,8 @@ export function AvisoNoTopo({
 
       <section
         id={idDoPainel}
+        // Com o teclado aberto, o painel toma a área que sobrou (`globals.css`).
+        data-painel-do-topo=""
         hidden={!aberto}
         aria-label={titulo}
         // Abrir a conversa pelo cartão é sair daqui: o painel fecha para mostrá-la.
@@ -136,7 +138,7 @@ export function AvisoNoTopo({
             <X aria-hidden="true" />
           </Button>
         </div>
-        <div className="max-h-[min(70dvh,42rem)] space-y-2 overflow-y-auto overscroll-contain px-3 pb-3">
+        <div className="max-h-[min(var(--altura-do-painel,70dvh),42rem)] space-y-2 overflow-y-auto overscroll-contain px-3 pb-3 max-md:[&_[data-slot=button][data-size=sm]]:h-auto max-md:[&_[data-slot=button][data-size=sm]]:min-h-11 max-md:[&_[data-slot=button][data-size=sm]]:py-1.5 max-md:[&_[data-slot=button][data-size=sm]]:text-sm max-md:[&_[data-slot=button][data-size=sm]]:leading-tight max-md:[&_[data-slot=button][data-size=sm]]:whitespace-normal">
           {children}
         </div>
       </section>

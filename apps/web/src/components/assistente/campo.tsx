@@ -8,6 +8,9 @@ import { useEhCelular } from '@/components/parceiros/usar-eh-celular';
 import { assistente, useAssistente } from './loja';
 import { TETO_DO_PEDIDO } from './regras';
 
+/** O painel reconhece por aqui que o teclado aberto é o deste campo. */
+export const ID_DO_CAMPO = 'pedido-ao-assistente';
+
 /** O campo do pedido. Enter manda no computador; no celular, quem manda é a seta. */
 export function CampoDoPedido({
   ocupado,
@@ -47,12 +50,12 @@ export function CampoDoPedido({
       }}
       className="flex items-end gap-2 rounded-[30px] bg-muted p-1.5 has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-ring/60"
     >
-      <label htmlFor="pedido-ao-assistente" className="sr-only">
+      <label htmlFor={ID_DO_CAMPO} className="sr-only">
         Pedido ao Assistente
       </label>
       <textarea
         ref={campo}
-        id="pedido-ao-assistente"
+        id={ID_DO_CAMPO}
         value={texto}
         rows={1}
         maxLength={TETO_DO_PEDIDO}
@@ -64,7 +67,8 @@ export function CampoDoPedido({
           e.preventDefault();
           mandar();
         }}
-        className="field-sizing-content max-h-40 min-h-12 flex-1 resize-none bg-transparent py-3 pr-1 pl-4 text-base leading-6 outline-none placeholder:text-muted-foreground"
+        // No celular o campo cresce até 30% do que sobra acima do teclado, como o da conversa.
+        className="field-sizing-content max-h-40 min-h-12 max-md:max-h-[calc(var(--altura-visivel,100svh)*0.3)] flex-1 resize-none bg-transparent py-3 pr-1 pl-4 text-base leading-6 outline-none placeholder:text-muted-foreground"
       />
       {ocupado ? (
         <button

@@ -262,6 +262,10 @@ function aplicarAreaVisivel(semTeclado: number): void {
     if (camada.style.getPropertyValue('--folga-inferior') !== folga) {
       camada.style.setProperty('--folga-inferior', folga);
     }
+    // Quem está dentro da camada pode se encolher com o teclado aberto (o Assistente usa).
+    if (camada.hasAttribute('data-com-teclado') !== teclado) {
+      camada.toggleAttribute('data-com-teclado', teclado);
+    }
   }
 }
 
@@ -271,6 +275,7 @@ function limpar(camada: HTMLElement): void {
   camada.style.removeProperty('height');
   camada.style.removeProperty('--altura-visivel');
   camada.style.removeProperty('--folga-inferior');
+  camada.removeAttribute('data-com-teclado');
 }
 
 /**

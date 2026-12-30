@@ -546,6 +546,12 @@
 }
 
 @layer base {
+  /* O exemplo do campo se lê (30/12/2026): os que não diziam a cor ficavam com metade da tinta
+     do texto, 3,1:1. É o mesmo tom do `Input`. */
+  ::placeholder {
+    color: var(--muted-foreground);
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
@@ -575,6 +581,25 @@
    Sem trocar de família: o Geist tem algarismo de largura fixa, que é o que faz a
    coluna alinhar na vertical. A fonte monoespaçada saiu porque o zero cortado do
    Geist Mono, num contador de 2xl, era lido como defeito da tela. */
+/* O DEDO ACERTA 44 px, O DESENHO CONTINUA O MESMO (30/12/2026). Para o texto que é botão e
+   não pode crescer sem empurrar a linha ("Ignorar", "Ver conversa", "Já resolvi"): no celular
+   a área do toque passa do desenho. Só onde os vizinhos estão longe. */
+@utility dedo {
+  @media (width < 48rem) {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
 @utility numerico {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
@@ -907,6 +932,51 @@
   textarea,
   select {
     font-size: 1rem;
+  }
+}
+
+/* AS FOLHAS E AS JANELAS SOBEM COM O TECLADO (30/12/2026). No iPhone o teclado cobre a
+   página em vez de encolhê-la, e o Salvar das folhas ficava atrás dele. As medidas vêm de
+   `components/layout/medida-do-teclado.tsx` e só existem com o teclado aberto; fechado,
+   nada daqui vale. Fora de @layer para vencer a altura que cada folha escolheu. */
+@media (width < 48rem) {
+  [data-slot='sheet-content'][data-side='bottom'] {
+    transition:
+      bottom 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      max-height 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  :root[data-teclado] [data-slot='sheet-content'][data-side='bottom'] {
+    bottom: var(--teclado);
+    max-height: calc(var(--acima-do-teclado) - 0.5rem);
+  }
+
+  :root[data-teclado] [data-slot='sheet-content']:is([data-side='right'], [data-side='left']) {
+    top: var(--topo-do-teclado);
+    bottom: auto;
+    height: var(--acima-do-teclado);
+  }
+
+  :root[data-teclado] [data-slot='dialog-content'] {
+    top: calc(var(--topo-do-teclado) + var(--acima-do-teclado) / 2);
+    max-height: calc(var(--acima-do-teclado) - 1rem);
+  }
+
+  /* A busca do CRM já mora no alto da tela. */
+  :root[data-teclado] [data-slot='dialog-content'][data-no-alto] {
+    top: calc(var(--topo-do-teclado) + 0.5rem);
+  }
+
+  /* A explicação do alto da folha já foi lida; com o teclado, o lugar é do campo. */
+  :root[data-teclado] [data-slot='sheet-description'] {
+    display: none;
+  }
+
+  /* As decisões e os pedidos de visita: por cima do cabeçalho, que já não serve ali. */
+  :root[data-teclado] [data-painel-do-topo] {
+    --altura-do-painel: calc(var(--acima-do-teclado) - 4.5rem);
+    top: calc(var(--topo-do-teclado) + 0.5rem);
+    z-index: 10;
   }
 }
 

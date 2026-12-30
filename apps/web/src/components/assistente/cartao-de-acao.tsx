@@ -91,7 +91,7 @@ export function CartaoDeAcao({ item, aoMudar }: { item: ItemAcao; aoMudar: () =>
                   type="button"
                   aria-expanded={vendo}
                   onClick={() => setVendo(!vendo)}
-                  className="toque min-h-11 underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="toque -mr-2 min-h-11 min-w-11 px-2 underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {vendo ? 'Fechar' : 'Ver'}
                 </button>

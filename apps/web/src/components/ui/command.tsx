@@ -43,6 +43,7 @@ function CommandDialog({
   return (
     <Dialog {...props}>
       <DialogContent
+        data-no-alto=""
         showCloseButton={false}
         className={cn(
           'top-[12vh] max-w-[calc(100%-1.5rem)] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-lg',

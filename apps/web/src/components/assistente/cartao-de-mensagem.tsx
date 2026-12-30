@@ -85,8 +85,11 @@ export function CartaoDeMensagem({
       </span>
       <div className="min-w-0 flex-1">
         <h3 className="text-base leading-snug font-semibold">Mensagem para {lead.nome}</h3>
-        <p className="truncate text-[13px] text-muted-foreground">
-          {[lead.imovel, lead.telefone].filter(Boolean).join(' · ')}
+        {/* Quebra antes de cortar: o telefone é como se confere para quem a mensagem vai. */}
+        <p className="text-[13px] leading-snug text-muted-foreground">
+          {lead.imovel}
+          {lead.imovel && lead.telefone ? ' · ' : null}
+          {lead.telefone ? <span className="whitespace-nowrap">{lead.telefone}</span> : null}
         </p>
       </div>
       {m.situacao === 'rascunho' ? null : (
@@ -110,7 +113,7 @@ export function CartaoDeMensagem({
             type="button"
             aria-expanded={vendo}
             onClick={() => setVendo(!vendo)}
-            className="toque min-h-11 underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="toque -mr-2 min-h-11 min-w-11 px-2 underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {vendo ? 'Fechar' : 'Ver'}
           </button>
@@ -195,7 +198,7 @@ export function CartaoDeMensagem({
               value={texto}
               rows={4}
               onChange={(e) => setTexto(e.target.value)}
-              className="field-sizing-content max-h-64 min-h-24 w-full resize-none rounded-[14px] border border-input bg-background px-3.5 py-2.5 text-base leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-[15px]"
+              className="field-sizing-content max-h-64 min-h-24 w-full max-md:max-h-[calc(var(--altura-visivel,100svh)*0.28)] resize-none rounded-[14px] border border-input bg-background px-3.5 py-2.5 text-base leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-[15px]"
             />
             {longo ? (
               <p role="alert" className="mt-1 text-[13px] text-destructive-texto">

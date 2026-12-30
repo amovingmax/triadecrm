@@ -19,7 +19,7 @@ import { AlvoImova } from '@/components/logo';
 import { useEhCelular } from '@/components/parceiros/usar-eh-celular';
 import { cn } from '@/lib/utils';
 
-import { CampoDoPedido } from './campo';
+import { CampoDoPedido, ID_DO_CAMPO } from './campo';
 import { CartaoDeAcao } from './cartao-de-acao';
 import { CartaoDeLeads } from './cartao-de-leads';
 import { CartaoDeMensagem } from './cartao-de-mensagem';
@@ -40,6 +40,7 @@ import {
   type Sugestao,
 } from './regras';
 import { RostoDoAssistente } from './rosto';
+import { useSegurarOFundo } from './segurar-o-fundo';
 import { TextoDaFala } from './texto-da-fala';
 
 /** Só na máquina de desenvolvimento: os clientes são inventados e nada sai pelo WhatsApp. */
@@ -125,6 +126,8 @@ function Janela({ grande, ehCelular }: { grande: boolean; ehCelular: boolean }) 
 
   const mandar = (texto: string, conversa: string | null = naTela?.id ?? null) => {
     if (ocupado) return;
+    // No celular o teclado desce: a resposta é para ler, e ele tomaria metade da tela.
+    if (ehCelular && document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setVendoSugestoes(false);
     setVendoAntigos(false);
     assistente.escrever('');
@@ -141,7 +144,8 @@ function Janela({ grande, ehCelular }: { grande: boolean; ehCelular: boolean }) 
     pedido.reset();
     setVendoAntigos(false);
     setVendoSugestoes(false);
-    if (id === null) setFoco((n) => n + 1);
+    // No celular, começar outra conversa mostra as sugestões; o teclado sobe com o toque.
+    if (id === null && !ehCelular) setFoco((n) => n + 1);
   };
   const abrirLead = (conversaId: string) => {
     abrirConversa(`/conversas?conversa=${conversaId}`);
@@ -179,7 +183,7 @@ function Janela({ grande, ehCelular }: { grande: boolean; ehCelular: boolean }) 
         assistente.fechar();
       }}
       className={cn(
-        '@container fixed z-40 flex flex-col overflow-hidden bg-card text-card-foreground',
+        'group/assistente @container fixed z-40 flex flex-col overflow-hidden bg-card text-card-foreground',
         'max-md:inset-x-0 max-md:top-0 max-md:z-50 max-md:h-dvh',
         'sombra-base-forte md:top-[86px] md:border md:border-transparent md:dark:border-border md:right-3.5 md:bottom-3.5 md:rounded-[26px]',
         'animate-in fade-in-0 slide-in-from-bottom-2 duration-200 motion-reduce:animate-none',
@@ -254,6 +258,8 @@ function Janela({ grande, ehCelular }: { grande: boolean; ehCelular: boolean }) 
               key={chatId ?? 'novo'}
               itens={itens}
               mandando={pedido.isPending ? pedido.variables.texto : null}
+              // Tocar na conversa desce o teclado, como no WhatsApp.
+              aoTocarNoVazio={ehCelular ? descerOTeclado : undefined}
             >
               {comeco ? (
                 <Comeco grupos={gruposDeSugestoes(naTela)} aoUsar={usar} />
@@ -303,7 +309,13 @@ function Janela({ grande, ehCelular }: { grande: boolean; ehCelular: boolean }) 
                   </p>
                 ) : null}
                 {naTela !== null || !comeco ? (
-                  <div className="flex min-h-9 items-center justify-between gap-3 px-1 text-[13px]">
+                  <div
+                    className={cn(
+                      'flex min-h-9 items-center justify-between gap-3 px-1 text-[13px]',
+                      // Com o teclado aberto cada linha conta: só fica o que muda o pedido.
+                      naTela === null && 'group-data-[com-teclado]/assistente:hidden',
+                    )}
+                  >
                     <p className="min-w-0 truncate text-muted-foreground">
                       {naTela === null ? null : (
                         <>
@@ -317,7 +329,7 @@ function Janela({ grande, ehCelular }: { grande: boolean; ehCelular: boolean }) 
                         type="button"
                         aria-expanded={vendoSugestoes}
                         onClick={() => setVendoSugestoes(!vendoSugestoes)}
-                        className="toque min-h-9 shrink-0 font-semibold text-primary outline-none hover:underline focus-visible:underline"
+                        className="toque min-h-9 shrink-0 font-semibold text-primary outline-none group-data-[com-teclado]/assistente:hidden hover:underline focus-visible:underline max-md:min-h-11 max-md:px-2"
                       >
                         {vendoSugestoes ? 'Fechar sugestões' : 'Ver sugestões'}
                       </button>
@@ -366,6 +378,12 @@ function BotaoDoCabecalho({
   );
 }
 
+/** Desce o teclado se quem está com ele é o campo do pedido. */
+function descerOTeclado() {
+  const campo = document.activeElement;
+  if (campo instanceof HTMLTextAreaElement && campo.id === ID_DO_CAMPO) campo.blur();
+}
+
 /**
  * A área que rola. Chegou coisa nova, o último pedido vai para o alto e a resposta se lê de
  * cima para baixo; se couber tudo, fica no fim.
@@ -373,13 +391,16 @@ function BotaoDoCabecalho({
 function Miolo({
   itens,
   mandando,
+  aoTocarNoVazio,
   children,
 }: {
   itens: readonly ItemDoChat[];
   mandando: string | null;
+  aoTocarNoVazio?: () => void;
   children: React.ReactNode;
 }) {
   const caixa = useRef<HTMLDivElement>(null);
+  const aoRolar = useSegurarOFundo(caixa);
   const ultimo = itens.at(-1)?.id ?? 0;
   const passos = pedidoEmCurso(itens)?.passos.length ?? 0;
   useLayoutEffect(() => {
@@ -415,6 +436,12 @@ function Miolo({
       ref={caixa}
       role="log"
       aria-label="Conversa com o Assistente"
+      onScroll={aoRolar}
+      onClick={(e) => {
+        if (!(e.target as Element).closest('a, button, input, textarea, label, summary')) {
+          aoTocarNoVazio?.();
+        }
+      }}
       className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background text-foreground"
     >
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-4 py-6 @2xl:px-7">
@@ -569,7 +596,7 @@ function PassosFeitos({ passos }: { passos: readonly string[] }) {
   if (passos.length === 0) return null;
   return (
     <details className="group ml-[46px] text-[13px] text-muted-foreground">
-      <summary className="toque flex min-h-9 w-fit cursor-pointer list-none items-center gap-1 rounded-full outline-none select-none hover:text-foreground focus-visible:underline [&::-webkit-details-marker]:hidden">
+      <summary className="toque flex min-h-9 w-fit cursor-pointer list-none items-center gap-1 rounded-full max-md:min-h-11 outline-none select-none hover:text-foreground focus-visible:underline [&::-webkit-details-marker]:hidden">
         <ChevronRight
           className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none"
           aria-hidden="true"
@@ -603,13 +630,19 @@ function Comeco({
 }) {
   return (
     <>
-      <h3 className="font-heading text-[26px] leading-tight font-bold @2xl:text-[30px]">
-        Oi! O que vamos fazer agora?
-      </h3>
-      <p className="mb-3 text-[15px] leading-relaxed text-muted-foreground">
-        Peça do seu jeito, como você fala. Eu procuro, preparo e mostro; nada sai sem o seu toque.
-      </p>
-      <Grupos grupos={grupos} aoUsar={aoUsar} />
+      <div className="contents group-data-[com-teclado]/assistente:hidden">
+        <h3 className="font-heading text-[26px] leading-tight font-bold @2xl:text-[30px]">
+          Oi! O que vamos fazer agora?
+        </h3>
+        <p className="mb-3 text-[15px] leading-relaxed text-muted-foreground">
+          Peça do seu jeito, como você fala. Eu procuro, preparo e mostro; nada sai sem o seu toque.
+        </p>
+        <Grupos grupos={grupos} aoUsar={aoUsar} />
+      </div>
+      {/* Com o teclado aberto sobra pouco mais de um palmo: uma sugestão de cada grupo. */}
+      <div className="hidden group-data-[com-teclado]/assistente:block">
+        <Pilulas sugestoes={grupos.flatMap((g) => g.sugestoes.slice(0, 1))} aoUsar={aoUsar} />
+      </div>
     </>
   );
 }
@@ -656,19 +689,31 @@ function Proximos({
   return (
     <Recuo>
       <p className="mt-2 text-[13px] text-muted-foreground">E agora?</p>
-      <div className="flex flex-wrap gap-2">
-        {sugestoes.map((s) => (
-          <button
-            key={s.rotulo}
-            type="button"
-            onClick={() => aoUsar(s)}
-            className="toque min-h-11 rounded-full border border-primary px-4 py-2 text-left text-sm font-medium text-primary outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {s.rotulo}
-          </button>
-        ))}
-      </div>
+      <Pilulas sugestoes={sugestoes} aoUsar={aoUsar} />
     </Recuo>
+  );
+}
+
+function Pilulas({
+  sugestoes,
+  aoUsar,
+}: {
+  sugestoes: readonly Sugestao[];
+  aoUsar: (s: Sugestao) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {sugestoes.map((s) => (
+        <button
+          key={s.rotulo}
+          type="button"
+          onClick={() => aoUsar(s)}
+          className="toque min-h-11 rounded-full border border-primary px-4 py-2 text-left text-sm font-medium text-primary outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {s.rotulo}
+        </button>
+      ))}
+    </div>
   );
 }
 

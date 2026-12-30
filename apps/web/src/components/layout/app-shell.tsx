@@ -8,6 +8,7 @@ import { recebeAvisos } from '@/components/avisos/regra';
 import { VigiaDeEspera } from '@/components/avisos/vigia-de-espera';
 import { BottomNav } from '@/components/layout/bottom-nav';
 import { Header } from '@/components/layout/header';
+import { MedidaDoTeclado } from '@/components/layout/medida-do-teclado';
 import { RetornoDoToque } from '@/components/layout/retorno-do-toque';
 import { Sidebar } from '@/components/layout/sidebar';
 import { AcompanhanteDeAvisos } from '@/components/ligacao/aviso-no-recibo';
@@ -139,6 +140,8 @@ export function AppShell({
           Imova): uma janela só, porque o Concluir mora em três lugares. */}
               <JanelaComoTerminou />
               <AcompanhanteDeAvisos />
+              {/* No celular, folhas e janelas sobem com o teclado. */}
+              <MedidaDoTeclado />
               {/* O link tocado esmaece até a tela nova entrar, em qualquer tela. */}
               <RetornoDoToque />
               {/* Com o aparelho ocioso, as telas do menu buscam os dados antes do toque. */}
