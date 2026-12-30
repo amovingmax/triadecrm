@@ -14335,3 +14335,15 @@ RF-CON-27, só na Imova. É a segunda falha dos áudios de 28/12.
 **Conferido:** robô 1.155 testes, prompts 806, tipos e lint. Seis dos testes novos falham sem o conserto. Nenhuma chamada paga.
 
 **Pendente:** ver o primeiro áudio limpo pela v2. Continua valendo a falta de repetição quando quem falha é o próprio transcritor (rede ou máquina fora): aí não há texto a gravar, e a IA pede para o cliente escrever. Para repetir, o worker-wa teria de mandar a `chave`, e o caminho de entrada do WhatsApp está congelado.
+
+## "Ignorar" no aviso de pedido de visita (30/12/2026)
+
+RF-CON-05, só na Imova. Pedido do dono, com print do cartão: "Tem que ter o botão de ignorar".
+
+- **O botão:** "Ignorar" no cartão do pedido de visita, no botão "Visitas" do topo e na Agenda ("Precisam de você"). Um toque, sem confirmação: o aviso some para todos os admins, nada é mandado ao cliente, nada entra na Agenda e a IA segue como estava. O primeiro admin vale.
+- **Banco** (`20261230180000`): situação `ignorada` em `visita_pedidos` e `public.visita_pedido_ignorar`, só para admin. O push, a cobrança dos 30 minutos e o "Para decidir" param junto.
+- **O ignorado não volta sozinho:** a rodada de 1 minuto que abre pedido para quem falou em visitar (`app.visita_pedidos_completar`) reabriria o aviso quando o cliente tivesse falado de novo com ele ainda na tela. O que ele disse até a hora do "Ignorar" fica ignorado; se falar em visita depois, nasce pedido novo.
+- **O retorno que a IA prometeu** deixa de ser cobrado e conta como sem retorno, igual ao aviso de decisão ignorado.
+- **Não muda:** os textos, o envio do WhatsApp, os robôs e a KOMUNE, onde a migração não faz nada.
+- **Conferido:** bancos do zero, pgTAP 7.703 na Imova (25 novos, no 311) e 4.734 na KOMUNE; site 3.037 testes, tipos e lint. No Chrome, no computador e no celular: o aviso some, o número do topo cai e nenhuma mensagem sai.
+- **Pendente:** publicar na Imova (banco antes do site). Achado e não mexido: "Não é possível" tem o defeito da reabertura, e o pedido volta em 1 minuto se o cliente falou de novo em visita com o aviso aberto.

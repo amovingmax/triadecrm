@@ -12,6 +12,7 @@
  *   como aceitar; fora, o cliente recebe a proposta e o horário fica reservado na Agenda
  *   até ele responder ("Cliente confirmou" ou "Cliente não pode").
  * - Não é possível: o motivo fica só para a equipe; nada sai ao cliente.
+ * - Ignorar (30/12/2026): o aviso some para todos, num toque; nada sai ao cliente.
  *
  * O banco é quem decide quem vê e quem pode, e é quem escreve a mensagem
  * (`public.visita_pedido_decidir`, migrações 20261124190000 e 20261125180000). Os textos
@@ -408,6 +409,16 @@ export async function decidirPedidoDeVisita(
   return lerResultado(data);
 }
 
+/**
+ * "Ignorar" (30/12/2026): o aviso some para todos os admins e nada mais acontece: nenhuma
+ * mensagem ao cliente, nada na Agenda. Se ele falar em visita de novo, o banco abre outro.
+ */
+export async function ignorarPedidoDeVisita(id: string): Promise<ResultadoDaDecisao> {
+  const { data, error } = await createClient().rpc('visita_pedido_ignorar', { p_id: id });
+  if (error) throw new Error(error.message);
+  return lerResultado(data);
+}
+
 export interface Aviso {
   readonly titulo: string;
   readonly descricao: string | null;
@@ -486,15 +497,38 @@ export function textoDaDecisao(decisao: Decisao, r: ResultadoDaDecisao): Aviso {
   return { ...aviso, descricao: [aviso.descricao, antigas].filter(Boolean).join(' ') };
 }
 
+function jaDecidido(r: ResultadoDaDecisao): Aviso {
+  return {
+    titulo: 'Esse pedido já foi decidido',
+    descricao: r.por === null ? null : `Quem decidiu foi ${r.por}.`,
+    tom: 'aviso',
+  };
+}
+
+/** O que o aviso diz depois do "Ignorar". */
+export function textoDoIgnorar(r: ResultadoDaDecisao): Aviso {
+  if (r.ok) {
+    return {
+      titulo: 'Pedido ignorado',
+      descricao: 'Nada foi mandado ao cliente.',
+      tom: 'sucesso',
+    };
+  }
+  switch (r.motivo) {
+    case 'ja_decidido':
+      return jaDecidido(r);
+    case 'nao_existe':
+      return { titulo: 'Esse pedido não existe mais', descricao: null, tom: 'aviso' };
+    case 'sem_permissao':
+      return { titulo: 'Só admin decide pedido de visita', descricao: null, tom: 'erro' };
+    default:
+      return { titulo: 'Não deu para ignorar', descricao: 'Tente de novo.', tom: 'erro' };
+  }
+}
+
 function oQueAconteceu(decisao: Decisao, r: ResultadoDaDecisao): Aviso {
   if (!r.ok) {
-    if (r.motivo === 'ja_decidido') {
-      return {
-        titulo: 'Esse pedido já foi decidido',
-        descricao: r.por === null ? null : `Quem decidiu foi ${r.por}.`,
-        tom: 'aviso',
-      };
-    }
+    if (r.motivo === 'ja_decidido') return jaDecidido(r);
     if (r.motivo === 'agenda_recusou') return porQueAAgendaRecusou(r);
     const porque: Record<string, string> = {
       sem_permissao: 'Só admin decide pedido de visita.',
