@@ -1170,7 +1170,7 @@ describe('"Já coloquei no caderno" (08/12/2026)', () => {
 describe('a IA nunca para por causa de um número (27/11/2026: "ela sempre deve responder")', () => {
   const resposta = saidaDoModelo({ acao: 'responder', agenda: null, mensagem: 'Tem sim, posso te contar mais.' });
 
-  it('a nota com "1.338,99, 2.021" (a de 19/11) não derruba a resposta: o trecho sai desta leitura', async () => {
+  it('a nota com "1.338,99, 2.021" (a de 19/11) não derruba a resposta, e a IA lê as duas medidas', async () => {
     const { contexto, pedidos, chamadas } = montar(resposta, undefined, {
       caderno: [
         { id: 54, texto: 'FICHA 4. TERRENOS EM PIPA: os lotes têm 1.338,99, 2.021 m² e ficam ao lado do parque.', origem: 'tela' },
@@ -1181,11 +1181,22 @@ describe('a IA nunca para por causa de um número (27/11/2026: "ela sempre deve 
     expect(chamadas('ia_atendente_passar')).toEqual([]);
     expect(chamadas('ia_atendente_responder')).toHaveLength(1);
     expect(pedidos[0]?.sistema).toContain('[54] FICHA 4. TERRENOS EM PIPA');
-    expect(pedidos[0]?.sistema).toContain('[número tirado]');
-    expect(pedidos[0]?.sistema).not.toContain('1.338,99, 2.021');
+    expect(pedidos[0]?.sistema).toContain('os lotes têm 1.338,99, e 2.021 m² e ficam ao lado do parque.');
+    expect(pedidos[0]?.sistema).not.toContain('[número tirado]');
   });
 
-  it('o número parecido com telefone na mensagem do cliente sai, e a IA responde em vez de passar', async () => {
+  it('a nota com um telefone de verdade perde só o telefone, e a resposta sai', async () => {
+    const { contexto, pedidos, chamadas } = montar(resposta, undefined, {
+      caderno: [{ id: 54, texto: 'FICHA 4. PIPA: os lotes têm 2.021 m². Chave com o vizinho, 84 99988-0011.', origem: 'tela' }],
+    });
+    const r = await atenderCliente(contexto, PAYLOAD);
+    expect(r.feito).toBe(true);
+    expect(chamadas('ia_atendente_responder')).toHaveLength(1);
+    expect(pedidos[0]?.sistema).toContain('[número tirado]');
+    expect(pedidos[0]?.sistema).not.toContain('99988');
+  });
+
+  it('as medidas na mensagem do cliente ficam, e a IA responde em vez de passar', async () => {
     const entrada = entradaNoBanco();
     const mensagens = (entrada.mensagens as { id: string; texto: string }[]).map((m) =>
       m.id === ULTIMA ? { ...m, texto: 'O lote tem 1.338,99, 2.021 m²? Quero saber o preço.' } : m,
@@ -1194,8 +1205,7 @@ describe('a IA nunca para por causa de um número (27/11/2026: "ela sempre deve 
     const r = await atenderCliente(contexto, PAYLOAD);
     expect(r.feito).toBe(true);
     expect(chamadas('ia_atendente_passar')).toEqual([]);
-    expect(pedidos[0]?.mensagem).not.toContain('1.338,99, 2.021');
-    expect(pedidos[0]?.mensagem).toContain('Quero saber o preço.');
+    expect(pedidos[0]?.mensagem).toContain('O lote tem 1.338,99, e 2.021 m²? Quero saber o preço.');
   });
 
   it('sem nada a tirar, a leitura é a mesma de antes', async () => {

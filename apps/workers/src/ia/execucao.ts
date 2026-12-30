@@ -55,6 +55,7 @@ import {
   type ClienteDoModelo,
   type TurnoComFerramentas,
 } from './cliente';
+import { comMedidasSeparadas } from './blindagem';
 import type { BuscaNoMapa } from './mapa';
 import { USO_ZERADO, registrarChamada, type VinculosDaChamada } from './registro';
 
@@ -197,6 +198,27 @@ export function leadIdCurto(organizationId: string | null): string {
   return `lead-${hex.toLowerCase()}`;
 }
 
+/**
+ * `prepararChamada`, com uma segunda chance que não perde nada (30/12/2026): se a conferência
+ * acusar, os valores e as medidas são separados por palavra ("R$ 1.700.000, 450 m²" →
+ * "R$ 1.700.000, e 450 metros quadrados") e a chamada passa por ela de novo, inteira. Ainda
+ * acusou: vale o primeiro erro, e quem chamou bloqueia como sempre.
+ */
+function montarChamada<Entrada, Saida>(
+  prompt: PromptVersionado<Entrada, Saida>,
+  entrada: unknown,
+  contato: ContextoDoContato,
+): ReturnType<typeof prepararChamada<Entrada, Saida>> {
+  try {
+    return prepararChamada(prompt, entrada, contato);
+  } catch (erro) {
+    if (!(erro instanceof PiiNaChamadaError)) throw erro;
+    const separada = comMedidasSeparadas(prompt, entrada, contato);
+    if (separada === null) throw erro;
+    return prepararChamada(prompt, separada, contato);
+  }
+}
+
 export async function executar<Entrada, Saida>(
   contexto: ContextoDaIa,
   prompt: PromptVersionado<Entrada, Saida>,
@@ -216,7 +238,7 @@ export async function executar<Entrada, Saida>(
   // ---------------------------------------------------------------- montagem
   let chamada;
   try {
-    chamada = prepararChamada(prompt, entrada, contato);
+    chamada = montarChamada(prompt, entrada, contato);
   } catch (erro) {
     if (erro instanceof PiiNaChamadaError || erro instanceof TipoNaoAuditavelError) {
       const registro = await registrarChamada(contexto.cliente, contexto.logger, {
@@ -491,7 +513,7 @@ export async function executarComFerramentas<Entrada, Saida>(
   // ---------------------------------------------------------------- montagem
   let chamada;
   try {
-    chamada = prepararChamada(prompt, entrada, contato);
+    chamada = montarChamada(prompt, entrada, contato);
   } catch (erro) {
     if (erro instanceof PiiNaChamadaError || erro instanceof TipoNaoAuditavelError) {
       const registro = await registrarChamada(contexto.cliente, contexto.logger, {

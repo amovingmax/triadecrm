@@ -21,6 +21,7 @@ import {
   transcricaoAudioV1,
   varrerMontagem,
   verificarSemPii,
+  verificarSemPiiNaConversa,
 } from '../src/index';
 import { type CasoDeEval, rodarEvals } from './executar';
 
@@ -1758,5 +1759,35 @@ describe('FURO C — telefone ditado por extenso (laudo §3.4)', () => {
       expect({ texto, saida: pseudonimizar(texto, CONTATO).texto }).toEqual({ texto, saida: texto });
       expect({ texto, problemas: verificarSemPii(texto) }).toEqual({ texto, problemas: [] });
     }
+  });
+});
+
+/**
+ * Preço e metragem de imóvel colados (30/12/2026): a regra trocava "1.338,99, 2.021" por um
+ * marcador de telefone, e a IA que atende lia "O lote tem [[TELEFONE_1]] m²?". Agora a regra
+ * recusa, e quem decide é a auditoria, que não mudou: ela ainda acusa, e o worker separa os
+ * dois números por palavra antes de tentar de novo (`apps/workers/src/ia/blindagem.ts`).
+ */
+describe('medida de imóvel não vira telefone na regra', () => {
+  const proteger = (texto: string): string =>
+    pseudonimizar(texto, { leadId: 'lead-1', nome: null, empresa: null }).texto;
+
+  it.each(['O lote tem 1.338,99, 2.021 m²?', 'Os lotes: 1.338,99; 2.021; 2.475 m²'])(
+    'fica no texto: %s',
+    (texto) => {
+      expect(proteger(texto)).toBe(texto);
+      expect(verificarSemPiiNaConversa(texto).length).toBeGreaterThan(0);
+    },
+  );
+
+  it.each([
+    'liga 84 3.222, 1188',
+    'liga (84) 3.222, 1188',
+    'lote de 1.338, meu número é 84 99988-0011',
+    '1.700.000, 84 99988-0011',
+  ])('e o telefone continua saindo: %s', (texto) => {
+    const depois = proteger(texto);
+    expect(depois).toContain('[[TELEFONE_1]]');
+    expect(depois).not.toMatch(/1188|99988/);
   });
 });

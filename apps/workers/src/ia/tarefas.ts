@@ -64,7 +64,7 @@ import {
 
 import { ErroDeTranscricao, transcrever as transcreverAudio, type TranscricaoBruta } from './asr';
 import { atenderCliente, payloadDoAtendente } from './atendente';
-import { leituraSemDatasColadas, perfilSemNumeros } from './blindagem';
+import { leituraSemDatasColadas, perfilSemNumeros, problemasDaChamada } from './blindagem';
 import { aconselharVendas, payloadDoConselheiro } from './conselheiro';
 import { identificarCanal } from './canal-de-chegada';
 import { comDiario } from './diario';
@@ -287,6 +287,9 @@ export interface ResultadoDoTrabalho {
 // 1. Transcrever o áudio recebido (R13, RF-CON-27)
 // ---------------------------------------------------------------------------
 
+/** Abaixo disto, a limpeza do áudio diz sempre "baixa" (regra 5 de `transcricao-audio-imova`). */
+const CONFIANCA_MINIMA_DO_ASR = 0.6;
+
 async function transcrever(contexto: ContextoDaIa, bruto: unknown): Promise<ResultadoDoTrabalho> {
   const payload = interpretarPayload(payloadDaTranscricao, bruto);
   const mensagem = await buscarMensagem(contexto.cliente, payload.message_id);
@@ -319,24 +322,53 @@ async function transcrever(contexto: ContextoDaIa, bruto: unknown): Promise<Resu
   // Na Imova o texto vai para a IA que atende, com a limpeza de imobiliária (17/12/2026);
   // na KOMUNE, a de sempre.
   const imova = contexto.empresa === 'imova';
-  const executada = await executar(
-    contexto,
-    imova ? transcricaoAudioImovaV1 : transcricaoAudioV1,
-    {
-      leadId: leadIdCurto(ficha.organizationId),
-      canal: 'whatsapp',
-      duracaoSeg: bruta.duracaoSeg,
-      transcricaoBruta: bruta.texto,
-      confiancaAsr: bruta.confianca,
-      contexto: payload.contexto ?? null,
-    },
-    contatoDoPrompt(ficha),
-    {
-      organizationId: ficha.organizationId,
-      contactId: ficha.contactId,
-      conversationId: conversa.id,
-    },
-  );
+  const prompt = imova ? transcricaoAudioImovaV1 : transcricaoAudioV1;
+  const entrada = {
+    leadId: leadIdCurto(ficha.organizationId),
+    canal: 'whatsapp' as const,
+    duracaoSeg: bruta.duracaoSeg,
+    transcricaoBruta: bruta.texto,
+    confiancaAsr: bruta.confianca,
+    contexto: payload.contexto ?? null,
+  };
+  const contato = contatoDoPrompt(ficha);
+
+  // Na Imova o áudio nunca se perde (30/12/2026). A conferência de dado pessoal lê o áudio
+  // sem fronteira de palavra (é onde se dita telefone), e quem descreve um imóvel fala um
+  // número atrás do outro: em 28/12, "1.400 metros quadrados… 120… 40, 50" virou telefone, a
+  // limpeza foi barrada e o CRM ficou sem o texto do áudio. O texto já existe, porque quem
+  // ouviu foi o transcritor daqui: sem a limpeza, ele é gravado como veio, e NADA dele vai ao
+  // modelo nesta etapa. A IA que atende o lê depois com a proteção dela, como lê uma mensagem
+  // escrita. Áudio mal ouvido leva [inaudível], que é o sinal para ela pedir para repetir.
+  if (imova) {
+    const problemas = problemasDaChamada(prompt, entrada, contato);
+    if (problemas.length > 0) {
+      const texto = bruta.texto.trim();
+      const malOuvido = bruta.confianca < CONFIANCA_MINIMA_DO_ASR;
+      await gravarTranscricao(
+        contexto.cliente,
+        mensagem.id,
+        malOuvido ? `${texto} [inaudível]` : texto,
+      );
+      // Só os tipos: o trecho pode ser dado pessoal.
+      contexto.logger.warn('áudio gravado como foi ouvido: a limpeza seria barrada', {
+        message_id: mensagem.id,
+        tipos: [...new Set(problemas.map((p) => p.tipo))],
+        confianca_asr: bruta.confianca,
+      });
+      return {
+        proposito: 'transcribe_audio',
+        feito: true,
+        detalhes: { destino: 'ia_que_atende', confianca: malOuvido ? 'baixa' : 'media', sem_limpeza: true },
+      };
+    }
+  }
+
+  const executada = await executar(contexto, prompt, entrada, contato, {
+    organizationId: ficha.organizationId,
+    contactId: ficha.contactId,
+    conversationId: conversa.id,
+  });
 
   // Reidratar aqui é correto: `messages.transcript` é lido por gente.
   await gravarTranscricao(

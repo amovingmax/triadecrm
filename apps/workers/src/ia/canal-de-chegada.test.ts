@@ -324,7 +324,7 @@ describe('identificar_canal: o caminho inteiro', () => {
 });
 
 describe('identificar_canal: número que parece telefone não para a leitura (30/11/2026)', () => {
-  it('o caso de 12/11 ("R$3000-3600", colado no cifrão): o trecho sai da leitura, e o canal é gravado', async () => {
+  it('o caso de 12/11 ("R$3000-3600", colado no cifrão): a faixa vai inteira, e o canal é gravado', async () => {
     const entrada = entradaNoBanco();
     const mensagens = (entrada.mensagens as Record<string, unknown>[]).map((m) =>
       m.id === M1 ? { ...m, texto: 'Procuro algo de R$3000-3600' } : m,
@@ -335,7 +335,7 @@ describe('identificar_canal: número que parece telefone não para a leitura (30
 
     expect(gravacoes).toHaveLength(1);
     expect(JSON.stringify(pedidos[0])).not.toContain('3000-3600');
-    expect(JSON.stringify(pedidos[0])).toContain('Procuro algo de R$[número tirado]');
+    expect(JSON.stringify(pedidos[0])).toContain('Procuro algo de R$3000 a 3600');
     expect((banco.tabelas.ai_runs?.[0] as { status?: string }).status).not.toBe('bloqueado');
     expect(banco.tabelas.tasks).toHaveLength(0);
   });

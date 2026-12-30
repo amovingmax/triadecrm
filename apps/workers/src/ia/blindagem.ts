@@ -35,6 +35,54 @@ import type { ContextoDaIa } from './execucao';
 export const NUMERO_TIRADO = '[número tirado]';
 export const CONTATO_TIRADO = '[contato tirado]';
 
+/**
+ * Põe um "e" entre o preço (número com ponto de milhar) e o número que vem logo depois:
+ * "R$ 1.700.000, 450 m²" vira "R$ 1.700.000, e 450 m²". Nada se perde, e a conferência, que
+ * não atravessa palavra, deixa de ler os dois como um telefone. Só vírgula, ponto e vírgula e
+ * abre-parêntese separam: um telefone escrito com ponto, espaço ou hífen continua inteiro. Com
+ * um número logo antes ("84 3.222, 1188"), não é preço, e nada muda.
+ */
+export function precoLongeDaArea(texto: string): string {
+  return texto.replace(
+    /((?<!\d[\s().-]{0,3})\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?\s*[,;(]\s*)(?=\d)/g,
+    '$1e ',
+  );
+}
+
+const FAIXA_DE_VALOR =
+  /(R\$\s?\d{1,3}(?:\.?\d{3})+)\s*[-\u2010-\u2015]\s*((?:R\$\s?)?\d{1,3}(?:\.?\d{3})+)(?![\d.,-]*\d)/g;
+
+/**
+ * Faixa de preço ("3000-3600") e fixo sem DDD ("3222-1188") têm a mesma forma. A faixa sobe e
+ * é de número redondo; o que não for assim fica como está, e a conferência decide.
+ */
+function eFaixaDeValor(de: string, ate: string): boolean {
+  const [menor, maior] = [de, ate].map((v) => Number(v.replace(/\D/g, ''))) as [number, number];
+  return maior > menor && menor % 50 === 0 && maior % 50 === 0;
+}
+
+/**
+ * O mesmo texto com as medidas e os valores separados por palavra (30/12/2026), para a
+ * conferência não somar dois números de imóvel e ler um telefone. Nada se perde:
+ *   - "450 m²" vira "450 metros quadrados" (o "²" conta como o algarismo 2);
+ *   - "R$3000-3600" vira "R$3000 a 3600" (só com o R$ na frente e valores redondos que sobem);
+ *   - o preço colado no número seguinte ganha um "e" (`precoLongeDaArea`).
+ * A conferência não muda. Isto só é usado quando ela acusa, e o texto separado passa por ela
+ * de novo, inteira: telefone de verdade não tem R$, m² nem ponto de milhar.
+ */
+export function medidasSeparadas(texto: string): string {
+  return precoLongeDaArea(
+    texto
+      .replace(/(\d)\s*m[²2](?![\p{L}\p{N}])/giu, '$1 metros quadrados')
+      .replace(FAIXA_DE_VALOR, (faixa, de: string, ate: string) =>
+        eFaixaDeValor(de, ate) ? `${de} a ${ate}` : faixa,
+      ),
+  );
+}
+
+/** Do que mexe menos no texto ao que mexe mais: na maior parte das vezes o "e" já basta. */
+const SEPARACOES = [precoLongeDaArea, medidasSeparadas] as const;
+
 const marcaDo = (tipo: string): string => (tipo === 'TELEFONE' ? NUMERO_TIRADO : CONTATO_TIRADO);
 
 /** Onde a base precisou de corte: o caminho do texto e o tipo do que saiu. */
@@ -49,11 +97,18 @@ function trocar(texto: string, trecho: string, marca: string): string {
 }
 
 /**
- * Tira de um texto o que a varredura da montagem acusaria. Repete até limpar (a troca pode
- * juntar pedaços), no máximo cinco vezes.
+ * Tira de um texto o que a varredura da montagem acusaria. Primeiro separa as medidas
+ * (`medidasSeparadas`, sem perda, e aí `tipos` volta vazio); só o que ainda acusar é cortado.
+ * Repete até limpar (a troca pode juntar pedaços), no máximo cinco vezes.
  */
 export function blindarTexto(texto: string): { texto: string; tipos: string[] } {
-  let atual = texto;
+  if (varrerMontagem(texto).length === 0) return { texto, tipos: [] };
+  // Antes de cortar, separa as medidas: quase sempre basta, e a IA continua lendo o número.
+  for (const separar of SEPARACOES) {
+    const separado = separar(texto);
+    if (varrerMontagem(separado).length === 0) return { texto: separado, tipos: [] };
+  }
+  let atual = medidasSeparadas(texto);
   const tipos: string[] = [];
   for (let i = 0; i < 5; i += 1) {
     const problemas = varrerMontagem(atual);
@@ -146,10 +201,13 @@ export function blindarBase<T>(base: T): { base: T; cortes: Corte[] } {
   );
   return {
     base: blindada,
-    cortes: brutos.map((c) => ({
-      onde: c.onde,
-      tipos: [...new Set(tiposPorCaminho.get(c.antes) ?? [])],
-    })),
+    // Medida só separada não é corte: a IA lê o número, e não há nota para a gestão corrigir.
+    cortes: brutos
+      .filter((c) => tiposPorCaminho.has(c.antes))
+      .map((c) => ({
+        onde: c.onde,
+        tipos: [...new Set(tiposPorCaminho.get(c.antes) ?? [])],
+      })),
   };
 }
 
@@ -180,6 +238,26 @@ export function problemasDaChamada<Entrada, Saida>(
     if (erro instanceof PiiNaChamadaError) return erro.problemas;
     throw erro;
   }
+}
+
+/**
+ * A entrada com as medidas separadas, se só isso bastar para a conferência não acusar nada;
+ * senão, nulo. É a primeira coisa a tentar diante de um bloqueio, porque não perde nada.
+ */
+export function comMedidasSeparadas<Entrada, Saida, E>(
+  prompt: PromptVersionado<Entrada, Saida>,
+  entrada: E,
+  contato: ContextoDoContato,
+): E | null {
+  for (const separar of SEPARACOES) {
+    const separada = mapearTextos(entrada, separar);
+    try {
+      if (problemasDaChamada(prompt, separada, contato).length === 0) return separada;
+    } catch {
+      // Não é dado pessoal (a entrada saiu do contrato, ou o texto trocado deixou de caber).
+    }
+  }
+  return null;
 }
 
 /** Os campos de texto de fora que a conferência lê na entrada da IA que atende. */
@@ -230,6 +308,12 @@ export function blindarChamada<B, E extends EntradaComMensagens, Saida>(opcoes: 
 }): Blindada<B, E> {
   let base = opcoes.base;
   let entrada = opcoes.entrada;
+  // Antes de cortar: as medidas separadas por palavra, sem perder nada.
+  for (const separar of SEPARACOES) {
+    if (problemasDaChamada(opcoes.montar(base), entrada, opcoes.contato).length === 0) break;
+    base = mapearTextos(base, separar);
+    entrada = nasMensagens(entrada, separar);
+  }
   const tipos = new Set<string>();
   for (let tentativa = 0; tentativa <= 3; tentativa += 1) {
     const problemas = problemasDaChamada(opcoes.montar(base), entrada, opcoes.contato);
@@ -279,6 +363,11 @@ export function blindarEntrada<Entrada, Saida>(
       return { entrada, tipos: [...tipos] };
     }
     if (problemas.length === 0) return { entrada: atual, tipos: [...tipos] };
+    if (tentativa === 0) {
+      // Antes de cortar: as medidas separadas por palavra, sem perder nada.
+      const separada = comMedidasSeparadas(prompt, atual, contato);
+      if (separada !== null) return { entrada: separada, tipos: [] };
+    }
     for (const p of problemas) tipos.add(p.tipo);
     if (tentativa === 0) {
       for (const p of problemas)
@@ -320,6 +409,8 @@ export function perfilSemNumeros<
     return comoVeio;
   }
   if (problemas.length === 0) return comoVeio;
+  const separada = comMedidasSeparadas(prompt, entrada, contato);
+  if (separada !== null) return { ...comoVeio, entrada: separada };
   const tipos = [...new Set(problemas.map((p) => p.tipo))];
   const semNumero = entrada.perfilAnterior.filter((p) => !/[0-9]/.test(p.valor));
   const tirados = entrada.perfilAnterior.length - semNumero.length;
@@ -334,16 +425,6 @@ export function perfilSemNumeros<
 }
 
 /**
- * Põe um "e" entre o preço (número com ponto de milhar) e o número que vem logo depois:
- * "R$ 1.700.000, 450 m²" vira "R$ 1.700.000, e 450 m²". Nada se perde, e a conferência, que
- * não atravessa palavra, deixa de ler os dois como um telefone. Só vírgula, ponto e vírgula e
- * abre-parêntese separam: um telefone escrito com ponto, espaço ou hífen continua inteiro.
- */
-export function precoLongeDaArea(texto: string): string {
-  return texto.replace(/((?<![\d.])\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?\s*[,;(]\s*)(?=\d)/g, '$1e ');
-}
-
-/**
  * A data que parecia telefone (22/12/2026). A conferência lê os textos de fora colados um no
  * outro: a promessa terminava em "(17/12)." e o prazo dela começava em "17/12 09:00", e a
  * junção tem doze algarismos que começam pelo DDD 17. Como a promessa e o resumo só mudam
@@ -355,7 +436,7 @@ export function precoLongeDaArea(texto: string): string {
  * toma o lugar dele, esquecia o que veio antes (três clientes, em 22/12/2026, às 13h01).
  *
  * Tenta nesta ordem e para na primeira que passa, da que não perde nada para a que perde mais:
- * o resumo com o preço separado da área (`precoLongeDaArea`); sem os prazos das promessas; o
+ * os textos com as medidas separadas (`medidasSeparadas`); sem os prazos das promessas; o
  * resumo com o número comprido trocado por "[número tirado]"; sem o resumo; e, por fim, sem os
  * itens do perfil com número. São textos que o próprio CRM guardou. O filtro não afrouxa: se
  * ainda acusar (o problema está no que o cliente escreveu agora), devolve a entrada como veio,
@@ -383,11 +464,15 @@ export function leituraSemDatasColadas<
     }
   };
   if (limpa(entrada)) return { entrada, ficouDeFora: [] };
-  const resumo = entrada.fichaAnterior === null ? null : precoLongeDaArea(entrada.fichaAnterior);
-  const separada = { ...entrada, fichaAnterior: resumo };
+  // As falas e o perfil também: a faixa "R$3000-3600" escrita numa mensagem travava a leitura
+  // daquele cliente para sempre (30/12/2026).
+  const soComMedidas = comMedidasSeparadas(prompt, entrada, contato);
+  if (soComMedidas !== null) return { entrada: soComMedidas, ficouDeFora: [] };
+  const separada = mapearTextos(entrada, medidasSeparadas);
+  const resumo = separada.fichaAnterior;
   const semPrazos = {
     ...separada,
-    compromissosAbertos: entrada.compromissosAbertos.map((c) => ({ ...c, prazo: null })),
+    compromissosAbertos: separada.compromissosAbertos.map((c) => ({ ...c, prazo: null })),
   };
   const semNumeroComprido = (minimo: number): E => ({
     ...semPrazos,
@@ -396,10 +481,9 @@ export function leituraSemDatasColadas<
   const semResumo = { ...semPrazos, fichaAnterior: null };
   const semNumeros = {
     ...semResumo,
-    perfilAnterior: entrada.perfilAnterior.filter((p) => !/[0-9]/.test(p.valor)),
+    perfilAnterior: separada.perfilAnterior.filter((p) => !/[0-9]/.test(p.valor)),
   };
   const tentativas: readonly { entrada: E; ficouDeFora: readonly string[] }[] = [
-    { entrada: separada, ficouDeFora: [] },
     { entrada: semPrazos, ficouDeFora: ['prazos'] },
     { entrada: semNumeroComprido(8), ficouDeFora: ['prazos', 'número do resumo'] },
     { entrada: semNumeroComprido(5), ficouDeFora: ['prazos', 'número do resumo'] },
