@@ -14254,4 +14254,5 @@ Pedido do dono, com uma conversa de 30/12 em que a cliente preferiu falar "na se
 - **Não muda:** o caminho de envio e as travas do WhatsApp, o prompt da IA (sem bateria e sem gasto de IA), o worker e a KOMUNE.
 - **Custo:** um modelo de marketing por combinado, quando a janela já fechou.
 - **Conferido:** banco da Imova do zero (219 arquivos, 7.528 testes, 76 deles no pgTAP 306) e da KOMUNE (135 arquivos, 4.724 testes, nenhuma peça nova lá), lint dos dois sem erro; no site, testes, tipos, lint e build. No Chrome, no computador e no celular: a frase na conversa, mudar o dia, a recusa do domingo, cancelar e o Meu dia. Foi a tela que mostrou o cancelamento pelo pedido de visita sem dia e a cobrança que continuava no "esperando a gente"; os dois foram corrigidos antes de publicar.
-- **Pendente:** publicar, primeiro o banco e depois o site.
+- **NO AR na Imova desde 30/12/2026, 12h27:** banco (`20261230150000`) e site (`imova-842cskwyo`, main `680012e9`; volta `imova-ogc7fm6xw`). A KOMUNE não foi publicada; o arquivo da migração não faz nada lá. O `db push` da Imova ainda pede os arquivos `20261224110000` e `20261224130000` da branch `laboratorio-2312`.
+- **Pendente:** ver a primeira chamada de verdade, na segunda, 04/01, às 9h.
