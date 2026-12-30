@@ -14335,3 +14335,40 @@ RF-CON-27, só na Imova. É a segunda falha dos áudios de 28/12.
 **Conferido:** robô 1.155 testes, prompts 806, tipos e lint. Seis dos testes novos falham sem o conserto. Nenhuma chamada paga.
 
 **Pendente:** ver o primeiro áudio limpo pela v2. Continua valendo a falta de repetição quando quem falha é o próprio transcritor (rede ou máquina fora): aí não há texto a gravar, e a IA pede para o cliente escrever. Para repetir, o worker-wa teria de mandar a `chave`, e o caminho de entrada do WhatsApp está congelado.
+
+## O Tríade no celular: varredura e consertos (30/12/2026)
+
+RF-CON-05, RF-BAS-15. Pedido do dono: conferir a responsividade da Imova no celular (campos, layout, informação faltando, o teclado no Assistente) e corrigir. **Só local**, branch `celular-imova`: nada publicado, nada na `main`. Sem migração, sem mudança nos workers e sem tocar no envio e na entrada do WhatsApp.
+
+A crítica (`/impeccable critique`) deu 24 de 40, com 36 achados: 5 para corrigir primeiro, 22 que valiam o conserto e 9 de acabamento.
+
+**O teclado**
+- **Assistente:** com o teclado aberto, a última resposta ficava atrás dele. Agora ela fica logo acima do campo (`assistente/segurar-o-fundo.ts`), tocar na conversa desce o teclado, mandar o pedido também, e "Nova conversa" mostra as sugestões em vez de subir o teclado. O campo cresce até 30% do que sobra.
+- **Folhas e janelas** (cadastro, compromisso, dia de visita, meta, editar ficha): o Salvar ficava atrás do teclado. `layout/medida-do-teclado.tsx` mede o que sobrou da tela e o `globals.css` põe a folha nesse espaço, com o campo à vista.
+- **Decisões e Visitas**, no topo: o painel usa a área acima do teclado.
+- **Busca em Conversas:** com o foco nela, título, caixas e abas saem do alto. Antes sobrava espaço para uma conversa e meia.
+
+**O que se perdia ou faltava**
+- **Anúncio não salvo:** trocar de tela no meio do cadastro apagava tudo, sem aviso. Agora fica guardado no aparelho, por pessoa, por 14 dias, e volta com um aviso (`anuncios/rascunho-do-anuncio.ts`).
+- **A lupa do alto acha pessoas**, por nome, telefone ou bairro; antes só achava telas.
+- **Novo compromisso** diz o que ainda falta e mostra o botão desde o começo.
+- **Meu dia:** "Conversa" e "Como chegar" aparecem na visita também no celular. "Ver todas" abre já na lista; os números vêm depois dela.
+- **Conversas:** "Virar tarefa" tem Desfazer; o raio fecha no segundo toque e tira o "/"; "Novo contato" dentro da Nova conversa.
+- **Na Imova:** "Como chegar" some da visita sem endereço (abria o mapa pelo nome do cliente); razão social, CNPJ e site ficam recolhidos em "Dados de empresa".
+
+**Toque e leitura**
+- Botões abaixo de 44 px passaram a ter área de toque de 44 px (`@utility dedo`), sem mudar o desenho.
+- Explicações longas no alto das telas mostram duas linhas e "Ler mais" (`ui/texto-que-recolhe.tsx`).
+- O texto de exemplo dos campos ganhou contraste, a aba escolhida fica à vista e saíram termos do banco dos textos ("activities", "organizations").
+
+**Vale também para a KOMUNE** (código comum): teclado, busca de pessoas, áreas de toque, "Desfazer", contraste. Rascunho do anúncio, "Dados de empresa", lista na frente no Meu dia e mapa sem endereço são só da Imova.
+
+**Conferido:** 32 telas em 390 px e 14 em 360 px, sem nada passando da largura e sem campo com letra abaixo de 16 px; seis telas também no motor do Safari; computador em 1280 px conferido em seis telas. Site: 3.046 testes, tipos e lint.
+
+**Não conferido:** o teclado foi simulado no Chrome, encolhendo a área visível. Falta abrir num iPhone de verdade.
+
+**Decisão do dono**
+- Agenda na barra de baixo, no lugar de Lotes ou de Funis.
+- "Novo compromisso" abrir já em Visita, na Imova.
+- Visita no fim de semana: hoje a folha recusa sábado e domingo.
+- Um jeito só de mostrar o que está selecionado (hoje são cinco).
