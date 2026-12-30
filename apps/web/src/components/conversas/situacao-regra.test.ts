@@ -105,6 +105,26 @@ describe('o que é aviso', () => {
     expect(so({ esperandoDesde: daqui(-90) })).toMatchObject({ detalhe: null, prazo: null });
   });
 
+  it('o dia que o cliente pediu: a IA chama, e a linha diz quando', () => {
+    const retorno = {
+      frase: 'A IA chama Marcos na segunda, 04/01, às 09:00',
+      detalhe: 'Ela manda “Bom dia!” e continua o atendimento.',
+    };
+    const calmos = avisosDaConversa({ ...EM_DIA, retorno });
+    expect(calmos).toEqual([
+      { id: 'retorno', tom: 'calmo', titulo: retorno.frase, detalhe: retorno.detalhe, prazo: null },
+    ]);
+    expect(linha({ avisos: calmos, proximoPasso: 'Retomar o contato' })).toEqual({
+      icone: 'retorno',
+      rotulo: null,
+      texto: 'A IA chama Marcos na segunda, 04/01, às 09:00, como combinado.',
+    });
+    // Outra dúvida dele esperando vem antes do combinado.
+    const urgentes = avisosDaConversa({ ...EM_DIA, retorno, esperandoDesde: daqui(-90) });
+    expect(urgentes.map((a) => a.id)).toEqual(['resposta', 'retorno']);
+    expect(linha({ avisos: urgentes }).icone).toBe('aviso');
+  });
+
   it('diz quando a IA continua respondendo depois de passar a dúvida', () => {
     const passagem = { para: 'Rafael', em: daqui(-153) };
     const detalhe = (e: Partial<EntradaDaSituacao>) =>

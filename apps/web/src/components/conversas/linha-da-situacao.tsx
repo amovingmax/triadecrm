@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Ban,
   Bot,
+  CalendarClock,
   CheckCheck,
   ChevronDown,
   CircleAlert,
@@ -30,6 +31,11 @@ import { formatarProximaAcao } from '@/components/parceiros/formatos';
 import type { definicaoTemperatura } from '@/components/temperatura/escala-termica';
 import { deQuemEAteQuando, useRespostasGuardadas } from '@/components/decisoes/resposta-guardada';
 import { IA_QUE_ATENDE, useEstadoDaIa } from '@/components/ia-que-atende/na-conversa';
+import { MudarRetorno, useRetornoCombinado } from '@/components/ia-que-atende/retorno-combinado';
+import {
+  detalheDoRetorno,
+  fraseDoRetorno,
+} from '@/components/ia-que-atende/retorno-combinado-dados';
 import {
   SemResumoAinda,
   usePassagemEmDestaque,
@@ -146,6 +152,8 @@ export function LinhaDaSituacao({
   const resolvidaEm = useResolvidaEm(passagem ? fioId : null);
   const ligacao = useSituacaoDaLigacao(fioId);
   const { guardadas, tirar } = useRespostasGuardadas(fioId);
+  const combinado = useRetornoCombinado(fioId);
+  const [mudandoRetorno, setMudandoRetorno] = useState(false);
   const ultima = useUltimaTransferencia(fioId);
   const { data: ia } = useEstadoDaIa(fioId);
   const reabrir = useConcluirConversa(fioId);
@@ -155,6 +163,7 @@ export function LinhaDaSituacao({
   const cliente = nome ?? 'o cliente';
   const iaAtende = Boolean(ia?.ligada && ia.atende);
   const listaDeGuardadas = guardadas.data ?? [];
+  const retorno = combinado.retorno.data ?? null;
   const nota = ultima.data?.nota ?? null;
   const porQuem = ultima.data ? (nomeDe(ultima.data.feita_por) ?? 'alguém do time') : null;
   const notaPendente =
@@ -166,12 +175,21 @@ export function LinhaDaSituacao({
     janela,
     ligacaoPerdida: ligacao?.perdida ? ligacao.texto : null,
     passagem:
-      passagem && !(resolvidaEm && Date.parse(resolvidaEm) > Date.parse(passagem.criadaEm))
+      passagem &&
+      !(resolvidaEm && Date.parse(resolvidaEm) > Date.parse(passagem.criadaEm)) &&
+      // A IA já ficou de chamar no dia que o cliente pediu: a equipe não deve esta resposta.
+      !(retorno && Date.parse(retorno.marcadoEm) > Date.parse(passagem.criadaEm))
         ? { para: passagens?.passadaPara ?? null, em: passagem.criadaEm }
         : null,
     iaSegue: iaAtende,
     esperandoDesde: espera.desde,
     guardadas: listaDeGuardadas,
+    retorno: retorno
+      ? {
+          frase: fraseDoRetorno(retorno, cliente, new Date(agora)),
+          detalhe: detalheDoRetorno(retorno),
+        }
+      : null,
     transferencia: notaPendente && porQuem ? { por: porQuem, nota } : null,
     ganhou: Boolean(perfil?.ganhou && !perfil.alvo.parceiro),
   });
@@ -243,6 +261,21 @@ export function LinhaDaSituacao({
             },
           ]
         : [];
+    }
+    if (id === 'retorno' && retorno?.podeMudar) {
+      return [
+        {
+          rotulo: 'Mudar o dia',
+          acionar: () => setMudandoRetorno(true),
+          desligada: combinado.mudar.isPending,
+        },
+        {
+          rotulo: 'Cancelar',
+          dica: 'A IA não chama nesse dia, e o retorno fica com a equipe',
+          acionar: () => combinado.cancelar.mutate(retorno.id),
+          desligada: combinado.cancelar.isPending,
+        },
+      ];
     }
     if (id === 'resposta' && podeEscrever && esperaPedeBotao(espera.desde, agora)) {
       return [
@@ -320,7 +353,7 @@ export function LinhaDaSituacao({
       janela: relogio.longo,
       // O que a linha do topo já diz não se repete aqui.
       proximaAcao:
-        proximaAcao && diz.icone !== 'passo'
+        proximaAcao && diz.icone !== 'passo' && diz.icone !== 'retorno'
           ? [proximaAcao, formatarProximaAcao(proximaAcaoEm)?.texto].filter(Boolean).join(' · ')
           : null,
       concluida:
@@ -500,6 +533,13 @@ export function LinhaDaSituacao({
           />
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
+      {mudandoRetorno && retorno ? (
+        <MudarRetorno
+          retorno={retorno}
+          mudar={combinado.mudar}
+          aoFechar={() => setMudandoRetorno(false)}
+        />
+      ) : null}
     </PopoverPrimitive.Root>
   );
 }
@@ -526,6 +566,7 @@ const ICONE_DA_LINHA: Record<OQueFazer['icone'], LucideIcon> = {
   concluida: CircleCheck,
   parou: Ban,
   guardada: MessageSquareDashed,
+  retorno: CalendarClock,
   passo: ClipboardList,
   aviso: CircleAlert,
   ia: Bot,
@@ -536,7 +577,7 @@ const ICONE_DA_LINHA: Record<OQueFazer['icone'], LucideIcon> = {
 /** O disco da linha: laranja quando algum aviso pede alguém, calmo no resto. */
 function Disco({ icone, alerta }: { icone: OQueFazer['icone']; alerta: boolean }) {
   const Icone = ICONE_DA_LINHA[icone];
-  const aceso = alerta && icone !== 'concluida' && icone !== 'parou';
+  const aceso = alerta && icone !== 'concluida' && icone !== 'parou' && icone !== 'retorno';
   return (
     <span
       className={cn(

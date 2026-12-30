@@ -14238,3 +14238,19 @@ Pedido do dono: "Quando cadastramos algum prospectado devemos colocar se é um p
 - **Não feito:** quem entra por "Trazer uma lista" continua entrando como Cliente; a tag se põe na lista, em vários de uma vez.
 - **No ar na Imova desde 30/12/2026, 10h47** ("Pode publicar e subir para a main"): na `main` (`ee5a29aa`, com o CI do GitHub todo verde), site `imova-ogc7fm6xw`, volta `imova-610k9i95g`. A KOMUNE não foi publicada.
 - **Pendente:** ver com dados reais (um cadastro de cada tipo e uma troca na ficha).
+
+## A IA chama o cliente no dia que ele pediu, só na Imova — 30/12/2026 (RF-CON-09, RF-CON-05)
+
+Pedido do dono, com uma conversa de 30/12 em que a cliente preferiu falar "na segunda-feira": "a IA que atende deve ter isso como uma tarefa futura e quando chegar o dia ela deve enviar essa mensagem ao lead", com o modelo "Bom dia", "e assim que ela responder a IA que atende prossegue o atendimento".
+
+- **O que já existia:** a leitura do cliente anotava o combinado com a data certa (`compromissos_da_conversa`), mas ninguém o cumpria. Faltava só quem executasse.
+- **Como fica:** o combinado vira uma tarefa da IA (`ia_retornos`). No dia, às 9h ou na hora que o cliente disse, ela manda "Bom dia!": o modelo aprovado com a janela de 24 h fechada, a mesma frase sem custo com ela aberta. Domingo e feriado passam para o próximo dia de envio. Quando ele responde, a IA lê junto qual era o combinado e continua.
+- **Só entra** o que o cliente pediu e foi a IA quem combinou. "Vou verificar e retorno", mandar foto ou valor, ligação e visita seguem com a equipe: das 20 promessas com data já anotadas na Imova, só uma é um retorno desses.
+- **Não sai** se, no dia, ele já escreveu ou a equipe já falou com ele, ou se antes houve visita, desinteresse, negócio fechado, conversa concluída ou outro dia combinado.
+- **Se era para sair e não saiu**, os admins recebem "Chame você" no celular e a cobrança volta para a equipe.
+- **Enquanto está marcado:** a equipe não é cobrada, a retomada automática e o Corretor esperam, e a próxima ação do negócio diz o dia certo.
+- **Na conversa:** "A IA chama Fulano na segunda, 04/01, às 09:00, como combinado", com "Mudar o dia" e "Cancelar".
+- **Não muda:** o caminho de envio e as travas do WhatsApp, o prompt da IA (sem bateria e sem gasto de IA), o worker e a KOMUNE.
+- **Custo:** um modelo de marketing por combinado, quando a janela já fechou.
+- **Conferido:** testes, tipos e lint do site; a sintaxe e as regras de texto da migração num Postgres em memória.
+- **Pendente:** rodar o pgTAP 306 num banco da Imova (o Docker desta máquina travou depois de reiniciar o Mac), ver a tela no Chrome e publicar: primeiro o banco, depois o site.

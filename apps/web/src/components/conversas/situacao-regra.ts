@@ -36,7 +36,7 @@ export const ESPERA_VIRA_AVISO_MIN = 60;
 export type TomDoAviso = 'urgente' | 'ia' | 'calmo';
 
 export type Aviso = {
-  id: 'resposta' | 'ligacao' | 'transferida' | 'ganho' | `guardada:${string}`;
+  id: 'resposta' | 'ligacao' | 'transferida' | 'ganho' | 'retorno' | `guardada:${string}`;
   tom: TomDoAviso;
   titulo: string;
   detalhe: string | null;
@@ -57,6 +57,8 @@ export type EntradaDaSituacao = {
   iaSegue: boolean;
   esperandoDesde: string | null;
   guardadas: readonly { id: string; texto: string }[];
+  /** O dia em que a IA vai chamar, porque o cliente pediu (30/12/2026). */
+  retorno?: { frase: string; detalhe: string } | null;
   /** A última transferência com nota, enquanto ninguém respondeu depois dela. */
   transferencia: { por: string; nota: string } | null;
   /** Negócio ganho e a ficha ainda em Clientes. */
@@ -91,6 +93,15 @@ export function avisosDaConversa(e: EntradaDaSituacao): Aviso[] {
       tom: 'calmo',
       titulo: `Resposta guardada: sai sozinha quando ${e.nome} escrever`,
       detalhe: `“${g.texto}”`,
+      prazo: null,
+    });
+  }
+  if (e.retorno) {
+    avisos.push({
+      id: 'retorno',
+      tom: 'calmo',
+      titulo: e.retorno.frase,
+      detalhe: e.retorno.detalhe,
       prazo: null,
     });
   }
@@ -170,7 +181,16 @@ export function rotuloDosAvisos(quantos: number): string {
 }
 
 export type OQueFazer = {
-  icone: 'concluida' | 'parou' | 'guardada' | 'passo' | 'aviso' | 'ia' | 'em_dia' | 'sem_leitura';
+  icone:
+    | 'concluida'
+    | 'parou'
+    | 'guardada'
+    | 'retorno'
+    | 'passo'
+    | 'aviso'
+    | 'ia'
+    | 'em_dia'
+    | 'sem_leitura';
   /** "Próximo passo", na frente do texto; o resto fala sozinho. */
   rotulo: string | null;
   texto: string;
@@ -202,6 +222,11 @@ export function oQueFazer(e: {
       rotulo: null,
       texto: `Resposta guardada: sai sozinha quando ${e.nome} escrever.`,
     };
+  }
+  // O dia combinado já tem quem chame: só um aviso urgente (outra dúvida esperando) vem antes.
+  const combinado = e.avisos.find((a) => a.id === 'retorno');
+  if (combinado && !e.avisos.some((a) => a.tom === 'urgente')) {
+    return { icone: 'retorno', rotulo: null, texto: `${combinado.titulo}, como combinado.` };
   }
   const passo = e.proximoPasso?.trim();
   if (passo) return { icone: 'passo', rotulo: 'Próximo passo', texto: passo };
