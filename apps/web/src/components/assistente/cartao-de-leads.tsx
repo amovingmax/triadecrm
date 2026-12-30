@@ -1,8 +1,9 @@
 'use client';
 
 import { ChevronRight } from 'lucide-react';
+import { useState } from 'react';
 
-import type { ItemLeads, LeadDoCartao } from './regras';
+import { LEADS_A_VISTA, type ItemLeads, type LeadDoCartao } from './regras';
 
 /**
  * As pessoas que o Assistente achou. Na `lista`, tocar abre a conversa; na `escolha` ("qual
@@ -17,17 +18,21 @@ export function CartaoDeLeads({
   respondida: boolean;
   aoTocar: (lead: LeadDoCartao) => void;
 }) {
+  const [todos, setTodos] = useState(false);
   if (item.leads.length === 0) return null;
   const escolha = item.tipo === 'escolha';
+  // Sobrando um só, mostrar é menor que esconder.
+  const corta = !todos && item.leads.length > LEADS_A_VISTA + 1;
+  const leads = corta ? item.leads.slice(0, LEADS_A_VISTA) : item.leads;
   return (
     <section
       aria-label={escolha ? 'Escolha a pessoa' : 'Leads encontrados'}
       className="overflow-hidden rounded-[18px] rounded-tl-md bg-card shadow-sm"
     >
       <ul className="divide-y divide-border">
-        {item.leads.map((lead) => {
+        {leads.map((lead) => {
           const detalhe = escolha
-            ? [lead.imovel, lead.telefone].filter(Boolean).join(' · ')
+            ? [lead.porque ?? lead.imovel, lead.telefone].filter(Boolean).join(' · ')
             : (lead.porque ?? lead.imovel ?? lead.telefone);
           const linha = (
             <span className="min-w-0 flex-1">
@@ -60,6 +65,15 @@ export function CartaoDeLeads({
           );
         })}
       </ul>
+      {corta ? (
+        <button
+          type="button"
+          onClick={() => setTodos(true)}
+          className="toque min-h-11 w-full border-t border-border px-4 text-left text-[15px] font-semibold text-primary outline-none hover:bg-muted focus-visible:bg-muted"
+        >
+          Ver todos ({item.leads.length})
+        </button>
+      ) : null}
       {respondida ? null : (
         <p className="border-t border-border px-4 py-2.5 text-[13px] text-muted-foreground">
           {escolha ? 'Toque em quem você quer.' : 'Toque num nome para abrir a conversa.'}

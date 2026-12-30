@@ -25,6 +25,7 @@ export type SituacaoDaMensagem =
   | 'enviada'
   | 'guardada'
   | 'cancelada'
+  | 'substituida'
   | 'pediu_para_sair'
   | 'time_ja_respondeu'
   | 'venceu';
@@ -47,6 +48,8 @@ export type ItemPedido = Base & {
   readonly tipo: 'pedido';
   readonly situacao: 'na_fila' | 'pensando' | 'pronto' | 'falhou';
   readonly motivo: string | null;
+  /** O que a IA foi fazendo, na ordem: "Leu a conversa com Marina Costa". */
+  readonly passos: readonly string[];
 };
 export type ItemFala = Base & { readonly tipo: 'fala' };
 export type ItemLeads = Base & {
@@ -58,7 +61,29 @@ export type ItemMensagem = Base & {
   readonly avisos: readonly string[];
   readonly mensagem: MensagemDoCartao;
 };
-export type ItemDoChat = ItemPedido | ItemFala | ItemLeads | ItemMensagem;
+/** O que a IA preparou e só o admin executa: visita, etapa, caderno, preço, lote. */
+export type AcaoDoCartao = {
+  readonly id: string;
+  readonly acao: 'visita' | 'etapa' | 'nota' | 'preco' | 'lote';
+  readonly situacao: 'proposta' | 'feita' | 'cancelada' | 'substituida';
+  readonly decidida_em: string | null;
+  /** O que aconteceu, escrito pelo banco ("Visita marcada na Agenda."). */
+  readonly feito: string | null;
+  /** O cartão inteiro, montado pelo banco com os mesmos dados que ele vai usar. */
+  readonly resumo: {
+    readonly titulo: string;
+    readonly botao: string;
+    readonly linhas: readonly { readonly r: string; readonly v: string }[];
+    readonly texto?: string | null;
+    /** O texto que `texto` substitui. */
+    readonly antes?: string | null;
+    readonly obs?: string | null;
+    /** O texto vai para o cliente: aparece como balão do WhatsApp. */
+    readonly balao?: boolean;
+  };
+};
+export type ItemAcao = Base & { readonly tipo: 'acao'; readonly acao: AcaoDoCartao };
+export type ItemDoChat = ItemPedido | ItemFala | ItemLeads | ItemMensagem | ItemAcao;
 
 export type ChatAberto = {
   readonly id: string;
@@ -133,13 +158,25 @@ export function pedidoEmCurso(itens: readonly ItemDoChat[]): ItemPedido | null {
     : null;
 }
 
+/** O cartão que ainda espera o toque da pessoa. */
+const semDecisao = (i: ItemDoChat): boolean =>
+  (i.tipo === 'mensagem' && i.mensagem.situacao === 'rascunho') ||
+  (i.tipo === 'acao' && i.acao.situacao === 'proposta');
+
 /** O chat espera a pessoa decidir alguma coisa: não é hora de sugerir o próximo passo. */
 export function esperaDecisao(itens: readonly ItemDoChat[]): boolean {
-  const ultimo = itens.findLast((i) => i.tipo !== 'fala');
-  if (ultimo === undefined) return false;
-  if (ultimo.tipo === 'mensagem') return ultimo.mensagem.situacao === 'rascunho';
-  return ultimo.tipo === 'escolha' || (ultimo.tipo === 'pedido' && ultimo.situacao !== 'pronto');
+  const n = itens.findLastIndex((i) => i.tipo === 'pedido');
+  const pedido = itens[n];
+  if (pedido?.tipo === 'pedido' && pedido.situacao !== 'pronto') return true;
+  return itens.slice(n + 1).some((i) => i.tipo === 'escolha' || semDecisao(i));
 }
+
+/** Quantos cartões a pessoa já decidiu: mudou, a tela mostra o que aconteceu. */
+export const quantasDecididas = (itens: readonly ItemDoChat[]): number =>
+  itens.filter((i) => (i.tipo === 'mensagem' || i.tipo === 'acao') && !semDecisao(i)).length;
+
+/** Lista maior que isto começa cortada, com "Ver todos". */
+export const LEADS_A_VISTA = 8;
 
 /** De quanto em quanto tempo reler o chat aberto, em ms. `false` = não reler. */
 export function relerEm(itens: readonly ItemDoChat[]): number | false {
@@ -170,6 +207,7 @@ export const SELO: Record<Exclude<SituacaoDaMensagem, 'rascunho'>, string> = {
   enviada: 'Enviada',
   guardada: 'Guardada',
   cancelada: 'Cancelada',
+  substituida: 'Refeita',
   pediu_para_sair: 'Não saiu',
   time_ja_respondeu: 'Não saiu',
   venceu: 'Não saiu',
@@ -181,6 +219,7 @@ export function oQueAconteceu(m: MensagemDoCartao, agora = Date.now()): string |
   const quando = m.decidida_em === null ? '' : ` ${quandoFoi(m.decidida_em, agora)}`;
   switch (m.situacao) {
     case 'rascunho':
+    case 'substituida':
       return null;
     case 'enviada':
       return m.como === 'ia'
@@ -210,11 +249,26 @@ const AVISOS: Record<string, string> = {
 };
 export const fraseDoAviso = (aviso: string): string | null => AVISOS[aviso] ?? null;
 
+/** A palavra ao lado da ação resolvida. */
+export const SELO_DA_ACAO: Record<Exclude<AcaoDoCartao['situacao'], 'proposta'>, string> = {
+  feita: 'Feito',
+  cancelada: 'Cancelado',
+  substituida: 'Refeito',
+};
+
+/** "Visita marcada na Agenda às 11h44." */
+export function oQueFoiFeito(a: AcaoDoCartao, agora = Date.now()): string | null {
+  if (a.situacao === 'cancelada') return 'Cancelado. Nada mudou.';
+  if (a.situacao !== 'feita') return null;
+  return a.feito ?? `Feito ${a.decidida_em === null ? '' : quandoFoi(a.decidida_em, agora)}`.trim();
+}
+
 const PEDIDO_FALHOU: Record<string, string> = {
+  parado: 'Parei. O que já estava pronto continua aqui.',
   interrompido: 'Parei no meio deste pedido. Tente de novo.',
   orcamento: 'O orçamento da IA deste mês acabou. O atendimento aos clientes vem primeiro.',
   dado_pessoal: 'Este pedido levaria dado pessoal para fora do CRM, então parei.',
-  demorou: 'Demorei demais neste pedido. Tente pedir uma coisa de cada vez.',
+  demorou: 'Demorei demais neste pedido. Tente dividir em partes.',
   recusou: 'Não consigo fazer este pedido. Tente escrever de outro jeito.',
   ilegivel: 'Não consegui montar a resposta. Tente de novo.',
   fora_do_ar: 'Estou sem conexão com a IA agora. Tente de novo em alguns minutos.',
@@ -232,8 +286,8 @@ const MOTIVOS: Record<string, string> = {
   ainda_pensando: 'Ainda estou no pedido anterior. Espere eu terminar.',
   muitos_pedidos: 'Foram 60 pedidos em uma hora. Espere um pouco.',
   orcamento: 'O orçamento da IA deste mês acabou. O atendimento aos clientes vem primeiro.',
-  nao_existe: 'Esta mensagem não existe mais.',
-  ja_decidida: 'Esta mensagem já foi decidida.',
+  nao_existe: 'Este cartão não existe mais.',
+  ja_decidida: 'Este cartão já foi decidido.',
   nao_pode_receber: 'Este contato não pode receber mensagem.',
   chegou_mensagem_nova: 'Chegou mensagem nova deste cliente. Leia antes de enviar.',
   janela_fechada: 'Passaram as 24 h desde a última mensagem do cliente. Escolha como enviar.',
@@ -271,43 +325,64 @@ const NOVOS: Sugestao = {
   pedido: 'Quem chegou esta semana?',
 };
 
-/** As sugestões do começo: só o que o Assistente já sabe fazer. */
+/** As sugestões do começo, nos quatro grupos que o dono escolheu. */
 export function gruposDeSugestoes(
   naTela: ConversaNaTela | null,
 ): { titulo: string; sugestoes: Sugestao[] }[] {
   const nome = naTela === null ? null : primeiroNome(naTela.nome);
   return [
     {
-      titulo: 'Mensagem e conversa',
-      sugestoes:
-        nome === null
-          ? [
-              {
-                rotulo: 'Escrever para um lead',
-                pedido: 'Manda uma mensagem para ',
-                completar: true,
-              },
-              {
-                rotulo: 'Resumir a conversa de um lead',
-                pedido: 'Resume a conversa de ',
-                completar: true,
-              },
-            ]
-          : [
-              {
-                rotulo: `Retomar a conversa com ${nome}`,
-                pedido: `Manda uma mensagem para ${nome} retomando a conversa`,
-              },
-              { rotulo: `Resumir a conversa com ${nome}`, pedido: `Resume a conversa com ${nome}` },
-            ],
-    },
-    { titulo: 'Leads para atender', sugestoes: [ESPERANDO, QUENTES] },
-    { titulo: 'Leads parados e novos', sugestoes: [PARADOS, NOVOS] },
-    {
-      titulo: 'Imóveis e Caderno',
+      titulo: 'Leads',
       sugestoes: [
-        { rotulo: 'Ver o preço de um imóvel', pedido: 'Qual o preço ', completar: true },
-        { rotulo: 'Procurar no Caderno', pedido: 'O que o Caderno diz sobre ', completar: true },
+        ESPERANDO,
+        nome === null
+          ? QUENTES
+          : { rotulo: `Resumir a conversa com ${nome}`, pedido: `Resume a conversa com ${nome}` },
+      ],
+    },
+    {
+      titulo: 'Mensagens e lotes',
+      sugestoes: [
+        nome === null
+          ? {
+              rotulo: 'Escrever para um lead',
+              pedido: 'Manda uma mensagem para ',
+              completar: true,
+            }
+          : {
+              rotulo: `Retomar a conversa com ${nome}`,
+              pedido: `Manda uma mensagem para ${nome} retomando a conversa`,
+            },
+        {
+          rotulo: 'Criar um lote e mandar mensagem',
+          pedido: 'Cria um lote com quem ',
+          completar: true,
+        },
+      ],
+    },
+    {
+      titulo: 'Visitas e Funil',
+      sugestoes: [
+        {
+          rotulo: 'Quem quer visitar e não tem dia marcado?',
+          pedido: 'Quem quer visitar um imóvel e ainda não tem dia marcado?',
+        },
+        {
+          rotulo: nome === null ? 'Marcar uma visita' : `Marcar uma visita com ${nome}`,
+          pedido: nome === null ? 'Marca a visita de ' : `Marca a visita de ${nome} para `,
+          completar: true,
+        },
+      ],
+    },
+    {
+      titulo: 'Ensinar a IA e preços',
+      sugestoes: [
+        {
+          rotulo: 'Ensinar algo à IA que atende',
+          pedido: 'Ensina a IA que atende que ',
+          completar: true,
+        },
+        { rotulo: 'Mudar o preço de um imóvel', pedido: 'Muda o preço ', completar: true },
       ],
     },
   ];

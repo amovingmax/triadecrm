@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, Square } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import { useEhCelular } from '@/components/parceiros/usar-eh-celular';
@@ -13,11 +13,14 @@ export function CampoDoPedido({
   ocupado,
   foco,
   aoPedir,
+  aoParar,
 }: {
   ocupado: boolean;
   /** Muda para pedir o foco de volta (sugestão que só começa a frase). */
   foco: number;
   aoPedir: (texto: string) => void;
+  /** Interrompe o pedido em curso. Nulo = não há o que parar. */
+  aoParar: (() => void) | null;
 }) {
   const texto = useAssistente((e) => e.texto);
   const ehCelular = useEhCelular();
@@ -63,14 +66,27 @@ export function CampoDoPedido({
         }}
         className="field-sizing-content max-h-40 min-h-12 flex-1 resize-none bg-transparent py-3 pr-1 pl-4 text-base leading-6 outline-none placeholder:text-muted-foreground"
       />
-      <button
-        type="submit"
-        aria-label="Mandar o pedido"
-        disabled={ocupado || texto.trim() === ''}
-        className="toque flex size-12 shrink-0 items-center justify-center rounded-full bg-menta text-menta-tinta outline-none hover:brightness-95 focus-visible:ring-3 focus-visible:ring-ring disabled:opacity-45"
-      >
-        <ArrowUp className="size-5" aria-hidden="true" />
-      </button>
+      {ocupado ? (
+        <button
+          type="button"
+          aria-label="Parar"
+          title="Parar"
+          disabled={aoParar === null}
+          onClick={() => aoParar?.()}
+          className="toque flex size-12 shrink-0 items-center justify-center rounded-full bg-foreground text-background outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring disabled:opacity-45"
+        >
+          <Square className="size-4 fill-current" aria-hidden="true" />
+        </button>
+      ) : (
+        <button
+          type="submit"
+          aria-label="Mandar o pedido"
+          disabled={texto.trim() === ''}
+          className="toque flex size-12 shrink-0 items-center justify-center rounded-full bg-menta text-menta-tinta outline-none hover:brightness-95 focus-visible:ring-3 focus-visible:ring-ring disabled:opacity-45"
+        >
+          <ArrowUp className="size-5" aria-hidden="true" />
+        </button>
+      )}
     </form>
   );
 }

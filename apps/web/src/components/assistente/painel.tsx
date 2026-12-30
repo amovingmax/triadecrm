@@ -1,7 +1,16 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronRight, History, Maximize2, Minimize2, Plus, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  History,
+  Maximize2,
+  Minimize2,
+  Plus,
+  X,
+} from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useAbrirConversa } from '@/components/avisos/link-da-conversa';
@@ -11,9 +20,10 @@ import { useEhCelular } from '@/components/parceiros/usar-eh-celular';
 import { cn } from '@/lib/utils';
 
 import { CampoDoPedido } from './campo';
+import { CartaoDeAcao } from './cartao-de-acao';
 import { CartaoDeLeads } from './cartao-de-leads';
 import { CartaoDeMensagem } from './cartao-de-mensagem';
-import { CHAVE_DOS_CHATS, carregarChat, carregarChats, chaveDoChat, pedir } from './dados';
+import { CHAVE_DOS_CHATS, carregarChat, carregarChats, chaveDoChat, parar, pedir } from './dados';
 import { assistente, useAssistente } from './loja';
 import {
   esperaDecisao,
@@ -23,20 +33,22 @@ import {
   pedidoEmCurso,
   porDia,
   proximosPassos,
+  quantasDecididas,
   relerEm,
   type ItemDoChat,
   type LeadDoCartao,
   type Sugestao,
 } from './regras';
 import { RostoDoAssistente } from './rosto';
+import { TextoDaFala } from './texto-da-fala';
 
-/** Só na máquina de desenvolvimento: a IA de lá responde por regra, sem gastar crédito. */
-const SIMULADO = process.env.NEXT_PUBLIC_ASSISTENTE_SIMULADO === '1';
+/** Só na máquina de desenvolvimento: os clientes são inventados e nada sai pelo WhatsApp. */
+const EM_TESTE = process.env.NEXT_PUBLIC_ASSISTENTE_EM_TESTE === '1';
 
 /**
- * O Assistente Imova (30/12/2026): o chat em que o admin pede à IA, sem sair do CRM, o que
- * antes pedia por fora: quem está esperando, o resumo de uma conversa, uma mensagem para um
- * lead. A IA lê e prepara; quem envia é a pessoa, no cartão.
+ * O Assistente Imova (30/12/2026): o Claude dentro do CRM. O admin pede aqui o que antes pedia
+ * por fora: quem quer visitar, o resumo de uma conversa, uma mensagem, um lote, uma nota do
+ * Caderno. A IA lê e prepara, mostrando cada passo; quem envia e muda é a pessoa, no cartão.
  *
  * Fica na casca, por cima de qualquer tela, e não fecha quando a tela troca. No celular ocupa
  * a tela inteira, com o mesmo controle do teclado da conversa (`area-visivel.ts`). Do 1280
@@ -136,6 +148,10 @@ function Janela({ grande, ehCelular }: { grande: boolean; ehCelular: boolean }) 
     // No celular o painel cobre a tela inteira: abrir a conversa é sair dele.
     if (ehCelular) assistente.fechar();
   };
+  const parada = useMutation({
+    mutationFn: () => parar(chatId ?? ''),
+    onSettled: () => reler(),
+  });
   const reler = () => {
     if (chatId !== null) void consultas.invalidateQueries({ queryKey: chaveDoChat(chatId) });
     // A conversa do cliente, ao lado, também mudou: a mensagem saiu e a espera acabou.
@@ -182,7 +198,7 @@ function Janela({ grande, ehCelular }: { grande: boolean; ehCelular: boolean }) 
             Assistente Imova
           </h2>
           <p role="status" className="text-[13px] text-sidebar-muted-foreground">
-            {ocupado ? 'Pensando…' : 'Online'}
+            {ocupado ? 'Trabalhando…' : 'Online'}
           </p>
         </div>
         <BotaoDoCabecalho
@@ -211,9 +227,9 @@ function Janela({ grande, ehCelular }: { grande: boolean; ehCelular: boolean }) 
         </BotaoDoCabecalho>
       </header>
 
-      {SIMULADO ? (
+      {EM_TESTE ? (
         <p className="shrink-0 bg-wpp-janela px-4 py-1.5 text-center text-[13px] text-wpp-janela-texto">
-          Teste: respostas simuladas, nada sai pelo WhatsApp.
+          Teste: clientes inventados, nada sai pelo WhatsApp.
         </p>
       ) : null}
 
@@ -264,7 +280,12 @@ function Janela({ grande, ehCelular }: { grande: boolean; ehCelular: boolean }) 
                     aoRepetir={mandar}
                   />
                   {pedido.isPending ? <Pedido texto={pedido.variables.texto} /> : null}
-                  {ocupado ? <Pensando desde={emCurso?.criado_em ?? null} /> : null}
+                  {ocupado ? (
+                    <Trabalhando
+                      desde={emCurso?.criado_em ?? null}
+                      passos={emCurso?.passos ?? []}
+                    />
+                  ) : null}
                   {vendoSugestoes ? (
                     <Grupos grupos={gruposDeSugestoes(naTela)} aoUsar={usar} />
                   ) : itens.length > 0 && !ocupado && !esperaDecisao(itens) ? (
@@ -303,7 +324,12 @@ function Janela({ grande, ehCelular }: { grande: boolean; ehCelular: boolean }) 
                     )}
                   </div>
                 ) : null}
-                <CampoDoPedido ocupado={ocupado} foco={foco} aoPedir={(t) => mandar(t)} />
+                <CampoDoPedido
+                  ocupado={ocupado}
+                  foco={foco}
+                  aoPedir={(t) => mandar(t)}
+                  aoParar={emCurso === null || parada.isPending ? null : () => parada.mutate()}
+                />
               </div>
             </footer>
           </div>
@@ -355,6 +381,7 @@ function Miolo({
 }) {
   const caixa = useRef<HTMLDivElement>(null);
   const ultimo = itens.at(-1)?.id ?? 0;
+  const passos = pedidoEmCurso(itens)?.passos.length ?? 0;
   useLayoutEffect(() => {
     const c = caixa.current;
     const pedidos = c?.querySelectorAll('[data-pedido]');
@@ -364,11 +391,16 @@ function Miolo({
     c.scrollTop = topo - 20;
   }, [ultimo, mandando]);
 
-  // Decidiu uma mensagem: o que aconteceu com ela fica à vista.
-  const decididas = itens.filter(
-    (i) => i.tipo === 'mensagem' && i.mensagem.situacao !== 'rascunho',
-  );
-  const quantas = decididas.length;
+  // Trabalhando: o passo mais novo fica à vista, sem puxar quem subiu para ler outra coisa.
+  useEffect(() => {
+    if (passos === 0) return;
+    const c = caixa.current;
+    if (!c || c.scrollHeight - c.scrollTop - c.clientHeight > 160) return;
+    c.scrollTop = c.scrollHeight;
+  }, [passos]);
+
+  // Decidiu um cartão: o que aconteceu com ele fica à vista.
+  const quantas = quantasDecididas(itens);
   const antes = useRef(quantas);
   useEffect(() => {
     if (quantas > antes.current) {
@@ -416,6 +448,9 @@ function Itens({
         return (
           <div key={item.id} className="contents">
             <Pedido texto={item.texto ?? ''} />
+            {item.situacao === 'pronto' || item.situacao === 'falhou' ? (
+              <PassosFeitos passos={item.passos} />
+            ) : null}
             {item.situacao === 'falhou' ? (
               <Fala>
                 {fraseDaFalha(item.motivo)}
@@ -433,7 +468,17 @@ function Itens({
           </div>
         );
       case 'fala':
-        return <Fala key={item.id}>{item.texto}</Fala>;
+        return (
+          <Fala key={item.id}>
+            <TextoDaFala>{item.texto ?? ''}</TextoDaFala>
+          </Fala>
+        );
+      case 'acao':
+        return (
+          <Recuo key={item.id}>
+            <CartaoDeAcao item={item} aoMudar={aoMudar} />
+          </Recuo>
+        );
       case 'mensagem':
         return (
           <Recuo key={item.id}>
@@ -492,9 +537,10 @@ function Recuo({ children }: { children: React.ReactNode }) {
   return <div className="@container min-w-0 space-y-3 @xl:pl-[46px]">{children}</div>;
 }
 
-const DEMORANDO_MS = 45_000;
+const DEMORANDO_MS = 90_000;
 
-function Pensando({ desde }: { desde: string | null }) {
+/** Enquanto trabalha: cada passo que a IA dá aparece na hora, como no Claude. */
+function Trabalhando({ desde, passos }: { desde: string | null; passos: readonly string[] }) {
   const [demorando, setDemorando] = useState(false);
   useEffect(() => {
     const passou = desde === null ? 0 : Date.now() - Date.parse(desde);
@@ -503,7 +549,8 @@ function Pensando({ desde }: { desde: string | null }) {
   }, [desde]);
   return (
     <Fala>
-      <span className="flex h-6 items-center gap-1.5" aria-label="Pensando">
+      {passos.length > 0 ? <ListaDePassos passos={passos} className="mb-1.5" /> : null}
+      <span className="flex h-6 items-center gap-1.5" aria-label="Trabalhando">
         {[0, 150, 300].map((atraso) => (
           <span
             key={atraso}
@@ -512,10 +559,38 @@ function Pensando({ desde }: { desde: string | null }) {
           />
         ))}
       </span>
-      {demorando
-        ? 'Está demorando mais que o normal. Pode seguir no CRM: a resposta fica aqui.'
-        : null}
+      {demorando ? 'Este pedido é longo. Pode seguir no CRM: a resposta fica aqui.' : null}
     </Fala>
+  );
+}
+
+/** Depois da resposta, os passos ficam recolhidos: abre quem quiser conferir. */
+function PassosFeitos({ passos }: { passos: readonly string[] }) {
+  if (passos.length === 0) return null;
+  return (
+    <details className="group ml-[46px] text-[13px] text-muted-foreground">
+      <summary className="toque flex min-h-9 w-fit cursor-pointer list-none items-center gap-1 rounded-full outline-none select-none hover:text-foreground focus-visible:underline [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+          aria-hidden="true"
+        />
+        {passos.length === 1 ? '1 passo' : `${passos.length} passos`}
+      </summary>
+      <ListaDePassos passos={passos} className="pt-1 pb-2 pl-5" />
+    </details>
+  );
+}
+
+function ListaDePassos({ passos, className }: { passos: readonly string[]; className?: string }) {
+  return (
+    <ul className={cn('space-y-1 text-[13px] leading-snug text-muted-foreground', className)}>
+      {passos.map((p, n) => (
+        <li key={n} className="flex items-start gap-2">
+          <Check className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{p}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -532,7 +607,7 @@ function Comeco({
         Oi! O que vamos fazer agora?
       </h3>
       <p className="mb-3 text-[15px] leading-relaxed text-muted-foreground">
-        Escreva o pedido ou escolha um destes. Eu preparo, você confere e envia.
+        Peça do seu jeito, como você fala. Eu procuro, preparo e mostro; nada sai sem o seu toque.
       </p>
       <Grupos grupos={grupos} aoUsar={aoUsar} />
     </>

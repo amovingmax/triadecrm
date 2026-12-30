@@ -7,7 +7,8 @@ import type { ChatAberto, ChatNaLista, JeitoDeEnviar } from './regras';
 export const CHAVE_DOS_CHATS = ['assistente', 'chats'] as const;
 export const chaveDoChat = (id: string) => ['assistente', 'chat', id] as const;
 
-type Falha = { ok: false; motivo: string };
+/** `frase`: o motivo já escrito para a pessoa, quando o banco sabe explicar melhor. */
+type Falha = { ok: false; motivo: string; frase?: string | null };
 
 async function chamar<T>(
   funcao: string,
@@ -36,6 +37,19 @@ export function pedir(p: { chat: string | null; texto: string; naTela: string | 
     p_texto: p.texto,
     p_aberta: p.naTela,
   });
+}
+
+export function parar(chat: string) {
+  return chamar<{ parou: boolean }>('assistente_parar', { p_conversa: chat });
+}
+
+/** O toque do admin no cartão de ação. O banco confere de novo e executa. */
+export function fazerAcao(id: string) {
+  return chamar<{ feito: string | null }>('assistente_acao_fazer', { p_id: id });
+}
+
+export function cancelarAcao(id: string) {
+  return chamar<Record<string, never>>('assistente_acao_cancelar', { p_id: id });
 }
 
 export function enviarMensagem(p: {

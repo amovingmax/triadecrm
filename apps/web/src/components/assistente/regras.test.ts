@@ -8,12 +8,15 @@ import {
   janelaAberta,
   nomeDoDia,
   oQueAconteceu,
+  oQueFoiFeito,
   pedidoEmCurso,
   porDia,
   porqueNaoChamar,
   proximosPassos,
+  quantasDecididas,
   quandoFoi,
   relerEm,
+  type AcaoDoCartao,
   type ItemDoChat,
   type ItemMensagem,
   type ItemPedido,
@@ -52,7 +55,7 @@ const pedido = (
   id: number,
   texto: string,
   situacao: ItemPedido['situacao'] = 'pronto',
-): ItemPedido => ({ id, tipo: 'pedido', criado_em: '', texto, situacao, motivo: null });
+): ItemPedido => ({ id, tipo: 'pedido', criado_em: '', texto, situacao, motivo: null, passos: [] });
 const cartao = (id: number, m: MensagemDoCartao): ItemMensagem => ({
   id,
   tipo: 'mensagem',
@@ -60,6 +63,21 @@ const cartao = (id: number, m: MensagemDoCartao): ItemMensagem => ({
   texto: null,
   avisos: [],
   mensagem: m,
+});
+const acao = (id: number, mudancas: Partial<AcaoDoCartao> = {}): ItemDoChat => ({
+  id,
+  tipo: 'acao',
+  criado_em: '',
+  texto: null,
+  acao: {
+    id: `a${id}`,
+    acao: 'visita',
+    situacao: 'proposta',
+    decidida_em: null,
+    feito: null,
+    resumo: { titulo: 'Marcar visita', botao: 'Marcar visita', linhas: [] },
+    ...mudancas,
+  },
 });
 const fala = (id: number): ItemDoChat => ({ id, tipo: 'fala', criado_em: '', texto: 'Pronto.' });
 
@@ -122,6 +140,27 @@ describe('o ritmo do chat', () => {
     expect(esperaDecisao([pedido(1, 'x'), fala(2)])).toBe(false);
     expect(esperaDecisao([pedido(1, 'x', 'falhou')])).toBe(true);
   });
+
+  it('com vários cartões, espera até o último ser decidido, em qualquer ordem', () => {
+    const enviada = cartao(3, mensagem({ situacao: 'enviada' }));
+    expect(esperaDecisao([pedido(1, 'x'), fala(2), acao(3), enviada])).toBe(true);
+    expect(esperaDecisao([pedido(1, 'x'), fala(2), acao(3, { situacao: 'feita' }), enviada])).toBe(
+      false,
+    );
+    // Cartão esquecido de um pedido anterior não segura as sugestões.
+    expect(esperaDecisao([pedido(1, 'x'), acao(2), pedido(3, 'y'), fala(4)])).toBe(false);
+  });
+
+  it('conta os cartões decididos, de mensagem e de ação', () => {
+    expect(
+      quantasDecididas([
+        cartao(1, mensagem()),
+        cartao(2, mensagem({ situacao: 'enviada' })),
+        acao(3),
+        acao(4, { situacao: 'cancelada' }),
+      ]),
+    ).toBe(2);
+  });
 });
 
 describe('como a mensagem pode sair', () => {
@@ -174,15 +213,36 @@ describe('o que aconteceu com a mensagem', () => {
   });
 });
 
+describe('o que aconteceu com a ação', () => {
+  const de = (mudancas: Partial<AcaoDoCartao>) => {
+    const item = acao(1, mudancas);
+    return item.tipo === 'acao' ? oQueFoiFeito(item.acao, AGORA) : null;
+  };
+
+  it('só diz que fez o que foi feito', () => {
+    expect(de({})).toBeNull();
+    expect(de({ situacao: 'substituida' })).toBeNull();
+    expect(de({ situacao: 'cancelada' })).toBe('Cancelado. Nada mudou.');
+    expect(de({ situacao: 'feita', feito: 'Preço mudado em Anúncios.' })).toBe(
+      'Preço mudado em Anúncios.',
+    );
+    expect(de({ situacao: 'feita', decidida_em: '2026-12-30T14:44:00Z' })).toBe('Feito às 11h44');
+  });
+});
+
 describe('as sugestões', () => {
   it('com um cliente aberto, falam dele; sem cliente, começam a frase', () => {
-    const [comCliente] = gruposDeSugestoes({ id: 'c1', nome: 'Marina Costa' });
-    expect(comCliente?.sugestoes.map((s) => s.rotulo)).toEqual([
-      'Retomar a conversa com Marina',
-      'Resumir a conversa com Marina',
-    ]);
-    const [semCliente] = gruposDeSugestoes(null);
-    expect(semCliente?.sugestoes.every((s) => s.completar)).toBe(true);
+    const rotulos = (cliente: { id: string; nome: string } | null) =>
+      gruposDeSugestoes(cliente).flatMap((g) => g.sugestoes.map((x) => x.rotulo));
+    expect(rotulos({ id: 'c1', nome: 'Marina Costa' }).filter((r) => r.includes('Marina'))).toEqual(
+      [
+        'Resumir a conversa com Marina',
+        'Retomar a conversa com Marina',
+        'Marcar uma visita com Marina',
+      ],
+    );
+    expect(rotulos(null)).toContain('Escrever para um lead');
+    expect(gruposDeSugestoes(null)).toHaveLength(4);
   });
 
   it('o próximo passo não repete o que já foi pedido', () => {
