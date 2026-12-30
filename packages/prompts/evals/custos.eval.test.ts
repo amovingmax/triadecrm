@@ -459,6 +459,18 @@ describe('preços e conta por chamada', () => {
         semCache: 0.00011,
         comCache: 0.00006,
       },
+      {
+        // O chat de comandos dos admins da Imova (30/12/2026), no Sonnet 5.5. A conta é de UMA
+        // ida, sem ferramenta; um pedido real faz de duas a quatro, relendo as buscas e a
+        // conversa do lead: de US$ 0,01 a 0,04 por pedido.
+        id: 'assistente-imova',
+        modelo: 'claude-sonnet-5-5',
+        tokensDeSistema: 1925,
+        tokensDaMensagem: 57,
+        tokensDeSaida: 59,
+        semCache: 0.00455,
+        comCache: 0.00109,
+      },
     ]);
   });
 });

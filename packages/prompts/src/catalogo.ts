@@ -1,3 +1,4 @@
+import { assistenteImovaV1 } from './prompts/assistente-imova/v1';
 import { atendenteImovaV1 } from './prompts/atendente-imova/v1';
 import { atendenteImovaV2 } from './prompts/atendente-imova/v2';
 import { atendenteImovaV3 } from './prompts/atendente-imova/v3';
@@ -169,6 +170,9 @@ export const CATALOGO = {
   // Só da Imova (17/12/2026): a limpeza do áudio do cliente, ouvido pelo transcritor
   // próprio (Whisper aberto numa máquina nossa). A KOMUNE segue na `transcricao-audio`.
   'transcricao-audio-imova': { 1: transcricaoAudioImovaV1 },
+  // Só da Imova (30/12/2026): o chat de comandos dos admins dentro do CRM. Lê com ferramentas,
+  // responde e escreve o rascunho; quem manda é o admin, no botão Enviar.
+  'assistente-imova': { 1: assistenteImovaV1 },
 } as const;
 
 export type IdDePrompt = keyof typeof CATALOGO;
@@ -309,6 +313,7 @@ export const VIGENTES = {
   'roteiro-do-terreno': 2,
   'fim-da-conversa': 1,
   'transcricao-audio-imova': 1,
+  'assistente-imova': 1,
 } as const satisfies Record<IdDePrompt, number>;
 
 /** Uma versão específica, com o tipo daquela versão. */

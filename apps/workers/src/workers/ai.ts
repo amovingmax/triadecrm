@@ -27,6 +27,7 @@
  */
 import { clienteAnthropic } from '../ia/cliente';
 import { escalaDaEmpresa, rodarEscala } from '../ia/escala';
+import { rodarAssistente } from '../ia/laco-do-assistente';
 import { eDeterministico, tratarTrabalho } from '../ia/tarefas';
 import {
   FILAS_DA_IA,
@@ -492,6 +493,13 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
     }
   };
 
+  // O Assistente Imova (30/12/2026): os pedidos dos admins, numa fila só deles e ao lado
+  // desta. Nunca rejeita: um erro lá não derruba quem atende o cliente.
+  const assistente =
+    contexto.empresa === 'imova'
+      ? rodarAssistente({ contexto, cliente, logger, umaVez, parada: parada.signal })
+      : Promise.resolve({ tratados: 0, custoUsd: 0 });
+
   try {
     await rodarEscala({
       escala,
@@ -513,8 +521,10 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
       logger,
     });
 
+    const doAssistente = await assistente;
     logger.info('worker-ai encerrado', {
       ...contagens,
+      pedidos_do_assistente: doAssistente.tratados,
       custo_usd: Math.round(contagens.custoUsd * 1e5) / 1e5,
     });
     await pulso.bater('parado', FILAS_DA_IA.trabalhos, {
@@ -523,6 +533,8 @@ export async function runAi(ctx: WorkerContext<'ai'>): Promise<number> {
     });
     return contagens.falhas > 0 ? 1 : 0;
   } finally {
+    // Se o laço dos clientes caiu, o do assistente para junto, para o processo encerrar.
+    parada.abort();
     pulso.parar();
   }
 }

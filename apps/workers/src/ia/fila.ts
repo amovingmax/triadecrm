@@ -54,6 +54,8 @@ export type { ClienteDoBanco, MensagemDaFila };
 export const FILAS_DA_IA = {
   trabalhos: 'ai_jobs',
   mortas: 'ai_dlq',
+  /** Os pedidos dos admins no Assistente Imova (30/12/2026): só existe no banco da Imova. */
+  assistente: 'assistente_jobs',
 } as const;
 
 export type NomeDaFilaDaIa = (typeof FILAS_DA_IA)[keyof typeof FILAS_DA_IA];

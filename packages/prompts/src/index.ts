@@ -677,6 +677,15 @@ export {
 } from './prompts/atendente-imova/preco-do-mercado';
 export { retomarConversaV4 } from './prompts/retomar-conversa/v4';
 export { retomarConversaV5 } from './prompts/retomar-conversa/v5';
+export {
+  type AvisoDoAssistente,
+  type EntradaDoAssistente,
+  FERRAMENTAS_DO_ASSISTENTE,
+  MAX_VOLTAS_DO_ASSISTENTE,
+  type SaidaDoAssistente,
+  assistenteImovaV1,
+  avisosDaMensagem,
+} from './prompts/assistente-imova/v1';
 export { respostaDaDecisaoV2 } from './prompts/resposta-da-decisao/v2';
 export { leituraDoClienteV3 } from './prompts/leitura-do-cliente/v3';
 export { conselheiroDoLeadV2 } from './prompts/conselheiro-do-lead/v2';

@@ -69,7 +69,10 @@ export type PropositoDeAiRun =
   | 'aconselhar_vendas'
   // O canal de chegada do lead da Imova (06/11/2026): placa, anúncio, rede social
   // ou outros, lido do começo da conversa e de até três fotos.
-  | 'identificar_canal';
+  | 'identificar_canal'
+  // O Assistente Imova (30/12/2026): o chat de comandos dos admins, dentro do CRM. O valor já
+  // existia na lista do banco, sem prompt. Para na linha de alerta, antes da IA que atende.
+  | 'assistant';
 
 /**
  * As imagens que um prompt aceita junto com o texto (06/11/2026).

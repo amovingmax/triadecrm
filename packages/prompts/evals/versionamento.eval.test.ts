@@ -166,6 +166,8 @@ describe('catálogo do Tríade', () => {
       'fim-da-conversa',
       // A limpeza do áudio do cliente da Imova (17/12/2026), ouvido pelo transcritor próprio.
       'transcricao-audio-imova',
+      // O chat de comandos dos admins dentro do CRM, só da Imova (30/12/2026).
+      'assistente-imova',
     ]);
   });
 
