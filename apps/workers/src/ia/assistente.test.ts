@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { verificarSemPiiNaConversa } from '@komune/prompts';
+
 import type { LogFields, Logger } from '../lib/log';
 
 import { saidaParaOBanco, semCodigoDeLead, tratarPedidoDoAssistente } from './assistente';
@@ -74,7 +76,7 @@ function cenario(opcoes: {
           situacao: opcoes.situacao ?? 'pensando',
           pedido: opcoes.pedido,
           admin: 'Ana',
-          agora: '30/12/2026 14h20',
+          agora: '30 dez 2026 às 14h20',
           aberta: opcoes.aberta ?? null,
           historico: opcoes.historico ?? [],
         }),
@@ -90,7 +92,7 @@ function cenario(opcoes: {
           return {
             ...MARINA,
             imoveis: ['Terreno perto da praia'],
-            mensagens: [{ quem: 'cliente', quando: '29/12/2026 15h02', texto: 'Meu número é (84) 99988-0011. O terreno sai por 90 mil?' }],
+            mensagens: [{ quem: 'cliente', quando: '29 dez 2026 às 15h02', texto: 'Meu número é (84) 99988-0011. O terreno sai por 90 mil?' }],
           };
         },
         assistente_responder: () => {
@@ -142,6 +144,11 @@ describe('o pedido vira resposta', () => {
     expect(JSON.stringify(modelo.pedidos)).not.toMatch(/99988/);
     const busca = banco.chamadasDeRpc.find((c) => c.nome === 'assistente_ferramenta');
     expect(JSON.stringify(busca?.argumentos.p_args)).toContain('99988-0011');
+  });
+
+  it('o resultado com datas passa pela trava de dados pessoais', () => {
+    // Em número ("24/12/2026 12h06") eram dez dígitos, e a busca inteira era barrada (30/12/2026).
+    expect(verificarSemPiiNaConversa('{"ultima_nossa":"24 dez 2026 às 12h06","ultima_do_cliente":"24 dez 2026 às 11h59"}')).toEqual([]);
   });
 
   it('dois com o mesmo nome: pergunta qual; escolhido, segue o pedido de antes', async () => {

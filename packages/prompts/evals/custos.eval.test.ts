@@ -466,9 +466,9 @@ describe('preços e conta por chamada', () => {
         id: 'assistente-imova',
         modelo: 'claude-sonnet-5-5',
         tokensDeSistema: 1925,
-        tokensDaMensagem: 57,
+        tokensDaMensagem: 58,
         tokensDeSaida: 59,
-        semCache: 0.00455,
+        semCache: 0.00456,
         comCache: 0.00109,
       },
     ]);

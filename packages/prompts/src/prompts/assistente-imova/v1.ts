@@ -21,7 +21,7 @@ import {
  */
 
 const entrada = z.object({
-  /** "30/12/2026 14h20", de Natal. */
+  /** "30 dez 2026 às 14h20", de Natal. */
   agora: z.string().min(1).max(40),
   admin: z.string().max(80),
   /** O lead da conversa que estava aberta na tela quando o admin pediu. */
@@ -265,7 +265,7 @@ export const assistenteImovaV1 = definirPrompt<EntradaDoAssistente, SaidaDoAssis
     {
       nome: 'a mensagem para o lead da conversa aberta',
       entrada: {
-        agora: '30/12/2026 14h20',
+        agora: '30 dez 2026 às 14h20',
         admin: 'Ana',
         aberta: { lead: 'lead-3fa29c', nome: 'Marina C.' },
         historico: [],
@@ -282,7 +282,7 @@ export const assistenteImovaV1 = definirPrompt<EntradaDoAssistente, SaidaDoAssis
     {
       nome: 'dois leads com o mesmo nome',
       entrada: {
-        agora: '30/12/2026 14h22',
+        agora: '30 dez 2026 às 14h22',
         admin: 'Ana',
         aberta: null,
         historico: [],
@@ -302,7 +302,7 @@ export const assistenteImovaV1 = definirPrompt<EntradaDoAssistente, SaidaDoAssis
     {
       nome: 'o que ainda não dá por aqui',
       entrada: {
-        agora: '30/12/2026 14h25',
+        agora: '30 dez 2026 às 14h25',
         admin: 'Ana',
         aberta: null,
         historico: [],

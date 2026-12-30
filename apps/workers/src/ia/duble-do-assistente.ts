@@ -122,7 +122,7 @@ function filtrosDaPergunta(p: string): { filtros: Record<string, unknown>; titul
   if (/espera(ndo)?\b.*respo|sem resposta|falta responder|preciso responder|nao respondi/.test(p)) {
     filtros.espera = 'nossa_resposta';
     partes.push('esperando nossa resposta');
-  } else if (/nao respond(eu|eram|em)|sumi(u|ram)|parad(o|os|a|as)\b/.test(p)) {
+  } else if (/nao respond(eu|eram|em|e)\b|sumi(u|ram)|parad(o|os|a|as)\b/.test(p)) {
     filtros.espera = 'resposta_do_cliente';
     filtros.parado_ha_dias = Number(/(\d+)\s*dias?/.exec(p)?.[1] ?? 3);
     partes.push(`sem falar há mais de ${String(filtros.parado_ha_dias)} dias`);

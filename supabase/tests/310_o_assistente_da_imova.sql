@@ -109,8 +109,8 @@ begin
   perform pg_temp.guarda('c_' || p_chave, v_conv::text);
   perform pg_temp.guarda('r_' || p_chave, app.assistente_ref(v_conv));
 end $$;
-select pg_temp.cliente('marina', 'Marina Costa', '+5584988831001', true, 'Qual o valor do terreno?');
-select pg_temp.cliente('tiago', 'Tiago Moura', '+5584988831002', false, 'Vou pensar');
+select pg_temp.cliente('marina', 'Marlene Costa', '+5584988831001', true, 'Qual o valor do terreno?');
+select pg_temp.cliente('tiago', 'Tadeu Moura', '+5584988831002', false, 'Vou pensar');
 select pg_temp.cliente('helena', 'Helena Duarte', '+5584988831003', false, 'Depois eu falo');
 select pg_temp.cliente('rui', 'Rui Campos', '+5584988831004', false, 'Ok');
 select pg_temp.cliente('hugo', 'Hugo Teste', '+5584988831005', true, 'Tem foto?');
@@ -183,7 +183,7 @@ select pg_temp.sair();
 select pg_temp.guarda('l1', public.assistente_pedido((pg_temp.v('p1')::jsonb ->> 'pedido')::bigint)::text);
 select is(pg_temp.v('l1')::jsonb ->> 'ler', 'true', 'o robô lê o pedido');
 select is(pg_temp.v('l1')::jsonb -> 'aberta' ->> 'lead', pg_temp.v('r_marina'), 'com a conversa aberta na tela');
-select is(pg_temp.v('l1')::jsonb -> 'aberta' ->> 'nome', 'Marina C.', 'pelo nome curto');
+select is(pg_temp.v('l1')::jsonb -> 'aberta' ->> 'nome', 'Marlene C.', 'pelo nome curto');
 select is(public.assistente_pedido((pg_temp.v('p1')::jsonb ->> 'pedido')::bigint) ->> 'ler', 'false',
           'uma vez só: a mesma chamada não se paga duas vezes');
 
@@ -195,15 +195,17 @@ begin
   perform pg_temp.sair();
   return v;
 end $$;
-select is(pg_temp.usa('buscar_leads', '{"nome":"marina"}') -> 'leads' -> 0 ->> 'lead', pg_temp.v('r_marina'),
+select is(pg_temp.usa('buscar_leads', '{"nome":"marlene"}') -> 'leads' -> 0 ->> 'lead', pg_temp.v('r_marina'),
           'acha pelo nome, sem maiúscula');
 select is(pg_temp.usa('buscar_leads', '{"nome":"zzz"}') ->> 'total', '0', 'quem não existe não aparece');
-select is(pg_temp.usa('buscar_leads', '{"nome":"(84) 98883-1002"}') -> 'leads' -> 0 ->> 'nome', 'Tiago M.',
+select is(pg_temp.usa('buscar_leads', '{"nome":"(84) 98883-1002"}') -> 'leads' -> 0 ->> 'nome', 'Tadeu M.',
           'acha pelo telefone');
 select ok((pg_temp.usa('buscar_leads', '{"temperatura":"quente","imovel":"pipa"}') ->> 'total')::int >= 6,
           'acha por temperatura e imóvel');
-select is(pg_temp.usa('buscar_leads', '{"nome":"tiago","falou_nos_ultimos_dias":2}') ->> 'total', '0', 'e por data');
-select is(pg_temp.usa('buscar_leads', '{"nome":"tiago","parado_ha_dias":2}') ->> 'total', '1', 'parado há 2 dias');
+select is(pg_temp.usa('buscar_leads', '{"nome":"tadeu","falou_nos_ultimos_dias":2}') ->> 'total', '0', 'e por data');
+select is(pg_temp.usa('buscar_leads', '{"nome":"tadeu","parado_ha_dias":2}') ->> 'total', '1', 'parado há 2 dias');
+select is(app.assistente_quando('2026-12-24 15:06:00+00'), '24 dez 2026 às 12h06',
+          'a data tem o mês por extenso: em número, a trava lia um telefone');
 select unalike(pg_temp.usa('buscar_leads', '{}')::text, '%98883%', 'a busca não leva telefone');
 select unalike(pg_temp.usa('buscar_leads', '{}')::text, '%Costa%', 'nem sobrenome');
 select unalike(pg_temp.usa('buscar_leads', '{}')::text, '%PGT310%', 'nem o código do imóvel');
@@ -223,7 +225,8 @@ select pg_temp.sair();
 select is(public.assistente_responder((pg_temp.v('p1')::jsonb ->> 'pedido')::bigint,
             '{"fala":"x","cartao":"mensagem","lead":"lead-000000","mensagem":"oi"}') ->> 'motivo',
           'lead_desconhecido', 'lead inventado não vira cartão');
-select is((select count(*) from public.assistente_itens where tipo <> 'pedido'), 0::bigint, 'e nada é gravado');
+select is((select count(*) from public.assistente_itens where tipo <> 'pedido'
+            and conversa_id = (pg_temp.v('p1')::jsonb ->> 'conversa')::uuid), 0::bigint, 'e nada é gravado');
 select ok((public.assistente_responder((pg_temp.v('p1')::jsonb ->> 'pedido')::bigint, jsonb_build_object(
             'fala', 'Dois quentes.', 'cartao', 'lista', 'leads', jsonb_build_array(
               jsonb_build_object('lead', pg_temp.v('r_tiago'), 'porque', 'sumiu'),
@@ -233,14 +236,14 @@ select pg_temp.entrar(pg_temp.ana(), 'admin');
 select pg_temp.guarda('a1', public.assistente_abrir((pg_temp.v('p1')::jsonb ->> 'conversa')::uuid)::text);
 select pg_temp.sair();
 select is(jsonb_array_length(pg_temp.v('a1')::jsonb -> 'itens'), 3, 'pedido, fala e lista');
-select is(pg_temp.v('a1')::jsonb -> 'itens' -> 2 -> 'leads' -> 0 ->> 'nome', 'Tiago Moura',
+select is(pg_temp.v('a1')::jsonb -> 'itens' -> 2 -> 'leads' -> 0 ->> 'nome', 'Tadeu Moura',
           'na ordem que veio, com o nome inteiro para o admin');
 select is(jsonb_array_length(pg_temp.v('a1')::jsonb -> 'itens' -> 2 -> 'leads'), 2, 'sem o lead inventado');
 
 select pg_temp.rascunho('marina', 'marina', 'Oi, {nome}! O terreno sai por R$ 90 mil.');
 select is(pg_temp.saidas('marina'), 0::bigint, 'o cartão não manda nada');
 select is((select texto from public.assistente_mensagens where id = pg_temp.v('m_marina')::uuid),
-          'Oi, Marina! O terreno sai por R$ 90 mil.', 'o cartão já mostra o nome');
+          'Oi, Marlene! O terreno sai por R$ 90 mil.', 'o cartão já mostra o nome');
 
 -- ---------------------------------------------------------------- 7. janela aberta
 select pg_temp.entrar(pg_temp.beto(), 'admin');
@@ -249,7 +252,7 @@ select is(public.assistente_mensagem_enviar(pg_temp.v('m_marina')::uuid, 'oi') -
 select pg_temp.entrar(pg_temp.ana(), 'admin');
 select is(public.assistente_mensagem_enviar(pg_temp.v('m_marina')::uuid, 'oi', 'guardar') ->> 'motivo', 'janela_aberta',
           'com a janela aberta, não se guarda');
-select is(public.assistente_mensagem_enviar(pg_temp.v('m_marina')::uuid, 'Oi, Marina! São R$ 90 mil.') ->> 'como', 'ia',
+select is(public.assistente_mensagem_enviar(pg_temp.v('m_marina')::uuid, 'Oi, Marlene! São R$ 90 mil.') ->> 'como', 'ia',
           'mandou pela IA, com o texto que o admin deixou');
 select is(public.assistente_mensagem_enviar(pg_temp.v('m_marina')::uuid, 'de novo') ->> 'motivo', 'ja_decidida',
           'dois toques não mandam duas vezes');
@@ -282,11 +285,11 @@ select is((select sent_by from public.messages where conversation_id = pg_temp.v
           pg_temp.ana(), 'e a mensagem diz quem mandou');
 
 -- ---------------------------------------------------------------- 9. janela fechada
-select pg_temp.rascunho('tiago', 'tiago', 'Oi, Tiago! Ainda pensa no terreno?');
+select pg_temp.rascunho('tiago', 'tiago', 'Oi, Tadeu! Ainda pensa no terreno?');
 select pg_temp.entrar(pg_temp.ana(), 'admin');
-select is(public.assistente_mensagem_enviar(pg_temp.v('m_tiago')::uuid, 'Oi, Tiago!') ->> 'motivo', 'janela_fechada',
+select is(public.assistente_mensagem_enviar(pg_temp.v('m_tiago')::uuid, 'Oi, Tadeu!') ->> 'motivo', 'janela_fechada',
           'janela fechada: não manda agora');
-select is(public.assistente_mensagem_enviar(pg_temp.v('m_tiago')::uuid, 'Oi, Tiago! Ainda pensa no terreno?', 'guardar') ->> 'situacao',
+select is(public.assistente_mensagem_enviar(pg_temp.v('m_tiago')::uuid, 'Oi, Tadeu! Ainda pensa no terreno?', 'guardar') ->> 'situacao',
           'guardada', 'guarda');
 select pg_temp.sair();
 select is(pg_temp.saidas('tiago'), 0::bigint, 'guardar não manda nada');

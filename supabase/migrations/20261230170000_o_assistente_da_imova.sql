@@ -229,9 +229,14 @@ returns boolean language sql stable set search_path = '' as $fn$
    where char_length(w) >= 2
 $fn$;
 
+-- "24 dez 2026 às 12h06". Com o mês em número, dia, ano e hora somavam dez dígitos, e a
+-- trava de dados pessoais lia um telefone e barrava a busca inteira.
 create or replace function app.assistente_quando(p timestamptz)
 returns text language sql stable set search_path = '' as $fn$
-  select to_char(p at time zone 'America/Fortaleza', 'DD/MM/YYYY HH24"h"MI')
+  select to_char(l, 'FMDD') || ' '
+         || (array['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'])[extract(month from l)::int]
+         || to_char(l, ' YYYY "às" HH24"h"MI')
+    from (select p at time zone 'America/Fortaleza' as l) s
 $fn$;
 
 -- O lead do jeito que o cartão mostra ao admin (nome inteiro e telefone: ele é admin).
