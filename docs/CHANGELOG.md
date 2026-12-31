@@ -14403,10 +14403,13 @@ A crítica (`/impeccable critique`) deu 24 de 40, com 36 achados: 5 para corrigi
 
 ## 31/12/2026 — A virada do ano não para a IA (RF-CON-07, RF-ADM-04)
 
-Conserto de segurança para 2027, achado no computador, testando com data de janeiro. **Ainda não publicado:** precisa entrar antes de 0h de 01/01/2027.
+Conserto de segurança para 2027, achado no computador, testando com data de janeiro. **NO AR na Imova desde 31/12/2026 12h14** (`imova-worker-ai` v52, imagem `virada-e9a37d30`; volta: `assistente-d9978f40`).
 
 - **O defeito:** a conferência de dado pessoal lia o relógio do próprio CRM (`2027-01-05 10:10`) como telefone do Espírito Santo, porque 27 é DDD (26 não é). Toda chamada que leva a hora com espaço seria barrada, em qualquer dia de 2027: a leitura do cliente (Funil), os dois conselheiros, a retomada e, na KOMUNE, a ficha da conversa.
 - **Não afeta:** a IA que atende (manda a hora com "T" desde 11/11), o canal de chegada e o chat de comandos.
 - **O conserto** (`packages/prompts/src/nucleo/auditoria-pii.ts`): um telefone não começa no meio de um ano escrito com quatro algarismos. Telefone com 2027 dentro (`84 2027-3322`) ou ao lado de uma data continua barrado.
 - **Conferido:** todos os prompts vigentes, de 2026 a 2031, em 13 momentos do ano (`virada-do-ano.eval.test.ts`). Sem o conserto, 8 dos 25 prompts caem no teste com a hora com espaço. Vitest: prompts 840, robô 1.174.
 - **Sem migração, sem mudança no site e sem tocar no WhatsApp.** Publicar é só o robô de IA de cada empresa.
+- **Conferido no ar:** o conserto está dentro do programa que roda, a partida foi limpa e as primeiras mensagens de cliente depois da troca foram tratadas sem erro.
+- **Pendente, KOMUNE:** o `triade-worker-ai` não recebeu o conserto. O resumo do dia passa; a ficha da conversa, se voltar a rodar, seria barrada em 2027.
+- **Pendente, com prazo:** os três robôs da Imova (IA, WhatsApp e mercado) usam a chave antiga do Supabase (`service_role` em JWT), que a documentação dele anuncia para sair no "começo de 2027", sem dia marcado. O site já usa a nova. A troca mexe no robô do WhatsApp (`apps/workers/src/whatsapp/entrada.ts` guarda a mídia só com `Authorization`, e a chave nova pede `apikey`) e precisa de aprovação própria.
