@@ -14400,3 +14400,13 @@ A crítica (`/impeccable critique`) deu 24 de 40, com 36 achados: 5 para corrigi
 - "Novo compromisso" abrir já em Visita, na Imova.
 - Visita no fim de semana: hoje a folha recusa sábado e domingo.
 - Um jeito só de mostrar o que está selecionado (hoje são cinco).
+
+## 31/12/2026 — A virada do ano não para a IA (RF-CON-07, RF-ADM-04)
+
+Conserto de segurança para 2027, achado no computador, testando com data de janeiro. **Ainda não publicado:** precisa entrar antes de 0h de 01/01/2027.
+
+- **O defeito:** a conferência de dado pessoal lia o relógio do próprio CRM (`2027-01-05 10:10`) como telefone do Espírito Santo, porque 27 é DDD (26 não é). Toda chamada que leva a hora com espaço seria barrada, em qualquer dia de 2027: a leitura do cliente (Funil), os dois conselheiros, a retomada e, na KOMUNE, a ficha da conversa.
+- **Não afeta:** a IA que atende (manda a hora com "T" desde 11/11), o canal de chegada e o chat de comandos.
+- **O conserto** (`packages/prompts/src/nucleo/auditoria-pii.ts`): um telefone não começa no meio de um ano escrito com quatro algarismos. Telefone com 2027 dentro (`84 2027-3322`) ou ao lado de uma data continua barrado.
+- **Conferido:** todos os prompts vigentes, de 2026 a 2031, em 13 momentos do ano (`virada-do-ano.eval.test.ts`). Sem o conserto, 8 dos 25 prompts caem no teste com a hora com espaço. Vitest: prompts 840, robô 1.174.
+- **Sem migração, sem mudança no site e sem tocar no WhatsApp.** Publicar é só o robô de IA de cada empresa.

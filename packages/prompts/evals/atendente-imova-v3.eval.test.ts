@@ -326,23 +326,20 @@ describe('atendente-imova@v3: a mensagem montada', () => {
     );
   });
 
-  it('com o "T", nenhum instante de 2026 a 2028 vira telefone; com espaço, 2027 inteiro viraria', () => {
-    const comEspaco: string[] = [];
-    const comT: string[] = [];
+  it('nenhum instante de 2026 a 2028 vira telefone, com o "T" ou com espaço', () => {
+    const acusados: string[] = [];
     const inicio = Date.UTC(2026, 10, 1, 0, 0);
     const fim = Date.UTC(2029, 0, 1, 0, 0);
     for (let t = inicio; t < fim; t += 31 * 60_000) {
       const instante = new Date(t).toISOString().slice(0, 16);
-      if (verificarSemPiiNaConversa(instante).length > 0) comT.push(instante);
-      if (verificarSemPiiNaConversa(instante.replace('T', ' ')).length > 0)
-        comEspaco.push(instante);
+      for (const grafia of [instante, instante.replace('T', ' ')]) {
+        if (verificarSemPiiNaConversa(grafia).length > 0) acusados.push(grafia);
+      }
     }
-    expect(comT).toEqual([]);
-    // O achado de 11/11/2026, trancado aqui: é por isso que a v3 manda o "T".
-    expect(comEspaco.some((i) => i.startsWith('2026'))).toBe(false);
-    expect(comEspaco.filter((i) => i.startsWith('2027')).length).toBe(
-      Math.round((Date.UTC(2028, 0, 1) - Date.UTC(2027, 0, 1)) / (31 * 60_000)),
-    );
+    // O achado de 11/11/2026: com espaço, 2027 inteiro virava telefone (DDD 27), e por isso a v3
+    // manda o "T". Desde 31/12/2026 a auditoria conhece o ano escrito, e as outras IAs, que
+    // mandam com espaço, também passam (`virada-do-ano.eval.test.ts`).
+    expect(acusados).toEqual([]);
   });
 
   it('a chamada inteira sai com os links e o agora de 2027', () => {

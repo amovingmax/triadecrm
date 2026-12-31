@@ -542,6 +542,24 @@ export function verificarSemPiiNaConversa(texto: string): ProblemaDePii[] {
   return varrer(texto, true);
 }
 
+/**
+ * O ano escrito com quatro algarismos ("2027", sozinho entre não algarismos).
+ *
+ * **A virada de 2026 para 2027** (31/12/2026): 27 é DDD (Espírito Santo), e 26 não era. No
+ * relógio do próprio CRM, `2027-01-05 10:10`, a varredura começava um telefone no meio do ano
+ * (`27` + `01051010`) e barrava TODA chamada que leva a hora, a partir da 0h de 01/01/2027.
+ */
+const ANO_ESCRITO = /(?<!\d)20[2-9]\d(?!\d)/g;
+
+/**
+ * Onde um telefone não pode começar: no terceiro algarismo de um ano escrito. Ninguém escreve um
+ * número com o DDD colado no "20" da frente, e as outras janelas continuam todas valendo: o
+ * telefone que contém "2027" (`84 2027-3322`, `2027-3322`) segue acusado, porque começa antes.
+ */
+function meiosDeAno(texto: string): ReadonlySet<number> {
+  return new Set([...texto.matchAll(ANO_ESCRITO)].map((ano) => ano.index + 2));
+}
+
 function varrer(texto: string, quebrarNaLetra: boolean): ProblemaDePii[] {
   const problemas: ProblemaDePii[] = [];
   /** O que já foi acusado, para não reportar a mesma janela quatro vezes. */
@@ -565,10 +583,15 @@ function varrer(texto: string, quebrarNaLetra: boolean): ProblemaDePii[] {
     registrar('INSTAGRAM', inicio, inicio + valor.length);
   }
 
+  const noMeioDoAno = meiosDeAno(texto);
   for (const segmento of projetar(texto, quebrarNaLetra)) {
     const total = segmento.digitos.length;
     let i = 0;
     while (i < total) {
+      if (noMeioDoAno.has(segmento.posicoes[i] as number)) {
+        i += 1;
+        continue;
+      }
       const comprimento = COMPRIMENTOS.find(
         (candidato) => i + candidato <= total && DDDS.has(Number(segmento.digitos.slice(i, i + 2))),
       );
